@@ -3,6 +3,7 @@ import {
   diffExpressions,
   expressionSegments,
   renderExpression,
+  renderExpressionForSite,
 } from '../src/expression-segments.ts'
 import { createRegistry, defineParameterType } from '../src/registry.ts'
 
@@ -92,4 +93,78 @@ test('renderExpression throws when too few values are supplied', () => {
 test('renderExpression throws when too many values are supplied', () => {
   const r = createRegistry()
   expect(() => renderExpression('I have {int} cukes', ['5', '"oops"'], r)).toThrow(/parameter/)
+})
+
+test('an opaque segment knows what it can render as', () => {
+  const r = createRegistry()
+  const optional = expressionSegments('checkout(s)', r).find((s) => s.kind === 'opaque')
+  expect(optional).toMatchObject({ text: '(s)', alternatives: ['s', ''] })
+  const alternation = expressionSegments('The/the visitor', r).find((s) => s.kind === 'opaque')
+  expect(alternation).toMatchObject({ text: 'The/the', alternatives: ['The', 'the'] })
+})
+
+test('renderExpressionForSite keeps the branch the site already used', () => {
+  const r = createRegistry()
+  const singular = renderExpressionForSite({
+    oldExpression: 'sent to {int} checkout(s)',
+    oldText: 'sent to 1 checkout',
+    newExpression: 'handed {int} checkout(s) to pay',
+    values: ['1'],
+    registry: r,
+  })
+  expect(singular).toEqual({ ok: true, text: 'handed 1 checkout to pay' })
+
+  const plural = renderExpressionForSite({
+    oldExpression: 'sent to {int} checkout(s)',
+    oldText: 'sent to 3 checkouts',
+    newExpression: 'handed {int} checkout(s) to pay',
+    values: ['3'],
+    registry: r,
+  })
+  expect(plural).toEqual({ ok: true, text: 'handed 3 checkouts to pay' })
+})
+
+// The invariant that makes this safe in general rather than for optionals
+// alone: a rename must leave every site matching. Here the captured value is a
+// quoted string and the new expression wants an {int}, so the rewritten
+// sentence would no longer match the step that is about to replace it.
+test('renderExpressionForSite refuses a rewrite that would stop matching', () => {
+  const r = createRegistry()
+  const result = renderExpressionForSite({
+    oldExpression: 'I greet {string}',
+    oldText: 'I greet "world"',
+    newExpression: 'I greet {int}',
+    values: ['"world"'],
+    registry: r,
+  })
+  expect(result.ok).toBe(false)
+  if (result.ok) return
+  expect(result.reason).toContain('would stop it matching')
+})
+
+test('renderExpressionForSite refuses a group the old expression never had', () => {
+  const r = createRegistry()
+  const result = renderExpressionForSite({
+    oldExpression: 'sent to {int} checkout',
+    oldText: 'sent to 1 checkout',
+    newExpression: 'sent to {int} checkout(s)',
+    values: ['1'],
+    registry: r,
+  })
+  expect(result.ok).toBe(false)
+  if (result.ok) return
+  expect(result.reason).toContain('cannot tell which way to write')
+})
+
+test('renderExpressionForSite renders an expression with no groups at all', () => {
+  const r = createRegistry()
+  expect(
+    renderExpressionForSite({
+      oldExpression: 'I greet {string}',
+      oldText: 'I greet "world"',
+      newExpression: 'I welcome {string}',
+      values: ['"world"'],
+      registry: r,
+    }),
+  ).toEqual({ ok: true, text: 'I welcome "world"' })
 })

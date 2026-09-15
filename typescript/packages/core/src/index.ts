@@ -68,8 +68,18 @@ export {
   isUnexpectedPassError,
   UnexpectedPassError,
 } from './execute.ts'
-export type { ExpressionDiff, ExpressionSegment, ParamFate } from './expression-segments.ts'
-export { diffExpressions, expressionSegments, renderExpression } from './expression-segments.ts'
+export type {
+  ExpressionDiff,
+  ExpressionSegment,
+  ParamFate,
+  SiteRender,
+} from './expression-segments.ts'
+export {
+  diffExpressions,
+  expressionSegments,
+  renderExpression,
+  renderExpressionForSite,
+} from './expression-segments.ts'
 export { toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'

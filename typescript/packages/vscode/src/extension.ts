@@ -309,6 +309,8 @@ function registerStepRename(
         const rendered = await lspClient.sendRequest<RenderTextResult>('var/renderExpressionText', {
           expression: plan.newExpression,
           values,
+          oldExpression: plan.oldExpression,
+          oldText: site.text,
         })
         if (!rendered.ok) throw new Error(rendered.error)
         edit.replace(Uri.parse(site.uri), toVscodeRange(site.range), rendered.text)

@@ -23,6 +23,11 @@ export type ExpressionSegment =
       // opaque literal-ish slices so the differ can still detect rewrites.
       readonly kind: 'opaque'
       readonly text: string
+      // The concrete strings this group can contribute to a matching
+      // sentence: `['s', '']` for `(s)`, `['The', 'the']` for `The/the`. A
+      // document says one of these, never the notation itself — which is why
+      // rendering a site needs to CHOOSE rather than emit `text`.
+      readonly alternatives: ReadonlyArray<string>
       readonly start: number
       readonly end: number
     }
@@ -79,7 +84,25 @@ function nonLiteralSegment(node: Node, source: string): ExpressionSegment {
     return { kind: 'param', name, start: node.start, end: node.end }
   }
   // optional, alternation, expression — treat the raw text as opaque.
-  return { kind: 'opaque', text: slice, start: node.start, end: node.end }
+  return {
+    kind: 'opaque',
+    text: slice,
+    alternatives: alternativesOf(node, source),
+    start: node.start,
+    end: node.end,
+  }
+}
+
+// What a group can render as in a document. An optional may also render as
+// nothing, which is why the empty string is one of its alternatives.
+function alternativesOf(node: Node, source: string): ReadonlyArray<string> {
+  if (node.type === NodeType.optional) {
+    return [source.slice(node.start + 1, node.end - 1), '']
+  }
+  if (node.type === NodeType.alternation) {
+    return (node.nodes ?? []).map((alt) => source.slice(alt.start, alt.end))
+  }
+  return [source.slice(node.start, node.end)]
 }
 
 // Plan describing how each parameter in the OLD expression maps onto the NEW
@@ -118,9 +141,13 @@ export type ExpressionDiff = {
 }
 
 // Render an expression by replacing each parameter slot with a concrete value
-// supplied by the caller. Used by the rename refactor to rebuild every
-// .md match site from the new expression while preserving captured
-// values. Opaque (optional/alternation) segments are emitted verbatim.
+// supplied by the caller, emitting optional and alternation groups VERBATIM —
+// `checkout(s)` stays `checkout(s)`.
+//
+// That makes this the wrong function for writing into a document, where the
+// notation matches neither branch and the step silently stops running. Use
+// `renderExpressionForSite` for that. This one renders an expression for
+// display, where the notation is the point.
 //
 // Throws if `values.length` doesn't match the number of parameters in the
 // expression — callers that need partial coverage should handle add/remove
@@ -211,4 +238,142 @@ export function diffExpressions(
   const literalChanged = oldLiterals !== newLiterals
 
   return { oldSegments, newSegments, paramFates, literalChanged }
+}
+
+// ---------------------------------------------------------------------------
+// Rendering one match site across a rename.
+//
+// `renderExpression` emits an optional or alternation group verbatim, which is
+// right for a snippet and wrong for a document: writing `checkout(s)` into a
+// sentence produces text that matches neither `checkout` nor `checkouts`, so
+// the step silently stops running and the assertion stops existing. A site has
+// to CHOOSE a branch, and the old site's own text is the evidence for which.
+
+export type SiteRender =
+  | { readonly ok: true; readonly text: string }
+  | { readonly ok: false; readonly reason: string }
+
+// Guard against a pathological expression: every group multiplies the number
+// of renderings we try. Ten groups is already far past anything readable.
+const MAX_COMBINATIONS = 1024
+
+function combinationCount(segments: ReadonlyArray<ExpressionSegment>): number {
+  let n = 1
+  for (const s of segments) if (s.kind === 'opaque') n *= Math.max(1, s.alternatives.length)
+  return n
+}
+
+// Render `segments` with the i-th combination of opaque choices, recording
+// which branch each group took. Parameters consume `values` in order.
+function renderCombination(
+  segments: ReadonlyArray<ExpressionSegment>,
+  values: ReadonlyArray<string>,
+  combination: number,
+): { readonly text: string; readonly choices: ReadonlyMap<string, string> } {
+  const choices = new Map<string, string>()
+  let rest = combination
+  let out = ''
+  let i = 0
+  for (const s of segments) {
+    if (s.kind === 'param') {
+      out += values[i] ?? ''
+      i++
+    } else if (s.kind === 'opaque') {
+      const n = Math.max(1, s.alternatives.length)
+      const chosen = s.alternatives[rest % n] ?? ''
+      rest = Math.floor(rest / n)
+      choices.set(s.text, chosen)
+      out += chosen
+    } else {
+      out += s.text
+    }
+  }
+  return { text: out, choices }
+}
+
+// Which branch did each group in `expression` take, to produce `text` at this
+// site? Found by rendering every combination and looking for the one that
+// reproduces the site verbatim. Undefined when none does — the site was not
+// written by this expression, or the values no longer describe it.
+function choicesAtSite(
+  expression: string,
+  text: string,
+  values: ReadonlyArray<string>,
+  registry: Registry,
+): ReadonlyMap<string, string> | undefined {
+  const segments = expressionSegments(expression, registry)
+  const total = combinationCount(segments)
+  if (total > MAX_COMBINATIONS) return undefined
+  for (let c = 0; c < total; c++) {
+    const rendered = renderCombination(segments, values, c)
+    if (rendered.text === text) return rendered.choices
+  }
+  return undefined
+}
+
+// Rebuild one match site for a renamed step.
+//
+// Each group in the new expression takes the branch the old site used for the
+// group with the same notation — so `checkout(s)` written as `checkout` stays
+// `checkout`. A group with no counterpart in the old expression has no
+// evidence behind it, and this refuses rather than guessing: refusing a rename
+// is a minor annoyance, silently deleting an assertion is not.
+//
+// The result is then re-matched against the new expression. That invariant —
+// a rename must leave every site matching — is what makes this safe generally
+// rather than for optionals alone.
+export function renderExpressionForSite(params: {
+  readonly oldExpression: string
+  readonly oldText: string
+  readonly newExpression: string
+  readonly values: ReadonlyArray<string>
+  readonly registry: Registry
+}): SiteRender {
+  const { oldExpression, oldText, newExpression, values, registry } = params
+  const newSegments = expressionSegments(newExpression, registry)
+  const paramCount = newSegments.filter((s) => s.kind === 'param').length
+  if (paramCount !== values.length) {
+    return {
+      ok: false,
+      reason: `"${newExpression}" has ${paramCount} parameter(s) but the site captured ${values.length}`,
+    }
+  }
+
+  const evidence = choicesAtSite(oldExpression, oldText, values, registry)
+  let out = ''
+  let i = 0
+  for (const s of newSegments) {
+    if (s.kind === 'param') {
+      out += values[i] ?? ''
+      i++
+      continue
+    }
+    if (s.kind !== 'opaque') {
+      out += s.text
+      continue
+    }
+    // A group that survived the rename unchanged keeps the branch this site
+    // already used. Otherwise there is nothing to go on.
+    const chosen = evidence?.get(s.text)
+    if (chosen === undefined) {
+      return {
+        ok: false,
+        reason:
+          `cannot tell which way to write "${s.text}" in "${oldText}" — ` +
+          `rename to an expression without a new optional or alternation group, ` +
+          `or edit the sentences by hand`,
+      }
+    }
+    out += chosen
+  }
+
+  // Verify the write: the text we are about to put in the document must match
+  // the expression we are about to put in the step definition.
+  if (new CucumberExpression(newExpression, registry.parameterTypes).match(out) === null) {
+    return {
+      ok: false,
+      reason: `rewriting "${oldText}" as "${out}" would stop it matching "${newExpression}"`,
+    }
+  }
+  return { ok: true, text: out }
 }

@@ -334,11 +334,16 @@ export function registerHandlers(
     },
   )
 
-  // Render a (new) expression with a list of values into a literal string
-  // suitable for splicing into a .md document.
+  // Rewrite one match site for a renamed step: the new expression with a list
+  // of values spliced in, written the way the site being replaced writes it.
   connection.onRequest<ReturnType<LspHandlers['renderExpressionText']> | null, void>(
     'var/renderExpressionText',
-    (params: { expression: string; values: ReadonlyArray<string> }) => {
+    (params: {
+      expression: string
+      values: ReadonlyArray<string>
+      oldExpression: string
+      oldText: string
+    }) => {
       if (!handlers) return null
       return handlers.renderExpressionText(params)
     },

@@ -475,6 +475,8 @@ test('renderExpressionText rebuilds a sentence from an expression + captured val
     const rendered = h.renderExpressionText({
       expression: 'I drive from {airport} to {airport}',
       values: ['LHR', 'JFK'],
+      oldExpression: 'I fly from {airport} to {airport}',
+      oldText: 'I fly from LHR to JFK',
     })
     expect(rendered.ok).toBe(true)
     if (!rendered.ok) return
@@ -1008,6 +1010,110 @@ test('hover on a reference whose anchor is ambiguous says so instead of previewi
     // Definition still offers both headings, so the reader can see the clash.
     expect(h.definition({ uri, position: { line: 2, character: 3 } })).toHaveLength(2)
     expect(h.diagnosticsFor(uri).map((d) => d.code)).toEqual(['ambiguous-anchor'])
+  } finally {
+    cleanup()
+  }
+})
+
+// Issue #116: renaming a step whose expression carries an optional group used
+// to write the NOTATION into the document — `sent to 1 checkout(s)` — which
+// matches neither branch. The example stayed live (other sentences in the
+// paragraph still matched), so nothing failed: the sensor simply never ran
+// again. Each site must keep the branch it already used.
+test('renameStep writes each site the way that site spells an optional group', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(
+      join(dir, 'a.steps.ts'),
+      `sensor('sent to {int} checkout(s)', () => 0)
+`,
+    )
+    writeFileSync(join(dir, 'singular.md'), '# A\n\nThey are sent to 1 checkout today.\n')
+    writeFileSync(join(dir, 'plural.md'), '# B\n\nThey are sent to 3 checkouts today.\n')
+  })
+  try {
+    const store = await makeStore(dir)
+    const h = buildHandlers(store)
+    const result = h.renameStep({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: { line: 0, character: 12 },
+      newName: 'handed {int} checkout(s) to pay',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.sites.map((s) => s.newText).sort()).toEqual([
+      'handed 1 checkout to pay',
+      'handed 3 checkouts to pay',
+    ])
+  } finally {
+    cleanup()
+  }
+})
+
+// The same, for an alternation — the idiom that lets a step open a sentence
+// (issue #118), and so the one most likely to meet a rename.
+test('renameStep writes each site the way that site spells an alternation', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(
+      join(dir, 'a.steps.ts'),
+      `stimulus('The/the visitor checks out', () => {})
+`,
+    )
+    writeFileSync(join(dir, 'upper.md'), '# A\n\nThe visitor checks out.\n')
+    writeFileSync(join(dir, 'lower.md'), '# B\n\nFinally the visitor checks out.\n')
+  })
+  try {
+    const store = await makeStore(dir)
+    const h = buildHandlers(store)
+    const result = h.renameStep({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: { line: 0, character: 12 },
+      newName: 'The/the visitor pays',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.sites.map((s) => s.newText).sort()).toEqual([
+      'The visitor pays',
+      'the visitor pays',
+    ])
+  } finally {
+    cleanup()
+  }
+})
+
+// A group with no counterpart in the old expression has no evidence behind it.
+// Refusing a rename is a minor annoyance; silently deleting an assertion is not.
+test('renameStep refuses to invent a branch for a newly added optional group', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(
+      join(dir, 'a.steps.ts'),
+      `sensor('sent to {int} checkout', () => 0)
+`,
+    )
+    writeFileSync(join(dir, 'a.md'), '# A\n\nThey are sent to 1 checkout today.\n')
+  })
+  try {
+    const store = await makeStore(dir)
+    const h = buildHandlers(store)
+    const result = h.renameStep({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: { line: 0, character: 12 },
+      newName: 'sent to {int} checkout(s)',
+    })
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.error).toContain('cannot tell which way to write "(s)"')
   } finally {
     cleanup()
   }

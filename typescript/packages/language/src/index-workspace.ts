@@ -71,6 +71,11 @@ export type MatchRef = {
   // `paramRanges` but a wider span. Used by the rename refactor to preserve
   // values verbatim across expressions whose parameter list survives the edit.
   readonly paramValues: ReadonlyArray<string>
+  // The matched text itself, as the document writes it. The rename refactor's
+  // evidence for how an optional or alternation group was spelled at this
+  // site — `checkout` or `checkouts` for `checkout(s)`. From the step's own
+  // document, for the same reason `paramValues` is.
+  readonly text: string
   // Present only on header-binding matches: one range per header cell, located
   // in the table's header row. Kept separate from `paramRanges` because that
   // array must stay aligned 1:1 with the expression's parameter list (rename
@@ -235,6 +240,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
           range: toRange(b.matchSpan),
           paramRanges: b.paramSpans.map(toRange),
           paramValues: b.paramSpans.map((s) => file.source.slice(s.startOffset, s.endOffset)),
+          text: file.source.slice(b.matchSpan.startOffset, b.matchSpan.endOffset),
           headerCellRanges: b.headerCellSpans.map(toRange),
           stepDef: def,
         })
@@ -260,6 +266,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
           // From the step's own document — a step spliced in by a reference
           // block has spans in another file, which this source cannot slice.
           paramValues: step.paramTexts,
+          text: step.text,
           stepDef: def,
         })
       }

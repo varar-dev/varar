@@ -17,6 +17,10 @@ export type StepAtMatch = {
   // `paramRanges` is the narrower span (e.g. excludes {string}'s quotes).
   readonly paramRanges: ReadonlyArray<Range>
   readonly paramValues: ReadonlyArray<string>
+  // The site's own text — how this sentence spells the expression, including
+  // which branch of any optional or alternation group it took. The rename
+  // refactor rebuilds the site from it.
+  readonly text: string
 }
 
 export type StepAtResult = {
@@ -52,6 +56,9 @@ export type HandlerSync = {
 export type PlanRenameResult =
   | {
       readonly ok: true
+      // The expression as it stands today, so a client rewriting a site can
+      // work out how that site spells its optional/alternation groups.
+      readonly oldExpression: string
       readonly newExpression: string
       readonly paramFates: ReadonlyArray<PlanParamFate>
       readonly stepDef: { readonly uri: string; readonly expressionInnerRange: Range }
@@ -59,6 +66,9 @@ export type PlanRenameResult =
         readonly uri: string
         readonly range: Range
         readonly paramValues: ReadonlyArray<string>
+        // How this site spells the expression today — the evidence for which
+        // branch of an optional or alternation group to write back.
+        readonly text: string
       }>
       readonly handlerSync?: HandlerSync | undefined
     }

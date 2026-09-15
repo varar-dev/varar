@@ -7,7 +7,7 @@ import {
   plan,
   type Reference,
   referenceOf,
-  renderExpression,
+  renderExpressionForSite,
   type Span,
   type StepKind,
   slugify,
@@ -101,6 +101,11 @@ type Handlers = {
   renderExpressionText(params: {
     readonly expression: string
     readonly values: ReadonlyArray<string>
+    // The site being rewritten: the expression it matches today and the text
+    // it says. Required to write an optional or alternation group the way
+    // this sentence writes it, and to verify the result still matches.
+    readonly oldExpression: string
+    readonly oldText: string
   }): RenderTextResult
   completions(params: CompletionParams): ReadonlyArray<CompletionItem>
 }
@@ -196,18 +201,26 @@ export function buildHandlers(store: Store): Handlers {
       // Build the cascade. The step-def edit uses the inner range (no quotes);
       // each matched site gets its substring rebuilt from the new expression
       // with the existing captured values spliced back in order.
+      //
+      // A site is rebuilt from its own text, not from the expression's source:
+      // an optional or alternation group must be written the way THIS sentence
+      // writes it, and the result is re-matched before it is offered. A rename
+      // that cannot do that for some site fails whole rather than writing a
+      // sentence that matches nothing — the assertion would not fail, it would
+      // stop existing.
       const sites: RenameEdit[] = []
       for (const m of stepAt.matches) {
-        let rebuilt: string
-        try {
-          rebuilt = renderExpression(newExpression, m.paramValues, store.index().registry)
-        } catch (e) {
-          return {
-            ok: false,
-            error: `Internal: failed to rebuild a match site: ${(e as Error).message}`,
-          }
+        const rebuilt = renderExpressionForSite({
+          oldExpression: stepAt.expression,
+          oldText: m.text,
+          newExpression,
+          values: m.paramValues,
+          registry: store.index().registry,
+        })
+        if (!rebuilt.ok) {
+          return { ok: false, error: `Rename would break ${m.uri}: ${rebuilt.reason}` }
         }
-        sites.push({ uri: m.uri, range: m.range, newText: rebuilt })
+        sites.push({ uri: m.uri, range: m.range, newText: rebuilt.text })
       }
 
       return {
@@ -279,6 +292,7 @@ export function buildHandlers(store: Store): Handlers {
 
       return {
         ok: true,
+        oldExpression: stepAt.expression,
         newExpression,
         paramFates,
         stepDef: {
@@ -289,17 +303,20 @@ export function buildHandlers(store: Store): Handlers {
           uri: m.uri,
           range: m.range,
           paramValues: m.paramValues,
+          text: m.text,
         })),
         handlerSync,
       }
     },
-    renderExpressionText({ expression, values }) {
-      try {
-        const text = renderExpression(expression, values, store.index().registry)
-        return { ok: true, text }
-      } catch (e) {
-        return { ok: false, error: (e as Error).message }
-      }
+    renderExpressionText({ expression, values, oldExpression, oldText }) {
+      const rendered = renderExpressionForSite({
+        oldExpression,
+        oldText,
+        newExpression: expression,
+        values,
+        registry: store.index().registry,
+      })
+      return rendered.ok ? { ok: true, text: rendered.text } : { ok: false, error: rendered.reason }
     },
     completions({ uri, position, linePrefix }) {
       // Only offer completions in var oath docs (those matched by the `vars`
@@ -596,6 +613,7 @@ function resolveStepAt(store: Store, uri: string, position: Position): StepAtRes
       range: toLspRange(m.range),
       paramRanges: m.paramRanges.map(toLspRange),
       paramValues: m.paramValues,
+      text: m.text,
     }))
 
   return {
