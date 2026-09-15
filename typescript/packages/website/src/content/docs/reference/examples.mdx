@@ -54,6 +54,75 @@ they even become part of its name (see [Naming](#naming)). Varar never guesses
 that an unmatched sentence "should have" been a step; there is no keyword
 sniffing, no "missing step" inference from sentence shape.
 
+## How a sentence matches
+
+Once a paragraph has been split into sentences (see
+[Sentences, emphasis, and formatting](#sentences-emphasis-and-formatting)), each
+sentence is matched by **scanning it for the expression as a substring**. The
+compiled [Cucumber Expression](/reference/custom-parameters/) is anchored to the
+whole string; Varar strips those anchors and looks for the pattern anywhere in
+the sentence. Three consequences follow, and between them they explain most of
+what the matcher does.
+
+**Narration around a step is free.** The text before and after the match is
+simply skipped, so a step can carry as much of your own prose as you like:
+
+```markdown
+Unable to choose between them, the visitor puts these shares in the basket:
+```
+
+The expression is `puts these shares in the basket:` — the leading clause is
+text the matcher scans past. This is why an oath can read as documentation
+rather than as a list of imperatives.
+
+**One sentence can run several steps.** Every *non-overlapping* match in a
+sentence becomes a step, and they run left to right:
+
+```markdown
+Ben checks out the basket, "ben@example.com" completes the payment, and the
+process order workflow is done.
+```
+
+Three steps, one sentence, in that order. This is worth reaching for
+deliberately: it is the difference between an oath that reads like prose and one
+that reads like Gherkin with the keywords filed off.
+
+**Matching is case-sensitive.** The pattern must appear with exactly the
+capitalisation the expression declares. Since expressions are conventionally
+written lowercase, and English capitalises the first word of a sentence, the
+first word is the one position where a lowercase expression cannot sit:
+
+```markdown
+The visitor checks out the basket.       <- no match
+Then the visitor checks out the basket.  <- matches
+```
+
+There is nothing special about sentence openings here — it is only the capital
+letter. To open a sentence with a step, say so in the expression, using an
+**alternation** for the first word:
+
+```ts
+stimulus('The/the visitor checks out the basket', (state) => checkout(state))
+```
+
+That compiles to `(?:The|the) visitor checks out the basket` and matches both
+sentences above. Alternatively, write the expression verb-first and without the
+leading article — `reserves the whole of {string}` rather than `the visitor
+reserves the whole of {string}` — so the document supplies the subject and the
+step naturally sits mid-sentence.
+
+Getting this wrong is quiet rather than loud: a sentence that fails to match is
+prose, and prose is a delimiter, so the example it belonged to
+[splits in two](#where-an-example-begins-and-ends). The surviving half can still
+pass while asserting less.
+
+The rule runs in the other direction too: an ordinary paragraph of explanation
+that happens to contain a step's literal words **becomes an example** and runs
+that step with no setup behind it. The shorter and more natural your expressions
+are, the likelier this is — `the payment is captured` is both a good sensor name
+and an ordinary English clause. Rewording the prose (or the expression) settles
+it.
+
 ## Where an example begins and ends
 
 An example is everything between two **delimiters**. There are exactly three:
@@ -148,6 +217,28 @@ Six rules follow:
 - **References nest to any depth.** Depth is a style question Varar does not
   enforce; a cycle is an error.
 
+### What becomes of a referenced section's baseline
+
+A section that becomes referenced stops running where it is written, so the
+[baseline](#the-baseline-file) no longer records it as a live example there —
+and the two shapes of reference behave differently:
+
+- **A whole file that is referenced from elsewhere** plans no examples of its
+  own, so its baseline records none. Nothing drifts.
+- **A section referenced from within the same file** sits in a document that
+  still plans the referring examples. The consumed section overlaps none of
+  them, so its paragraphs are no longer live, and converting them into shared
+  setup **reports drift** — even though the steps still run, just spliced in
+  somewhere else.
+
+The second case is the common one, because setup usually belongs beside the
+examples that use it. Accept it once, the way you would accept any deliberate
+restructuring:
+
+```bash
+VARAR_UPDATE=1 npx vitest run
+```
+
 Four authoring mistakes fail the run rather than degrading to prose:
 
 | Code | Means |
@@ -224,6 +315,36 @@ And the following assets have been imported:
 
 Both tables belong to the one example, and the file renders correctly on GitHub
 and survives `prettier`.
+
+### What a cell contains
+
+**Every cell is trimmed.** The whitespace that aligns a Markdown table is
+formatting, not data, so the step receives `Ada`, never `  Ada   `. That also
+means leading and trailing spaces cannot be expressed by writing them:
+
+```markdown
+| value  | length |
+| ------ | ------ |
+|   ab   | 2      |
+```
+
+The cell is the two-character string `ab`, whatever the column width suggests.
+When the surrounding whitespace *is* the point, quote the cell and strip the
+quotes in your step:
+
+```markdown
+| value      | length |
+| ---------- | ------ |
+| '  ab  '   | 6      |
+```
+
+Varar does not strip those quotes — unlike `{string}` in a sentence, which
+consumes its own delimiters, a cell is handed to the step exactly as written
+(after trimming). The step decides what the notation means.
+
+Otherwise cells are plain text: no type conversion, no escaping rules of
+Varar's own. A cell that should be a number is a number because your step
+parses it.
 
 For the return-value rules — how a step reproduces a table cell-by-cell, or a
 doc string including its trailing newline — see
