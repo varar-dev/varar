@@ -151,19 +151,46 @@ function ensureDevDependencies(
   writeStdout(`updated package.json (devDependencies: ${added.join(', ')})\n`)
 }
 
-// Run records are build artifacts, not sources. Only amend a .gitignore the
-// project already has — creating one is a decision that is not init's to make.
-function ensureGitignore(cwd: string, writeStdout: (s: string) => void): void {
-  const target = join(cwd, '.gitignore')
+// Append one entry to an ignore file the project already has. Creating such a
+// file is a decision that is not init's to make — a project with no
+// .prettierignore may well have no prettier.
+function ensureIgnoreEntry(
+  cwd: string,
+  file: string,
+  entry: string,
+  present: RegExp,
+  already: string,
+  writeStdout: (s: string) => void,
+): void {
+  const target = join(cwd, file)
   if (!existsSync(target)) return
   const source = readFileSync(target, 'utf8')
-  if (/^\.varar\/?$/m.test(source)) {
-    writeStdout('skipped .gitignore (already ignores .varar/)\n')
+  if (present.test(source)) {
+    writeStdout(`skipped ${file} (already ${already})\n`)
     return
   }
   const sep = source.length === 0 || source.endsWith('\n') ? '' : '\n'
-  writeFileSync(target, `${source}${sep}.varar/\n`)
-  writeStdout('updated .gitignore (added .varar/)\n')
+  writeFileSync(target, `${source}${sep}${entry}\n`)
+  writeStdout(`updated ${file} (added ${entry})\n`)
+}
+
+// Run records are build artifacts, not sources.
+function ensureGitignore(cwd: string, writeStdout: (s: string) => void): void {
+  ensureIgnoreEntry(cwd, '.gitignore', '.varar/', /^\.varar\/?$/m, 'ignores .varar/', writeStdout)
+}
+
+// varar.lock.json is rewritten on every run with a canonical two-space
+// indentation, so a formatter that also claims it rewrites it right back — the
+// two tools then churn the file against each other on every commit.
+function ensurePrettierignore(cwd: string, writeStdout: (s: string) => void): void {
+  ensureIgnoreEntry(
+    cwd,
+    '.prettierignore',
+    'varar.lock.json',
+    /^varar\.lock\.json$/m,
+    'ignores varar.lock.json',
+    writeStdout,
+  )
 }
 
 export async function runInit(opts: InitOptions): Promise<InitResult> {
@@ -207,5 +234,6 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   ensureRunnerConfig(opts.cwd, runner, opts.writeStdout)
   ensureDevDependencies(opts.cwd, runner, opts.writeStdout)
   ensureGitignore(opts.cwd, opts.writeStdout)
+  ensurePrettierignore(opts.cwd, opts.writeStdout)
   return { exitCode: 0 }
 }

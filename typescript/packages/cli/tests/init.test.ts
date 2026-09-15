@@ -221,3 +221,19 @@ test('adds .varar/ to an existing .gitignore, but never creates one', async () =
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('adds varar.lock.json to an existing .prettierignore, but never creates one', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'varar-init-prettierignore-'))
+  try {
+    await runInit({ cwd: dir, writeStdout: () => {} })
+    expect(existsSync(join(dir, '.prettierignore'))).toBe(false)
+    writeFileSync(join(dir, '.prettierignore'), 'dist\n')
+    await runInit({ cwd: dir, writeStdout: () => {} })
+    expect(readFileSync(join(dir, '.prettierignore'), 'utf8')).toBe('dist\nvarar.lock.json\n')
+    // Idempotent: a second run leaves the file exactly as it is.
+    await runInit({ cwd: dir, writeStdout: () => {} })
+    expect(readFileSync(join(dir, '.prettierignore'), 'utf8')).toBe('dist\nvarar.lock.json\n')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
