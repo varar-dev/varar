@@ -10,8 +10,9 @@ module Varar
       module_function
 
       # Split a `| a | b |` row into [cells, cell_spans]. +line_start_offset+
-      # is the UTF-16 offset of the row's first character within +source+.
-      def parse_row_cells(line_text, line_start_offset, source)
+      # is the UTF-16 offset of the row's first character within the source
+      # +idx+ (an Offsets.index) indexes.
+      def parse_row_cells(line_text, line_start_offset, idx)
         first_cp = line_text.index('|')
         last_cp = line_text.rindex('|')
         return [[], []] if first_cp.nil? || last_cp.nil? || last_cp <= first_cp
@@ -33,7 +34,7 @@ module Varar
           leading = Offsets.utf16_len(seg) - Offsets.utf16_len(seg.lstrip)
           abs_start = line_start_offset + inner_start_u16 + cursor + leading
           cells << trimmed
-          cell_spans << Offsets.span_from_offsets(source, abs_start, abs_start + Offsets.utf16_len(trimmed))
+          cell_spans << Offsets.span_at(idx, abs_start, abs_start + Offsets.utf16_len(trimmed))
           cursor += Offsets.utf16_len(seg) + 1 # +1 for the '|' delimiter
         end
 

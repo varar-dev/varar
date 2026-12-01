@@ -10,55 +10,60 @@ module Varar
 
     module Sentences
       ABBREVIATIONS = Set.new(['e.g.', 'i.e.', 'etc.', 'cf.', 'vs.']).freeze
+      TERMINATOR = /[\n.!?]/
+      QUOTE = /[`"]/
 
       module_function
 
+      # Jumps from one terminator to the next with a regexp search rather than
+      # visiting every character: the rules are the same, but planning a large
+      # project splits tens of thousands of blocks.
       def split_sentences(text)
-        cp_to_u16 = build_cp_to_u16(text)
+        # An ASCII string's code points are its UTF-16 units.
+        cp_to_u16 = text.ascii_only? ? nil : build_cp_to_u16(text)
         n = text.length
         out = []
-
-        # Mark no-split zones (backtick spans, double-quoted strings).
-        skip = Array.new(n, false)
-        j = 0
-        while j < n
-          c = text[j]
-          if ['`', '"'].include?(c)
-            close = text.index(c, j + 1)
-            break if close.nil?
-
-            (j..close).each { |k| skip[k] = true }
-            j = close + 1
-            next
-          end
-          j += 1
-        end
+        zones = no_split_zones(text)
+        zone = 0
 
         i = 0
         segment_start = 0
         while i < n
-          if skip[i]
+          i = text.index(TERMINATOR, i)
+          break if i.nil?
+
+          zone += 1 while zone < zones.length && zones[zone].end < i
+          if (zone < zones.length && zones[zone].cover?(i)) ||
+             (text[i] == '.' && inside_number_or_abbrev?(text, i))
             i += 1
             next
           end
-          ch = text[i]
-          if ["\n", '.', '!', '?'].include?(ch)
-            if ch == '.' && inside_number_or_abbrev?(text, i)
-              i += 1
-              next
-            end
-            stop = i + 1
-            push_segment(out, text, segment_start, stop, cp_to_u16)
-            i = stop
-            i += 1 while i < n && [' ', "\n"].include?(text[i])
-            segment_start = i
-            next
-          end
-          i += 1
+          stop = i + 1
+          push_segment(out, text, segment_start, stop, cp_to_u16)
+          i = stop
+          i += 1 while i < n && [' ', "\n"].include?(text[i])
+          segment_start = i
         end
 
         push_segment(out, text, segment_start, n, cp_to_u16)
         out
+      end
+
+      # Backtick spans and double-quoted strings, as ascending inclusive
+      # ranges of code-point indexes: terminators inside them don't split. An
+      # opening mark with no closing one ends the search — nothing after it
+      # is protected.
+      def no_split_zones(text)
+        zones = []
+        j = 0
+        while (j = text.index(QUOTE, j))
+          close = text.index(text[j], j + 1)
+          break if close.nil?
+
+          zones << (j..close)
+          j = close + 1
+        end
+        zones
       end
 
       # cp_to_u16[cp_i] is the UTF-16 offset of text[cp_i].
@@ -94,10 +99,12 @@ module Varar
 
         lead = raw.length - raw.lstrip.length
         trail = raw.length - raw.rstrip.length
+        start = start_cp + lead
+        stop = end_cp - trail
         out << Sentence.new(
           text: stripped,
-          start_offset: cp_to_u16[start_cp + lead],
-          end_offset: cp_to_u16[end_cp - trail]
+          start_offset: cp_to_u16 ? cp_to_u16[start] : start,
+          end_offset: cp_to_u16 ? cp_to_u16[stop] : stop
         )
       end
 

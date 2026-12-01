@@ -11,7 +11,8 @@ module Varar
       module_function
 
       def parse(path, source, plugins = [])
-        Structurer.structure(path, source, Scanner.scan(source, plugins))
+        idx = Offsets.index(source)
+        Structurer.structure(path, source, Scanner.scan(source, plugins, idx), idx)
       end
     end
   end

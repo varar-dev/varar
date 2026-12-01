@@ -27,20 +27,17 @@ module Varar
     module Matcher
       module_function
 
-      # A compiled, un-anchored pattern from the step's CucumberExpression.
-      def unanchored_pattern(step)
-        regexp = step.compiled.instance_variable_get(:@tree_regexp).regexp
-        source = regexp.source
-        source = source[1..] if source.start_with?('^')
-        source = source[0...-1] if source.end_with?('$')
-        Regexp.new(source, regexp.options)
-      end
-
-      # Every expression match found anywhere in +sentence+.
-      def find_hits(sentence, registry)
+      # Every expression match found anywhere in +sentence+, in registration
+      # order. +index+ (a StepIndex) only narrows which steps are tried and
+      # never changes the answer: without one, every step is tried. A caller
+      # matching many sentences against one registry builds it once with
+      # StepIndex.create.
+      def find_hits(sentence, registry, index = nil)
         hits = []
-        registry.steps.each do |step|
-          pattern = unanchored_pattern(step)
+        positions = index ? index.candidates(registry.steps, sentence) : (0...registry.steps.length)
+        positions.each do |position|
+          step = registry.steps[position]
+          pattern = step.scan.pattern
           pos = 0
           while pos <= sentence.length
             m = pattern.match(sentence, pos)

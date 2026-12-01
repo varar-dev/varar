@@ -14,7 +14,7 @@ module Varar
     module Structurer
       module_function
 
-      def structure(path, source, blocks)
+      def structure(path, source, blocks, idx = Offsets.index(source))
         examples = []
         orphan_attachments = []
         headings = []
@@ -51,7 +51,7 @@ module Varar
           when 'table', 'fence'
             if attachment_open && last_example_idx >= 0
               prev = examples[last_example_idx]
-              new_span = Offsets.span_from_offsets(source, prev.span.start_offset, block.span.end_offset)
+              new_span = Offsets.span_at(idx, prev.span.start_offset, block.span.end_offset)
               examples[last_example_idx] = Example.new(
                 scope_stack: prev.scope_stack,
                 span: new_span,

@@ -42,6 +42,23 @@ module Varar
     # header-bound tables, and collect diagnostics. Port of plan.ts.
     module Plan
       BlockPlan = Data.define(:steps, :ambiguities)
+
+      # What one `plan` call derives once and every candidate then shares: the
+      # index that narrows which steps a sentence is tried against, and a
+      # source index per document spans are taken from — the planned one, plus
+      # any a reference block reaches into. Deriving either per sentence or per
+      # span is what made planning cost sentences × steps and spans × document
+      # length (varar-dev/varar#130).
+      Context = Data.define(:registry, :step_index, :indexes) do
+        def self.for(registry)
+          new(registry: registry, step_index: StepIndex.create(registry.steps), indexes: {}.compare_by_identity)
+        end
+
+        # The Offsets.index of +doc+'s source, built the first time it is asked for.
+        def index_of(doc)
+          indexes[doc] ||= Offsets.index(doc.source)
+        end
+      end
       Ambiguity = Data.define(:match_start, :match_end, :candidates)
 
       # A candidate paragraph, planned in isolation (Phase 1). Either a
@@ -68,6 +85,7 @@ module Varar
 
       def plan(doc, registry, workspace)
         diagnostics = []
+        ctx = Context.for(registry)
 
         # A section another oath references stops being a standalone example:
         # it runs where it is referenced, not here (ADR 0016).
@@ -81,7 +99,7 @@ module Varar
 
         # Phase 1: plan each candidate paragraph independently into a "unit".
         units = doc.examples.reject { |ex| consumed.call(ex) }
-                   .map { |ex| plan_candidate(ex, doc, registry, diagnostics) }
+                   .map { |ex| plan_candidate(ex, doc, ctx, diagnostics) }
 
         # Phase 2: group adjacent candidates into examples. A matching candidate
         # continues the open example when no delimiter (heading / `---`) precedes
@@ -91,7 +109,7 @@ module Varar
         examples = []
         open = nil
         flush = lambda do
-          examples << finish_merged(open, doc.source) if open
+          examples << finish_merged(open, ctx.index_of(doc)) if open
           open = nil
         end
         units.each do |unit|
@@ -105,7 +123,7 @@ module Varar
             # the reference block itself is subject to the delimiter rule;
             # everything it splices in belongs to the same sequence, so a
             # section of several paragraphs stays one example.
-            resolve_reference(unit, doc, registry, workspace, diagnostics, []).each_with_index do |spliced, i|
+            resolve_reference(unit, doc, ctx, workspace, diagnostics, []).each_with_index do |spliced, i|
               if open && (i.positive? || !unit.preceded_by_delimiter)
                 merge_into(open, spliced, from_reference: true)
               else
@@ -147,7 +165,7 @@ module Varar
       # reference blocks, to any depth (ADR 0016 leaves depth to the author's
       # judgement). `chain` carries the sections currently being resolved so a
       # repeat is reported as a cycle instead of recursing forever.
-      def resolve_reference(unit, from_doc, registry, workspace, diagnostics, chain)
+      def resolve_reference(unit, from_doc, ctx, workspace, diagnostics, chain)
         ref = unit.reference
         key = Reference.section_key(ref.path, ref.slug)
         if chain.include?(key)
@@ -174,9 +192,9 @@ module Varar
         end
         out = []
         Reference.section_candidates(target, ref.slug).each do |candidate|
-          planned = plan_candidate(candidate, target, registry, diagnostics)
+          planned = plan_candidate(candidate, target, ctx, diagnostics)
           if planned.is_a?(ReferenceUnit)
-            out.concat(resolve_reference(planned, target, registry, workspace, diagnostics, chain + [key]))
+            out.concat(resolve_reference(planned, target, ctx, workspace, diagnostics, chain + [key]))
             next
           end
           # A header-bound table produces one example per row, which a spliced
@@ -222,8 +240,8 @@ module Varar
         open.expected_error_message = unit.expected_error_message
       end
 
-      def finish_merged(open, source)
-        span = Offsets.span_from_offsets(source, open.start_offset, open.end_offset)
+      def finish_merged(open, idx)
+        span = Offsets.span_at(idx, open.start_offset, open.end_offset)
         PlannedExample.new(
           name: open.name,
           scope_stack: open.scope_stack,
@@ -236,7 +254,8 @@ module Varar
 
       # Plan a single candidate paragraph (plus attached tables/fences) in
       # isolation. Emits ambiguity / error-fence diagnostics into +diagnostics+.
-      def plan_candidate(ex, doc, registry, diagnostics)
+      def plan_candidate(ex, doc, ctx, diagnostics)
+        source_index = ctx.index_of(doc)
         # A block whose whole text is a link to an oath section is a reference,
         # not content: never matched against step definitions, never prose.
         primary = ex.body.first
@@ -255,10 +274,10 @@ module Varar
         ex.body.each_with_index do |block, idx|
           next unless %w[paragraph list_item blockquote].include?(block.kind)
 
-          result = plan_block(block.text, registry)
+          result = plan_block(block.text, ctx)
 
           result.ambiguities.each do |collision|
-            span = lift_span(doc.source, block, collision.match_start, collision.match_end)
+            span = lift_span(source_index, block, collision.match_start, collision.match_end)
             cp_start = Offsets.cp_index_for_utf16(block.text, collision.match_start)
             cp_end = Offsets.cp_index_for_utf16(block.text, collision.match_end)
             diagnostics << Diagnostics.ambiguous_match(
@@ -282,8 +301,8 @@ module Varar
           steps_by_block[idx] = result.steps.map do |hit|
             PlannedStep.new(
               text: Offsets.utf16_slice(block.text, hit.match_start, hit.match_end),
-              match_span: lift_span(doc.source, block, hit.match_start, hit.match_end),
-              param_spans: hit.param_spans.map { |p| lift_span(doc.source, block, p.start, p.end) },
+              match_span: lift_span(source_index, block, hit.match_start, hit.match_end),
+              param_spans: hit.param_spans.map { |p| lift_span(source_index, block, p.start, p.end) },
               param_texts: hit.param_spans.map { |p| Offsets.utf16_slice(block.text, p.start, p.end) },
               step_def: hit.step_def,
               args: hit.args,
@@ -293,7 +312,7 @@ module Varar
         end
 
         # Header-bound table detection.
-        bound = had_ambiguous ? nil : detect_header_bound(ex, steps_by_block, doc.source)
+        bound = had_ambiguous ? nil : detect_header_bound(ex, steps_by_block, source_index)
         if bound
           table, binding_step, header_spans = bound
           header_binding = HeaderBinding.new(
@@ -384,12 +403,12 @@ module Varar
         )
       end
 
-      def plan_block(text, registry)
+      def plan_block(text, ctx)
         all_steps = []
         all_ambiguities = []
 
         Sentences.split_sentences(text).each do |sentence|
-          hits = Matcher.find_hits(sentence.text, registry)
+          hits = Matcher.find_hits(sentence.text, ctx.registry, ctx.step_index)
           adjusted = hits.map do |h|
             Hit.new(
               expression: h.expression,
@@ -423,7 +442,7 @@ module Varar
         m&.begin(0)
       end
 
-      def detect_header_bound(ex, steps_by_block, source)
+      def detect_header_bound(ex, steps_by_block, source_index)
         body = ex.body
         (1...body.length).each do |idx|
           here = body[idx]
@@ -441,7 +460,7 @@ module Varar
 
           utf16_offsets = offsets.map { |o| Offsets.to_utf16_offset(above.text, o) }
           header_spans = header_cells.each_index.map do |i|
-            lift_span(source, above, utf16_offsets[i], utf16_offsets[i] + Offsets.utf16_len(header_cells[i]))
+            lift_span(source_index, above, utf16_offsets[i], utf16_offsets[i] + Offsets.utf16_len(header_cells[i]))
           end
           return [here, steps.last, header_spans]
         end
@@ -464,12 +483,12 @@ module Varar
         best.source_offset + (text_offset - best.text_offset)
       end
 
-      def lift_span(source, block, block_start, block_end)
+      def lift_span(source_index, block, block_start, block_end)
         return block.span unless %w[paragraph list_item blockquote].include?(block.kind)
 
         start_src = lift_segment_offset(block.segment_map, block_start)
         end_src = lift_segment_offset(block.segment_map, block_end)
-        Offsets.span_from_offsets(source, start_src, end_src)
+        Offsets.span_at(source_index, start_src, end_src)
       end
     end
   end
