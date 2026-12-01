@@ -3,13 +3,16 @@
 require 'cucumber/cucumber_expressions/cucumber_expression'
 require 'cucumber/cucumber_expressions/parameter_type'
 require 'cucumber/cucumber_expressions/parameter_type_registry'
+require 'varar/core/step_index'
 
 module Varar
   module Core
-    # One registered step definition. `compiled` is the CucumberExpression.
+    # One registered step definition. `compiled` is the CucumberExpression;
+    # `scan` (a StepScan) is derived from it when the step is registered:
+    # what the matcher scans sentences with.
     StepRegistration = Data.define(
       :expression, :expression_source_file, :expression_source_line,
-      :handler, :compiled, :kind
+      :handler, :compiled, :kind, :scan
     )
 
     # A registry of step definitions plus the shared cucumber ParameterTypeRegistry
@@ -74,7 +77,8 @@ module Varar
           expression_source_line: expression_source_line,
           handler: handler,
           compiled: compiled,
-          kind: kind
+          kind: kind,
+          scan: StepIndex.step_scan(expression, compiled)
         )
         registry.with(steps: registry.steps + [reg])
       end

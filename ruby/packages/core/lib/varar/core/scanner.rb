@@ -26,8 +26,9 @@ module Varar
 
       module_function
 
-      # Scan +source+ into an immutable Array of Block nodes.
-      def scan(source, plugins = [])
+      # Scan +source+ into an immutable Array of Block nodes. +idx+ is the
+      # source's Offsets.index, built here unless the caller already has one.
+      def scan(source, plugins = [], idx = Offsets.index(source))
         blocks = []
         lines = split_lines(source)
 
@@ -39,56 +40,56 @@ module Varar
             next
           end
 
-          matched = run_plugins(source, lines, i, plugins)
+          matched = run_plugins(idx, lines, i, plugins)
           if matched
             blocks << matched[0]
             i = matched[1]
             next
           end
 
-          fence_result = try_fence(source, lines, i)
+          fence_result = try_fence(idx, lines, i)
           if fence_result
             blocks << fence_result[0]
             i = fence_result[1]
             next
           end
 
-          table_result = try_table(source, lines, i)
+          table_result = try_table(idx, lines, i)
           if table_result
             blocks << table_result[0]
             i = table_result[1]
             next
           end
 
-          thematic = try_thematic(source, line)
+          thematic = try_thematic(idx, line)
           if thematic
             blocks << thematic
             i += 1
             next
           end
 
-          bq_result = try_blockquote(source, lines, i)
+          bq_result = try_blockquote(idx, lines, i)
           if bq_result
             blocks << bq_result[0]
             i = bq_result[1]
             next
           end
 
-          heading = try_heading(source, line)
+          heading = try_heading(idx, line)
           if heading
             blocks << heading
             i += 1
             next
           end
 
-          list_item = try_list_item(source, line)
+          list_item = try_list_item(idx, line)
           if list_item
             blocks << list_item
             i += 1
             next
           end
 
-          paragraph, next_i = consume_paragraph(source, lines, i, plugins)
+          paragraph, next_i = consume_paragraph(idx, lines, i, plugins)
           blocks << paragraph
           i = next_i
         end
@@ -96,9 +97,9 @@ module Varar
         blocks
       end
 
-      def run_plugins(source, lines, start_idx, plugins)
+      def run_plugins(idx, lines, start_idx, plugins)
         plugins.each do |p|
-          r = p.try_scan(source: source, lines: lines, start_idx: start_idx)
+          r = p.try_scan(source: idx.source, lines: lines, start_idx: start_idx)
           return r if r
         end
         nil
@@ -106,6 +107,8 @@ module Varar
 
       # Split +source+ into RawLines with UTF-16 start/end offsets.
       def split_lines(source)
+        return split_ascii_lines(source) if source.ascii_only?
+
         out = []
         start_u16 = 0
         current_u16 = 0
@@ -124,24 +127,38 @@ module Varar
         out
       end
 
-      def try_thematic(source, line)
-        return nil unless THEMATIC_RE.match?(line.text)
-
-        ThematicBreak.new(span: Offsets.span_from_offsets(source, line.start_offset, line.end_offset))
+      # split_lines for a source whose characters are each one UTF-16 unit:
+      # String#split finds the newlines without visiting every character from
+      # Ruby. A source with no newline (even an empty one) is one line.
+      def split_ascii_lines(source)
+        texts = source.split("\n", -1)
+        texts = [''] if texts.empty?
+        start = 0
+        texts.map do |text|
+          line = RawLine.new(text: text, start_offset: start, end_offset: start + text.length)
+          start += text.length + 1
+          line
+        end
       end
 
-      def try_heading(source, line)
+      def try_thematic(idx, line)
+        return nil unless THEMATIC_RE.match?(line.text)
+
+        ThematicBreak.new(span: Offsets.span_at(idx, line.start_offset, line.end_offset))
+      end
+
+      def try_heading(idx, line)
         m = HEADING_RE.match(line.text)
         return nil unless m
 
         Heading.new(
           level: m[1].length,
           text: (m[2] || '').strip,
-          span: Offsets.span_from_offsets(source, line.start_offset, line.end_offset)
+          span: Offsets.span_at(idx, line.start_offset, line.end_offset)
         )
       end
 
-      def try_list_item(source, line)
+      def try_list_item(idx, line)
         if (ul = UL_RE.match(line.text))
           text = ul[3] || ''
           marker_start = line.start_offset + Offsets.utf16_len(ul[1] || '')
@@ -150,10 +167,10 @@ module Varar
           text_start = line.start_offset + Offsets.to_utf16_offset(line.text, cp_idx)
           return ListItem.new(
             text: text,
-            span: Offsets.span_from_offsets(source, line.start_offset, line.end_offset),
+            span: Offsets.span_at(idx, line.start_offset, line.end_offset),
             segment_map: [SegmentOffset.new(text_offset: 0, source_offset: text_start)],
             ordered: false,
-            marker_span: Offsets.span_from_offsets(source, marker_start, marker_end)
+            marker_span: Offsets.span_at(idx, marker_start, marker_end)
           )
         end
 
@@ -165,17 +182,17 @@ module Varar
           text_start = line.start_offset + Offsets.to_utf16_offset(line.text, cp_idx)
           return ListItem.new(
             text: text,
-            span: Offsets.span_from_offsets(source, line.start_offset, line.end_offset),
+            span: Offsets.span_at(idx, line.start_offset, line.end_offset),
             segment_map: [SegmentOffset.new(text_offset: 0, source_offset: text_start)],
             ordered: true,
-            marker_span: Offsets.span_from_offsets(source, marker_start, marker_end)
+            marker_span: Offsets.span_at(idx, marker_start, marker_end)
           )
         end
 
         nil
       end
 
-      def try_blockquote(source, lines, start_idx)
+      def try_blockquote(idx, lines, start_idx)
         return nil if start_idx >= lines.length
 
         first = lines[start_idx]
@@ -216,14 +233,14 @@ module Varar
         [
           Blockquote.new(
             text: segments.join("\n"),
-            span: Offsets.span_from_offsets(source, first.start_offset, end_offset),
+            span: Offsets.span_at(idx, first.start_offset, end_offset),
             segment_map: segment_map
           ),
           i
         ]
       end
 
-      def consume_paragraph(source, lines, start_idx, plugins)
+      def consume_paragraph(idx, lines, start_idx, plugins)
         raise 'invariant: start_idx out of range' if start_idx >= lines.length
 
         first = lines[start_idx]
@@ -239,7 +256,7 @@ module Varar
           break if FENCE_RE.match?(candidate.text)
           break if ROW_RE.match?(candidate.text)
           break if THEMATIC_RE.match?(candidate.text)
-          break if run_plugins(source, lines, candidate_idx, plugins)
+          break if run_plugins(idx, lines, candidate_idx, plugins)
 
           end_idx += 1
         end
@@ -249,15 +266,15 @@ module Varar
         end_offset = last.end_offset
         [
           Paragraph.new(
-            text: Offsets.utf16_slice(source, start_offset, end_offset),
-            span: Offsets.span_from_offsets(source, start_offset, end_offset),
+            text: Offsets.slice_at(idx, start_offset, end_offset),
+            span: Offsets.span_at(idx, start_offset, end_offset),
             segment_map: [SegmentOffset.new(text_offset: 0, source_offset: start_offset)]
           ),
           end_idx + 1
         ]
       end
 
-      def try_fence(source, lines, start_idx)
+      def try_fence(idx, lines, start_idx)
         return nil if start_idx >= lines.length
 
         start = lines[start_idx]
@@ -284,22 +301,22 @@ module Varar
           i += 1
         end
 
-        body = body_start.nil? || body_end.nil? ? '' : Offsets.utf16_slice(source, body_start, body_end)
+        body = body_start.nil? || body_end.nil? ? '' : Offsets.slice_at(idx, body_start, body_end)
 
         fallback = start.end_offset
-        body_span = Offsets.span_from_offsets(source, body_start || fallback, body_end || fallback)
+        body_span = Offsets.span_at(idx, body_start || fallback, body_end || fallback)
         [
           Fence.new(
             info: info,
             body: body,
             body_span: body_span,
-            span: Offsets.span_from_offsets(source, start.start_offset, end_offset)
+            span: Offsets.span_at(idx, start.start_offset, end_offset)
           ),
           i + 1
         ]
       end
 
-      def try_table(source, lines, start_idx)
+      def try_table(idx, lines, start_idx)
         return nil if start_idx + 1 >= lines.length
 
         header_line = lines[start_idx]
@@ -308,11 +325,11 @@ module Varar
         return nil unless DELIM_RE.match?(delim_line.text)
 
         header_cells, header_cell_spans = TableCells.parse_row_cells(header_line.text, header_line.start_offset,
-                                                                     source)
+                                                                     idx)
         header = Row.new(
           cells: header_cells,
           cell_spans: header_cell_spans,
-          span: Offsets.span_from_offsets(source, header_line.start_offset, header_line.end_offset)
+          span: Offsets.span_at(idx, header_line.start_offset, header_line.end_offset)
         )
 
         rows = []
@@ -321,11 +338,11 @@ module Varar
           ln = lines[i]
           break unless ROW_RE.match?(ln.text)
 
-          cells, cell_spans = TableCells.parse_row_cells(ln.text, ln.start_offset, source)
+          cells, cell_spans = TableCells.parse_row_cells(ln.text, ln.start_offset, idx)
           rows << Row.new(
             cells: cells,
             cell_spans: cell_spans,
-            span: Offsets.span_from_offsets(source, ln.start_offset, ln.end_offset)
+            span: Offsets.span_at(idx, ln.start_offset, ln.end_offset)
           )
           i += 1
         end
@@ -334,7 +351,7 @@ module Varar
         end_offset = last_row ? last_row.span.end_offset : delim_line.end_offset
         [
           Table.new(
-            span: Offsets.span_from_offsets(source, header_line.start_offset, end_offset),
+            span: Offsets.span_at(idx, header_line.start_offset, end_offset),
             header: header,
             rows: rows
           ),
