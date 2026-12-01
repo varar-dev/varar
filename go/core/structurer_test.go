@@ -9,7 +9,8 @@ import (
 
 func TestPrecededByDelimiterMarksCandidatesAfterHeadingOrThematicBreak(t *testing.T) {
 	source := "First para.\n\nSecond para.\n\n---\n\nThird para.\n\n## H\n\nFourth para."
-	doc := structure("d.md", source, scan(source))
+	idx := newSourceIndex(source)
+	doc := structure("d.md", idx, scan(idx))
 	got := make([]bool, len(doc.Examples))
 	for i, e := range doc.Examples {
 		got[i] = e.PrecededByDelimiter

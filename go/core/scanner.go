@@ -33,9 +33,10 @@ var (
 	headingPrefRE = regexp.MustCompile(`^#{1,6}\s+`)
 )
 
-// scan scans source into a list of Block nodes.
-func scan(source string) []Block {
-	lines := splitLines(source)
+// scan scans the indexed source into a list of Block nodes. Every span is taken
+// from idx, so the source is indexed once rather than walked per span.
+func scan(idx *sourceIndex) []Block {
+	lines := splitLines(idx.source)
 	var blocks []Block
 
 	i := 0
@@ -44,37 +45,37 @@ func scan(source string) []Block {
 			i++
 			continue
 		}
-		if fence, next, ok := tryFence(source, lines, i); ok {
+		if fence, next, ok := tryFence(idx, lines, i); ok {
 			blocks = append(blocks, fence)
 			i = next
 			continue
 		}
-		if table, next, ok := tryTable(source, lines, i); ok {
+		if table, next, ok := tryTable(idx, lines, i); ok {
 			blocks = append(blocks, table)
 			i = next
 			continue
 		}
-		if tb, ok := tryThematicBreak(source, lines[i]); ok {
+		if tb, ok := tryThematicBreak(idx, lines[i]); ok {
 			blocks = append(blocks, tb)
 			i++
 			continue
 		}
-		if quote, next, ok := tryBlockquote(source, lines, i); ok {
+		if quote, next, ok := tryBlockquote(idx, lines, i); ok {
 			blocks = append(blocks, quote)
 			i = next
 			continue
 		}
-		if heading, ok := tryHeading(source, lines[i]); ok {
+		if heading, ok := tryHeading(idx, lines[i]); ok {
 			blocks = append(blocks, heading)
 			i++
 			continue
 		}
-		if item, ok := tryListItem(source, lines[i]); ok {
+		if item, ok := tryListItem(idx, lines[i]); ok {
 			blocks = append(blocks, item)
 			i++
 			continue
 		}
-		paragraph, next := consumeParagraph(source, lines, i)
+		paragraph, next := consumeParagraph(idx, lines, i)
 		blocks = append(blocks, paragraph)
 		i = next
 	}
@@ -110,14 +111,14 @@ func splitLines(source string) []rawLine {
 	return out
 }
 
-func tryThematicBreak(source string, line rawLine) (Block, bool) {
+func tryThematicBreak(idx *sourceIndex, line rawLine) (Block, bool) {
 	if !thematicRE.MatchString(line.text) {
 		return nil, false
 	}
-	return ThematicBreak{Span: spanFromOffsets(source, line.startOffset, line.endOffset)}, true
+	return ThematicBreak{Span: idx.spanAt(line.startOffset, line.endOffset)}, true
 }
 
-func tryHeading(source string, line rawLine) (Block, bool) {
+func tryHeading(idx *sourceIndex, line rawLine) (Block, bool) {
 	m := headingRE.FindStringSubmatch(line.text)
 	if m == nil {
 		return nil, false
@@ -127,11 +128,11 @@ func tryHeading(source string, line rawLine) (Block, bool) {
 	return Heading{
 		Level: len(hashes),
 		Text:  text,
-		Span:  spanFromOffsets(source, line.startOffset, line.endOffset),
+		Span:  idx.spanAt(line.startOffset, line.endOffset),
 	}, true
 }
 
-func tryListItem(source string, line rawLine) (Block, bool) {
+func tryListItem(idx *sourceIndex, line rawLine) (Block, bool) {
 	if ul := ulRE.FindStringSubmatch(line.text); ul != nil {
 		text := ul[3]
 		markerStart := line.startOffset + utf16Len(ul[1])
@@ -139,10 +140,10 @@ func tryListItem(source string, line rawLine) (Block, bool) {
 		textStart := line.startOffset + utf16Index(line.text, strings.Index(line.text, text))
 		return ListItem{
 			Text:       text,
-			Span:       spanFromOffsets(source, line.startOffset, line.endOffset),
+			Span:       idx.spanAt(line.startOffset, line.endOffset),
 			SegmentMap: []SegmentOffset{{TextOffset: 0, SourceOffset: textStart}},
 			Ordered:    false,
-			MarkerSpan: spanFromOffsets(source, markerStart, markerEnd),
+			MarkerSpan: idx.spanAt(markerStart, markerEnd),
 		}, true
 	}
 	if ol := olRE.FindStringSubmatch(line.text); ol != nil {
@@ -152,16 +153,16 @@ func tryListItem(source string, line rawLine) (Block, bool) {
 		textStart := line.startOffset + utf16Index(line.text, strings.Index(line.text, text))
 		return ListItem{
 			Text:       text,
-			Span:       spanFromOffsets(source, line.startOffset, line.endOffset),
+			Span:       idx.spanAt(line.startOffset, line.endOffset),
 			SegmentMap: []SegmentOffset{{TextOffset: 0, SourceOffset: textStart}},
 			Ordered:    true,
-			MarkerSpan: spanFromOffsets(source, markerStart, markerEnd),
+			MarkerSpan: idx.spanAt(markerStart, markerEnd),
 		}, true
 	}
 	return nil, false
 }
 
-func tryBlockquote(source string, lines []rawLine, startIdx int) (Block, int, bool) {
+func tryBlockquote(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
 	first := lines[startIdx]
 	m := bqRE.FindStringSubmatch(first.text)
 	if m == nil {
@@ -197,13 +198,13 @@ func tryBlockquote(source string, lines []rawLine, startIdx int) (Block, int, bo
 	}
 	quote := Blockquote{
 		Text:       strings.Join(segments, "\n"),
-		Span:       spanFromOffsets(source, first.startOffset, endOffset),
+		Span:       idx.spanAt(first.startOffset, endOffset),
 		SegmentMap: segmentMap,
 	}
 	return quote, i, true
 }
 
-func consumeParagraph(source string, lines []rawLine, startIdx int) (Block, int) {
+func consumeParagraph(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int) {
 	first := lines[startIdx]
 	endIdx := startIdx
 	for endIdx+1 < len(lines) {
@@ -222,14 +223,14 @@ func consumeParagraph(source string, lines []rawLine, startIdx int) (Block, int)
 	}
 	last := lines[endIdx]
 	paragraph := Paragraph{
-		Text:       source[first.startByte:last.endByte],
-		Span:       spanFromOffsets(source, first.startOffset, last.endOffset),
+		Text:       idx.source[first.startByte:last.endByte],
+		Span:       idx.spanAt(first.startOffset, last.endOffset),
 		SegmentMap: []SegmentOffset{{TextOffset: 0, SourceOffset: first.startOffset}},
 	}
 	return paragraph, endIdx + 1
 }
 
-func tryFence(source string, lines []rawLine, startIdx int) (Block, int, bool) {
+func tryFence(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
 	start := lines[startIdx]
 	open := fenceRE.FindStringSubmatch(start.text)
 	if open == nil {
@@ -264,16 +265,16 @@ func tryFence(source string, lines []rawLine, startIdx int) (Block, int, bool) {
 		i++
 	}
 
-	sourceU16 := utf16Len(source)
+	sourceU16 := idx.u16Len
 	clampedEndU16 := 0
 	clampedEndByte := 0
 	if haveBodyEnd {
 		clampedEndU16 = min(bodyEndU16, sourceU16)
-		clampedEndByte = min(bodyEndByte, len(source))
+		clampedEndByte = min(bodyEndByte, len(idx.source))
 	}
 	body := ""
 	if haveBodyStart && haveBodyEnd {
-		body = source[bodyStartByte:clampedEndByte]
+		body = idx.source[bodyStartByte:clampedEndByte]
 	}
 	fallback := start.endOffset
 	bodyStartSpanU16 := fallback
@@ -285,15 +286,15 @@ func tryFence(source string, lines []rawLine, startIdx int) (Block, int, bool) {
 		bodyEndSpanU16 = clampedEndU16
 	}
 	fence := Fence{
-		Span:     spanFromOffsets(source, start.startOffset, endOffset),
+		Span:     idx.spanAt(start.startOffset, endOffset),
 		Info:     info,
 		Body:     body,
-		BodySpan: spanFromOffsets(source, bodyStartSpanU16, bodyEndSpanU16),
+		BodySpan: idx.spanAt(bodyStartSpanU16, bodyEndSpanU16),
 	}
 	return fence, i + 1, true
 }
 
-func tryTable(source string, lines []rawLine, startIdx int) (Block, int, bool) {
+func tryTable(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
 	if startIdx+1 >= len(lines) {
 		return nil, 0, false
 	}
@@ -303,11 +304,11 @@ func tryTable(source string, lines []rawLine, startIdx int) (Block, int, bool) {
 		return nil, 0, false
 	}
 
-	headerParsed := parseRowCells(headerLine.text, headerLine.startOffset, source)
+	headerParsed := parseRowCells(headerLine.text, headerLine.startOffset, idx)
 	header := Row{
 		Cells:     headerParsed.Cells,
 		CellSpans: headerParsed.CellSpans,
-		Span:      spanFromOffsets(source, headerLine.startOffset, headerLine.endOffset),
+		Span:      idx.spanAt(headerLine.startOffset, headerLine.endOffset),
 	}
 
 	var rows []Row
@@ -317,11 +318,11 @@ func tryTable(source string, lines []rawLine, startIdx int) (Block, int, bool) {
 		if !rowRE.MatchString(ln.text) {
 			break
 		}
-		parsed := parseRowCells(ln.text, ln.startOffset, source)
+		parsed := parseRowCells(ln.text, ln.startOffset, idx)
 		rows = append(rows, Row{
 			Cells:     parsed.Cells,
 			CellSpans: parsed.CellSpans,
-			Span:      spanFromOffsets(source, ln.startOffset, ln.endOffset),
+			Span:      idx.spanAt(ln.startOffset, ln.endOffset),
 		})
 		i++
 	}
@@ -330,7 +331,7 @@ func tryTable(source string, lines []rawLine, startIdx int) (Block, int, bool) {
 		endOffset = rows[len(rows)-1].Span.EndOffset
 	}
 	table := Table{
-		Span:   spanFromOffsets(source, headerLine.startOffset, endOffset),
+		Span:   idx.spanAt(headerLine.startOffset, endOffset),
 		Header: header,
 		Rows:   rows,
 	}

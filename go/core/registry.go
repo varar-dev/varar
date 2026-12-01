@@ -20,6 +20,8 @@ type CustomParameterType struct {
 
 // StepRegistration is one registered step: source expression, source location,
 // handler, compiled expression, and role (Kind may be nil — the kindless path).
+// scan is derived from the compiled expression when the step is registered:
+// what the matcher scans sentences with.
 type StepRegistration struct {
 	Expression           string
 	ExpressionSourceFile string
@@ -27,6 +29,7 @@ type StepRegistration struct {
 	Handler              Handler
 	Kind                 *StepKind
 	compiled             *compiledExpression
+	scan                 stepScan
 }
 
 // Registry is the step registry.
@@ -102,6 +105,7 @@ func AddStep(registry Registry, expression, sourceFile string, sourceLine int, h
 		Handler:              handler,
 		Kind:                 kind,
 		compiled:             compiled,
+		scan:                 newStepScan(compiled),
 	})
 	return Registry{
 		Steps:                steps,
