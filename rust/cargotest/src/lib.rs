@@ -5,8 +5,9 @@
 //! `#[test]`. varar-core is single-threaded (`Rc`, not `Send`), so each test body
 //! captures only owned `Send` data — the oath path/source plus `fn` pointers to
 //! the step registry + context factory — and **re-derives its one example
-//! thread-locally** (re-parse, re-plan, run index `i`). No `Rc` value crosses a
-//! thread boundary.
+//! thread-locally**: each test thread plans an oath the first time it runs one
+//! of its examples and keeps that plan for the rest, then runs index `i`. No
+//! `Rc` value crosses a thread boundary.
 //!
 //! Usage from a consumer's `tests/oaths.rs` (with `harness = false`):
 //! ```ignore
@@ -21,7 +22,8 @@
 #![allow(clippy::result_large_err)]
 
 use std::any::Any;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -42,8 +44,9 @@ pub type BuildRegistry = fn() -> Registry;
 /// Map a step file to its fresh initial state.
 pub type ContextFactory = fn(&str) -> Rc<dyn Any>;
 
-/// Re-derive and run one example by index. This is what each example `Trial`
-/// closure calls; kept public so it is unit-testable.
+/// Re-derive and run one example by index: build the registry, plan the oath,
+/// run example `index`. Kept public so it is unit-testable; the trials use a
+/// per-thread plan cache instead (see [`cached_run`]).
 pub fn run_one(
     oath_file: &str,
     source: &str,
@@ -53,23 +56,66 @@ pub fn run_one(
     index: usize,
     workspace: &OathWorkspace,
 ) -> Result<(), String> {
-    run_one_failure(oath_file, source, build_registry, context, index, workspace)
+    let registry = build_registry();
+    let execution = plan_oath(oath_file, source, &registry, workspace);
+    let context_factory = move |file: &str| context(file);
+    run_example(&execution, &context_factory, index)
         .map_err(|failure| render_failure(&failure, source, rel))
 }
 
-/// As [`run_one`], but yielding the structural failure rather than its rendered
-/// text — the run-result payload needs the failure itself, since that is what
-/// carries the anchor the executor attached (ADR 0014).
-fn run_one_failure(
-    oath_file: &str,
-    source: &str,
+/// One oath's plan, as a test thread made it, with what it was made from.
+struct PlannedOath {
+    build_registry: BuildRegistry,
+    source: Arc<str>,
+    workspace: Arc<OathWorkspace>,
+    execution: Rc<varar_core::plan::ExecutionPlan>,
+}
+
+thread_local! {
+    /// Plans by oath path, one cache per test thread. A plan holds `Rc`s, so it
+    /// cannot cross threads, but every example a thread runs from the same oath
+    /// can share one. Without it each example re-built the registry and
+    /// re-planned its whole oath, so an oath cost its length times its number
+    /// of examples (#130).
+    static PLANS: RefCell<HashMap<Arc<str>, PlannedOath>> = RefCell::new(HashMap::new());
+}
+
+/// Run example `index` of `oath_file`, planning the oath at most once per
+/// thread. A cached plan is reused only for the very same source, workspace and
+/// registry builder; the cache holds the `Arc`s it compares, so their addresses
+/// cannot be reused by anything else while it does. Yields the structural
+/// failure rather than its rendered text — the run-result payload needs the
+/// failure itself, since that is what carries the anchor the executor attached
+/// (ADR 0014).
+fn cached_run(
+    oath_file: &Arc<str>,
+    source: &Arc<str>,
     build_registry: BuildRegistry,
     context: ContextFactory,
     index: usize,
-    workspace: &OathWorkspace,
+    workspace: &Arc<OathWorkspace>,
 ) -> Result<(), varar_core::error::StepFailure> {
-    let registry = build_registry();
-    let execution = plan_oath(oath_file, source, &registry, workspace);
+    let execution = PLANS.with(|plans| {
+        if let Some(cached) = plans.borrow().get(oath_file)
+            && std::ptr::fn_addr_eq(cached.build_registry, build_registry)
+            && Arc::ptr_eq(&cached.source, source)
+            && Arc::ptr_eq(&cached.workspace, workspace)
+        {
+            return Rc::clone(&cached.execution);
+        }
+        let registry = build_registry();
+        let execution = Rc::new(plan_oath(oath_file, source, &registry, workspace));
+        plans.borrow_mut().insert(
+            Arc::clone(oath_file),
+            PlannedOath {
+                build_registry,
+                source: Arc::clone(source),
+                workspace: Arc::clone(workspace),
+                execution: Rc::clone(&execution),
+            },
+        );
+        execution
+    });
     let context_factory = move |file: &str| context(file);
     run_example(&execution, &context_factory, index)
 }
@@ -129,9 +175,16 @@ fn trials_recording(
 
         let registry = build_registry();
         let execution = plan_oath(&rel, &source, &registry, &workspace);
+        // Shared by every trial of this oath: the source and path are not
+        // copied per example, and they are what a thread's cached plan is
+        // matched against (see `cached_run`).
+        let rel_arc: Arc<str> = Arc::from(rel.as_str());
+        let source_arc: Arc<str> = Arc::from(source.as_str());
+        let referenced = Arc::new(referenced_sources(&execution, &workspace));
 
         for (index, display) in example_names(&execution).into_iter().enumerate() {
-            let (sf, src, r) = (rel.clone(), source.clone(), rel.clone());
+            let (path, src) = (Arc::clone(&rel_arc), Arc::clone(&source_arc));
+            let referenced = Arc::clone(&referenced);
             let example = &execution.examples[index];
             let name = example.name.clone();
             // Lines in THIS oath. A step a reference block spliced in from
@@ -147,9 +200,8 @@ fn trials_recording(
             lines.dedup();
             let recorder = Arc::clone(results);
             let ws = Arc::clone(&workspace);
-            let referenced = referenced_sources(&execution, &workspace);
             trials.push(Trial::test(format!("{rel}::{display}"), move || {
-                let outcome = run_one_failure(&sf, &src, build_registry, context, index, &ws);
+                let outcome = cached_run(&path, &src, build_registry, context, index, &ws);
                 let recorded = match &outcome {
                     Ok(()) => ExampleResult {
                         name: name.clone(),
@@ -163,15 +215,15 @@ fn trials_recording(
                         lines: lines.clone(),
                         failure: Some(to_failure(
                             failure,
-                            &r,
+                            &path,
                             lines.first().copied().unwrap_or(0) as i64,
                         )),
                     },
                 };
                 if let Ok(mut results) = recorder.lock() {
-                    results.record(&r, &src, recorded, &referenced);
+                    results.record(&path, &src, recorded, &referenced);
                 }
-                outcome.map_err(|failure| Failed::from(render_failure(&failure, &src, &r)))
+                outcome.map_err(|failure| Failed::from(render_failure(&failure, &src, &path)))
             }));
         }
 
