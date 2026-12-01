@@ -8,13 +8,13 @@ count UTF-16 code units, matching JavaScript's native string indexing so that
 span values are identical between the TS and Python implementations.
 """
 
-from varar_core.span import Span, span_from_offsets, utf16_len, to_utf16_offset
+from varar_core.span import SourceIndex, Span, index, span_at, utf16_len, to_utf16_offset
 
 
 def parse_row_cells(
     line_text: str,
     line_start_offset: int,
-    source: str,
+    source: str | SourceIndex,
 ) -> tuple[tuple[str, ...], tuple[Span, ...]]:
     """Split a ``| a | b |`` table row into trimmed cells and per-cell spans.
 
@@ -25,8 +25,9 @@ def parse_row_cells(
     line_start_offset:
         UTF-16 offset of the first character of *line_text* within *source*.
     source:
-        The full document source (used by :func:`span_from_offsets` to compute
-        line/column coordinates).
+        The full document source, or its :func:`~varar_core.span.index` (used
+        to compute line/column coordinates). A caller parsing many rows of one
+        source passes the index, built once.
 
     Returns
     -------
@@ -36,6 +37,7 @@ def parse_row_cells(
         with ``start_offset``/``end_offset`` in UTF-16 units pointing at the
         trimmed cell text within *source*.
     """
+    idx = source if isinstance(source, SourceIndex) else index(source)
     first_cp = line_text.find("|")
     last_cp = line_text.rfind("|")
     if first_cp < 0 or last_cp <= first_cp:
@@ -65,7 +67,7 @@ def parse_row_cells(
         abs_start = line_start_offset + inner_start_u16 + cursor + leading
         cells.append(trimmed)
         cell_spans.append(
-            span_from_offsets(source, abs_start, abs_start + utf16_len(trimmed))
+            span_at(idx, abs_start, abs_start + utf16_len(trimmed))
         )
         cursor += utf16_len(seg) + 1  # +1 for the '|' delimiter itself
 

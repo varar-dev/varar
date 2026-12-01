@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from varar_core.ast import Blockquote, Fence, Paragraph, SegmentOffset
-from varar_core.scanner import scan
+from varar_core.scanner import RawLine, scan, split_lines
 from varar_core.span import Span
 
 
@@ -210,3 +210,28 @@ def test_scan_recognizes_blockquotes() -> None:
     bq = blocks[0]
     assert bq.kind == "blockquote"
     assert bq.text == "Given I have 100\nWhen I withdraw 40"  # type: ignore[union-attr]
+
+
+# split_lines as it was before it went through str.split
+# (varar-dev/varar#130): visit every character.
+def _char_by_char_lines(source):
+    out = []
+    start_u16 = 0
+    current_u16 = 0
+    start_cp = 0
+    for cp_i, ch in enumerate(source):
+        if ch == "\n":
+            out.append(RawLine(text=source[start_cp:cp_i], start_offset=start_u16, end_offset=current_u16))
+            start_u16 = current_u16 + 1
+            start_cp = cp_i + 1
+        current_u16 += 2 if ord(ch) > 0xFFFF else 1
+    out.append(RawLine(text=source[start_cp:], start_offset=start_u16, end_offset=current_u16))
+    return tuple(out)
+
+
+@pytest.mark.parametrize(
+    "source",
+    ["", "\n", "\n\n", "one", "one\n", "one\ntwo", "a\r\nb\r\n", "\n\na\n\n\nb\n\n", "😀\nx😀\n"],
+)
+def test_split_lines_finds_the_lines_a_character_by_character_walk_finds(source) -> None:
+    assert split_lines(source) == _char_by_char_lines(source)

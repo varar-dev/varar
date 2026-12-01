@@ -27,7 +27,7 @@ from varar_core.ast import (
     Table,
     ThematicBreak,
 )
-from varar_core.span import span_from_offsets, to_utf16_offset, utf16_len, utf16_slice
+from varar_core.span import SourceIndex, index, slice_at, span_at, to_utf16_offset, utf16_len
 from varar_core.table_cells import parse_row_cells
 
 
@@ -53,8 +53,11 @@ DELIM_RE = re.compile(r"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$")
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
-def scan(source: str) -> tuple[Block, ...]:
-    """Scan *source* into an immutable sequence of Block nodes."""
+def scan(source: str, idx: SourceIndex | None = None) -> tuple[Block, ...]:
+    """Scan *source* into an immutable sequence of Block nodes. *idx* is the
+    source's span index, built here unless the caller already has one."""
+    if idx is None:
+        idx = index(source)
     blocks: list[Block] = []
     lines = split_lines(source)
 
@@ -65,43 +68,43 @@ def scan(source: str) -> tuple[Block, ...]:
             i += 1
             continue
 
-        fence_result = try_fence(source, lines, i)
+        fence_result = try_fence(idx, lines, i)
         if fence_result is not None:
             blocks.append(fence_result[0])
             i = fence_result[1]
             continue
 
-        table_result = try_table(source, lines, i)
+        table_result = try_table(idx, lines, i)
         if table_result is not None:
             blocks.append(table_result[0])
             i = table_result[1]
             continue
 
-        thematic = try_thematic(source, line)
+        thematic = try_thematic(idx, line)
         if thematic is not None:
             blocks.append(thematic)
             i += 1
             continue
 
-        bq_result = try_blockquote(source, lines, i)
+        bq_result = try_blockquote(idx, lines, i)
         if bq_result is not None:
             blocks.append(bq_result[0])
             i = bq_result[1]
             continue
 
-        heading = try_heading(source, line)
+        heading = try_heading(idx, line)
         if heading is not None:
             blocks.append(heading)
             i += 1
             continue
 
-        list_item = try_list_item(source, line)
+        list_item = try_list_item(idx, line)
         if list_item is not None:
             blocks.append(list_item)
             i += 1
             continue
 
-        paragraph, next_i = consume_paragraph(source, lines, i)
+        paragraph, next_i = consume_paragraph(idx, lines, i)
         blocks.append(paragraph)
         i = next_i
 
@@ -113,50 +116,30 @@ def scan(source: str) -> tuple[Block, ...]:
 def split_lines(source: str) -> tuple[RawLine, ...]:
     """Split *source* into RawLines with UTF-16 start/end offsets.
 
-    Iterates code-point by code-point, tracking both a code-point index (for
-    Python string slicing) and a UTF-16 offset (for the RawLine offsets).
-    '\\n' is always 1 UTF-16 unit (U+000A is BMP), so start advances by
-    utf16_len(line_text) + 1 on each newline.
+    ``str.split`` finds the newlines without visiting every character from
+    Python. '\\n' is always 1 UTF-16 unit (U+000A is BMP), so each line starts
+    utf16_len(previous line) + 1 after the previous one. A source with no
+    newline (even an empty one) is one line — mirrors TS
+    ``if (start <= source.length)``.
     """
     out: list[RawLine] = []
-    start_u16 = 0
-    current_u16 = 0
-    start_cp = 0
-
-    for cp_i, ch in enumerate(source):
-        if ch == "\n":
-            out.append(
-                RawLine(
-                    text=source[start_cp:cp_i],
-                    start_offset=start_u16,
-                    end_offset=current_u16,
-                )
-            )
-            # '\n' is U+000A (BMP → 1 UTF-16 unit).
-            start_u16 = current_u16 + 1
-            start_cp = cp_i + 1
-        current_u16 += 2 if ord(ch) > 0xFFFF else 1
-
-    # Append final (or only) line — mirrors TS `if (start <= source.length)`.
-    out.append(
-        RawLine(
-            text=source[start_cp:],
-            start_offset=start_u16,
-            end_offset=current_u16,
-        )
-    )
+    start = 0
+    for text in source.split("\n"):
+        end = start + utf16_len(text)
+        out.append(RawLine(text=text, start_offset=start, end_offset=end))
+        start = end + 1
     return tuple(out)
 
 
-def try_thematic(source: str, line: RawLine) -> Block | None:
+def try_thematic(idx: SourceIndex, line: RawLine) -> Block | None:
     if not THEMATIC_RE.match(line.text):
         return None
     return ThematicBreak(
-        span=span_from_offsets(source, line.start_offset, line.end_offset)
+        span=span_at(idx, line.start_offset, line.end_offset)
     )
 
 
-def try_heading(source: str, line: RawLine) -> Block | None:
+def try_heading(idx: SourceIndex, line: RawLine) -> Block | None:
     m = re.match(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$", line.text)
     if not m:
         return None
@@ -166,11 +149,11 @@ def try_heading(source: str, line: RawLine) -> Block | None:
     return Heading(
         level=level,
         text=text,
-        span=span_from_offsets(source, line.start_offset, line.end_offset),
+        span=span_at(idx, line.start_offset, line.end_offset),
     )
 
 
-def try_list_item(source: str, line: RawLine) -> Block | None:
+def try_list_item(idx: SourceIndex, line: RawLine) -> Block | None:
     ul = UL_RE.match(line.text)
     if ul:
         text = ul.group(3) or ""
@@ -182,10 +165,10 @@ def try_list_item(source: str, line: RawLine) -> Block | None:
         text_start = line.start_offset + to_utf16_offset(line.text, cp_idx)
         return ListItem(
             text=text,
-            span=span_from_offsets(source, line.start_offset, line.end_offset),
+            span=span_at(idx, line.start_offset, line.end_offset),
             segment_map=(SegmentOffset(text_offset=0, source_offset=text_start),),
             ordered=False,
-            marker_span=span_from_offsets(source, marker_start, marker_end),
+            marker_span=span_at(idx, marker_start, marker_end),
         )
     ol = OL_RE.match(line.text)
     if ol:
@@ -200,16 +183,16 @@ def try_list_item(source: str, line: RawLine) -> Block | None:
         text_start = line.start_offset + to_utf16_offset(line.text, cp_idx)
         return ListItem(
             text=text,
-            span=span_from_offsets(source, line.start_offset, line.end_offset),
+            span=span_at(idx, line.start_offset, line.end_offset),
             segment_map=(SegmentOffset(text_offset=0, source_offset=text_start),),
             ordered=True,
-            marker_span=span_from_offsets(source, marker_start, marker_end),
+            marker_span=span_at(idx, marker_start, marker_end),
         )
     return None
 
 
 def try_blockquote(
-    source: str,
+    idx: SourceIndex,
     lines: tuple[RawLine, ...],
     start_idx: int,
 ) -> tuple[Block, int] | None:
@@ -258,7 +241,7 @@ def try_blockquote(
     return (
         Blockquote(
             text="\n".join(segments),
-            span=span_from_offsets(source, first.start_offset, end_offset),
+            span=span_at(idx, first.start_offset, end_offset),
             segment_map=tuple(segment_map),
         ),
         i,
@@ -266,7 +249,7 @@ def try_blockquote(
 
 
 def consume_paragraph(
-    source: str,
+    idx: SourceIndex,
     lines: tuple[RawLine, ...],
     start_idx: int,
 ) -> tuple[Block, int]:
@@ -302,12 +285,12 @@ def consume_paragraph(
 
     start_offset = first.start_offset
     end_offset = last.end_offset
-    # Use utf16_slice to extract the raw text via UTF-16 offsets (mirrors
+    # Use slice_at to extract the raw text via UTF-16 offsets (mirrors
     # TS source.slice(startOffset, endOffset) which uses UTF-16 indices).
     return (
         Paragraph(
-            text=utf16_slice(source, start_offset, end_offset),
-            span=span_from_offsets(source, start_offset, end_offset),
+            text=slice_at(idx, start_offset, end_offset),
+            span=span_at(idx, start_offset, end_offset),
             segment_map=(SegmentOffset(text_offset=0, source_offset=start_offset),),
         ),
         end_idx + 1,
@@ -315,7 +298,7 @@ def consume_paragraph(
 
 
 def try_fence(
-    source: str,
+    idx: SourceIndex,
     lines: tuple[RawLine, ...],
     start_idx: int,
 ) -> tuple[Block, int] | None:
@@ -345,13 +328,13 @@ def try_fence(
         i += 1
 
     if body_start is not None and body_end is not None:
-        body = utf16_slice(source, body_start, body_end)
+        body = slice_at(idx, body_start, body_end)
     else:
         body = ""
 
     fallback = start.end_offset
-    body_span = span_from_offsets(
-        source,
+    body_span = span_at(
+        idx,
         body_start if body_start is not None else fallback,
         body_end if body_end is not None else fallback,
     )
@@ -360,14 +343,14 @@ def try_fence(
             info=info,
             body=body,
             body_span=body_span,
-            span=span_from_offsets(source, start.start_offset, end_offset),
+            span=span_at(idx, start.start_offset, end_offset),
         ),
         i + 1,
     )
 
 
 def try_table(
-    source: str,
+    idx: SourceIndex,
     lines: tuple[RawLine, ...],
     start_idx: int,
 ) -> tuple[Block, int] | None:
@@ -382,14 +365,12 @@ def try_table(
         return None
 
     header_cells, header_cell_spans = parse_row_cells(
-        header_line.text, header_line.start_offset, source
+        header_line.text, header_line.start_offset, idx
     )
     header = Row(
         cells=header_cells,
         cell_spans=header_cell_spans,
-        span=span_from_offsets(
-            source, header_line.start_offset, header_line.end_offset
-        ),
+        span=span_at(idx, header_line.start_offset, header_line.end_offset),
     )
 
     rows: list[Row] = []
@@ -398,12 +379,12 @@ def try_table(
         ln = lines[i]
         if not ROW_RE.match(ln.text):
             break
-        cells, cell_spans = parse_row_cells(ln.text, ln.start_offset, source)
+        cells, cell_spans = parse_row_cells(ln.text, ln.start_offset, idx)
         rows.append(
             Row(
                 cells=cells,
                 cell_spans=cell_spans,
-                span=span_from_offsets(source, ln.start_offset, ln.end_offset),
+                span=span_at(idx, ln.start_offset, ln.end_offset),
             )
         )
         i += 1
@@ -414,7 +395,7 @@ def try_table(
     )
     return (
         Table(
-            span=span_from_offsets(source, header_line.start_offset, end_offset),
+            span=span_at(idx, header_line.start_offset, end_offset),
             header=header,
             rows=tuple(rows),
         ),
