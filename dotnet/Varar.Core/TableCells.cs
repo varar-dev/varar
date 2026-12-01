@@ -11,7 +11,13 @@ public static class TableCells
     public static (ImmutableArray<string> Cells, ImmutableArray<Span> CellSpans) ParseRowCells(
         string text,
         int lineStart,
-        string source)
+        string source) => ParseRowCells(text, lineStart, LineIndex.Of(source));
+
+    /// <summary>As above, taking the cell spans from an already-built <see cref="LineIndex"/>.</summary>
+    public static (ImmutableArray<string> Cells, ImmutableArray<Span> CellSpans) ParseRowCells(
+        string text,
+        int lineStart,
+        LineIndex lines)
     {
         int first = text.IndexOf('|');
         int last = text.LastIndexOf('|');
@@ -31,7 +37,7 @@ public static class TableCells
             int leading = seg.Length - seg.TrimStart().Length;
             int absStart = lineStart + innerStart + cursor + leading;
             cells.Add(trimmed);
-            cellSpans.Add(Span.FromOffsets(source, absStart, absStart + trimmed.Length));
+            cellSpans.Add(Span.At(lines, absStart, absStart + trimmed.Length));
             cursor += seg.Length + 1; // +1 for the '|' delimiter
         }
 

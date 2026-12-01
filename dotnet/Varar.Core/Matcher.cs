@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Text.RegularExpressions;
-using CucumberExpressions.Parsing;
 using CuGroup = CucumberExpressions.Parsing.Group;
 
 namespace Varar.Core;
@@ -29,18 +28,26 @@ public sealed record AmbiguityCollision(int MatchStart, int MatchEnd, ImmutableA
 
 public static class Matcher
 {
-    public static ImmutableArray<Hit> FindHits(string sentence, Registry registry)
+    /// <summary>
+    /// Every place a step expression matches inside <paramref name="sentence"/>, in registration
+    /// order. <paramref name="index"/> only narrows which steps are tried (see <see cref="StepIndex"/>)
+    /// and never changes the answer: without one, every step is tried. A caller matching many
+    /// sentences against one registry builds it once with <see cref="StepIndex.Create"/>.
+    /// </summary>
+    public static ImmutableArray<Hit> FindHits(string sentence, Registry registry, StepIndex? index = null)
     {
         var hits = ImmutableArray.CreateBuilder<Hit>();
-        foreach (var step in registry.Steps)
+        var positions = index is null
+            ? Enumerable.Range(0, registry.Steps.Length)
+            : index.Candidates(registry.Steps, sentence);
+        foreach (var position in positions)
         {
-            var scan = ScanRegex(step.Compiled.Regex);
-            var tree = new TreeRegexp(step.Compiled.Regex);
+            var step = registry.Steps[position];
             var parameterTypes = step.Compiled.ParameterTypes;
 
-            foreach (Match m in scan.Matches(sentence))
+            foreach (Match m in step.Scan.Regex.Matches(sentence))
             {
-                CuGroup? group = tree.Match(m.Value);
+                CuGroup? group = step.Scan.Tree.Match(m.Value);
                 var children = group?.Children ?? [];
 
                 var args = ImmutableArray.CreateBuilder<Value>();
@@ -133,23 +140,5 @@ public static class Matcher
         }
 
         return new ResolvedSteps.Ok(steps.ToImmutable());
-    }
-
-    // The cucumber-expressions library produces anchored regexes (^...$); strip the anchors for
-    // substring scanning. .NET Regex.Matches already scans left-to-right for all matches.
-    private static Regex ScanRegex(Regex anchored)
-    {
-        var source = anchored.ToString();
-        if (source.StartsWith('^'))
-        {
-            source = source[1..];
-        }
-
-        if (source.EndsWith('$'))
-        {
-            source = source[..^1];
-        }
-
-        return new Regex(source, RegexOptions.None);
     }
 }

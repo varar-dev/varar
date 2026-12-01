@@ -11,13 +11,15 @@ namespace Varar.Core;
 public delegate object? StepHandler(Value state, IReadOnlyList<Value> arguments);
 
 /// <summary>One registered step definition. Port of <c>StepRegistration</c> in registry.ts.</summary>
+/// <param name="Scan">Derived from <paramref name="Compiled"/> when the step is registered: what the matcher scans sentences with.</param>
 public sealed record StepRegistration(
     string Expression,
     string ExpressionSourceFile,
     int ExpressionSourceLine,
     StepHandler Handler,
     CucumberExpression Compiled,
-    StepKind? Kind);
+    StepKind? Kind,
+    StepScan Scan);
 
 /// <summary>A step registration without the compiled expression (<c>addStep</c> compiles it).</summary>
 internal sealed record StepInput(
@@ -90,7 +92,8 @@ public sealed record Registry(
             input.ExpressionSourceLine,
             input.Handler,
             compiled,
-            input.Kind);
+            input.Kind,
+            StepIndex.ScanOf(compiled));
         return registry with { Steps = registry.Steps.Add(registration) };
     }
 
