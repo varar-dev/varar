@@ -55,15 +55,15 @@
          Versions confirmed on repo1.maven.org (maven-metadata.xml) 2026-07-01:
          kotlin 2.4.0 = latest stable (2.4.20-Beta1 excluded), coroutines 1.11.0,
          kotest 6.2.1. -->
-    <kotlin.version>2.4.10</kotlin.version>
+    <kotlin.version>2.4.21</kotlin.version>
     <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
-    <kotest.version>6.2.4</kotest.version>
+    <kotest.version>6.2.7</kotest.version>
     <!-- io.cucumber:cucumber-expressions 20.0.0 — confirmed on Maven Central
          (repo1.maven.org maven-metadata.xml <latest>/<release> both 20.0.0,
          lastUpdated 2026-06-11) via direct repo query, not the search.maven.org
          index (which was stale and under-reported 18.0.1). Exact version parity
          with @cucumber/cucumber-expressions ^20.0.0 (JS) and ==20.0.0 (Python). -->
-    <cucumber-expressions.version>20.1.0</cucumber-expressions.version>
+    <cucumber-expressions.version>20.2.0</cucumber-expressions.version>
     <!-- JUnit 6.1.2 — confirmed on Maven Central (repo1.maven.org maven-metadata.xml
          <latest>/<release> both 6.1.2 for junit-bom/junit-jupiter/junit-platform-engine)
          via direct repo query. JUnit 5.x (the version this was previously pinned to)
@@ -107,7 +107,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>3.6.0</version>
+          <version>3.6.1</version>
         </plugin>
       </plugins>
     </pluginManagement>
@@ -129,7 +129,7 @@
       <plugin>
         <groupId>com.diffplug.spotless</groupId>
         <artifactId>spotless-maven-plugin</artifactId>
-        <version>3.10.2</version>
+        <version>3.12.0</version>
         <configuration>
           <java>
             <includes>
@@ -168,7 +168,7 @@
       <plugin>
         <groupId>org.jacoco</groupId>
         <artifactId>jacoco-maven-plugin</artifactId>
-        <version>0.8.15</version>
+        <version>0.8.16</version>
         <executions>
           <execution>
             <goals><goal>prepare-agent</goal></goals>
@@ -262,7 +262,7 @@
             <artifactId>central-publishing-maven-plugin</artifactId>
             <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-07-02:
                  <latest>/<release> both 0.11.0. -->
-            <version>0.11.0</version>
+            <version>0.12.0</version>
             <extensions>true</extensions>
             <configuration>
               <publishingServerId>central</publishingServerId>
