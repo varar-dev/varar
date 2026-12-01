@@ -2,7 +2,7 @@
 
 Public API
 ----------
-find_hits(sentence, registry)  -> tuple[Hit, ...]
+find_hits(sentence, registry, index=None)  -> tuple[Hit, ...]
 resolve_hits(hits)             -> ResolvedSteps
 
 ResolvedSteps is a frozen dataclass with:
@@ -14,12 +14,12 @@ Downstream (Task 13) should branch on ``result.kind``.
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
 from varar_core.registry import Registry, StepRegistration
 from varar_core.span import to_utf16_offset
+from varar_core.step_index import StepIndex, candidate_steps
 
 if TYPE_CHECKING:
     pass
@@ -77,46 +77,35 @@ class ResolvedSteps:
 
 
 # ---------------------------------------------------------------------------
-# Internal helper — mirrors cloneRegexpWithGlobal in matcher.ts
-# ---------------------------------------------------------------------------
-
-
-def _make_unanchored_pattern(step: StepRegistration) -> re.Pattern[str]:
-    """Return a compiled, un-anchored pattern from the step's CucumberExpression.
-
-    The cucumber-expressions library (Python) produces anchored regexps (^...$).
-    We strip the anchors so re.finditer can find substring matches, mirroring
-    the JS cloneRegexpWithGlobal helper.
-
-    The compiled ``re.Pattern`` from ``tree_regexp.regexp`` is used to preserve
-    any flags set by the library (currently only re.UNICODE / flag 32).
-    """
-    compiled = step.compiled.tree_regexp.regexp  # re.Pattern
-    source = compiled.pattern
-    if source.startswith("^"):
-        source = source[1:]
-    if source.endswith("$"):
-        source = source[:-1]
-    return re.compile(source, compiled.flags)
-
-
-# ---------------------------------------------------------------------------
 # find_hits
 # ---------------------------------------------------------------------------
 
 
-def find_hits(sentence: str, registry: Registry) -> tuple[Hit, ...]:
-    """Return every expression match found anywhere in *sentence*.
+def find_hits(
+    sentence: str, registry: Registry, index: StepIndex | None = None
+) -> tuple[Hit, ...]:
+    """Return every expression match found anywhere in *sentence*, in
+    registration order.
+
+    *index* (a StepIndex) only narrows which steps are tried and never changes
+    the answer: without one, every step is tried. A caller matching many
+    sentences against one registry builds it once with ``create_step_index``.
 
     Mirrors ``findHits`` in matcher.ts exactly:
-    * For each step, scan with the un-anchored regexp using ``re.finditer``.
+    * For each step, scan with its un-anchored pattern (compiled once, at
+      registration).
     * Delegate to ``step.compiled.match(matched_text)`` for argument values
       and group offsets (which are code-point offsets within the matched text).
     * Convert all offsets to UTF-16 before building ``Hit``/``ParamSpan``.
     """
     hits: list[Hit] = []
-    for step in registry.steps:
-        pattern = _make_unanchored_pattern(step)
+    steps = registry.steps
+    positions = (
+        range(len(steps)) if index is None else candidate_steps(index, steps, sentence)
+    )
+    for position in positions:
+        step = steps[position]
+        pattern = step.scan.pattern
         pos = 0
         while pos <= len(sentence):
             m = pattern.search(sentence, pos)

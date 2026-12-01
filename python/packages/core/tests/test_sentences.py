@@ -1,7 +1,15 @@
 """Port of typescript/packages/core/tests/sentences.test.ts (plus the
 astral-offset case the Java/Rust ports added)."""
 
-from varar_core.sentences import Sentence, split_sentences
+import pytest
+
+from varar_core.sentences import (
+    Sentence,
+    _build_cp_to_u16,
+    _is_inside_number_or_abbrev,
+    _push_segment,
+    split_sentences,
+)
 
 
 def _texts(sentences):
@@ -72,3 +80,73 @@ def test_astral_character_keeps_utf16_offsets_correct():
     assert _texts(result) == ["Party time 🎉!", "Next one."]
     assert result[0].start_offset == 0
     assert result[0].end_offset == 14
+
+
+# The splitter as it was before it learned to jump between terminators
+# (varar-dev/varar#130): visit every character. The fast one must agree with it
+# on every input.
+def _char_by_char_split_sentences(text):
+    cp_to_u16 = _build_cp_to_u16(text)
+    n = len(text)
+    out = []
+    skip = [False] * n
+    j = 0
+    while j < n:
+        c = text[j]
+        if c in ("`", '"'):
+            close = text.find(c, j + 1)
+            if close == -1:
+                break
+            for k in range(j, close + 1):
+                skip[k] = True
+            j = close + 1
+            continue
+        j += 1
+    i = 0
+    segment_start = 0
+    while i < n:
+        if skip[i]:
+            i += 1
+            continue
+        ch = text[i]
+        if ch in ("\n", ".", "!", "?"):
+            if ch == "." and _is_inside_number_or_abbrev(text, i):
+                i += 1
+                continue
+            end = i + 1
+            _push_segment(out, text, segment_start, end, cp_to_u16)
+            i = end
+            while i < n and text[i] in (" ", "\n"):
+                i += 1
+            segment_start = i
+            continue
+        i += 1
+    _push_segment(out, text, segment_start, n, cp_to_u16)
+    return tuple(out)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        "   ",
+        "One sentence without a terminator",
+        "One. Two! Three? Four",
+        "Line one\nline two\n\nline four.\n",
+        "Pi is 3.14 and e.g. this, i.e. that, etc. and cf. this vs. that.",
+        "A dot.lowercase continues. A dot.Upper splits.",
+        'I greet "Hello, world! How are you?" twice. Then stop.',
+        "Run `make check. now` then rest. Done!",
+        'An "unclosed quote. With dots. Everywhere.',
+        'Closed "a." then `unclosed tick. More. Text.',
+        'Mixed "q1." and `t1.` and "q2!" end.',
+        "Trailing spaces.   \n  Next line?   ",
+        '😀 starts. Then 😀😀 middle. "Quoted 😀." End 😀',
+        "Café crêpes à la carte. Ünïcödé! Fine.",
+        "...",
+        ". . .",
+        '"""',
+    ],
+)
+def test_splits_as_the_character_by_character_splitter_does(text):
+    assert split_sentences(text) == _char_by_char_split_sentences(text)

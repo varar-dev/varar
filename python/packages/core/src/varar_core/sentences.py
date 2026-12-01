@@ -10,9 +10,14 @@ TypeScript source operates on JS UTF-16 strings directly).
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
+from varar_core.span import utf16_len
+
 _ABBREVIATIONS: frozenset[str] = frozenset(["e.g.", "i.e.", "etc.", "cf.", "vs."])
+_TERMINATOR = re.compile(r"[\n.!?]")
+_QUOTE = re.compile(r'[`"]')
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,7 +61,7 @@ def _push_segment(
     text: str,
     start_cp: int,
     end_cp: int,
-    cp_to_u16: list[int],
+    cp_to_u16: list[int] | None,
 ) -> None:
     """Mirror pushSegment from sentences.ts.
 
@@ -74,8 +79,8 @@ def _push_segment(
     trail = len(raw) - len(raw.rstrip())
     trimmed_start_cp = start_cp + lead
     trimmed_end_cp = end_cp - trail
-    start_u16 = cp_to_u16[trimmed_start_cp]
-    end_u16 = cp_to_u16[trimmed_end_cp]
+    start_u16 = trimmed_start_cp if cp_to_u16 is None else cp_to_u16[trimmed_start_cp]
+    end_u16 = trimmed_end_cp if cp_to_u16 is None else cp_to_u16[trimmed_end_cp]
     out.append(Sentence(text=stripped, start_offset=start_u16, end_offset=end_u16))
 
 
@@ -86,55 +91,54 @@ def split_sentences(text: str) -> tuple[Sentence, ...]:
     * Backtick spans and double-quoted strings are no-split zones.
     * Splits on . ! ? \\n (unless inside a no-split zone or an abbreviation).
     * Whitespace after a terminator is consumed before the next segment starts.
+
+    Jumps from one terminator to the next with a regexp search rather than
+    visiting every character: the rules are the same, but planning a large
+    project splits tens of thousands of blocks.
     """
-    cp_to_u16 = _build_cp_to_u16(text)
+    # A string without astral characters has a code point per UTF-16 unit.
+    cp_to_u16 = None if utf16_len(text) == len(text) else _build_cp_to_u16(text)
     n = len(text)
     out: list[Sentence] = []
-
-    # Mark no-split zones (backtick spans, double-quoted strings).
-    skip: list[bool] = [False] * n
-    j = 0
-    while j < n:
-        c = text[j]
-        if c == "`":
-            close = text.find("`", j + 1)
-            if close == -1:
-                break
-            for k in range(j, close + 1):
-                skip[k] = True
-            j = close + 1
-            continue
-        if c == '"':
-            close = text.find('"', j + 1)
-            if close == -1:
-                break
-            for k in range(j, close + 1):
-                skip[k] = True
-            j = close + 1
-            continue
-        j += 1
-
-    i = 0
+    zones = _no_split_zones(text)
+    zone = 0
     segment_start = 0
 
-    while i < n:
-        if skip[i]:
+    for m in _TERMINATOR.finditer(text):
+        i = m.start()
+        if i < segment_start:
+            # Inside the whitespace a previous terminator consumed.
+            continue
+        while zone < len(zones) and zones[zone][1] < i:
+            zone += 1
+        if zone < len(zones) and zones[zone][0] <= i:
+            continue
+        if text[i] == "." and _is_inside_number_or_abbrev(text, i):
+            continue
+        end = i + 1
+        _push_segment(out, text, segment_start, end, cp_to_u16)
+        # Skip following whitespace (spaces + newlines).
+        i = end
+        while i < n and text[i] in (" ", "\n"):
             i += 1
-            continue
-        ch = text[i]
-        if ch in ("\n", ".", "!", "?"):
-            if ch == "." and _is_inside_number_or_abbrev(text, i):
-                i += 1
-                continue
-            end = i + 1
-            _push_segment(out, text, segment_start, end, cp_to_u16)
-            i = end
-            # Skip following whitespace (spaces + newlines).
-            while i < n and text[i] in (" ", "\n"):
-                i += 1
-            segment_start = i
-            continue
-        i += 1
+        segment_start = i
 
     _push_segment(out, text, segment_start, n, cp_to_u16)
     return tuple(out)
+
+
+def _no_split_zones(text: str) -> list[tuple[int, int]]:
+    """Backtick spans and double-quoted strings, as ascending inclusive
+    (start, end) code-point ranges: terminators inside them don't split. An
+    opening mark with no closing one ends the search — nothing after it is
+    protected."""
+    zones: list[tuple[int, int]] = []
+    j = 0
+    while (m := _QUOTE.search(text, j)) is not None:
+        j = m.start()
+        close = text.find(text[j], j + 1)
+        if close == -1:
+            break
+        zones.append((j, close))
+        j = close + 1
+    return zones

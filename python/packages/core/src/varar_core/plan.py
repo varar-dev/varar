@@ -8,7 +8,7 @@ collecting diagnostics.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from varar_core.ast import Block, Example, Fence, SegmentOffset, Table, Doc
@@ -35,7 +35,17 @@ from varar_core.reference import (
 )
 from varar_core.registry import Registry, StepRegistration
 from varar_core.sentences import split_sentences
-from varar_core.span import Span, span_from_offsets, to_utf16_offset, utf16_len
+from varar_core.span import (
+    SourceIndex,
+    Span,
+    cp_index_for_utf16,
+    index,
+    span_at,
+    to_utf16_offset,
+    utf16_len,
+    utf16_slice,
+)
+from varar_core.step_index import StepIndex, create_step_index
 
 
 # ---------------------------------------------------------------------------
@@ -109,6 +119,37 @@ class ExecutionPlan:
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True, slots=True)
+class _PlanContext:
+    """What one ``plan`` call derives once and every candidate then shares: the
+    index that narrows which steps a sentence is tried against, and a source
+    index per document spans are taken from — the planned one, plus any a
+    reference block reaches into. Deriving either per sentence or per span is
+    what made planning cost sentences × steps and spans × document length
+    (varar-dev/varar#130).
+
+    ``source_indexes`` is a cache filled as documents are first asked for,
+    keyed by identity: it lives only as long as the ``plan`` call.
+    """
+
+    registry: Registry
+    step_index: StepIndex
+    source_indexes: dict[int, tuple[Doc, SourceIndex]] = field(default_factory=dict)
+
+    @staticmethod
+    def for_registry(registry: Registry) -> _PlanContext:
+        return _PlanContext(registry=registry, step_index=create_step_index(registry.steps))
+
+    def index_of(self, doc: Doc) -> SourceIndex:
+        """The span index of *doc*'s source, built the first time it is asked for."""
+        cached = self.source_indexes.get(id(doc))
+        if cached is None:
+            # The doc is kept alongside so its id cannot be reused meanwhile.
+            cached = (doc, index(doc.source))
+            self.source_indexes[id(doc)] = cached
+        return cached[1]
+
+
 def _lift_segment_offset(
     segment_map: tuple[SegmentOffset, ...],
     text_offset: int,
@@ -127,7 +168,9 @@ def _lift_segment_offset(
     return best.source_offset + (text_offset - best.text_offset)
 
 
-def _lift_span(source: str, block: Block, block_start: int, block_end: int) -> Span:
+def _lift_span(
+    source_index: SourceIndex, block: Block, block_start: int, block_end: int
+) -> Span:
     """Mirror liftSpan from plan.ts.
 
     Maps a UTF-16 [block_start, block_end) offset range within the block's
@@ -140,7 +183,7 @@ def _lift_span(source: str, block: Block, block_start: int, block_end: int) -> S
     segment_map: tuple[SegmentOffset, ...] = block.segment_map  # type: ignore[union-attr]
     start_src = _lift_segment_offset(segment_map, block_start)
     end_src = _lift_segment_offset(segment_map, block_end)
-    return span_from_offsets(source, start_src, end_src)
+    return span_at(source_index, start_src, end_src)
 
 
 # ---------------------------------------------------------------------------
@@ -161,7 +204,7 @@ class _BlockPlan:
     ambiguities: tuple[_Ambiguity, ...]
 
 
-def _plan_block(text: str, registry: Registry) -> _BlockPlan:
+def _plan_block(text: str, ctx: _PlanContext) -> _BlockPlan:
     """Mirror planBlock from plan.ts.
 
     Splits *text* into sentences, runs find_hits + resolve_hits on each, and
@@ -171,7 +214,7 @@ def _plan_block(text: str, registry: Registry) -> _BlockPlan:
     all_ambiguities: list[_Ambiguity] = []
 
     for sentence in split_sentences(text):
-        hits = find_hits(sentence.text, registry)
+        hits = find_hits(sentence.text, ctx.registry, ctx.step_index)
         # Adjust hit offsets from sentence-relative to block-text-relative.
         adjusted: list[Hit] = []
         for h in hits:
@@ -231,7 +274,7 @@ def _word_offset(haystack: str, word: str) -> int:
 def _detect_header_bound(
     ex: Example,
     steps_by_block: dict[int, list[PlannedStep]],
-    source: str,
+    source_index: SourceIndex,
 ) -> (
     tuple[Table, PlannedStep, tuple[Span, ...]]
     | None
@@ -263,7 +306,7 @@ def _detect_header_bound(
         # (m.start() is a code-point index; _lift_span expects UTF-16 code units).
         utf16_offsets = [to_utf16_offset(above.text, o) for o in offsets]  # type: ignore[union-attr]
         header_spans = tuple(
-            _lift_span(source, above, utf16_offsets[i], utf16_offsets[i] + utf16_len(header_cells[i]))  # type: ignore[arg-type]
+            _lift_span(source_index, above, utf16_offsets[i], utf16_offsets[i] + utf16_len(header_cells[i]))  # type: ignore[arg-type]
             for i in range(len(header_cells))
         )
         return table, steps[-1], header_spans
@@ -389,8 +432,8 @@ def _merge_into(
             open_ex.expected_error_message = unit.expected_error_message
 
 
-def _finish_merged(open_ex: _MergedExample, source: str) -> PlannedExample:
-    span = span_from_offsets(source, open_ex.start_offset, open_ex.end_offset)
+def _finish_merged(open_ex: _MergedExample, source_index: SourceIndex) -> PlannedExample:
+    span = span_at(source_index, open_ex.start_offset, open_ex.end_offset)
     return PlannedExample(
         name=open_ex.name,
         scope_stack=open_ex.scope_stack,
@@ -409,6 +452,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
     `preceded_by_delimiter` flag plus whether it matched a step. See ADR 0012.
     """
     diagnostics: list[Diagnostic] = []
+    ctx = _PlanContext.for_registry(registry)
 
     # A section another oath references stops being a standalone example: it
     # runs where it is referenced, not here (ADR 0016).
@@ -422,7 +466,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
 
     # Phase 1: plan each candidate paragraph independently into a "unit".
     units = [
-        _plan_candidate(ex, doc, registry, diagnostics)
+        _plan_candidate(ex, doc, ctx, diagnostics)
         for ex in doc.examples
         if not consumed(ex)
     ]
@@ -438,7 +482,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
     def flush() -> None:
         nonlocal open_ex
         if open_ex is not None:
-            examples.append(_finish_merged(open_ex, doc.source))
+            examples.append(_finish_merged(open_ex, ctx.index_of(doc)))
         open_ex = None
 
     for unit in units:
@@ -451,7 +495,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
             # the reference block itself is subject to the delimiter rule;
             # everything it splices in belongs to the same sequence, so a
             # section of several paragraphs stays one example.
-            resolved = _resolve_reference(unit, doc, registry, workspace, diagnostics, ())
+            resolved = _resolve_reference(unit, doc, ctx, workspace, diagnostics, ())
             for i, spliced in enumerate(resolved):
                 current: _MergedExample
                 if open_ex is not None and (i > 0 or not unit.preceded_by_delimiter):
@@ -497,7 +541,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
 def _resolve_reference(
     unit: _ReferenceUnit,
     from_doc: Doc,
-    registry: Registry,
+    ctx: _PlanContext,
     workspace: OathWorkspace,
     diagnostics: list[Diagnostic],
     chain: tuple[str, ...],
@@ -535,11 +579,11 @@ def _resolve_reference(
             return ()
     out: list[_StepsUnit] = []
     for candidate in section_candidates(target, ref.slug):
-        planned = _plan_candidate(candidate, target, registry, diagnostics)
+        planned = _plan_candidate(candidate, target, ctx, diagnostics)
         if isinstance(planned, _ReferenceUnit):
             out.extend(
                 _resolve_reference(
-                    planned, target, registry, workspace, diagnostics, chain + (key,)
+                    planned, target, ctx, workspace, diagnostics, chain + (key,)
                 )
             )
             continue
@@ -569,7 +613,7 @@ def _tag_with_doc(unit: _StepsUnit, doc_path: str, host_path: str) -> _StepsUnit
 def _plan_candidate(
     ex: Example,
     doc: Doc,
-    registry: Registry,
+    ctx: _PlanContext,
     diagnostics: list[Diagnostic],
 ) -> _CandidateUnit:
     """Plan a single candidate paragraph (plus its attached tables/fences) in
@@ -589,6 +633,7 @@ def _plan_candidate(
             )
 
     had_ambiguous = False
+    source_index = ctx.index_of(doc)
 
     # ------------------------------------------------------------------
     # Pass 1: plan each text-bearing block, collect steps by block index.
@@ -598,11 +643,11 @@ def _plan_candidate(
     for idx, block in enumerate(ex.body):
         if block.kind not in ("paragraph", "list_item", "blockquote"):
             continue
-        result = _plan_block(block.text, registry)  # type: ignore[union-attr]
+        result = _plan_block(block.text, ctx)  # type: ignore[union-attr]
 
         for collision in result.ambiguities:
             span = _lift_span(
-                doc.source,
+                source_index,
                 block,
                 collision.match_start,
                 collision.match_end,
@@ -614,8 +659,8 @@ def _plan_candidate(
                             # slice using cp indices — for span reporting
                             # we need the UTF-16 text; here we slice the
                             # Python str for the diagnostic message only.
-                            _u16_to_cp(block.text, collision.match_start)  # type: ignore[union-attr]
-                            : _u16_to_cp(block.text, collision.match_end)  # type: ignore[union-attr]
+                            cp_index_for_utf16(block.text, collision.match_start)  # type: ignore[union-attr]
+                            : cp_index_for_utf16(block.text, collision.match_end)  # type: ignore[union-attr]
                         ],
                         span=span,
                         candidates=tuple(
@@ -634,16 +679,16 @@ def _plan_candidate(
         if not had_ambiguous and result.steps:
             block_steps: list[PlannedStep] = [
                 PlannedStep(
-                    text=_utf16_slice(block.text, hit.match_start, hit.match_end),  # type: ignore[union-attr]
+                    text=utf16_slice(block.text, hit.match_start, hit.match_end),  # type: ignore[union-attr]
                     match_span=_lift_span(
-                        doc.source, block, hit.match_start, hit.match_end
+                        source_index, block, hit.match_start, hit.match_end
                     ),
                     param_spans=tuple(
-                        _lift_span(doc.source, block, p.start, p.end)
+                        _lift_span(source_index, block, p.start, p.end)
                         for p in hit.param_spans
                     ),
                     param_texts=tuple(
-                        _utf16_slice(block.text, p.start, p.end)  # type: ignore[union-attr]
+                        utf16_slice(block.text, p.start, p.end)  # type: ignore[union-attr]
                         for p in hit.param_spans
                     ),
                     step_def=hit.step_def,
@@ -657,7 +702,7 @@ def _plan_candidate(
     # ------------------------------------------------------------------
     # Header-bound table detection
     # ------------------------------------------------------------------
-    bound = _detect_header_bound(ex, steps_by_block, doc.source) if not had_ambiguous else None
+    bound = _detect_header_bound(ex, steps_by_block, source_index) if not had_ambiguous else None
 
     if bound is not None:
         table, binding_step, header_spans = bound
@@ -779,25 +824,3 @@ def _plan_candidate(
         expected_outcome=expected_outcome,
         expected_error_message=expected_error_message,
     )
-
-
-# ---------------------------------------------------------------------------
-# UTF-16 utilities (local — avoid polluting span.py)
-# ---------------------------------------------------------------------------
-
-
-def _u16_to_cp(text: str, u16_offset: int) -> int:
-    """Code-point index in *text* for the given UTF-16 offset."""
-    count = 0
-    for i, ch in enumerate(text):
-        if count >= u16_offset:
-            return i
-        count += 2 if ord(ch) > 0xFFFF else 1
-    return len(text)
-
-
-def _utf16_slice(text: str, start_u16: int, end_u16: int) -> str:
-    """Slice *text* using UTF-16 offsets."""
-    a = _u16_to_cp(text, start_u16)
-    b = _u16_to_cp(text, end_u16)
-    return text[a:b]

@@ -18,11 +18,17 @@ from varar_core.ast import (
     Table,
     Doc,
 )
-from varar_core.span import span_from_offsets
+from varar_core.span import SourceIndex, index, span_at
 
 
-def structure(path: str, source: str, blocks: tuple[Block, ...]) -> Doc:
-    """Group *blocks* into Examples, scoped by headings, with orphan attachments."""
+def structure(
+    path: str, source: str, blocks: tuple[Block, ...], idx: SourceIndex | None = None
+) -> Doc:
+    """Group *blocks* into Examples, scoped by headings, with orphan attachments.
+    *idx* is the source's span index, built here unless the caller already has
+    one."""
+    if idx is None:
+        idx = index(source)
     examples: list[Example] = []
     orphan_attachments: list[Table | Fence] = []
     headings: list[Heading] = []
@@ -62,8 +68,8 @@ def structure(path: str, source: str, blocks: tuple[Block, ...]) -> Doc:
         elif kind in ("table", "fence"):
             if attachment_open and last_example_idx >= 0:
                 prev = examples[last_example_idx]
-                new_span = span_from_offsets(
-                    source,
+                new_span = span_at(
+                    idx,
                     prev.span.start_offset,  # type: ignore[union-attr]
                     block.span.end_offset,  # type: ignore[union-attr]
                 )

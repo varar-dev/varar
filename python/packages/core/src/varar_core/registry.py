@@ -9,6 +9,7 @@ from cucumber_expressions.expression import CucumberExpression
 from cucumber_expressions.parameter_type import ParameterType
 from cucumber_expressions.parameter_type_registry import ParameterTypeRegistry
 
+from varar_core.step_index import StepScan, step_scan
 from varar_core.step_role import StepKind
 
 # A step handler: receives the context state plus any matched arguments
@@ -24,11 +25,16 @@ ParameterFormat = Callable[[Any], str]
 
 @dataclass(frozen=True)
 class StepRegistration:
+    """One registered step definition. ``compiled`` is the CucumberExpression;
+    ``scan`` (a StepScan) is derived from it when the step is registered: what
+    the matcher scans sentences with."""
+
     expression: str
     expression_source_file: str
     expression_source_line: int
     handler: StepHandler
     compiled: CucumberExpression
+    scan: StepScan
     kind: Optional[StepKind] = None
 
 
@@ -103,6 +109,7 @@ def add_step(
         expression_source_line=expression_source_line,
         handler=handler,
         compiled=compiled,
+        scan=step_scan(expression, compiled),
         kind=kind,
     )
     return Registry(
