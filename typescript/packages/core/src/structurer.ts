@@ -1,5 +1,5 @@
 import type { Block, Doc, Example, Fence, Heading, Table } from './ast.ts'
-import { spanFromOffsets } from './span.ts'
+import { type LineIndex, lineIndex, spanAt } from './span.ts'
 
 // Every paragraph / list item / blockquote becomes a candidate example. The
 // names come later (the planner takes the first sentence). Headings are scope
@@ -15,7 +15,12 @@ import { spanFromOffsets } from './span.ts'
 // `---` sits before it), and the planner groups adjacent matching candidates
 // into examples using that flag plus which candidates match a step. See ADR
 // 0012.
-export function structure(path: string, source: string, blocks: ReadonlyArray<Block>): Doc {
+export function structure(
+  path: string,
+  source: string,
+  blocks: ReadonlyArray<Block>,
+  lineStarts: LineIndex = lineIndex(source),
+): Doc {
   const examples: Example[] = []
   const orphanAttachments: (Table | Fence)[] = []
   const headings: Heading[] = []
@@ -62,7 +67,7 @@ export function structure(path: string, source: string, blocks: ReadonlyArray<Bl
         if (attachmentOpen && lastExampleIdx >= 0) {
           const prev = examples[lastExampleIdx]
           if (prev) {
-            const span = spanFromOffsets(source, prev.span.startOffset, block.span.endOffset)
+            const span = spanAt(lineStarts, prev.span.startOffset, block.span.endOffset)
             examples[lastExampleIdx] = { ...prev, span, body: [...prev.body, block] }
             break
           }

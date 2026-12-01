@@ -3,6 +3,7 @@ import {
   ParameterType,
   ParameterTypeRegistry,
 } from '@cucumber/cucumber-expressions'
+import { type StepScan, stepScan } from './step-index.ts'
 import type { StepKind } from './step-role.ts'
 
 export type StepHandler = (
@@ -16,6 +17,9 @@ export type StepRegistration = {
   readonly expressionSourceLine: number
   readonly handler: StepHandler
   readonly compiled: CucumberExpression
+  // Derived from `compiled` when the step is registered: what the matcher
+  // scans sentences with.
+  readonly scan: StepScan
   readonly kind?: StepKind
 }
 
@@ -64,7 +68,7 @@ export function createRegistry(): Registry {
   })
 }
 
-export type StepInput = Omit<StepRegistration, 'compiled'>
+export type StepInput = Omit<StepRegistration, 'compiled' | 'scan'>
 
 export function addStep(registry: Registry, input: StepInput): Registry {
   const duplicate = registry.steps.find((s) => s.expression === input.expression)
@@ -74,7 +78,7 @@ export function addStep(registry: Registry, input: StepInput): Registry {
     )
   }
   const compiled = new CucumberExpression(input.expression, registry.parameterTypes)
-  const next: StepRegistration = { ...input, compiled }
+  const next: StepRegistration = { ...input, compiled, scan: stepScan(compiled) }
   return { ...registry, steps: [...registry.steps, next] }
 }
 
