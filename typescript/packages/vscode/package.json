@@ -52,7 +52,7 @@
   },
   "dependencies": {
     "@varar/lsp": "workspace:*",
-    "vscode-languageclient": "^10.1.1"
+    "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {
     "@types/vscode": "~1.91.0",
