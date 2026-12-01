@@ -52,6 +52,7 @@ EXEMPT=(
   e0d3b835e76199fdcacfb422def8a1ee3d8ad524 # Words (merged via PR #21)
   7c950391b247e135db06ec9d6a723175dff7b9fe # Words (merged via PR #22)
   f587abf0471f4819d4db44d4b32da456bdb369fc # Rename secrets (non-CC, already on main)
+  c88f9ea6e5fbc626479c5dbc8e048ff9a7e0ead8 # empty (non-CC, already on main)
 )
 
 # The `spec` scope claims "this changed for every port", so it is the one scope
