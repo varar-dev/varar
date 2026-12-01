@@ -1,0 +1,281 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "name": "The parcel is heavy: it weighs 5kg",
+      "scopeStack": [
+        "Matching boundaries",
+        "A parameter glued to a word"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 9,
+        "endOffset": 270,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 235
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "5"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 9,
+            "endOffset": 269,
+            "startCol": 22,
+            "startLine": 9,
+            "startOffset": 256
+          },
+          "matchedExpression": "it weighs {int}kg",
+          "paramSpans": [
+            {
+              "endCol": 33,
+              "endLine": 9,
+              "endOffset": 267,
+              "startCol": 32,
+              "startLine": 9,
+              "startOffset": 266
+            }
+          ],
+          "text": "it weighs 5kg"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "name": "I have 1 cucumber in my belly",
+      "scopeStack": [
+        "Matching boundaries",
+        "An optional that is absent, then present"
+      ],
+      "span": {
+        "endCol": 32,
+        "endLine": 15,
+        "endOffset": 380,
+        "startCol": 1,
+        "startLine": 13,
+        "startOffset": 317
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 30,
+            "endLine": 13,
+            "endOffset": 346,
+            "startCol": 1,
+            "startLine": 13,
+            "startOffset": 317
+          },
+          "matchedExpression": "I have {int} cucumber(s) in my belly",
+          "paramSpans": [
+            {
+              "endCol": 9,
+              "endLine": 13,
+              "endOffset": 325,
+              "startCol": 8,
+              "startLine": 13,
+              "startOffset": 324
+            }
+          ],
+          "text": "I have 1 cucumber in my belly"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 31,
+            "endLine": 15,
+            "endOffset": 379,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 349
+          },
+          "matchedExpression": "I have {int} cucumber(s) in my belly",
+          "paramSpans": [
+            {
+              "endCol": 9,
+              "endLine": 15,
+              "endOffset": 357,
+              "startCol": 8,
+              "startLine": 15,
+              "startOffset": 356
+            }
+          ],
+          "text": "I have 3 cucumbers in my belly"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "name": "Right now the light is green",
+      "scopeStack": [
+        "Matching boundaries",
+        "One side of an alternation"
+      ],
+      "span": {
+        "endCol": 30,
+        "endLine": 19,
+        "endOffset": 442,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 413
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 29,
+            "endLine": 19,
+            "endOffset": 441,
+            "startCol": 11,
+            "startLine": 19,
+            "startOffset": 423
+          },
+          "matchedExpression": "the light is red/green",
+          "paramSpans": [],
+          "text": "the light is green"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "name": "On Sundays I blog in the garden",
+      "scopeStack": [
+        "Matching boundaries",
+        "An expression inside longer words"
+      ],
+      "span": {
+        "endCol": 33,
+        "endLine": 23,
+        "endOffset": 514,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 482
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 21,
+            "endLine": 23,
+            "endOffset": 502,
+            "startCol": 15,
+            "startLine": 23,
+            "startOffset": 496
+          },
+          "matchedExpression": "log in",
+          "paramSpans": [],
+          "text": "log in"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "name": "At noon the café serves 3 crêpes today",
+      "scopeStack": [
+        "Matching boundaries",
+        "Words outside ASCII"
+      ],
+      "span": {
+        "endCol": 40,
+        "endLine": 27,
+        "endOffset": 579,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 540
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 27,
+            "endOffset": 578,
+            "startCol": 9,
+            "startLine": 27,
+            "startOffset": 548
+          },
+          "matchedExpression": "the café serves {int} crêpes today",
+          "paramSpans": [
+            {
+              "endCol": 26,
+              "endLine": 27,
+              "endOffset": 565,
+              "startCol": 25,
+              "startLine": 27,
+              "startOffset": 564
+            }
+          ],
+          "text": "the café serves 3 crêpes today"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "name": "Sales grew by 12% last year",
+      "scopeStack": [
+        "Matching boundaries",
+        "An expression with no words of its own"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 31,
+        "endOffset": 652,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 624
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "12"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 31,
+            "endOffset": 641,
+            "startCol": 15,
+            "startLine": 31,
+            "startOffset": 638
+          },
+          "matchedExpression": "{int}%",
+          "paramSpans": [
+            {
+              "endCol": 17,
+              "endLine": 31,
+              "endOffset": 640,
+              "startCol": 15,
+              "startLine": 31,
+              "startOffset": 638
+            }
+          ],
+          "text": "12%"
+        }
+      ]
+    }
+  ]
+}

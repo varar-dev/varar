@@ -1,0 +1,117 @@
+{
+  "examples": [
+    {
+      "name": "The parcel is heavy: it weighs 5kg",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "The parcel is heavy: it weighs 5kg",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "The parcel is heavy: it weighs 5kg",
+          "matchedExpression": "it weighs {int}kg",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "it weighs 5kg"
+        }
+      ]
+    },
+    {
+      "name": "I have 1 cucumber in my belly",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "I have 1 cucumber in my belly",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "I have 1 cucumber in my belly",
+          "matchedExpression": "I have {int} cucumber(s) in my belly",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I have 1 cucumber in my belly"
+        },
+        {
+          "contextKey": {
+            "exampleName": "I have 1 cucumber in my belly",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "I have 1 cucumber in my belly",
+          "matchedExpression": "I have {int} cucumber(s) in my belly",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I have 3 cucumbers in my belly"
+        }
+      ]
+    },
+    {
+      "name": "Right now the light is green",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Right now the light is green",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "Right now the light is green",
+          "matchedExpression": "the light is red/green",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the light is green"
+        }
+      ]
+    },
+    {
+      "name": "On Sundays I blog in the garden",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "On Sundays I blog in the garden",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "On Sundays I blog in the garden",
+          "matchedExpression": "log in",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "log in"
+        }
+      ]
+    },
+    {
+      "name": "At noon the café serves 3 crêpes today",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "At noon the café serves 3 crêpes today",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "At noon the café serves 3 crêpes today",
+          "matchedExpression": "the café serves {int} crêpes today",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the café serves 3 crêpes today"
+        }
+      ]
+    },
+    {
+      "name": "Sales grew by 12% last year",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Sales grew by 12% last year",
+            "stepFile": "boundaries.steps"
+          },
+          "exampleName": "Sales grew by 12% last year",
+          "matchedExpression": "{int}%",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "12%"
+        }
+      ]
+    }
+  ]
+}

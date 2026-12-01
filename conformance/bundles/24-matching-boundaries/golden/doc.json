@@ -1,0 +1,378 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 23,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 20,
+            "endLine": 5,
+            "endOffset": 201,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 23
+          },
+          "text": "Where a step expression may begin and end inside a sentence. An implementation\nthat picks which steps to try by the words a sentence contains has to get every\none of these right."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries"
+      ],
+      "span": {
+        "endCol": 20,
+        "endLine": 5,
+        "endOffset": 201,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 23
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 235,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 36,
+            "endLine": 9,
+            "endOffset": 270,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 235
+          },
+          "text": "The parcel is heavy: it weighs 5kg."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "A parameter glued to a word"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 9,
+        "endOffset": 270,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 235
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 317,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 31,
+            "endLine": 13,
+            "endOffset": 347,
+            "startCol": 1,
+            "startLine": 13,
+            "startOffset": 317
+          },
+          "text": "I have 1 cucumber in my belly."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "An optional that is absent, then present"
+      ],
+      "span": {
+        "endCol": 31,
+        "endLine": 13,
+        "endOffset": 347,
+        "startCol": 1,
+        "startLine": 13,
+        "startOffset": 317
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 349,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 32,
+            "endLine": 15,
+            "endOffset": 380,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 349
+          },
+          "text": "I have 3 cucumbers in my belly."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Matching boundaries",
+        "An optional that is absent, then present"
+      ],
+      "span": {
+        "endCol": 32,
+        "endLine": 15,
+        "endOffset": 380,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 349
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 413,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 30,
+            "endLine": 19,
+            "endOffset": 442,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 413
+          },
+          "text": "Right now the light is green."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "One side of an alternation"
+      ],
+      "span": {
+        "endCol": 30,
+        "endLine": 19,
+        "endOffset": 442,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 413
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 482,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 33,
+            "endLine": 23,
+            "endOffset": 514,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 482
+          },
+          "text": "On Sundays I blog in the garden."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "An expression inside longer words"
+      ],
+      "span": {
+        "endCol": 33,
+        "endLine": 23,
+        "endOffset": 514,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 482
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 540,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 40,
+            "endLine": 27,
+            "endOffset": 579,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 540
+          },
+          "text": "At noon the café serves 3 crêpes today."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "Words outside ASCII"
+      ],
+      "span": {
+        "endCol": 40,
+        "endLine": 27,
+        "endOffset": 579,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 540
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 624,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 29,
+            "endLine": 31,
+            "endOffset": 652,
+            "startCol": 1,
+            "startLine": 31,
+            "startOffset": 624
+          },
+          "text": "Sales grew by 12% last year."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching boundaries",
+        "An expression with no words of its own"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 31,
+        "endOffset": 652,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 624
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 22,
+        "endLine": 1,
+        "endOffset": 21,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Matching boundaries"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 31,
+        "endLine": 7,
+        "endOffset": 233,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 203
+      },
+      "text": "A parameter glued to a word"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 44,
+        "endLine": 11,
+        "endOffset": 315,
+        "startCol": 1,
+        "startLine": 11,
+        "startOffset": 272
+      },
+      "text": "An optional that is absent, then present"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 30,
+        "endLine": 17,
+        "endOffset": 411,
+        "startCol": 1,
+        "startLine": 17,
+        "startOffset": 382
+      },
+      "text": "One side of an alternation"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 37,
+        "endLine": 21,
+        "endOffset": 480,
+        "startCol": 1,
+        "startLine": 21,
+        "startOffset": 444
+      },
+      "text": "An expression inside longer words"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 23,
+        "endLine": 25,
+        "endOffset": 538,
+        "startCol": 1,
+        "startLine": 25,
+        "startOffset": 516
+      },
+      "text": "Words outside ASCII"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 42,
+        "endLine": 29,
+        "endOffset": 622,
+        "startCol": 1,
+        "startLine": 29,
+        "startOffset": 581
+      },
+      "text": "An expression with no words of its own"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

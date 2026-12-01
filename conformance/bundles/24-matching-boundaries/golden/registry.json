@@ -1,0 +1,37 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "it weighs {int}kg",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "I have {int} cucumber(s) in my belly",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "the light is red/green",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "log in",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "the café serves {int} crêpes today",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "{int}%",
+      "parameterTypeNames": [
+        "int"
+      ]
+    }
+  ]
+}
