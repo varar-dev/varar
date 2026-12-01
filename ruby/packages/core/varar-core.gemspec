@@ -16,6 +16,6 @@ Gem::Specification.new do |s|
   # Exact version parity with every other port. NOTE the gem name: the doubled
   # "cucumber" prefix is the maintained gem; the plain `cucumber-expressions`
   # gem is abandoned at 8.3.0.
-  s.add_dependency 'cucumber-cucumber-expressions', '20.0.0'
+  s.add_dependency 'cucumber-cucumber-expressions', '20.2.0'
   s.metadata['rubygems_mfa_required'] = 'true'
 end
