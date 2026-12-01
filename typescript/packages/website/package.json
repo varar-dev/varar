@@ -44,7 +44,7 @@
     "tailwindcss": "^4.3.3",
     "tree-sitter-typescript": "^0.23.2",
     "typescript": "^6.0.3",
-    "vscode-languageserver": "^10.1.1",
+    "vscode-languageserver": "^11.0.0",
     "web-tree-sitter": "^0.27.0"
   },
   "devDependencies": {
