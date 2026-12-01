@@ -198,7 +198,6 @@ public final class Execute {
         Function<String, Object> createContext =
                 ports.createContext() != null ? ports.createContext() : DEFAULT_CONTEXT;
         String path = plan.doc().path();
-        String source = plan.doc().source();
         List<Plan.PlannedStep> steps = ex.steps();
 
         // Cache one state value per stepfile within this example. Lazy creation keeps the
@@ -248,7 +247,7 @@ public final class Execute {
                     // Header-bound rows are compared after the loop via ex.rowChecks; skip
                     // the per-step contract for them (they return a row value instead).
                     if (ex.rowChecks() == null) {
-                        checkSensorReturn(source, step, returned);
+                        checkSensorReturn(step, returned);
                     }
                 } else {
                     throw new CellDiff.ReturnShapeException("unknown step kind: " + kind);
@@ -337,7 +336,7 @@ public final class Execute {
     // Sensor return comparison (see class javadoc for the contract this implements)
     // -----------------------------------------------------------------------------------------
 
-    private static void checkSensorReturn(String source, Plan.PlannedStep step, Object returned) {
+    private static void checkSensorReturn(Plan.PlannedStep step, Object returned) {
         int extraCount = (step.dataTable() != null || step.docString() != null) ? 1 : 0;
         int slotCount = step.args().size() + extraCount;
         if (slotCount == 0) {
@@ -372,11 +371,10 @@ public final class Execute {
         }
         int argCount = step.args().size();
         if (argCount > 0) {
-            List<String> sourceTexts = step.paramSpans().stream()
-                    .map(s -> source.substring(s.startOffset(), s.endOffset()))
-                    .toList();
+            // paramTexts were sliced at plan time from the document the step was written
+            // in — which, for a step spliced in by a reference block, is not plan.doc().
             List<CellDiff> diffs = ParamDiff.compareParams(
-                    slots.subList(0, argCount), step.args(), step.paramSpans(), sourceTexts, step.formats());
+                    slots.subList(0, argCount), step.args(), step.paramSpans(), step.paramTexts(), step.formats());
             List<CellDiff> bad = diffs.stream().filter(d -> !d.ok()).toList();
             if (!bad.isEmpty()) throw new CellDiff.CellMismatchException(bad);
         }

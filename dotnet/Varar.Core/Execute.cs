@@ -31,7 +31,6 @@ public static class Execute
         Func<string, Value> createContext,
         List<StepObservation> observations)
     {
-        var source = plan.Doc.Source;
         var steps = ex.Steps;
         var stateByFile = new Dictionary<string, Value>(StringComparer.Ordinal);
         Value? lastReturn = null;
@@ -75,7 +74,7 @@ public static class Execute
                     case StepKind.Sensor:
                         if (ex.RowChecks.IsDefaultOrEmpty)
                         {
-                            CheckSensorReturn(source, step, returned);
+                            CheckSensorReturn(step, returned);
                         }
 
                         break;
@@ -147,7 +146,7 @@ public static class Execute
         return thrown;
     }
 
-    private static void CheckSensorReturn(string source, PlannedStep step, Value? returned)
+    private static void CheckSensorReturn(PlannedStep step, Value? returned)
     {
         int extraCount = step.DataTable is not null || step.DocString is not null ? 1 : 0;
         int slotCount = step.Args.Length + extraCount;
@@ -195,8 +194,10 @@ public static class Execute
         int argCount = step.Args.Length;
         if (argCount > 0)
         {
-            var sourceTexts = step.ParamSpans.Select(s => Scanner.Slice(source, s.StartOffset, s.EndOffset)).ToArray();
-            var bad = ParamDiff.CompareParams(slots.Take(argCount).ToList(), step.Args, step.ParamSpans, sourceTexts, step.Formats)
+            // ParamTexts were sliced at plan time from the document the step was written
+            // in — which, for a step spliced in by a reference block, is not plan.Doc.
+            IReadOnlyList<string> paramTexts = step.ParamTexts.IsDefault ? [] : step.ParamTexts;
+            var bad = ParamDiff.CompareParams(slots.Take(argCount).ToList(), step.Args, step.ParamSpans, paramTexts, step.Formats)
                 .Where(d => !d.Ok)
                 .ToImmutableArray();
             if (bad.Length > 0)

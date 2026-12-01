@@ -29,7 +29,6 @@ from varar_core.failure_anchor import (
 )
 from varar_core.param_diff import compare_params
 from varar_core.plan import ExecutionPlan, PlannedStep
-from varar_core.span import utf16_slice
 
 
 # ---------------------------------------------------------------------------
@@ -256,14 +255,11 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                                         slots = list(returned)
                                     # Inline parameter comparison.
                                     inline_returned = slots[: len(step.args)]
-                                    source_texts = [
-                                        utf16_slice(
-                                            plan.doc.source,
-                                            s.start_offset,
-                                            s.end_offset,
-                                        )
-                                        for s in step.param_spans
-                                    ]
+                                    # Sliced at plan time from the document
+                                    # the step was written in — which, for a
+                                    # step spliced in by a reference block,
+                                    # is not plan.doc.
+                                    source_texts = list(step.param_texts)
                                     param_diffs = [
                                         d
                                         for d in compare_params(

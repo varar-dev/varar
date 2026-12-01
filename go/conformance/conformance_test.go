@@ -41,6 +41,7 @@ import (
 	b22 "github.com/varar-dev/varar/go/conformance/b22"
 	b23 "github.com/varar-dev/varar/go/conformance/b23"
 	b24 "github.com/varar-dev/varar/go/conformance/b24"
+	b25 "github.com/varar-dev/varar/go/conformance/b25"
 )
 
 type fixture struct {
@@ -69,6 +70,7 @@ var fixtures = map[string]fixture{
 	"18-multi-table-example":        {b18.Register, b18.State},
 	"19-emphasis-parameter":         {b19.Register, b19.State},
 	"20-reference-splice":           {b20.Register, b20.State},
+	"25-reference-param-mismatch":   {b25.Register, b25.State},
 	"21-reference-consumed":         {b21.Register, b21.State},
 	"23-reference-only-example":     {b23.Register, b23.State},
 	"22-reference-ambiguous-anchor": {b22.Register, b22.State},

@@ -48,11 +48,11 @@ module Varar
           seen_lines = {}
           ex.steps.each { |s| seen_lines[s.match_span.start_line] = true }
           info = { lines: seen_lines.keys }
-          sink.call(ex.name, build_run(plan, ex, example_index, create_ctx, observer, oath_path), info)
+          sink.call(ex.name, build_run(ex, example_index, create_ctx, observer, oath_path), info)
         end
       end
 
-      def build_run(plan, ex, example_index, create_ctx, observer, oath_path)
+      def build_run(ex, example_index, create_ctx, observer, oath_path)
         lambda do
           state_by_file = {}
           last_return = nil
@@ -92,7 +92,7 @@ module Varar
                   state_by_file[file] = state
                 end
               when 'sensor'
-                compare_sensor_return(plan, ex, step, returned, extra) if ex.row_checks.nil?
+                compare_sensor_return(ex, step, returned, extra) if ex.row_checks.nil?
               else
                 raise ReturnShapeError, "unknown step kind: #{step.step_def.kind}"
               end
@@ -145,7 +145,7 @@ module Varar
       # return is REQUIRED — returning nothing used to skip the comparison
       # silently, so a typo turned an assertion into a no-op. Raises the
       # appropriate diff error.
-      def compare_sensor_return(plan, _ex, step, returned, extra)
+      def compare_sensor_return(_ex, step, returned, extra)
         slot_count = step.args.length + extra.length
         if slot_count.zero?
           return if returned.nil?
@@ -176,10 +176,10 @@ module Varar
         end
 
         inline_returned = slots[0...step.args.length]
-        source_texts = step.param_spans.map do |s|
-          Offsets.utf16_slice(plan.doc.source, s.start_offset, s.end_offset)
-        end
-        param_diffs = ParamDiff.compare_params(inline_returned, step.args, step.param_spans, source_texts,
+        # The text each parameter matched, sliced at plan time from the
+        # document the step was written in — which, for a step spliced in by
+        # a reference block, is not plan.doc.
+        param_diffs = ParamDiff.compare_params(inline_returned, step.args, step.param_spans, step.param_texts,
                                                step.formats).reject(&:ok)
         raise CellMismatchError, param_diffs unless param_diffs.empty?
 

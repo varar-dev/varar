@@ -90,7 +90,6 @@ func ExecutePlan(plan ExecutionPlan, ports ExecutePorts) *StepFailure {
 
 func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports ExecutePorts) *StepFailure {
 	path := plan.Doc.Path
-	source := plan.Doc.Source
 	steps := ex.Steps
 
 	stateByFile := map[string]any{}
@@ -130,7 +129,7 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 			case *step.StepDef.Kind == Sensor:
 				// Header-bound rows are checked after the loop via RowChecks.
 				if ex.RowChecks == nil {
-					stepError = checkSensorReturn(source, step, asValuePointer(returned))
+					stepError = checkSensorReturn(step, asValuePointer(returned))
 				}
 			}
 		}
@@ -263,7 +262,7 @@ func truncateLabel(text string) string {
 	return text
 }
 
-func checkSensorReturn(source string, step PlannedStep, returned *Value) *StepError {
+func checkSensorReturn(step PlannedStep, returned *Value) *StepError {
 	extraCount := 0
 	if step.DataTable != nil || step.DocString != nil {
 		extraCount = 1
@@ -301,12 +300,11 @@ func checkSensorReturn(source string, step PlannedStep, returned *Value) *StepEr
 
 	argCount := len(step.Args)
 	if argCount > 0 {
-		sourceTexts := make([]string, len(step.ParamSpans))
-		for i, s := range step.ParamSpans {
-			sourceTexts[i] = utf16Slice(source, s.StartOffset, s.EndOffset)
-		}
+		// ParamTexts were sliced at plan time from the document the step was
+		// written in — which, for a step spliced in by a reference block, is
+		// not plan.Doc.
 		var bad []CellDiff
-		for _, d := range compareParamsWithFormats(slots[0:argCount], step.Args, step.ParamSpans, sourceTexts, step.Formats) {
+		for _, d := range compareParamsWithFormats(slots[0:argCount], step.Args, step.ParamSpans, step.ParamTexts, step.Formats) {
 			if !d.Ok {
 				bad = append(bad, d)
 			}

@@ -1,0 +1,82 @@
+{
+  "examples": [
+    {
+      "name": "I borrow a book. The shelf holds 2 books",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "I borrow a book. The shelf holds 2 books",
+            "stepFile": "library.steps"
+          },
+          "exampleName": "I borrow a book. The shelf holds 2 books",
+          "matchedExpression": "I shelve {int} books",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I shelve 3 books"
+        },
+        {
+          "contextKey": {
+            "exampleName": "I borrow a book. The shelf holds 2 books",
+            "stepFile": "library.steps"
+          },
+          "exampleName": "I borrow a book. The shelf holds 2 books",
+          "failure": {
+            "anchor": {
+              "endCol": 36,
+              "endLine": 7,
+              "endOffset": 152,
+              "startCol": 35,
+              "startLine": 7,
+              "startOffset": 151
+            },
+            "cells": [
+              {
+                "actual": "3",
+                "column": "cell 1",
+                "expected": "4",
+                "span": {
+                  "endCol": 36,
+                  "endLine": 7,
+                  "endOffset": 152,
+                  "startCol": 35,
+                  "startLine": 7,
+                  "startOffset": 151
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 7,
+            "message": "cell 1: expected 4 but was 3"
+          },
+          "matchedExpression": "The shelf holds {int} books",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "The shelf holds 4 books"
+        },
+        {
+          "contextKey": {
+            "exampleName": "I borrow a book. The shelf holds 2 books",
+            "stepFile": "library.steps"
+          },
+          "exampleName": "I borrow a book. The shelf holds 2 books",
+          "matchedExpression": "I borrow a book",
+          "ordinal": 3,
+          "outcome": "skipped",
+          "stepText": "I borrow a book"
+        },
+        {
+          "contextKey": {
+            "exampleName": "I borrow a book. The shelf holds 2 books",
+            "stepFile": "library.steps"
+          },
+          "exampleName": "I borrow a book. The shelf holds 2 books",
+          "matchedExpression": "The shelf holds {int} books",
+          "ordinal": 4,
+          "outcome": "skipped",
+          "stepText": "The shelf holds 2 books"
+        }
+      ]
+    }
+  ]
+}
