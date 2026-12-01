@@ -47,6 +47,14 @@ public final class Scanner {
 
     /** Scans {@code source} into an immutable-content list of {@link Block} nodes. */
     public static List<Block> scan(String source) {
+        return scan(source, Span.lineIndex(source));
+    }
+
+    /**
+     * As {@link #scan(String)}, taking every span from {@code lineStarts}, the {@link
+     * Span#lineIndex} of {@code source} the caller already built.
+     */
+    public static List<Block> scan(String source, Span.LineIndex lineStarts) {
         List<Block> blocks = new ArrayList<>();
         List<RawLine> lines = splitLines(source);
 
@@ -58,43 +66,43 @@ public final class Scanner {
                 continue;
             }
 
-            FenceResult fence = tryFence(source, lines, i);
+            FenceResult fence = tryFence(source, lineStarts, lines, i);
             if (fence != null) {
                 blocks.add(fence.fence());
                 i = fence.next();
                 continue;
             }
-            TableResult tableResult = tryTable(source, lines, i);
+            TableResult tableResult = tryTable(lineStarts, lines, i);
             if (tableResult != null) {
                 blocks.add(tableResult.table());
                 i = tableResult.next();
                 continue;
             }
-            Block thematic = tryThematicBreak(source, line);
+            Block thematic = tryThematicBreak(lineStarts, line);
             if (thematic != null) {
                 blocks.add(thematic);
                 i++;
                 continue;
             }
-            BlockquoteResult bqResult = tryBlockquote(source, lines, i);
+            BlockquoteResult bqResult = tryBlockquote(lineStarts, lines, i);
             if (bqResult != null) {
                 blocks.add(bqResult.quote());
                 i = bqResult.next();
                 continue;
             }
-            Block heading = tryHeading(source, line);
+            Block heading = tryHeading(lineStarts, line);
             if (heading != null) {
                 blocks.add(heading);
                 i++;
                 continue;
             }
-            Block listItem = tryListItem(source, line);
+            Block listItem = tryListItem(lineStarts, line);
             if (listItem != null) {
                 blocks.add(listItem);
                 i++;
                 continue;
             }
-            ParagraphResult paragraphResult = consumeParagraph(source, lines, i);
+            ParagraphResult paragraphResult = consumeParagraph(source, lineStarts, lines, i);
             blocks.add(paragraphResult.paragraph());
             i = paragraphResult.next();
         }
@@ -117,22 +125,22 @@ public final class Scanner {
         return out;
     }
 
-    private static Block tryThematicBreak(String source, RawLine line) {
+    private static Block tryThematicBreak(Span.LineIndex lineStarts, RawLine line) {
         if (!THEMATIC_RE.matcher(line.text()).find()) return null;
-        return new Ast.ThematicBreak(Span.spanFromOffsets(source, line.startOffset(), line.endOffset()));
+        return new Ast.ThematicBreak(Span.spanAt(lineStarts, line.startOffset(), line.endOffset()));
     }
 
-    private static Block tryHeading(String source, RawLine line) {
+    private static Block tryHeading(Span.LineIndex lineStarts, RawLine line) {
         Matcher m = HEADING_RE.matcher(line.text());
         if (!m.find()) return null;
         String hashes = m.group(1);
         String text = m.group(2).trim();
         int level = hashes.length();
-        Span span = Span.spanFromOffsets(source, line.startOffset(), line.endOffset());
+        Span span = Span.spanAt(lineStarts, line.startOffset(), line.endOffset());
         return new Ast.Heading(level, text, span);
     }
 
-    private static Block tryListItem(String source, RawLine line) {
+    private static Block tryListItem(Span.LineIndex lineStarts, RawLine line) {
         Matcher ul = UL_RE.matcher(line.text());
         if (ul.find()) {
             String text = ul.group(3);
@@ -141,10 +149,10 @@ public final class Scanner {
             int textStart = line.startOffset() + line.text().indexOf(text);
             return new Ast.ListItem(
                     text,
-                    Span.spanFromOffsets(source, line.startOffset(), line.endOffset()),
+                    Span.spanAt(lineStarts, line.startOffset(), line.endOffset()),
                     List.of(new SegmentOffset(0, textStart)),
                     false,
-                    Span.spanFromOffsets(source, markerStart, markerEnd));
+                    Span.spanAt(lineStarts, markerStart, markerEnd));
         }
         Matcher ol = OL_RE.matcher(line.text());
         if (ol.find()) {
@@ -154,17 +162,17 @@ public final class Scanner {
             int textStart = line.startOffset() + line.text().indexOf(text);
             return new Ast.ListItem(
                     text,
-                    Span.spanFromOffsets(source, line.startOffset(), line.endOffset()),
+                    Span.spanAt(lineStarts, line.startOffset(), line.endOffset()),
                     List.of(new SegmentOffset(0, textStart)),
                     true,
-                    Span.spanFromOffsets(source, markerStart, markerEnd));
+                    Span.spanAt(lineStarts, markerStart, markerEnd));
         }
         return null;
     }
 
     private record BlockquoteResult(Ast.Blockquote quote, int next) {}
 
-    private static BlockquoteResult tryBlockquote(String source, List<RawLine> lines, int startIdx) {
+    private static BlockquoteResult tryBlockquote(Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
         RawLine first = lines.get(startIdx);
         Matcher m = BQ_RE.matcher(first.text());
         if (!m.find()) return null;
@@ -194,13 +202,14 @@ public final class Scanner {
             i++;
         }
         Ast.Blockquote quote = new Ast.Blockquote(
-                String.join("\n", segments), Span.spanFromOffsets(source, first.startOffset(), endOffset), segmentMap);
+                String.join("\n", segments), Span.spanAt(lineStarts, first.startOffset(), endOffset), segmentMap);
         return new BlockquoteResult(quote, i);
     }
 
     private record ParagraphResult(Ast.Paragraph paragraph, int next) {}
 
-    private static ParagraphResult consumeParagraph(String source, List<RawLine> lines, int startIdx) {
+    private static ParagraphResult consumeParagraph(
+            String source, Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
         RawLine first = lines.get(startIdx);
         int endIdx = startIdx;
         while (endIdx + 1 < lines.size()) {
@@ -221,14 +230,14 @@ public final class Scanner {
         int endOffset = last.endOffset();
         Ast.Paragraph paragraph = new Ast.Paragraph(
                 source.substring(startOffset, endOffset),
-                Span.spanFromOffsets(source, startOffset, endOffset),
+                Span.spanAt(lineStarts, startOffset, endOffset),
                 List.of(new SegmentOffset(0, startOffset)));
         return new ParagraphResult(paragraph, endIdx + 1);
     }
 
     private record FenceResult(Ast.Fence fence, int next) {}
 
-    private static FenceResult tryFence(String source, List<RawLine> lines, int startIdx) {
+    private static FenceResult tryFence(String source, Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
         RawLine start = lines.get(startIdx);
         Matcher open = FENCE_RE.matcher(start.text());
         if (!open.find()) return null;
@@ -265,46 +274,43 @@ public final class Scanner {
         int clampedBodyEnd = bodyEnd == null ? 0 : Math.min(bodyEnd, source.length());
         String body = (bodyStart != null && bodyEnd != null) ? source.substring(bodyStart, clampedBodyEnd) : "";
         int fallbackOffset = start.endOffset();
-        Span bodySpan = Span.spanFromOffsets(
-                source,
+        Span bodySpan = Span.spanAt(
+                lineStarts,
                 bodyStart != null ? bodyStart : fallbackOffset,
                 bodyEnd != null ? clampedBodyEnd : fallbackOffset);
         Ast.Fence fenceBlock =
-                new Ast.Fence(Span.spanFromOffsets(source, start.startOffset(), endOffset), info, body, bodySpan);
+                new Ast.Fence(Span.spanAt(lineStarts, start.startOffset(), endOffset), info, body, bodySpan);
         return new FenceResult(fenceBlock, i + 1);
     }
 
     private record TableResult(Ast.Table table, int next) {}
 
-    private static TableResult tryTable(String source, List<RawLine> lines, int startIdx) {
+    private static TableResult tryTable(Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
         if (startIdx + 1 >= lines.size()) return null;
         RawLine headerLine = lines.get(startIdx);
         RawLine delimLine = lines.get(startIdx + 1);
         if (!ROW_RE.matcher(headerLine.text()).find()) return null;
         if (!DELIM_RE.matcher(delimLine.text()).find()) return null;
 
-        RowCells headerParsed = TableCells.parseRowCells(headerLine.text(), headerLine.startOffset(), source);
+        RowCells headerParsed = TableCells.parseRowCells(headerLine.text(), headerLine.startOffset(), lineStarts);
         Row header = new Row(
                 headerParsed.cells(),
                 headerParsed.cellSpans(),
-                Span.spanFromOffsets(source, headerLine.startOffset(), headerLine.endOffset()));
+                Span.spanAt(lineStarts, headerLine.startOffset(), headerLine.endOffset()));
 
         List<Row> rows = new ArrayList<>();
         int i = startIdx + 2;
         while (i < lines.size()) {
             RawLine ln = lines.get(i);
             if (!ROW_RE.matcher(ln.text()).find()) break;
-            RowCells parsed = TableCells.parseRowCells(ln.text(), ln.startOffset(), source);
+            RowCells parsed = TableCells.parseRowCells(ln.text(), ln.startOffset(), lineStarts);
             rows.add(new Row(
-                    parsed.cells(),
-                    parsed.cellSpans(),
-                    Span.spanFromOffsets(source, ln.startOffset(), ln.endOffset())));
+                    parsed.cells(), parsed.cellSpans(), Span.spanAt(lineStarts, ln.startOffset(), ln.endOffset())));
             i++;
         }
         Row lastRow = rows.isEmpty() ? null : rows.get(rows.size() - 1);
         int endOffset = lastRow != null ? lastRow.span().endOffset() : delimLine.endOffset();
-        Ast.Table table =
-                new Ast.Table(Span.spanFromOffsets(source, headerLine.startOffset(), endOffset), header, rows);
+        Ast.Table table = new Ast.Table(Span.spanAt(lineStarts, headerLine.startOffset(), endOffset), header, rows);
         return new TableResult(table, i);
     }
 }

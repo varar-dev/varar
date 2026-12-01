@@ -30,6 +30,14 @@ public final class Structurer {
 
     /** Groups {@code blocks} (as scanned from {@code source}) into a {@link Ast.Doc}. */
     public static Ast.Doc structure(String path, String source, List<Ast.Block> blocks) {
+        return structure(path, source, blocks, Span.lineIndex(source));
+    }
+
+    /**
+     * As {@link #structure(String, String, List)}, taking spans from {@code lineStarts}, the {@link
+     * Span#lineIndex} of {@code source} the caller already built.
+     */
+    public static Ast.Doc structure(String path, String source, List<Ast.Block> blocks, Span.LineIndex lineStarts) {
         List<Ast.Example> examples = new ArrayList<>();
         List<Ast.TableOrFence> orphanAttachments = new ArrayList<>();
         List<Ast.Heading> headings = new ArrayList<>();
@@ -64,7 +72,7 @@ public final class Structurer {
                 if (attachmentOpen && lastExampleIdx >= 0) {
                     Ast.Example prev = examples.get(lastExampleIdx);
                     Span blockSpan = spanOf(block);
-                    Span span = Span.spanFromOffsets(source, prev.span().startOffset(), blockSpan.endOffset());
+                    Span span = Span.spanAt(lineStarts, prev.span().startOffset(), blockSpan.endOffset());
                     List<Ast.Block> body = new ArrayList<>(prev.body());
                     body.add(block);
                     examples.set(

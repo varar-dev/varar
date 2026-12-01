@@ -31,6 +31,14 @@ public final class TableCells {
      * {@code lineStartOffset} is the row's start offset in {@code source}.
      */
     public static RowCells parseRowCells(String lineText, int lineStartOffset, String source) {
+        return parseRowCells(lineText, lineStartOffset, Span.lineIndex(source));
+    }
+
+    /**
+     * As {@link #parseRowCells(String, int, String)}, taking the cell spans from {@code
+     * lineStarts}, the {@link Span#lineIndex} of the source the row is in.
+     */
+    public static RowCells parseRowCells(String lineText, int lineStartOffset, Span.LineIndex lineStarts) {
         int first = lineText.indexOf('|');
         int last = lineText.lastIndexOf('|');
         if (first < 0 || last <= first) {
@@ -46,7 +54,7 @@ public final class TableCells {
             int leading = seg.length() - seg.stripLeading().length();
             int absStart = lineStartOffset + innerStart + cursor + leading;
             cells.add(trimmed);
-            cellSpans.add(Span.spanFromOffsets(source, absStart, absStart + trimmed.length()));
+            cellSpans.add(Span.spanAt(lineStarts, absStart, absStart + trimmed.length()));
             cursor += seg.length() + 1; // +1 for the '|' delimiter
         }
         return new RowCells(cells, cellSpans);

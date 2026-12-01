@@ -62,7 +62,8 @@ public record Registry(
      * One registered step: its source cucumber expression, source location, handler
      * (retained type-erased as {@link Object} — execution is a later task), the compiled
      * expression, and its role. {@code kind} may be {@code null} (the legacy/kindless
-     * step path, mirroring TS/Python's optional {@code kind}).
+     * step path, mirroring TS/Python's optional {@code kind}). {@code scan} is derived from
+     * {@code compiled} when the step is registered: what the matcher scans sentences with.
      */
     public record StepRegistration(
             String expression,
@@ -70,7 +71,27 @@ public record Registry(
             int expressionSourceLine,
             Object handler,
             Expression compiled,
-            StepKind kind) {}
+            StepIndex.StepScan scan,
+            StepKind kind) {
+
+        /** A registration whose {@link StepIndex.StepScan} is derived from {@code compiled}. */
+        public StepRegistration(
+                String expression,
+                String expressionSourceFile,
+                int expressionSourceLine,
+                Object handler,
+                Expression compiled,
+                StepKind kind) {
+            this(
+                    expression,
+                    expressionSourceFile,
+                    expressionSourceLine,
+                    handler,
+                    compiled,
+                    StepIndex.stepScan(compiled),
+                    kind);
+        }
+    }
 
     /**
      * Varar's built-in {@code {emph}} parameter type — Markdown emphasis, matching the uniform

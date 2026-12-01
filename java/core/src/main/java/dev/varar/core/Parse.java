@@ -13,6 +13,8 @@ public final class Parse {
 
     /** Parses {@code source} into a {@link Ast.Doc}: {@code scan} then {@code structure}. */
     public static Ast.Doc parse(String path, String source) {
-        return Structurer.structure(path, source, Scanner.scan(source));
+        // One line index per source, shared by every span the scanner and structurer take.
+        Span.LineIndex lineStarts = Span.lineIndex(source);
+        return Structurer.structure(path, source, Scanner.scan(source, lineStarts), lineStarts);
     }
 }
