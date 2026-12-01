@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <!-- Official Cucumber Expressions for .NET, pinned to the same 20.0.0 line every port uses. -->
-    <PackageReference Include="Cucumber.CucumberExpressions" Version="20.0.0" />
+    <PackageReference Include="Cucumber.CucumberExpressions" Version="20.2.0" />
   </ItemGroup>
 
   <!-- Registry construction (Create/AddStep/DefineParameterType/…) is plumbing: authors build steps
