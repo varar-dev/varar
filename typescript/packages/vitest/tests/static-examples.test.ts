@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { discoverStaticExamples } from '../src/static-examples.ts'
+import { discoverStaticExamples, stepRegistry } from '../src/static-examples.ts'
 
 const STEPS = `import { steps } from '@varar/varar'
 const { sensor } = steps(() => ({}))
@@ -36,4 +36,19 @@ test('returns an empty list when no paragraph matches any step', async () => {
     stepFiles: [{ path: '/abs/deep.steps.ts', source: STEPS }],
   })
   expect(examples).toEqual([])
+})
+
+// Scanning the step files once per transformed oath made loading a project
+// cost its oath count times its step files (#130).
+test('scans the step files once while they read the same, and again when one changes', async () => {
+  const path = '/abs/cache.steps.ts'
+  const first = await stepRegistry([{ path, source: STEPS }])
+  expect(await stepRegistry([{ path, source: STEPS }])).toBe(first)
+  const edited = `${STEPS}sensor('the question is {word}', () => '')\n`
+  const rescanned = await stepRegistry([{ path, source: edited }])
+  expect(rescanned).not.toBe(first)
+  expect(rescanned.steps.map((s) => s.expression)).toEqual([
+    'the answer is {int}',
+    'the question is {word}',
+  ])
 })

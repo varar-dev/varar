@@ -1,4 +1,4 @@
-import { emptyWorkspace, type OathWorkspace } from '@varar/core'
+import { emptyWorkspace, type OathWorkspace, type Registry } from '@varar/core'
 import { buildWorkspaceIndex, createTreeSitterScanner, type StepDefScanner } from '@varar/language'
 import { planOath } from '@varar/runner'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
@@ -11,6 +11,25 @@ let scannerPromise: Promise<StepDefScanner> | undefined
 function stepDefScanner(): Promise<StepDefScanner> {
   scannerPromise ??= createTreeSitterScanner(createNodeGrammarLoader())
   return scannerPromise
+}
+
+type StepFiles = DiscoverInput['stepFiles']
+
+// The registry scanned from the step files, kept for as long as they read the
+// same. Every oath the plugin transforms plans against the same step files, and
+// scanning them with tree-sitter cost far more than planning a typical oath —
+// once per oath, it made loading a project cost its oath count times its step
+// files (#130). Keyed by content rather than mtime: the plugin hands over what
+// it just read, and comparing that is cheap next to a scan.
+let cachedRegistry: { readonly key: string; readonly registry: Registry } | undefined
+
+export async function stepRegistry(stepFiles: StepFiles): Promise<Registry> {
+  const key = stepFiles.map((f) => `${f.path}\0${f.source}`).join('\0\0')
+  if (cachedRegistry?.key === key) return cachedRegistry.registry
+  const scanner = await stepDefScanner()
+  const { registry } = buildWorkspaceIndex({ stepFiles, oathFiles: [], scanner })
+  cachedRegistry = { key, registry }
+  return registry
 }
 
 export type StaticExample = {
@@ -47,12 +66,7 @@ export type DiscoverInput = {
 export async function discoverStaticExamples(
   input: DiscoverInput,
 ): Promise<ReadonlyArray<StaticExample>> {
-  const scanner = await stepDefScanner()
-  const { registry } = buildWorkspaceIndex({
-    stepFiles: input.stepFiles,
-    oathFiles: [],
-    scanner,
-  })
+  const registry = await stepRegistry(input.stepFiles)
   const p = planOath(input.oathPath, input.source, registry, input.workspace ?? emptyWorkspace())
   return p.examples.map((ex) => ({
     name: ex.name,
