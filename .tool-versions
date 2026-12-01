@@ -15,7 +15,7 @@
 #   pnpm    "packageManager" in typescript/package.json  (corepack)
 adr-tools 3.0.0
 dotnet 10.0.400
-java temurin-25.0.4+101.0.LTS temurin-21.0.5+11.0.LTS
-nodejs 26.8.1
-ruby 4.0.6 3.2.2
-golang 1.27.1
+java temurin-25.0.5+100000002.0.LTS temurin-21.0.5+11.0.LTS
+nodejs 26.14.0
+ruby 4.0.10 3.2.2
+golang 1.27.4
