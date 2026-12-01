@@ -136,6 +136,7 @@ class ConformanceTest {
             case "18-multi-table-example" -> new dev.varar.conformance.bundle18.BasketSteps();
             case "19-emphasis-parameter" -> new dev.varar.conformance.bundle19.MentionSteps();
             case "20-reference-splice" -> new dev.varar.conformance.bundle20.LibrarySteps();
+            case "25-reference-param-mismatch" -> new dev.varar.conformance.bundle25.LibrarySteps();
             case "21-reference-consumed" -> new dev.varar.conformance.bundle21.LibrarySteps();
             case "23-reference-only-example" -> new dev.varar.conformance.bundle23.LibrarySteps();
             case "22-reference-ambiguous-anchor" -> new dev.varar.conformance.bundle22.LibrarySteps();

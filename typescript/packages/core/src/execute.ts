@@ -163,14 +163,14 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                   }
                   // Inline parameters: slots[0..args.length) vs captured args.
                   const inlineReturned = slots.slice(0, step.args.length)
-                  const sourceTexts = step.paramSpans.map((s) =>
-                    plan.doc.source.slice(s.startOffset, s.endOffset),
-                  )
+                  // The text each parameter matched, sliced at plan time from
+                  // the document the step was written in — which, for a step
+                  // spliced in by a reference block, is not `plan.doc`.
                   const paramDiffs = compareParams(
                     inlineReturned,
                     step.args,
                     step.paramSpans,
-                    sourceTexts,
+                    step.paramTexts,
                     step.formats,
                   ).filter((d) => !d.ok)
                   if (paramDiffs.length > 0) throw new CellMismatchError(paramDiffs)

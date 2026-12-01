@@ -1,0 +1,123 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 13,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 34,
+            "endLine": 5,
+            "endOffset": 198,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 13
+          },
+          "text": "A sensor in a referenced section fails here, in the oath that runs it. The\nmismatch must quote what the referenced section says, not whatever text sits\nat the same offsets in this file."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Late fees"
+      ],
+      "span": {
+        "endCol": 34,
+        "endLine": 5,
+        "endOffset": 198,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 13
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 200,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 57,
+            "endLine": 7,
+            "endOffset": 256,
+            "startCol": 1,
+            "startLine": 7,
+            "startOffset": 200
+          },
+          "text": "[A miscounted library](./shared.md#a-miscounted-library)"
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Late fees"
+      ],
+      "span": {
+        "endCol": 57,
+        "endLine": 7,
+        "endOffset": 256,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 200
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 258,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 42,
+            "endLine": 9,
+            "endOffset": 299,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 258
+          },
+          "text": "I borrow a book. The shelf holds 2 books."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Late fees"
+      ],
+      "span": {
+        "endCol": 42,
+        "endLine": 9,
+        "endOffset": 299,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 258
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 12,
+        "endLine": 1,
+        "endOffset": 11,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Late fees"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

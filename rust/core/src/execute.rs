@@ -10,7 +10,7 @@ use crate::doc_string_diff::compare_doc_string;
 use crate::error::{FailureLocation, HandlerError, StepError, StepFailure};
 use crate::failure_anchor;
 use crate::handler::{Handler, StepOutput, StepReturn};
-use crate::offsets::{utf16_len, utf16_slice};
+use crate::offsets::utf16_len;
 use crate::param_diff::compare_params_with_formats;
 use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep};
 use crate::result::AnchorRange;
@@ -144,7 +144,6 @@ fn run_example(
     ports: &ExecutePorts,
 ) -> Result<(), StepFailure> {
     let path = &plan.doc.path;
-    let source = &plan.doc.source;
     let steps = &ex.steps;
 
     let mut state_by_file: HashMap<String, Rc<dyn Any>> = HashMap::new();
@@ -195,7 +194,7 @@ fn run_example(
                         Some(StepKind::Sensor) => {
                             // Header-bound rows are checked after the loop via row_checks.
                             if ex.row_checks.is_none() {
-                                check_sensor_return(source, step, output.compared().cloned()).err()
+                                check_sensor_return(step, output.compared().cloned()).err()
                             } else {
                                 None
                             }
@@ -353,11 +352,7 @@ fn truncate_label(text: &str) -> String {
 // Sensor return comparison
 // -----------------------------------------------------------------------------
 
-fn check_sensor_return(
-    source: &str,
-    step: &PlannedStep,
-    returned: Option<Value>,
-) -> Result<(), StepError> {
+fn check_sensor_return(step: &PlannedStep, returned: Option<Value>) -> Result<(), StepError> {
     let extra_count = usize::from(step.data_table.is_some() || step.doc_string.is_some());
     let slot_count = step.args.len() + extra_count;
     // With one or more slots the return is REQUIRED: returning nothing used to
@@ -407,16 +402,14 @@ fn check_sensor_return(
 
     let arg_count = step.args.len();
     if arg_count > 0 {
-        let source_texts: Vec<String> = step
-            .param_spans
-            .iter()
-            .map(|s| utf16_slice(source, s.start_offset, s.end_offset).to_string())
-            .collect();
+        // param_texts were sliced at plan time from the document the step was
+        // written in — which, for a step spliced in by a reference block, is
+        // not plan.doc.
         let bad: Vec<CellDiff> = compare_params_with_formats(
             &slots[0..arg_count],
             &step.args,
             &step.param_spans,
-            &source_texts,
+            &step.param_texts,
             Some(&step.formats),
         )
         .into_iter()

@@ -74,6 +74,8 @@ mod b22;
 mod b23;
 #[path = "../../../conformance/bundles/24-matching-boundaries/boundaries.steps.rs"]
 mod b24;
+#[path = "../../../conformance/bundles/25-reference-param-mismatch/library.steps.rs"]
+mod b25;
 
 // Each bundle now has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it builds the
@@ -112,6 +114,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "18-multi-table-example" => bundle!(b18),
         "19-emphasis-parameter" => bundle!(b19),
         "20-reference-splice" => bundle!(b20),
+        "25-reference-param-mismatch" => bundle!(b25),
         "21-reference-consumed" => bundle!(b21),
         "23-reference-only-example" => bundle!(b23),
         "22-reference-ambiguous-anchor" => bundle!(b22),

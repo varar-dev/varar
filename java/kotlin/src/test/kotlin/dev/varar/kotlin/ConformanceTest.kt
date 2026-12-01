@@ -30,6 +30,7 @@ import dev.varar.kotlin.conformance.bundle21.steps as bundle21Steps
 import dev.varar.kotlin.conformance.bundle22.steps as bundle22Steps
 import dev.varar.kotlin.conformance.bundle23.steps as bundle23Steps
 import dev.varar.kotlin.conformance.bundle24.steps as bundle24Steps
+import dev.varar.kotlin.conformance.bundle25.steps as bundle25Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -162,6 +163,7 @@ class ConformanceTest {
                 "18-multi-table-example" -> bundle18Steps
                 "19-emphasis-parameter" -> bundle19Steps
                 "20-reference-splice" -> bundle20Steps
+                "25-reference-param-mismatch" -> bundle25Steps
                 "21-reference-consumed" -> bundle21Steps
                 "23-reference-only-example" -> bundle23Steps
                 "22-reference-ambiguous-anchor" -> bundle22Steps
