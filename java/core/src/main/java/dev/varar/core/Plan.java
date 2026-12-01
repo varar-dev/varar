@@ -2,6 +2,7 @@ package dev.varar.core;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +123,7 @@ public final class Plan {
     /** Plans {@code doc} against {@code registry}: mirrors {@code plan()} in plan.ts exactly. */
     public static ExecutionPlan plan(Ast.Doc doc, Registry registry, Reference.OathWorkspace workspace) {
         List<Diagnostics.Diagnostic> diagnostics = new ArrayList<>();
+        PlanContext ctx = new PlanContext(registry);
 
         // Phase 1: plan each candidate paragraph independently into a "unit". A section another
         // oath references stops being a standalone example: it runs where it is referenced, not
@@ -129,7 +131,7 @@ public final class Plan {
         List<CandidateUnit> units = new ArrayList<>(doc.examples().size());
         for (Ast.Example ex : doc.examples()) {
             if (consumed(ex, doc, workspace)) continue;
-            units.add(planCandidate(ex, doc, registry, diagnostics));
+            units.add(planCandidate(ex, doc, ctx, diagnostics));
         }
 
         // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
@@ -142,7 +144,7 @@ public final class Plan {
         for (CandidateUnit unit : units) {
             if (unit instanceof HeaderBoundUnit hb) {
                 if (open != null) {
-                    examples.add(finishMerged(open, doc.source()));
+                    examples.add(finishMerged(open, ctx.linesOf(doc)));
                     open = null;
                 }
                 examples.addAll(hb.rows());
@@ -152,7 +154,7 @@ public final class Plan {
                 // Splice the referenced section's steps in at this position. Only the reference
                 // block itself is subject to the delimiter rule; everything it splices in belongs
                 // to the same sequence, so a section of several paragraphs stays one example.
-                List<StepsUnit> resolved = resolveReference(ru, doc, registry, workspace, diagnostics, List.of());
+                List<StepsUnit> resolved = resolveReference(ru, doc, ctx, workspace, diagnostics, List.of());
                 for (int i = 0; i < resolved.size(); i++) {
                     StepsUnit spliced = resolved.get(i);
                     MergedExample current;
@@ -160,7 +162,7 @@ public final class Plan {
                         mergeInto(open, spliced, true);
                         current = open;
                     } else {
-                        if (open != null) examples.add(finishMerged(open, doc.source()));
+                        if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
                         current = startMerged(spliced);
                         // An example that OPENS with a reference is named by its own first matching
                         // paragraph, not by the section it pulls in — and it sits under THIS
@@ -181,7 +183,7 @@ public final class Plan {
             if (!su.matched()) {
                 // Prose paragraph — a delimiter. Drop it and end the open example.
                 if (open != null) {
-                    examples.add(finishMerged(open, doc.source()));
+                    examples.add(finishMerged(open, ctx.linesOf(doc)));
                     open = null;
                 }
                 continue;
@@ -189,16 +191,48 @@ public final class Plan {
             if (open != null && !su.precededByDelimiter()) {
                 mergeInto(open, su, false);
             } else {
-                if (open != null) examples.add(finishMerged(open, doc.source()));
+                if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
                 open = startMerged(su);
             }
         }
-        if (open != null) examples.add(finishMerged(open, doc.source()));
+        if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
 
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
         return new ExecutionPlan(doc, examples, diagnostics);
+    }
+
+    /**
+     * What one {@link #plan} call derives once and every candidate then shares: the index that
+     * narrows which steps a sentence is tried against, and a line index per document spans are
+     * taken from — the planned one, plus any a reference block reaches into. Deriving either per
+     * sentence or per span is what made planning cost sentences × steps and spans × document length
+     * (varar-dev/varar#130). The line-index memo is the only state, local to one {@code plan} call;
+     * it is keyed by identity because a {@link Ast.Doc}'s own {@code equals}/{@code hashCode} walk
+     * its whole content.
+     */
+    private static final class PlanContext {
+        private final Registry registry;
+        private final StepIndex stepIndex;
+        private final Map<Ast.Doc, Span.LineIndex> lines = new IdentityHashMap<>();
+
+        PlanContext(Registry registry) {
+            this.registry = registry;
+            this.stepIndex = StepIndex.create(registry.steps());
+        }
+
+        Registry registry() {
+            return registry;
+        }
+
+        StepIndex stepIndex() {
+            return stepIndex;
+        }
+
+        Span.LineIndex linesOf(Ast.Doc doc) {
+            return lines.computeIfAbsent(doc, d -> Span.lineIndex(d.source()));
+        }
     }
 
     // -----------------------------------------------------------------------------------------
@@ -284,8 +318,8 @@ public final class Plan {
         }
     }
 
-    private static PlannedExample finishMerged(MergedExample open, String source) {
-        Span span = Span.spanFromOffsets(source, open.startOffset, open.endOffset);
+    private static PlannedExample finishMerged(MergedExample open, Span.LineIndex lines) {
+        Span span = Span.spanAt(lines, open.startOffset, open.endOffset);
         return new PlannedExample(
                 open.name,
                 open.scopeStack,
@@ -321,7 +355,7 @@ public final class Plan {
     private static List<StepsUnit> resolveReference(
             ReferenceUnit unit,
             Ast.Doc from,
-            Registry registry,
+            PlanContext ctx,
             Reference.OathWorkspace workspace,
             List<Diagnostics.Diagnostic> diagnostics,
             List<String> chain) {
@@ -354,9 +388,9 @@ public final class Plan {
         deeper.add(key);
         List<StepsUnit> out = new ArrayList<>();
         for (Ast.Example candidate : Reference.sectionCandidates(target, ref.slug())) {
-            CandidateUnit planned = planCandidate(candidate, target, registry, diagnostics);
+            CandidateUnit planned = planCandidate(candidate, target, ctx, diagnostics);
             if (planned instanceof ReferenceUnit nested) {
-                out.addAll(resolveReference(nested, target, registry, workspace, diagnostics, deeper));
+                out.addAll(resolveReference(nested, target, ctx, workspace, diagnostics, deeper));
                 continue;
             }
             // A header-bound table produces one example per row, which a spliced step list cannot
@@ -390,7 +424,8 @@ public final class Plan {
     }
 
     private static CandidateUnit planCandidate(
-            Ast.Example ex, Ast.Doc doc, Registry registry, List<Diagnostics.Diagnostic> diagnostics) {
+            Ast.Example ex, Ast.Doc doc, PlanContext ctx, List<Diagnostics.Diagnostic> diagnostics) {
+        Span.LineIndex lines = ctx.linesOf(doc);
         // A block whose whole text is a link to an oath section is a reference, not content: never
         // matched against step definitions, and never prose.
         if (!ex.body().isEmpty()) {
@@ -412,9 +447,9 @@ public final class Plan {
             Ast.Block block = body.get(idx);
             if (!isTextBearing(block)) continue;
             String text = textOf(block);
-            BlockPlan result = planBlock(text, registry);
+            BlockPlan result = planBlock(text, ctx);
             for (Ambiguity collision : result.ambiguities()) {
-                Span span = liftSpan(doc.source(), block, collision.matchStart(), collision.matchEnd());
+                Span span = liftSpan(lines, block, collision.matchStart(), collision.matchEnd());
                 diagnostics.add(Diagnostics.ambiguousMatch(span));
                 hadAmbiguous = true;
             }
@@ -423,7 +458,7 @@ public final class Plan {
                 for (Matcher.Hit hit : result.steps()) {
                     List<Span> paramSpans = new ArrayList<>(hit.paramSpans().size());
                     for (Matcher.ParamSpan p : hit.paramSpans()) {
-                        paramSpans.add(liftSpan(doc.source(), block, p.start(), p.end()));
+                        paramSpans.add(liftSpan(lines, block, p.start(), p.end()));
                     }
                     List<String> paramTexts = new ArrayList<>(hit.paramSpans().size());
                     for (Matcher.ParamSpan p : hit.paramSpans()) {
@@ -431,7 +466,7 @@ public final class Plan {
                     }
                     blockSteps.add(new PlannedStep(
                             text.substring(hit.matchStart(), hit.matchEnd()),
-                            liftSpan(doc.source(), block, hit.matchStart(), hit.matchEnd()),
+                            liftSpan(lines, block, hit.matchStart(), hit.matchEnd()),
                             paramSpans,
                             hit.stepDef(),
                             hit.args(),
@@ -449,7 +484,7 @@ public final class Plan {
         // in the matched paragraph above it iterates row by row. The matched step runs once per
         // data row, receiving the row as an object keyed by header cell, and each row becomes its
         // own example.
-        HeaderBoundResult bound = hadAmbiguous ? null : detectHeaderBound(body, stepsByBlock, doc.source());
+        HeaderBoundResult bound = hadAmbiguous ? null : detectHeaderBound(body, stepsByBlock, lines);
         if (bound != null) {
             HeaderBinding headerBinding = new HeaderBinding(
                     bound.step().matchSpan(), bound.headerSpans(), bound.step().stepDef());
@@ -578,11 +613,11 @@ public final class Plan {
 
     private record BlockPlan(List<Matcher.Hit> steps, List<Ambiguity> ambiguities) {}
 
-    private static BlockPlan planBlock(String text, Registry registry) {
+    private static BlockPlan planBlock(String text, PlanContext ctx) {
         List<Matcher.Hit> allSteps = new ArrayList<>();
         List<Ambiguity> allAmbiguities = new ArrayList<>();
         for (Sentences.Sentence sentence : Sentences.splitSentences(text)) {
-            List<Matcher.Hit> hits = Matcher.findHits(sentence.text(), registry);
+            List<Matcher.Hit> hits = Matcher.findHits(sentence.text(), ctx.registry(), ctx.stepIndex());
             List<Matcher.Hit> adjusted = new ArrayList<>(hits.size());
             for (Matcher.Hit h : hits) {
                 List<Matcher.ParamSpan> paramSpans =
@@ -627,7 +662,7 @@ public final class Plan {
      * otherwise attach to).
      */
     private static HeaderBoundResult detectHeaderBound(
-            List<Ast.Block> body, Map<Integer, List<PlannedStep>> stepsByBlock, String source) {
+            List<Ast.Block> body, Map<Integer, List<PlannedStep>> stepsByBlock, Span.LineIndex lines) {
         for (int idx = 1; idx < body.size(); idx++) {
             Ast.Block here = body.get(idx);
             if (!(here instanceof Ast.Table table)) continue;
@@ -647,7 +682,7 @@ public final class Plan {
             List<Span> headerSpans = new ArrayList<>(headerCells.size());
             for (int i = 0; i < headerCells.size(); i++) {
                 headerSpans.add(liftSpan(
-                        source,
+                        lines,
                         above,
                         offsets[i],
                         offsets[i] + headerCells.get(i).length()));
@@ -741,7 +776,7 @@ public final class Plan {
      * (which carry no segment map) return their own span unchanged — mirrors {@code liftSpan}'s
      * defensive fallback in plan.ts.
      */
-    private static Span liftSpan(String source, Ast.Block block, int blockStart, int blockEnd) {
+    private static Span liftSpan(Span.LineIndex lines, Ast.Block block, int blockStart, int blockEnd) {
         List<Ast.SegmentOffset> segmentMap =
                 switch (block) {
                     case Ast.Paragraph p -> p.segmentMap();
@@ -750,14 +785,14 @@ public final class Plan {
                     default -> null;
                 };
         if (segmentMap == null) return spanOf(block);
-        return liftFromSegmentMap(source, segmentMap, blockStart, blockEnd);
+        return liftFromSegmentMap(lines, segmentMap, blockStart, blockEnd);
     }
 
     private static Span liftFromSegmentMap(
-            String source, List<Ast.SegmentOffset> segmentMap, int blockStart, int blockEnd) {
+            Span.LineIndex lines, List<Ast.SegmentOffset> segmentMap, int blockStart, int blockEnd) {
         int start = liftSegmentOffset(segmentMap, blockStart);
         int end = liftSegmentOffset(segmentMap, blockEnd);
-        return Span.spanFromOffsets(source, start, end);
+        return Span.spanAt(lines, start, end);
     }
 
     private static int liftSegmentOffset(List<Ast.SegmentOffset> segmentMap, int textOffset) {

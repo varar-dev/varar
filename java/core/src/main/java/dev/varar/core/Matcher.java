@@ -6,7 +6,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 /**
  * Matches a sentence against a {@link Registry}'s compiled step expressions — port of {@code
@@ -41,7 +40,9 @@ import java.util.regex.Pattern;
  * cloneRegexpWithGlobal} in matcher.ts, which strips the anchors and recompiles with the {@code
  * g} flag — this strips the leading {@code ^}/trailing {@code $} from {@link
  * io.cucumber.cucumberexpressions.Expression#getRegexp()}'s source, recompiles it as a plain
- * {@link Pattern}, and scans the sentence with {@link java.util.regex.Matcher#find()} in a loop.
+ * {@link java.util.regex.Pattern} — once, when the step is registered ({@link
+ * StepIndex#stepScan}) — and scans the sentence with {@link java.util.regex.Matcher#find()} in a
+ * loop.
  * Each match region is then re-submitted to the step's own {@code Expression.match(String)} to
  * get typed argument values and per-parameter group spans, exactly as matcher.ts does with {@code
  * step.compiled.match(m[0])}. (Java's no-arg {@code Matcher.find()} already advances past
@@ -112,10 +113,23 @@ public final class Matcher {
      * matcher.ts exactly.
      */
     public static List<Hit> findHits(String sentence, Registry registry) {
+        return findHits(sentence, registry, null);
+    }
+
+    /**
+     * As {@link #findHits(String, Registry)}, trying only the steps {@code index} says can match
+     * {@code sentence}. The index never changes the answer, only which steps are tried; {@code
+     * null} tries them all. A caller matching many sentences against one registry builds it once
+     * with {@link StepIndex#create}.
+     */
+    public static List<Hit> findHits(String sentence, Registry registry, StepIndex index) {
         List<Hit> hits = new ArrayList<>();
-        for (Registry.StepRegistration step : registry.steps()) {
-            Pattern unanchored = stripAnchors(step.compiled().getRegexp());
-            java.util.regex.Matcher scan = unanchored.matcher(sentence);
+        List<Registry.StepRegistration> steps = registry.steps();
+        int[] positions = index != null ? index.candidates(steps, sentence) : null;
+        int tried = positions != null ? positions.length : steps.size();
+        for (int p = 0; p < tried; p++) {
+            Registry.StepRegistration step = steps.get(positions != null ? positions[p] : p);
+            java.util.regex.Matcher scan = step.scan().pattern().matcher(sentence);
             while (scan.find()) {
                 String matchedText = scan.group();
                 Optional<List<Argument<?>>> matched = step.compiled().match(matchedText);
@@ -145,18 +159,6 @@ public final class Matcher {
             }
         }
         return List.copyOf(hits);
-    }
-
-    /**
-     * Strips the compiled expression's {@code ^...$} anchors and recompiles with the same flags,
-     * so {@link java.util.regex.Matcher#find()} can locate the expression anywhere in the
-     * sentence rather than requiring a whole-string match.
-     */
-    private static Pattern stripAnchors(Pattern anchored) {
-        String source = anchored.pattern();
-        if (source.startsWith("^")) source = source.substring(1);
-        if (source.endsWith("$")) source = source.substring(0, source.length() - 1);
-        return Pattern.compile(source, anchored.flags());
     }
 
     /**
