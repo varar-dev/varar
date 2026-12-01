@@ -36,6 +36,7 @@ public static class ConformanceFixtures
             ["21-reference-consumed"] = Corpus.B21.LibrarySteps.Register,
             ["23-reference-only-example"] = Corpus.B23.LibrarySteps.Register,
             ["22-reference-ambiguous-anchor"] = Corpus.B22.LibrarySteps.Register,
+            ["24-matching-boundaries"] = Corpus.B24.BoundariesSteps.Register,
         };
 
     /// <summary>Locate the shared corpus directory by walking up from the test binary.</summary>
@@ -109,6 +110,7 @@ public static class ConformanceFixtures
             ["21-reference-consumed"] = Corpus.B21.LibrarySteps.State,
             ["23-reference-only-example"] = Corpus.B23.LibrarySteps.State,
             ["22-reference-ambiguous-anchor"] = Corpus.B22.LibrarySteps.State,
+            ["24-matching-boundaries"] = Corpus.B24.BoundariesSteps.State,
         };
 
     /// <summary>The bundle's initial-state factory, or a loud failure if none is wired.</summary>

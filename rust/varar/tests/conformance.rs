@@ -72,6 +72,8 @@ mod b21;
 mod b22;
 #[path = "../../../conformance/bundles/23-reference-only-example/library.steps.rs"]
 mod b23;
+#[path = "../../../conformance/bundles/24-matching-boundaries/boundaries.steps.rs"]
+mod b24;
 
 // Each bundle now has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it builds the
@@ -113,6 +115,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "21-reference-consumed" => bundle!(b21),
         "23-reference-only-example" => bundle!(b23),
         "22-reference-ambiguous-anchor" => bundle!(b22),
+        "24-matching-boundaries" => bundle!(b24),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

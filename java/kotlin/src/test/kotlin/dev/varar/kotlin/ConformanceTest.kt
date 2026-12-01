@@ -29,6 +29,7 @@ import dev.varar.kotlin.conformance.bundle20.steps as bundle20Steps
 import dev.varar.kotlin.conformance.bundle21.steps as bundle21Steps
 import dev.varar.kotlin.conformance.bundle22.steps as bundle22Steps
 import dev.varar.kotlin.conformance.bundle23.steps as bundle23Steps
+import dev.varar.kotlin.conformance.bundle24.steps as bundle24Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -164,6 +165,7 @@ class ConformanceTest {
                 "21-reference-consumed" -> bundle21Steps
                 "23-reference-only-example" -> bundle23Steps
                 "22-reference-ambiguous-anchor" -> bundle22Steps
+                "24-matching-boundaries" -> bundle24Steps
                 else ->
                     throw IllegalStateException(
                         "No Kotlin step fixture registered for bundle $bundleName"
