@@ -1,5 +1,6 @@
 import type { Group } from '@cucumber/cucumber-expressions'
 import type { ParameterFormat, Registry, StepRegistration } from './registry.ts'
+import { candidateSteps, type StepIndex } from './step-index.ts'
 
 export type ParamSpan = { readonly start: number; readonly end: number }
 
@@ -43,11 +44,22 @@ function innerSpan(group: Group): { start: number; end: number } | undefined {
   return undefined
 }
 
-export function findHits(sentence: string, registry: Registry): ReadonlyArray<Hit> {
+// Every place a step expression matches inside `sentence`, in registration
+// order. `index` only narrows which steps are tried (see step-index.ts) and
+// never changes the answer: without one, every step is tried. A caller matching
+// many sentences against one registry builds it once with `createStepIndex`.
+export function findHits(
+  sentence: string,
+  registry: Registry,
+  index?: StepIndex,
+): ReadonlyArray<Hit> {
   const hits: Hit[] = []
-  for (const step of registry.steps) {
-    const regexp = step.compiled.regexp
-    const re = cloneRegexpWithGlobal(regexp)
+  const positions = index ? candidateSteps(index, registry.steps, sentence) : registry.steps.keys()
+  for (const position of positions) {
+    const step = registry.steps[position]
+    if (!step) continue
+    const re = step.scan.regexp
+    re.lastIndex = 0
     for (let m = re.exec(sentence); m !== null; m = re.exec(sentence)) {
       const matched = step.compiled.match(m[0])
       const args = matched?.map((a) => a.getValue(undefined)) ?? []
@@ -136,14 +148,4 @@ export function resolveHits(hits: ReadonlyArray<Hit>): ResolvedSteps {
     cursor = hit.matchEnd
   }
   return { kind: 'ok', steps }
-}
-
-function cloneRegexpWithGlobal(re: RegExp): RegExp {
-  const flags = re.flags.includes('g') ? re.flags : `${re.flags}g`
-  // The cucumber-expressions library produces anchored regexes (^...$).
-  // For substring scanning, strip the anchors before recompiling.
-  let source = re.source
-  if (source.startsWith('^')) source = source.slice(1)
-  if (source.endsWith('$')) source = source.slice(0, -1)
-  return new RegExp(source, flags)
 }

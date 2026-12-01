@@ -20,7 +20,8 @@ import {
 } from './reference.ts'
 import type { ParameterFormat, Registry, StepRegistration } from './registry.ts'
 import { splitSentences } from './sentences.ts'
-import { type Span, spanFromOffsets } from './span.ts'
+import { type LineIndex, lineIndex, type Span, spanAt } from './span.ts'
+import { createStepIndex, type StepIndex } from './step-index.ts'
 
 export type ExecutionPlan = {
   readonly doc: Doc
@@ -104,6 +105,7 @@ export function plan(
   workspace: OathWorkspace,
 ): ExecutionPlan {
   const diagnostics: Diagnostic[] = []
+  const ctx = planContext(registry)
 
   // A section another oath references stops being a standalone example: it runs
   // where it is referenced, not here.
@@ -114,7 +116,7 @@ export function plan(
   // Phase 1: plan each candidate paragraph independently into a "unit".
   const units = doc.examples
     .filter((ex) => !consumed(ex))
-    .map((ex) => planCandidate(ex, doc, registry, diagnostics))
+    .map((ex) => planCandidate(ex, doc, ctx, diagnostics))
 
   // Phase 2: group adjacent candidates into examples. A matching candidate
   // continues the open example when no delimiter (heading / `---`) precedes it;
@@ -124,7 +126,7 @@ export function plan(
   const examples: PlannedExample[] = []
   let open: MergedExample | undefined
   const flush = () => {
-    if (open) examples.push(finishMerged(open, doc.source))
+    if (open) examples.push(finishMerged(open, ctx.linesOf(doc)))
     open = undefined
   }
   for (const unit of units) {
@@ -138,7 +140,7 @@ export function plan(
       // join the open example (sharing its state) unless a delimiter separates
       // them, in which case this reference starts a new example — the same
       // grouping rule every other candidate follows.
-      const resolved = resolveReference(unit, doc, registry, workspace, diagnostics, [])
+      const resolved = resolveReference(unit, doc, ctx, workspace, diagnostics, [])
       resolved.forEach((spliced, i) => {
         // Only the reference block itself is subject to the delimiter rule.
         // Everything it splices in belongs to the same sequence, so a section
@@ -186,6 +188,32 @@ export function plan(
   return { doc, examples, diagnostics }
 }
 
+// What one `plan` call derives once and every candidate then shares: the index
+// that narrows which steps a sentence is tried against, and a line index per
+// document spans are taken from — the planned one, plus any a reference block
+// reaches into. Deriving either per sentence or per span is what made planning
+// cost sentences × steps and spans × document length.
+type PlanContext = {
+  readonly registry: Registry
+  readonly stepIndex: StepIndex
+  readonly linesOf: (doc: Doc) => LineIndex
+}
+
+function planContext(registry: Registry): PlanContext {
+  const lines = new Map<Doc, LineIndex>()
+  return {
+    registry,
+    stepIndex: createStepIndex(registry.steps),
+    linesOf: (doc) => {
+      const known = lines.get(doc)
+      if (known) return known
+      const built = lineIndex(doc.source)
+      lines.set(doc, built)
+      return built
+    },
+  }
+}
+
 // Resolve one reference block into the step-bearing units of the section it
 // names, recursively: a referenced section may itself contain reference blocks,
 // to any depth (ADR 0016 leaves depth to the author's judgement). `chain`
@@ -194,7 +222,7 @@ export function plan(
 function resolveReference(
   unit: Extract<CandidateUnit, { kind: 'reference' }>,
   from: Doc,
-  registry: Registry,
+  ctx: PlanContext,
   workspace: OathWorkspace,
   diagnostics: Diagnostic[],
   chain: ReadonlyArray<string>,
@@ -236,11 +264,9 @@ function resolveReference(
   }
   const out: Array<Extract<CandidateUnit, { kind: 'steps' }>> = []
   for (const candidate of sectionCandidates(target, reference.slug)) {
-    const planned = planCandidate(candidate, target, registry, diagnostics)
+    const planned = planCandidate(candidate, target, ctx, diagnostics)
     if (planned.kind === 'reference') {
-      out.push(
-        ...resolveReference(planned, target, registry, workspace, diagnostics, [...chain, key]),
-      )
+      out.push(...resolveReference(planned, target, ctx, workspace, diagnostics, [...chain, key]))
       continue
     }
     // A header-bound table produces one example per row, which a spliced step
@@ -351,8 +377,8 @@ function mergeInto(
   }
 }
 
-function finishMerged(open: MergedExample, source: string): PlannedExample {
-  const span = spanFromOffsets(source, open.startOffset, open.endOffset)
+function finishMerged(open: MergedExample, lines: LineIndex): PlannedExample {
+  const span = spanAt(lines, open.startOffset, open.endOffset)
   return {
     name: open.name,
     scopeStack: open.scopeStack,
@@ -368,9 +394,10 @@ function finishMerged(open: MergedExample, source: string): PlannedExample {
 function planCandidate(
   ex: Doc['examples'][number],
   doc: Doc,
-  registry: Registry,
+  ctx: PlanContext,
   diagnostics: Diagnostic[],
 ): CandidateUnit {
+  const lines = ctx.linesOf(doc)
   // A block whose whole text is a link to an oath section is a reference, not
   // content: it is never matched against step definitions, and never prose.
   const primary = ex.body[0]
@@ -393,9 +420,9 @@ function planCandidate(
   ex.body.forEach((block, idx) => {
     if (block.kind !== 'paragraph' && block.kind !== 'list_item' && block.kind !== 'blockquote')
       return
-    const result = planBlock(block.text, registry)
+    const result = planBlock(block.text, ctx)
     for (const collision of result.ambiguities) {
-      const span = liftSpan(doc.source, block, collision.matchStart, collision.matchEnd)
+      const span = liftSpan(lines, block, collision.matchStart, collision.matchEnd)
       diagnostics.push(
         ambiguousMatch({
           text: block.text.slice(collision.matchStart, collision.matchEnd),
@@ -412,12 +439,10 @@ function planCandidate(
     if (!hadAmbiguous && result.steps.length > 0) {
       const blockSteps: PlannedStep[] = result.steps.map((hit) => ({
         text: block.text.slice(hit.matchStart, hit.matchEnd),
-        matchSpan: liftSpan(doc.source, block, hit.matchStart, hit.matchEnd),
-        paramSpans: hit.paramSpans.map((p) => liftSpan(doc.source, block, p.start, p.end)),
+        matchSpan: liftSpan(lines, block, hit.matchStart, hit.matchEnd),
+        paramSpans: hit.paramSpans.map((p) => liftSpan(lines, block, p.start, p.end)),
         paramTexts: hit.paramSpans.map((p) => block.text.slice(p.start, p.end)),
-        paramInnerSpans: hit.paramInnerSpans.map((p) =>
-          liftSpan(doc.source, block, p.start, p.end),
-        ),
+        paramInnerSpans: hit.paramInnerSpans.map((p) => liftSpan(lines, block, p.start, p.end)),
         stepDef: hit.stepDef,
         args: hit.args,
         formats: hit.formats,
@@ -430,7 +455,7 @@ function planCandidate(
   // case-sensitive) in the matched paragraph above it iterates row by row. The
   // matched step runs once per data row, receiving the row as an object keyed by
   // header cell, and each row becomes its own example.
-  const bound = !hadAmbiguous ? detectHeaderBound(ex, stepsByBlock, doc.source) : null
+  const bound = !hadAmbiguous ? detectHeaderBound(ex, stepsByBlock, lines) : null
   if (bound) {
     const headerBinding: HeaderBinding = {
       matchSpan: bound.step.matchSpan,
@@ -552,7 +577,7 @@ type BlockPlan = {
 function detectHeaderBound(
   ex: { body: ReadonlyArray<Block> },
   stepsByBlock: ReadonlyMap<number, PlannedStep[]>,
-  source: string,
+  lines: LineIndex,
 ): { table: Table; step: PlannedStep; headerSpans: ReadonlyArray<Span> } | null {
   for (let idx = 1; idx < ex.body.length; idx++) {
     const here = ex.body[idx]
@@ -568,7 +593,7 @@ function detectHeaderBound(
     const offsets = here.header.cells.map((cell) => wordOffset(above.text, cell))
     if (offsets.some((o) => o < 0)) continue
     const headerSpans = here.header.cells.map((cell, i) =>
-      liftSpan(source, above, offsets[i] as number, (offsets[i] as number) + cell.length),
+      liftSpan(lines, above, offsets[i] as number, (offsets[i] as number) + cell.length),
     )
     return { table: here, step: steps[steps.length - 1] as PlannedStep, headerSpans }
   }
@@ -582,7 +607,7 @@ function wordOffset(haystack: string, word: string): number {
   return m ? m.index : -1
 }
 
-function planBlock(text: string, registry: Registry): BlockPlan {
+function planBlock(text: string, ctx: PlanContext): BlockPlan {
   const allSteps: Hit[] = []
   const allAmbiguities: {
     matchStart: number
@@ -590,7 +615,7 @@ function planBlock(text: string, registry: Registry): BlockPlan {
     candidates: ReadonlyArray<Hit>
   }[] = []
   for (const sentence of splitSentences(text)) {
-    const hits = findHits(sentence.text, registry)
+    const hits = findHits(sentence.text, ctx.registry, ctx.stepIndex)
     const adjusted = hits.map((h) => ({
       ...h,
       matchStart: h.matchStart + sentence.startOffset,
@@ -638,22 +663,22 @@ export function deriveExampleName(body: ReadonlyArray<Block>): string {
     .replace(/[.!?]$/, '')
 }
 
-function liftSpan(source: string, block: Block, blockStart: number, blockEnd: number): Span {
+function liftSpan(lines: LineIndex, block: Block, blockStart: number, blockEnd: number): Span {
   if (block.kind !== 'paragraph' && block.kind !== 'list_item' && block.kind !== 'blockquote') {
     return block.span
   }
-  return liftFromSegmentMap(source, block.segmentMap, blockStart, blockEnd)
+  return liftFromSegmentMap(lines, block.segmentMap, blockStart, blockEnd)
 }
 
 function liftFromSegmentMap(
-  source: string,
+  lines: LineIndex,
   segmentMap: ReadonlyArray<SegmentOffset>,
   blockStart: number,
   blockEnd: number,
 ): Span {
   const start = liftSegmentOffset(segmentMap, blockStart)
   const end = liftSegmentOffset(segmentMap, blockEnd)
-  return spanFromOffsets(source, start, end)
+  return spanAt(lines, start, end)
 }
 
 function liftSegmentOffset(segmentMap: ReadonlyArray<SegmentOffset>, textOffset: number): number {

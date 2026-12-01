@@ -1,5 +1,5 @@
 import type { Block, SegmentOffset } from './ast.ts'
-import { type Span, spanFromOffsets } from './span.ts'
+import { type LineIndex, lineIndex, type Span, spanAt } from './span.ts'
 import { parseRowCells } from './table-cells.ts'
 
 // A scanned source line with the offsets needed to materialize spans on the
@@ -10,7 +10,10 @@ type RawLine = {
   readonly endOffset: number
 }
 
-export function scan(source: string): ReadonlyArray<Block> {
+export function scan(
+  source: string,
+  lineStarts: LineIndex = lineIndex(source),
+): ReadonlyArray<Block> {
   const blocks: Block[] = []
   const lines = splitLines(source)
 
@@ -25,43 +28,43 @@ export function scan(source: string): ReadonlyArray<Block> {
       i++
       continue
     }
-    const fence = tryFence(source, lines, i)
+    const fence = tryFence(source, lineStarts, lines, i)
     if (fence) {
       blocks.push(fence.fence)
       i = fence.next
       continue
     }
-    const tableResult = tryTable(source, lines, i)
+    const tableResult = tryTable(lineStarts, lines, i)
     if (tableResult) {
       blocks.push(tableResult.table)
       i = tableResult.next
       continue
     }
-    const thematic = tryThematic(source, line)
+    const thematic = tryThematic(lineStarts, line)
     if (thematic) {
       blocks.push(thematic)
       i++
       continue
     }
-    const bqResult = tryBlockquote(source, lines, i)
+    const bqResult = tryBlockquote(lineStarts, lines, i)
     if (bqResult) {
       blocks.push(bqResult.quote)
       i = bqResult.next
       continue
     }
-    const heading = tryHeading(source, line)
+    const heading = tryHeading(lineStarts, line)
     if (heading) {
       blocks.push(heading)
       i++
       continue
     }
-    const listItem = tryListItem(source, line)
+    const listItem = tryListItem(lineStarts, line)
     if (listItem) {
       blocks.push(listItem)
       i++
       continue
     }
-    const { paragraph, next } = consumeParagraph(source, lines, i)
+    const { paragraph, next } = consumeParagraph(source, lineStarts, lines, i)
     blocks.push(paragraph)
     i = next
   }
@@ -88,25 +91,25 @@ const UL_RE = /^(\s*)([-*+])\s+(.*)$/
 const OL_RE = /^(\s*)(\d+)([.)])\s+(.*)$/
 const BQ_RE = /^>\s?(.*)$/
 
-function tryThematic(source: string, line: RawLine): Block | undefined {
+function tryThematic(lineStarts: LineIndex, line: RawLine): Block | undefined {
   if (!THEMATIC_RE.test(line.text)) return undefined
   return {
     kind: 'thematic_break',
-    span: spanFromOffsets(source, line.startOffset, line.endOffset),
+    span: spanAt(lineStarts, line.startOffset, line.endOffset),
   }
 }
 
-function tryHeading(source: string, line: RawLine): Block | undefined {
+function tryHeading(lineStarts: LineIndex, line: RawLine): Block | undefined {
   const m = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line.text)
   if (!m) return undefined
   const hashes = m[1] ?? ''
   const text = (m[2] ?? '').trim()
   const level = hashes.length as 1 | 2 | 3 | 4 | 5 | 6
-  const span = spanFromOffsets(source, line.startOffset, line.endOffset)
+  const span = spanAt(lineStarts, line.startOffset, line.endOffset)
   return { kind: 'heading', level, text, span }
 }
 
-function tryListItem(source: string, line: RawLine): Block | undefined {
+function tryListItem(lineStarts: LineIndex, line: RawLine): Block | undefined {
   const ul = UL_RE.exec(line.text)
   if (ul) {
     const text = ul[3] ?? ''
@@ -117,9 +120,9 @@ function tryListItem(source: string, line: RawLine): Block | undefined {
       kind: 'list_item',
       ordered: false,
       text,
-      span: spanFromOffsets(source, line.startOffset, line.endOffset),
+      span: spanAt(lineStarts, line.startOffset, line.endOffset),
       segmentMap: [{ textOffset: 0, sourceOffset: textStart }],
-      markerSpan: spanFromOffsets(source, markerStart, markerEnd),
+      markerSpan: spanAt(lineStarts, markerStart, markerEnd),
     }
   }
   const ol = OL_RE.exec(line.text)
@@ -132,16 +135,16 @@ function tryListItem(source: string, line: RawLine): Block | undefined {
       kind: 'list_item',
       ordered: true,
       text,
-      span: spanFromOffsets(source, line.startOffset, line.endOffset),
+      span: spanAt(lineStarts, line.startOffset, line.endOffset),
       segmentMap: [{ textOffset: 0, sourceOffset: textStart }],
-      markerSpan: spanFromOffsets(source, markerStart, markerEnd),
+      markerSpan: spanAt(lineStarts, markerStart, markerEnd),
     }
   }
   return undefined
 }
 
 function tryBlockquote(
-  source: string,
+  lineStarts: LineIndex,
   lines: ReadonlyArray<RawLine>,
   startIdx: number,
 ): { quote: Block; next: number } | undefined {
@@ -181,7 +184,7 @@ function tryBlockquote(
     quote: {
       kind: 'blockquote',
       text: segments.join('\n'),
-      span: spanFromOffsets(source, first.startOffset, endOffset),
+      span: spanAt(lineStarts, first.startOffset, endOffset),
       segmentMap,
     },
     next: i,
@@ -190,6 +193,7 @@ function tryBlockquote(
 
 function consumeParagraph(
   source: string,
+  lineStarts: LineIndex,
   lines: ReadonlyArray<RawLine>,
   startIdx: number,
 ): { paragraph: Block; next: number } {
@@ -218,7 +222,7 @@ function consumeParagraph(
     paragraph: {
       kind: 'paragraph',
       text: source.slice(startOffset, endOffset),
-      span: spanFromOffsets(source, startOffset, endOffset),
+      span: spanAt(lineStarts, startOffset, endOffset),
       segmentMap: [{ textOffset: 0, sourceOffset: startOffset }],
     },
     next: endIdx + 1,
@@ -229,6 +233,7 @@ const FENCE_RE = /^(`{3,})\s*(\S*)\s*$/
 
 function tryFence(
   source: string,
+  lineStarts: LineIndex,
   lines: ReadonlyArray<RawLine>,
   startIdx: number,
 ): { fence: Block; next: number } | undefined {
@@ -259,14 +264,14 @@ function tryFence(
   }
   const body =
     bodyStart !== undefined && bodyEnd !== undefined ? source.slice(bodyStart, bodyEnd) : ''
-  const bodySpan = spanFromOffsets(source, bodyStart ?? start.endOffset, bodyEnd ?? start.endOffset)
+  const bodySpan = spanAt(lineStarts, bodyStart ?? start.endOffset, bodyEnd ?? start.endOffset)
   return {
     fence: {
       kind: 'fence',
       info,
       body,
       bodySpan,
-      span: spanFromOffsets(source, start.startOffset, endOffset),
+      span: spanAt(lineStarts, start.startOffset, endOffset),
     },
     next: i + 1,
   }
@@ -276,7 +281,7 @@ const ROW_RE = /^\|(.+)\|\s*$/
 const DELIM_RE = /^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$/
 
 function tryTable(
-  source: string,
+  lineStarts: LineIndex,
   lines: ReadonlyArray<RawLine>,
   startIdx: number,
 ): { table: Block; next: number } | undefined {
@@ -285,11 +290,11 @@ function tryTable(
   if (!headerLine || !delimLine) return undefined
   if (!ROW_RE.test(headerLine.text)) return undefined
   if (!DELIM_RE.test(delimLine.text)) return undefined
-  const headerParsed = parseRowCells(headerLine.text, headerLine.startOffset, source)
+  const headerParsed = parseRowCells(headerLine.text, headerLine.startOffset, lineStarts)
   const header = {
     cells: headerParsed.cells,
     cellSpans: headerParsed.cellSpans,
-    span: spanFromOffsets(source, headerLine.startOffset, headerLine.endOffset),
+    span: spanAt(lineStarts, headerLine.startOffset, headerLine.endOffset),
   }
   const rows: {
     cells: ReadonlyArray<string>
@@ -301,11 +306,11 @@ function tryTable(
     const ln = lines[i]
     if (!ln) break
     if (!ROW_RE.test(ln.text)) break
-    const parsed = parseRowCells(ln.text, ln.startOffset, source)
+    const parsed = parseRowCells(ln.text, ln.startOffset, lineStarts)
     rows.push({
       cells: parsed.cells,
       cellSpans: parsed.cellSpans,
-      span: spanFromOffsets(source, ln.startOffset, ln.endOffset),
+      span: spanAt(lineStarts, ln.startOffset, ln.endOffset),
     })
     i++
   }
@@ -314,7 +319,7 @@ function tryTable(
   return {
     table: {
       kind: 'table',
-      span: spanFromOffsets(source, headerLine.startOffset, endOffset),
+      span: spanAt(lineStarts, headerLine.startOffset, endOffset),
       header,
       rows,
     },

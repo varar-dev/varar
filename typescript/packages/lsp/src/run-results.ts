@@ -1,4 +1,4 @@
-import { type OathResults, runResultDiagnostics, spanFromOffsets } from '@varar/core'
+import { lineIndex, type OathResults, runResultDiagnostics, spanAt } from '@varar/core'
 
 export type LspPosition = { readonly line: number; readonly character: number }
 export type LspDiagnostic = {
@@ -10,15 +10,16 @@ export type LspDiagnostic = {
 }
 
 // Pure: OathResults + current source → LSP diagnostics (0-based positions).
-// Reuses the core projection; converts each offset range via spanFromOffsets
+// Reuses the core projection; converts each offset range via spanAt
 // (1-based span → 0-based LSP), matching the existing parse-diagnostic mapping.
 export function runLspDiagnostics(
   results: OathResults,
   source: string,
   forDocument?: string,
 ): LspDiagnostic[] {
+  const lines = lineIndex(source)
   return runResultDiagnostics(results, source, forDocument).map((d) => {
-    const span = spanFromOffsets(source, d.from, d.to)
+    const span = spanAt(lines, d.from, d.to)
     return {
       severity: 1, // Error
       source: 'var',
