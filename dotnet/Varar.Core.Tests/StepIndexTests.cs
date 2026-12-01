@@ -71,10 +71,13 @@ public class StepIndexTests
     }
 
     [Fact]
-    public void AWordNextToALoneSurrogateIsNotAKeyword()
+    public void AnExpressionWithALoneSurrogateIsRejectedAtRegistration()
     {
-        // The high surrogate before {word} could pair with a low surrogate the parameter matches.
-        Assert.Equal(["a"], Keywords("x a b\uD83D{word} y"));
+        // Cucumber.CucumberExpressions reads an expression by code point and rejects a lone
+        // surrogate, so the reference's rule that a word next to one is not a keyword (it could
+        // pair with a surrogate the parameter matches) never comes into play here. StepIndex
+        // keeps that rule anyway, to stay a line-for-line port of step-index.ts.
+        Assert.ThrowsAny<ArgumentException>(() => RegistryOf("x a b\uD83D{word} y"));
     }
 
     [Fact]
