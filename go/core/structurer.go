@@ -13,8 +13,8 @@ type scopeEntry struct {
 	text  string
 }
 
-// structure groups blocks (scanned from source) into a Doc.
-func structure(path, source string, blocks []Block) Doc {
+// structure groups blocks (scanned from the source idx indexes) into a Doc.
+func structure(path string, idx *sourceIndex, blocks []Block) Doc {
 	var examples []Example
 	orphanAttachments := []Block{}
 	headings := []Heading{}
@@ -55,7 +55,7 @@ func structure(path, source string, blocks []Block) Doc {
 			}
 			if target >= 0 {
 				blockSpan := blockSpanOf(block)
-				examples[target].Span = spanFromOffsets(source, examples[target].Span.StartOffset, blockSpan.EndOffset)
+				examples[target].Span = idx.spanAt(examples[target].Span.StartOffset, blockSpan.EndOffset)
 				examples[target].Body = append(examples[target].Body, block)
 			} else {
 				orphanAttachments = append(orphanAttachments, block)
@@ -71,7 +71,7 @@ func structure(path, source string, blocks []Block) Doc {
 	}
 	return Doc{
 		Path:              path,
-		Source:            source,
+		Source:            idx.source,
 		Examples:          examples,
 		OrphanAttachments: orphanAttachments,
 		Headings:          headings,

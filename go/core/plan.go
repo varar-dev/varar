@@ -2,6 +2,7 @@ package core
 
 import (
 	"regexp"
+	"sort"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -73,8 +74,8 @@ var (
 // one; a non-matching candidate (prose) is a delimiter that closes the open
 // example and is dropped; a header-bound candidate stays standalone.
 func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
-	source := doc.Source
 	diagnostics := []Diagnostic{}
+	ctx := newPlanContext(registry)
 
 	// A section another oath references stops being a standalone example: it
 	// runs where it is referenced, not here (ADR 0016).
@@ -96,7 +97,7 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		if consumed(ex) {
 			continue
 		}
-		units = append(units, planCandidate(ex, doc, registry, &diagnostics))
+		units = append(units, planCandidate(ex, doc, ctx, &diagnostics))
 	}
 
 	// Phase 2: group adjacent candidates into examples.
@@ -104,7 +105,7 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 	var open *mergedExample
 	flush := func() {
 		if open != nil {
-			examples = append(examples, finishMerged(open, source))
+			examples = append(examples, finishMerged(open, ctx.indexOf(doc)))
 			open = nil
 		}
 	}
@@ -119,7 +120,7 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 			// the reference block itself is subject to the delimiter rule;
 			// everything it splices in belongs to the same sequence, so a
 			// section of several paragraphs stays one example.
-			for i, spliced := range resolveReference(unit, doc, registry, workspace, &diagnostics, nil) {
+			for i, spliced := range resolveReference(unit, doc, ctx, workspace, &diagnostics, nil) {
 				var current *mergedExample
 				if open != nil && (i > 0 || !unit.precededByDelimiter) {
 					mergeInto(open, spliced, true)
@@ -166,6 +167,40 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		Examples:    examples,
 		Diagnostics: diagnostics,
 	}
+}
+
+// planContext is what one Plan call derives once and every candidate then
+// shares: the index that narrows which steps a sentence is tried against, and a
+// source index per document spans are taken from — the planned one, plus any a
+// reference block reaches into. Deriving either per sentence or per span is
+// what made planning cost sentences × steps and spans × document length
+// (varar-dev/varar#130).
+type planContext struct {
+	registry Registry
+	steps    *stepIndex
+	// indexes is keyed by document path: within one Plan call a path names one
+	// document (a reference to the planned document's own path resolves to it,
+	// never to the workspace's copy).
+	indexes map[string]*sourceIndex
+}
+
+func newPlanContext(registry Registry) *planContext {
+	return &planContext{
+		registry: registry,
+		steps:    newStepIndex(registry.Steps),
+		indexes:  map[string]*sourceIndex{},
+	}
+}
+
+// indexOf is the sourceIndex of doc's source, built the first time it is asked
+// for.
+func (ctx *planContext) indexOf(doc Doc) *sourceIndex {
+	idx, ok := ctx.indexes[doc.Path]
+	if !ok {
+		idx = newSourceIndex(doc.Source)
+		ctx.indexes[doc.Path] = idx
+	}
+	return idx
 }
 
 // mergedExample is a step-bearing candidate accumulating into one example while
@@ -245,11 +280,11 @@ func mergeInto(open *mergedExample, unit candidateUnit, fromReference bool) {
 	}
 }
 
-func finishMerged(open *mergedExample, source string) PlannedExample {
+func finishMerged(open *mergedExample, idx *sourceIndex) PlannedExample {
 	return PlannedExample{
 		Name:                 open.name,
 		ScopeStack:           open.scopeStack,
-		Span:                 spanFromOffsets(source, open.startOffset, open.endOffset),
+		Span:                 idx.spanAt(open.startOffset, open.endOffset),
 		Steps:                open.steps,
 		ExpectedOutcome:      open.expectedOutcome,
 		ExpectedErrorMessage: open.expectedErrorMessage,
@@ -266,7 +301,7 @@ func finishMerged(open *mergedExample, source string) PlannedExample {
 func resolveReference(
 	unit candidateUnit,
 	from Doc,
-	registry Registry,
+	ctx *planContext,
 	workspace OathWorkspace,
 	diagnostics *[]Diagnostic,
 	chain []string,
@@ -306,9 +341,9 @@ func resolveReference(
 	}
 	var out []candidateUnit
 	for _, candidate := range SectionCandidates(target, ref.Slug) {
-		planned := planCandidate(candidate, target, registry, diagnostics)
+		planned := planCandidate(candidate, target, ctx, diagnostics)
 		if planned.reference != nil {
-			out = append(out, resolveReference(planned, target, registry, workspace, diagnostics, append(chain, key))...)
+			out = append(out, resolveReference(planned, target, ctx, workspace, diagnostics, append(chain, key))...)
 			continue
 		}
 		// A header-bound table produces one example per row, which a spliced
@@ -341,7 +376,7 @@ func tagWithDoc(unit candidateUnit, docPath, hostPath string) candidateUnit {
 	return unit
 }
 
-func planCandidate(ex Example, doc Doc, registry Registry, diagnostics *[]Diagnostic) candidateUnit {
+func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnostic) candidateUnit {
 	// A block whose whole text is a link to an oath section is a reference, not
 	// content: never matched against step definitions, and never prose.
 	if len(ex.Body) > 0 && isTextBearing(ex.Body[0]) {
@@ -354,7 +389,7 @@ func planCandidate(ex Example, doc Doc, registry Registry, diagnostics *[]Diagno
 			}
 		}
 	}
-	source := doc.Source
+	sourceIdx := ctx.indexOf(doc)
 	hadAmbiguous := false
 	body := ex.Body
 
@@ -365,26 +400,27 @@ func planCandidate(ex Example, doc Doc, registry Registry, diagnostics *[]Diagno
 			continue
 		}
 		text := textOf(block)
-		blockHits, ambiguities := planBlock(text, registry)
+		blockHits, ambiguities := planBlock(text, ctx)
 		for _, collision := range ambiguities {
-			span := liftSpan(source, block, collision.matchStart, collision.matchEnd)
+			span := liftSpan(sourceIdx, block, collision.matchStart, collision.matchEnd)
 			*diagnostics = append(*diagnostics, ambiguousMatch(span))
 			hadAmbiguous = true
 		}
 		if !hadAmbiguous && len(blockHits) > 0 {
+			textIdx := newSourceIndex(text)
 			blockSteps := make([]PlannedStep, 0, len(blockHits))
 			for _, h := range blockHits {
 				paramSpans := make([]Span, len(h.paramSpans))
 				for i, p := range h.paramSpans {
-					paramSpans[i] = liftSpan(source, block, p.start, p.end)
+					paramSpans[i] = liftSpan(sourceIdx, block, p.start, p.end)
 				}
 				paramTexts := make([]string, len(h.paramSpans))
 				for i, p := range h.paramSpans {
-					paramTexts[i] = utf16Slice(text, p.start, p.end)
+					paramTexts[i] = textIdx.sliceAt(p.start, p.end)
 				}
 				blockSteps = append(blockSteps, PlannedStep{
-					Text:       utf16Slice(text, h.matchStart, h.matchEnd),
-					MatchSpan:  liftSpan(source, block, h.matchStart, h.matchEnd),
+					Text:       textIdx.sliceAt(h.matchStart, h.matchEnd),
+					MatchSpan:  liftSpan(sourceIdx, block, h.matchStart, h.matchEnd),
 					ParamSpans: paramSpans,
 					ParamTexts: paramTexts,
 					StepDef:    h.stepDef,
@@ -399,7 +435,7 @@ func planCandidate(ex Example, doc Doc, registry Registry, diagnostics *[]Diagno
 	// Header-bound table: iterate row by row.
 	var bound *headerBoundResult
 	if !hadAmbiguous {
-		bound = detectHeaderBound(body, stepsByBlock, source)
+		bound = detectHeaderBound(body, stepsByBlock, sourceIdx)
 	}
 	if bound != nil {
 		headerCells := bound.table.Header.Cells
@@ -540,12 +576,12 @@ type ambiguity struct {
 	matchEnd   int
 }
 
-func planBlock(text string, registry Registry) ([]hit, []ambiguity) {
+func planBlock(text string, ctx *planContext) ([]hit, []ambiguity) {
 	var allSteps []hit
 	var allAmbiguities []ambiguity
 	for _, sen := range splitSentences(text) {
 		off := sen.startOffset
-		raw := findHits(sen.text, registry)
+		raw := findHits(sen.text, ctx.registry, ctx.steps)
 		adjusted := make([]hit, len(raw))
 		for i, h := range raw {
 			spans := make([]paramSpan, len(h.paramSpans))
@@ -580,7 +616,7 @@ type headerBoundResult struct {
 	headerSpans []Span
 }
 
-func detectHeaderBound(body []Block, stepsByBlock map[int][]PlannedStep, source string) *headerBoundResult {
+func detectHeaderBound(body []Block, stepsByBlock map[int][]PlannedStep, sourceIdx *sourceIndex) *headerBoundResult {
 	for idx := 1; idx < len(body); idx++ {
 		table, ok := body[idx].(Table)
 		if !ok {
@@ -612,7 +648,7 @@ func detectHeaderBound(body []Block, stepsByBlock map[int][]PlannedStep, source 
 		}
 		headerSpans := make([]Span, len(headerCells))
 		for i, cell := range headerCells {
-			headerSpans[i] = liftSpan(source, above, offsets[i], offsets[i]+utf16Len(cell))
+			headerSpans[i] = liftSpan(sourceIdx, above, offsets[i], offsets[i]+utf16Len(cell))
 		}
 		return &headerBoundResult{
 			table:       table,
@@ -731,22 +767,22 @@ func segmentMapOf(block Block) ([]SegmentOffset, bool) {
 	return nil, false
 }
 
-func liftSpan(source string, block Block, blockStart, blockEnd int) Span {
+func liftSpan(idx *sourceIndex, block Block, blockStart, blockEnd int) Span {
 	sm, ok := segmentMapOf(block)
 	if !ok {
 		return blockSpanOf(block)
 	}
 	start := liftSegmentOffset(sm, blockStart)
 	end := liftSegmentOffset(sm, blockEnd)
-	return spanFromOffsets(source, start, end)
+	return idx.spanAt(start, end)
 }
 
+// liftSegmentOffset maps a block-text offset to a source offset through the
+// last segment starting at or before it (the first segment when none does).
+// Segments ascend by TextOffset, so a long blockquote is searched, not walked,
+// per span.
 func liftSegmentOffset(segmentMap []SegmentOffset, textOffset int) int {
-	best := segmentMap[0]
-	for _, entry := range segmentMap {
-		if entry.TextOffset <= textOffset {
-			best = entry
-		}
-	}
+	k := sort.Search(len(segmentMap), func(i int) bool { return segmentMap[i].TextOffset > textOffset })
+	best := segmentMap[max(k-1, 0)]
 	return best.SourceOffset + (textOffset - best.TextOffset)
 }

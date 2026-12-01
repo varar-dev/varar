@@ -9,9 +9,9 @@ type RowCells struct {
 }
 
 // parseRowCells splits lineText (a `| a | b |` row) into trimmed cells and each
-// cell's source span. lineStartOffset is the row's UTF-16 start offset in source.
+// cell's source span. lineStartOffset is the row's UTF-16 start offset in the source idx indexes.
 // Port of table-cells.ts / table_cells.rs.
-func parseRowCells(lineText string, lineStartOffset int, source string) RowCells {
+func parseRowCells(lineText string, lineStartOffset int, idx *sourceIndex) RowCells {
 	first := strings.IndexByte(lineText, '|')
 	last := strings.LastIndexByte(lineText, '|')
 	if first < 0 || last < 0 || last <= first {
@@ -28,7 +28,7 @@ func parseRowCells(lineText string, lineStartOffset int, source string) RowCells
 		trimmed := javaStrip(seg)
 		leading := utf16Len(seg) - utf16Len(javaStripLeading(seg))
 		absStart := lineStartOffset + innerStart + cursor + leading
-		cellSpans = append(cellSpans, spanFromOffsets(source, absStart, absStart+utf16Len(trimmed)))
+		cellSpans = append(cellSpans, idx.spanAt(absStart, absStart+utf16Len(trimmed)))
 		cells = append(cells, trimmed)
 		cursor += utf16Len(seg) + 1 // +1 for the '|' delimiter
 	}

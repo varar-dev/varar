@@ -1,9 +1,6 @@
 package core
 
-import (
-	"regexp"
-	"sort"
-)
+import "sort"
 
 // Matches a sentence against a registry's compiled expressions — port of
 // matcher.ts / matcher.rs. Unanchored substring scan per step, then greedy
@@ -48,11 +45,25 @@ type resolvedSteps struct {
 // findHits returns every expression match found anywhere in sentence, one
 // unanchored scan per registered step, in registration order. Regex byte
 // offsets are converted to UTF-16 at Hit construction.
-func findHits(sentence string, registry Registry) []hit {
+//
+// index only narrows which steps are tried and never changes the answer: with
+// nil, every step is tried. A caller matching many sentences against one
+// registry builds it once with newStepIndex.
+func findHits(sentence string, registry Registry, index *stepIndex) []hit {
 	var hits []hit
-	for _, step := range registry.Steps {
-		unanchored, err := regexp.Compile(stripAnchors(step.compiled.regexpSource))
-		if err != nil {
+	var positions []int
+	if index != nil {
+		positions = index.candidates(registry.Steps, sentence)
+	} else {
+		positions = make([]int, len(registry.Steps))
+		for i := range positions {
+			positions[i] = i
+		}
+	}
+	for _, position := range positions {
+		step := registry.Steps[position]
+		unanchored := step.scan.pattern
+		if unanchored == nil {
 			continue
 		}
 		for _, loc := range unanchored.FindAllStringIndex(sentence, -1) {
