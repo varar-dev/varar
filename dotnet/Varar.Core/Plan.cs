@@ -53,6 +53,7 @@ public static class Plan
     public static ExecutionPlan Run(Doc doc, Registry registry, OathWorkspace workspace)
     {
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
+        var ctx = new PlanContext(registry);
 
         // A section another oath references stops being a standalone example: it runs where it is
         // referenced, not here (ADR 0016).
@@ -63,7 +64,7 @@ public static class Plan
         // Phase 1: plan each candidate paragraph independently into a "unit".
         var units = doc.Examples
             .Where(ex => !Consumed(ex))
-            .Select(ex => PlanCandidate(ex, doc, registry, diagnostics))
+            .Select(ex => PlanCandidate(ex, doc, ctx, diagnostics))
             .ToList();
 
         // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
@@ -78,7 +79,7 @@ public static class Plan
         {
             if (open is not null)
             {
-                examples.Add(FinishMerged(open, doc.Source));
+                examples.Add(FinishMerged(open, ctx.LinesOf(doc)));
             }
 
             open = null;
@@ -99,7 +100,7 @@ public static class Plan
                         // block itself is subject to the delimiter rule; everything it splices in
                         // belongs to the same sequence, so a section of several paragraphs stays one
                         // example.
-                        var resolved = ResolveReference(ru, doc, registry, workspace, diagnostics, []);
+                        var resolved = ResolveReference(ru, doc, ctx, workspace, diagnostics, []);
                         for (int i = 0; i < resolved.Count; i++)
                         {
                             MergedExample current;
@@ -152,6 +153,31 @@ public static class Plan
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
         return new ExecutionPlan(doc, examples.ToImmutable(), diagnostics.ToImmutable());
+    }
+
+    // What one Run call derives once and every candidate then shares: the index that narrows which
+    // steps a sentence is tried against, and a line index per document spans are taken from — the
+    // planned one, plus any a reference block reaches into. Deriving either per sentence or per span
+    // is what made planning cost sentences × steps and spans × document length (#130). The memo is
+    // local to one Run call, so Run stays a pure function of its arguments.
+    private sealed class PlanContext(Registry registry)
+    {
+        private readonly Dictionary<Doc, LineIndex> lines = new(ReferenceEqualityComparer.Instance);
+
+        public Registry Registry { get; } = registry;
+
+        public StepIndex StepIndex { get; } = StepIndex.Create(registry.Steps);
+
+        public LineIndex LinesOf(Doc doc)
+        {
+            if (!lines.TryGetValue(doc, out var known))
+            {
+                known = LineIndex.Of(doc.Source);
+                lines[doc] = known;
+            }
+
+            return known;
+        }
     }
 
     // A step-bearing candidate accumulating into one example while adjacent matching candidates
@@ -237,10 +263,10 @@ public static class Plan
         }
     }
 
-    private static PlannedExample FinishMerged(MergedExample open, string source) => new(
+    private static PlannedExample FinishMerged(MergedExample open, LineIndex lines) => new(
         open.Name,
         open.ScopeStack,
-        Span.FromOffsets(source, open.StartOffset, open.EndOffset),
+        Span.At(lines, open.StartOffset, open.EndOffset),
         [.. open.Steps],
         ExpectedFail: open.ExpectedFail,
         ExpectedErrorMessage: open.ExpectedErrorMessage);
@@ -256,7 +282,7 @@ public static class Plan
     private static List<StepsUnit> ResolveReference(
         ReferenceUnit unit,
         Doc from,
-        Registry registry,
+        PlanContext ctx,
         OathWorkspace workspace,
         ImmutableArray<Diagnostic>.Builder diagnostics,
         ImmutableList<string> chain)
@@ -300,10 +326,10 @@ public static class Plan
         var result = new List<StepsUnit>();
         foreach (var candidate in Reference_.SectionCandidates(target, reference.Slug))
         {
-            switch (PlanCandidate(candidate, target, registry, diagnostics))
+            switch (PlanCandidate(candidate, target, ctx, diagnostics))
             {
                 case ReferenceUnit nested:
-                    result.AddRange(ResolveReference(nested, target, registry, workspace, diagnostics, chain.Add(key)));
+                    result.AddRange(ResolveReference(nested, target, ctx, workspace, diagnostics, chain.Add(key)));
                     break;
 
                 // A header-bound table produces one example per row, which a spliced step list
@@ -334,9 +360,11 @@ public static class Plan
     private static CandidateUnit PlanCandidate(
         Example ex,
         Doc doc,
-        Registry registry,
+        PlanContext ctx,
         ImmutableArray<Diagnostic>.Builder diagnostics)
     {
+        var lines = ctx.LinesOf(doc);
+
         // A block whose whole text is a link to an oath section is a reference, not content: never
         // matched against step definitions, and never prose.
         if (ex.Body.Length > 0
@@ -359,10 +387,10 @@ public static class Plan
                 continue;
             }
 
-            var result = PlanBlock(blockText, registry);
+            var result = PlanBlock(blockText, ctx);
             foreach (var collision in result.Ambiguities)
             {
-                var span = LiftSpan(doc.Source, block, collision.MatchStart, collision.MatchEnd);
+                var span = LiftSpan(lines, block, collision.MatchStart, collision.MatchEnd);
                 diagnostics.Add(Varar.Core.Diagnostics.AmbiguousMatch(
                     Scanner.Slice(blockText, collision.MatchStart, collision.MatchEnd),
                     span,
@@ -375,8 +403,8 @@ public static class Plan
             {
                 stepsByBlock[idx] = result.Steps.Select(hit => new PlannedStep(
                     Scanner.Slice(blockText, hit.MatchStart, hit.MatchEnd),
-                    LiftSpan(doc.Source, block, hit.MatchStart, hit.MatchEnd),
-                    [.. hit.ParamSpans.Select(p => LiftSpan(doc.Source, block, p.Start, p.End))],
+                    LiftSpan(lines, block, hit.MatchStart, hit.MatchEnd),
+                    [.. hit.ParamSpans.Select(p => LiftSpan(lines, block, p.Start, p.End))],
                     hit.StepDef,
                     hit.Args,
                     hit.Formats,
@@ -386,7 +414,7 @@ public static class Plan
 
         // Header-bound table: a table whose every header cell is named in the paragraph above it
         // iterates row by row, each row its own example.
-        var bound = !hadAmbiguous ? DetectHeaderBound(ex, stepsByBlock, doc.Source) : null;
+        var bound = !hadAmbiguous ? DetectHeaderBound(ex, stepsByBlock, lines) : null;
         if (bound is not null)
         {
             var headerBinding = new HeaderBinding(
@@ -497,13 +525,13 @@ public static class Plan
 
     private sealed record HeaderBound(Table Table, PlannedStep Step, ImmutableArray<Span> HeaderSpans);
 
-    private static BlockPlan PlanBlock(string text, Registry registry)
+    private static BlockPlan PlanBlock(string text, PlanContext ctx)
     {
         var allSteps = ImmutableArray.CreateBuilder<Hit>();
         var allAmbiguities = ImmutableArray.CreateBuilder<AmbiguityCollision>();
         foreach (var sentence in Sentences.Split(text))
         {
-            var hits = Matcher.FindHits(sentence.Text, registry);
+            var hits = Matcher.FindHits(sentence.Text, ctx.Registry, ctx.StepIndex);
             var adjusted = hits.Select(h => h with
             {
                 MatchStart = h.MatchStart + sentence.StartOffset,
@@ -525,7 +553,7 @@ public static class Plan
         return new BlockPlan(allSteps.ToImmutable(), allAmbiguities.ToImmutable());
     }
 
-    private static HeaderBound? DetectHeaderBound(Example ex, Dictionary<int, List<PlannedStep>> stepsByBlock, string source)
+    private static HeaderBound? DetectHeaderBound(Example ex, Dictionary<int, List<PlannedStep>> stepsByBlock, LineIndex lines)
     {
         for (int idx = 1; idx < ex.Body.Length; idx++)
         {
@@ -553,7 +581,7 @@ public static class Plan
             }
 
             ImmutableArray<Span> headerSpans =
-                [.. table.Header.Cells.Select((cell, i) => LiftSpan(source, above, offsets[i], offsets[i] + cell.Length))];
+                [.. table.Header.Cells.Select((cell, i) => LiftSpan(lines, above, offsets[i], offsets[i] + cell.Length))];
             return new HeaderBound(table, steps[^1], headerSpans);
         }
 
@@ -588,7 +616,7 @@ public static class Plan
         _ => null,
     };
 
-    private static Span LiftSpan(string source, Block block, int blockStart, int blockEnd)
+    private static Span LiftSpan(LineIndex lines, Block block, int blockStart, int blockEnd)
     {
         ImmutableArray<SegmentOffset> segmentMap = block switch
         {
@@ -605,7 +633,7 @@ public static class Plan
 
         int start = LiftSegmentOffset(segmentMap, blockStart);
         int end = LiftSegmentOffset(segmentMap, blockEnd);
-        return Span.FromOffsets(source, start, end);
+        return Span.At(lines, start, end);
     }
 
     private static int LiftSegmentOffset(ImmutableArray<SegmentOffset> segmentMap, int textOffset)

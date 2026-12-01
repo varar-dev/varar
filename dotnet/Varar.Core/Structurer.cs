@@ -16,8 +16,9 @@ namespace Varar.Core;
 /// </summary>
 public static class Structurer
 {
-    public static Doc Structure(string path, string source, ImmutableArray<Block> blocks)
+    public static Doc Structure(string path, string source, ImmutableArray<Block> blocks, LineIndex? lines = null)
     {
+        lines ??= LineIndex.Of(source);
         var examples = new List<Example>();
         var orphanAttachments = ImmutableArray.CreateBuilder<Block>();
         var headings = ImmutableArray.CreateBuilder<Heading>();
@@ -64,7 +65,7 @@ public static class Structurer
                     if (attachmentOpen && lastExampleIdx >= 0)
                     {
                         var prev = examples[lastExampleIdx];
-                        var mergedSpan = Span.FromOffsets(source, prev.Span.StartOffset, block.Span.EndOffset);
+                        var mergedSpan = Span.At(lines, prev.Span.StartOffset, block.Span.EndOffset);
                         examples[lastExampleIdx] = prev with { Span = mergedSpan, Body = prev.Body.Add(block) };
                         break;
                     }

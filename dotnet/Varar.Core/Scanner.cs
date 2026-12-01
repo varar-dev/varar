@@ -36,10 +36,17 @@ public static partial class Scanner
     [GeneratedRegex(@"^#{1,6}\s+")]
     private static partial Regex HeadingStartRe();
 
-    public static ImmutableArray<Block> Scan(string source)
+    /// <summary>Scans a source nobody has indexed yet.</summary>
+    public static ImmutableArray<Block> Scan(string source) => Scan(source, LineIndex.Of(source));
+
+    /// <summary>
+    /// Scans <paramref name="source"/>, taking every span from <paramref name="index"/> — built once
+    /// per source, so a span costs a binary search rather than a walk from the first character.
+    /// </summary>
+    public static ImmutableArray<Block> Scan(string source, LineIndex index)
     {
         var blocks = ImmutableArray.CreateBuilder<Block>();
-        var lines = SplitLines(source);
+        var lines = SplitLines(source, index);
 
         int i = 0;
         while (i < lines.Count)
@@ -51,7 +58,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var fence = TryFence(source, lines, i);
+            var fence = TryFence(source, index, lines, i);
             if (fence is not null)
             {
                 blocks.Add(fence.Block);
@@ -59,7 +66,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var table = TryTable(source, lines, i);
+            var table = TryTable(index, lines, i);
             if (table is not null)
             {
                 blocks.Add(table.Block);
@@ -67,7 +74,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var thematic = TryThematic(source, line);
+            var thematic = TryThematic(index, line);
             if (thematic is not null)
             {
                 blocks.Add(thematic);
@@ -75,7 +82,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var blockquote = TryBlockquote(source, lines, i);
+            var blockquote = TryBlockquote(index, lines, i);
             if (blockquote is not null)
             {
                 blocks.Add(blockquote.Block);
@@ -83,7 +90,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var heading = TryHeading(source, line);
+            var heading = TryHeading(index, line);
             if (heading is not null)
             {
                 blocks.Add(heading);
@@ -91,7 +98,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var listItem = TryListItem(source, line);
+            var listItem = TryListItem(index, line);
             if (listItem is not null)
             {
                 blocks.Add(listItem);
@@ -99,7 +106,7 @@ public static partial class Scanner
                 continue;
             }
 
-            var (paragraph, next) = ConsumeParagraph(source, lines, i);
+            var (paragraph, next) = ConsumeParagraph(source, index, lines, i);
             blocks.Add(paragraph);
             i = next;
         }
@@ -107,38 +114,33 @@ public static partial class Scanner
         return blocks.ToImmutable();
     }
 
-    private static List<RawLine> SplitLines(string source)
+    // The lines are the ones the index already found: line k runs from its start to just before the
+    // next line's start (its newline excluded), the last one to the end of the source.
+    private static List<RawLine> SplitLines(string source, LineIndex index)
     {
-        var outp = new List<RawLine>();
-        int start = 0;
-        for (int i = 0; i < source.Length; i++)
+        var starts = index.Starts;
+        var outp = new List<RawLine>(starts.Length);
+        for (int k = 0; k < starts.Length; k++)
         {
-            if (source[i] == '\n')
-            {
-                outp.Add(new RawLine(source[start..i], start, i));
-                start = i + 1;
-            }
-        }
-
-        if (start <= source.Length)
-        {
-            outp.Add(new RawLine(Slice(source, start, source.Length), start, source.Length));
+            int start = starts[k];
+            int end = k + 1 < starts.Length ? starts[k + 1] - 1 : source.Length;
+            outp.Add(new RawLine(source[start..end], start, end));
         }
 
         return outp;
     }
 
-    private static Block? TryThematic(string source, RawLine line)
+    private static Block? TryThematic(LineIndex index, RawLine line)
     {
         if (!ThematicRe().IsMatch(line.Text))
         {
             return null;
         }
 
-        return new ThematicBreak(Span.FromOffsets(source, line.StartOffset, line.EndOffset));
+        return new ThematicBreak(Span.At(index, line.StartOffset, line.EndOffset));
     }
 
-    private static Block? TryHeading(string source, RawLine line)
+    private static Block? TryHeading(LineIndex index, RawLine line)
     {
         var m = HeadingRe().Match(line.Text);
         if (!m.Success)
@@ -149,10 +151,10 @@ public static partial class Scanner
         string hashes = m.Groups[1].Value;
         string text = m.Groups[2].Value.Trim();
         int level = hashes.Length;
-        return new Heading(level, text, Span.FromOffsets(source, line.StartOffset, line.EndOffset));
+        return new Heading(level, text, Span.At(index, line.StartOffset, line.EndOffset));
     }
 
-    private static Block? TryListItem(string source, RawLine line)
+    private static Block? TryListItem(LineIndex index, RawLine line)
     {
         var ul = UlRe().Match(line.Text);
         if (ul.Success)
@@ -163,10 +165,10 @@ public static partial class Scanner
             int textStart = line.StartOffset + line.Text.IndexOf(text, StringComparison.Ordinal);
             return new ListItem(
                 text,
-                Span.FromOffsets(source, line.StartOffset, line.EndOffset),
+                Span.At(index, line.StartOffset, line.EndOffset),
                 [new SegmentOffset(0, textStart)],
                 Ordered: false,
-                Span.FromOffsets(source, markerStart, markerEnd));
+                Span.At(index, markerStart, markerEnd));
         }
 
         var ol = OlRe().Match(line.Text);
@@ -178,16 +180,16 @@ public static partial class Scanner
             int textStart = line.StartOffset + line.Text.IndexOf(text, StringComparison.Ordinal);
             return new ListItem(
                 text,
-                Span.FromOffsets(source, line.StartOffset, line.EndOffset),
+                Span.At(index, line.StartOffset, line.EndOffset),
                 [new SegmentOffset(0, textStart)],
                 Ordered: true,
-                Span.FromOffsets(source, markerStart, markerEnd));
+                Span.At(index, markerStart, markerEnd));
         }
 
         return null;
     }
 
-    private static BlockMatch? TryBlockquote(string source, IReadOnlyList<RawLine> lines, int startIdx)
+    private static BlockMatch? TryBlockquote(LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)
     {
         var first = lines[startIdx];
         var m = BqRe().Match(first.Text);
@@ -224,13 +226,14 @@ public static partial class Scanner
 
         var quote = new Blockquote(
             string.Join("\n", segments),
-            Span.FromOffsets(source, first.StartOffset, endOffset),
+            Span.At(index, first.StartOffset, endOffset),
             segmentMap.ToImmutable());
         return new BlockMatch(quote, i);
     }
 
     private static (Block Paragraph, int Next) ConsumeParagraph(
         string source,
+        LineIndex index,
         IReadOnlyList<RawLine> lines,
         int startIdx)
     {
@@ -287,12 +290,12 @@ public static partial class Scanner
         int endOffset = last.EndOffset;
         var paragraph = new Paragraph(
             Slice(source, startOffset, endOffset),
-            Span.FromOffsets(source, startOffset, endOffset),
+            Span.At(index, startOffset, endOffset),
             [new SegmentOffset(0, startOffset)]);
         return (paragraph, endIdx + 1);
     }
 
-    private static BlockMatch? TryFence(string source, IReadOnlyList<RawLine> lines, int startIdx)
+    private static BlockMatch? TryFence(string source, LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)
     {
         var start = lines[startIdx];
         var open = FenceRe().Match(start.Text);
@@ -323,16 +326,16 @@ public static partial class Scanner
         }
 
         string body = bodyStart is not null && bodyEnd is not null ? Slice(source, bodyStart.Value, bodyEnd.Value) : string.Empty;
-        var bodySpan = Span.FromOffsets(source, bodyStart ?? start.EndOffset, bodyEnd ?? start.EndOffset);
+        var bodySpan = Span.At(index, bodyStart ?? start.EndOffset, bodyEnd ?? start.EndOffset);
         var fence = new Fence(
-            Span.FromOffsets(source, start.StartOffset, endOffset),
+            Span.At(index, start.StartOffset, endOffset),
             info,
             body,
             bodySpan);
         return new BlockMatch(fence, i + 1);
     }
 
-    private static BlockMatch? TryTable(string source, IReadOnlyList<RawLine> lines, int startIdx)
+    private static BlockMatch? TryTable(LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)
     {
         if (startIdx + 1 >= lines.Count)
         {
@@ -346,8 +349,8 @@ public static partial class Scanner
             return null;
         }
 
-        var (headerCells, headerSpans) = TableCells.ParseRowCells(headerLine.Text, headerLine.StartOffset, source);
-        var header = new Row(headerCells, headerSpans, Span.FromOffsets(source, headerLine.StartOffset, headerLine.EndOffset));
+        var (headerCells, headerSpans) = TableCells.ParseRowCells(headerLine.Text, headerLine.StartOffset, index);
+        var header = new Row(headerCells, headerSpans, Span.At(index, headerLine.StartOffset, headerLine.EndOffset));
 
         var rows = ImmutableArray.CreateBuilder<Row>();
         int i = startIdx + 2;
@@ -359,13 +362,13 @@ public static partial class Scanner
                 break;
             }
 
-            var (cells, spans) = TableCells.ParseRowCells(ln.Text, ln.StartOffset, source);
-            rows.Add(new Row(cells, spans, Span.FromOffsets(source, ln.StartOffset, ln.EndOffset)));
+            var (cells, spans) = TableCells.ParseRowCells(ln.Text, ln.StartOffset, index);
+            rows.Add(new Row(cells, spans, Span.At(index, ln.StartOffset, ln.EndOffset)));
             i++;
         }
 
         int endOffset = rows.Count > 0 ? rows[^1].Span.EndOffset : delimLine.EndOffset;
-        var table = new Table(Span.FromOffsets(source, headerLine.StartOffset, endOffset), header, rows.ToImmutable());
+        var table = new Table(Span.At(index, headerLine.StartOffset, endOffset), header, rows.ToImmutable());
         return new BlockMatch(table, i);
     }
 
