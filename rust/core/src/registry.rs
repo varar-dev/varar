@@ -5,6 +5,7 @@
 use crate::error::RegistryError;
 use crate::expression::{CompiledExpression, ParameterTypeRegistry};
 use crate::handler::Handler;
+use crate::step_index::{StepScan, step_scan};
 use crate::step_kind::StepKind;
 use crate::value::Value;
 use std::collections::HashMap;
@@ -43,6 +44,9 @@ pub struct StepRegistration {
     pub expression_source_line: usize,
     pub handler: Handler,
     pub compiled: CompiledExpression,
+    /// Derived from `compiled` when the step is registered: what the matcher
+    /// scans sentences with.
+    pub scan: StepScan,
     pub kind: Option<StepKind>,
 }
 
@@ -101,6 +105,7 @@ pub fn add_step(
     }
     let compiled = CompiledExpression::compile(expression, &registry.parameter_types)
         .map_err(|e| RegistryError::Expression(e.message))?;
+    let scan = step_scan(&compiled).map_err(|e| RegistryError::Expression(e.to_string()))?;
     let mut steps = registry.steps.clone();
     steps.push(Rc::new(StepRegistration {
         expression: expression.to_string(),
@@ -108,6 +113,7 @@ pub fn add_step(
         expression_source_line,
         handler,
         compiled,
+        scan,
         kind,
     }));
     Ok(Registry {

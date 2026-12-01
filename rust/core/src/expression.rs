@@ -319,6 +319,12 @@ fn dequote(s: &str) -> String {
 /// Unescapes cucumber `\X` sequences in expression text, then regex-escapes so the
 /// literal text matches verbatim.
 fn escape_text(raw: &str) -> String {
+    regex::escape(&unescape(raw))
+}
+
+/// Resolves cucumber `\X` sequences in expression text: the literal a sentence
+/// must contain.
+pub(crate) fn unescape(raw: &str) -> String {
     let mut unescaped = String::new();
     let mut chars = raw.chars();
     while let Some(c) = chars.next() {
@@ -330,7 +336,7 @@ fn escape_text(raw: &str) -> String {
             unescaped.push(c);
         }
     }
-    regex::escape(&unescaped)
+    unescaped
 }
 
 fn alternation_regex(

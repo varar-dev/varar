@@ -11,8 +11,8 @@ use crate::ast::{
     ThematicBreak,
 };
 use crate::offsets::{java_trim, utf16_index, utf16_len};
-use crate::span::Span;
-use crate::table_cells::parse_row_cells;
+use crate::span::SourceIndex;
+use crate::table_cells::parse_row_cells_at;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -45,6 +45,12 @@ static HEADING_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6
 
 /// Scans `source` into a list of [`Block`] nodes.
 pub fn scan(source: &str) -> Vec<Block> {
+    scan_indexed(source, &SourceIndex::new(source))
+}
+
+/// [`scan`] with the [`SourceIndex`] of `source` already built, so a caller
+/// that takes more spans from the same source builds it once.
+pub fn scan_indexed(source: &str, index: &SourceIndex) -> Vec<Block> {
     let lines = split_lines(source);
     let mut blocks = Vec::new();
 
@@ -54,37 +60,37 @@ pub fn scan(source: &str) -> Vec<Block> {
             i += 1;
             continue;
         }
-        if let Some((fence, next)) = try_fence(source, &lines, i) {
+        if let Some((fence, next)) = try_fence(source, index, &lines, i) {
             blocks.push(Block::Fence(fence));
             i = next;
             continue;
         }
-        if let Some((table, next)) = try_table(source, &lines, i) {
+        if let Some((table, next)) = try_table(index, &lines, i) {
             blocks.push(Block::Table(table));
             i = next;
             continue;
         }
-        if let Some(tb) = try_thematic_break(source, &lines[i]) {
+        if let Some(tb) = try_thematic_break(index, &lines[i]) {
             blocks.push(Block::ThematicBreak(tb));
             i += 1;
             continue;
         }
-        if let Some((quote, next)) = try_blockquote(source, &lines, i) {
+        if let Some((quote, next)) = try_blockquote(index, &lines, i) {
             blocks.push(Block::Blockquote(quote));
             i = next;
             continue;
         }
-        if let Some(heading) = try_heading(source, &lines[i]) {
+        if let Some(heading) = try_heading(index, &lines[i]) {
             blocks.push(Block::Heading(heading));
             i += 1;
             continue;
         }
-        if let Some(item) = try_list_item(source, &lines[i]) {
+        if let Some(item) = try_list_item(index, &lines[i]) {
             blocks.push(Block::ListItem(item));
             i += 1;
             continue;
         }
-        let (paragraph, next) = consume_paragraph(source, &lines, i);
+        let (paragraph, next) = consume_paragraph(source, index, &lines, i);
         blocks.push(Block::Paragraph(paragraph));
         i = next;
     }
@@ -120,27 +126,27 @@ fn split_lines(source: &str) -> Vec<RawLine> {
     out
 }
 
-fn try_thematic_break(source: &str, line: &RawLine) -> Option<ThematicBreak> {
+fn try_thematic_break(index: &SourceIndex, line: &RawLine) -> Option<ThematicBreak> {
     if !THEMATIC_RE.is_match(&line.text) {
         return None;
     }
     Some(ThematicBreak {
-        span: Span::from_offsets(source, line.start_offset, line.end_offset),
+        span: index.span(line.start_offset, line.end_offset),
     })
 }
 
-fn try_heading(source: &str, line: &RawLine) -> Option<Heading> {
+fn try_heading(index: &SourceIndex, line: &RawLine) -> Option<Heading> {
     let m = HEADING_RE.captures(&line.text)?;
     let hashes = m.get(1).unwrap().as_str();
     let text = java_trim(m.get(2).unwrap().as_str()).to_string();
     Some(Heading {
         level: hashes.len(),
         text,
-        span: Span::from_offsets(source, line.start_offset, line.end_offset),
+        span: index.span(line.start_offset, line.end_offset),
     })
 }
 
-fn try_list_item(source: &str, line: &RawLine) -> Option<ListItem> {
+fn try_list_item(index: &SourceIndex, line: &RawLine) -> Option<ListItem> {
     if let Some(ul) = UL_RE.captures(&line.text) {
         let text = ul.get(3).unwrap().as_str();
         let marker_start = line.start_offset + utf16_len(ul.get(1).unwrap().as_str());
@@ -148,10 +154,10 @@ fn try_list_item(source: &str, line: &RawLine) -> Option<ListItem> {
         let text_start = line.start_offset + utf16_index(&line.text, line.text.find(text).unwrap());
         return Some(ListItem {
             text: text.to_string(),
-            span: Span::from_offsets(source, line.start_offset, line.end_offset),
+            span: index.span(line.start_offset, line.end_offset),
             segment_map: vec![SegmentOffset::new(0, text_start)],
             ordered: false,
-            marker_span: Span::from_offsets(source, marker_start, marker_end),
+            marker_span: index.span(marker_start, marker_end),
         });
     }
     if let Some(ol) = OL_RE.captures(&line.text) {
@@ -163,17 +169,17 @@ fn try_list_item(source: &str, line: &RawLine) -> Option<ListItem> {
         let text_start = line.start_offset + utf16_index(&line.text, line.text.find(text).unwrap());
         return Some(ListItem {
             text: text.to_string(),
-            span: Span::from_offsets(source, line.start_offset, line.end_offset),
+            span: index.span(line.start_offset, line.end_offset),
             segment_map: vec![SegmentOffset::new(0, text_start)],
             ordered: true,
-            marker_span: Span::from_offsets(source, marker_start, marker_end),
+            marker_span: index.span(marker_start, marker_end),
         });
     }
     None
 }
 
 fn try_blockquote(
-    source: &str,
+    index: &SourceIndex,
     lines: &[RawLine],
     start_idx: usize,
 ) -> Option<(Blockquote, usize)> {
@@ -208,13 +214,18 @@ fn try_blockquote(
     }
     let quote = Blockquote {
         text: segments.join("\n"),
-        span: Span::from_offsets(source, first.start_offset, end_offset),
+        span: index.span(first.start_offset, end_offset),
         segment_map,
     };
     Some((quote, i))
 }
 
-fn consume_paragraph(source: &str, lines: &[RawLine], start_idx: usize) -> (Paragraph, usize) {
+fn consume_paragraph(
+    source: &str,
+    index: &SourceIndex,
+    lines: &[RawLine],
+    start_idx: usize,
+) -> (Paragraph, usize) {
     let first = &lines[start_idx];
     let mut end_idx = start_idx;
     while end_idx + 1 < lines.len() {
@@ -236,13 +247,18 @@ fn consume_paragraph(source: &str, lines: &[RawLine], start_idx: usize) -> (Para
     let last = &lines[end_idx];
     let paragraph = Paragraph {
         text: source[first.start_byte..last.end_byte].to_string(),
-        span: Span::from_offsets(source, first.start_offset, last.end_offset),
+        span: index.span(first.start_offset, last.end_offset),
         segment_map: vec![SegmentOffset::new(0, first.start_offset)],
     };
     (paragraph, end_idx + 1)
 }
 
-fn try_fence(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Fence, usize)> {
+fn try_fence(
+    source: &str,
+    index: &SourceIndex,
+    lines: &[RawLine],
+    start_idx: usize,
+) -> Option<(Fence, usize)> {
     let start = &lines[start_idx];
     let open = FENCE_RE.captures(&start.text)?;
     let fence_marker = open.get(1).unwrap().as_str().to_string();
@@ -268,7 +284,7 @@ fn try_fence(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Fence
         i += 1;
     }
 
-    let source_u16 = utf16_len(source);
+    let source_u16 = index.utf16_len();
     let clamped_end_u16 = body_end.map_or(0, |(u16, _)| u16.min(source_u16));
     let clamped_end_byte = body_end.map_or(0, |(_, byte)| byte.min(source.len()));
     let body = match (body_start, body_end) {
@@ -276,8 +292,7 @@ fn try_fence(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Fence
         _ => String::new(),
     };
     let fallback = start.end_offset;
-    let body_span = Span::from_offsets(
-        source,
+    let body_span = index.span(
         body_start.map_or(fallback, |(u16, _)| u16),
         if body_end.is_some() {
             clamped_end_u16
@@ -286,7 +301,7 @@ fn try_fence(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Fence
         },
     );
     let fence = Fence {
-        span: Span::from_offsets(source, start.start_offset, end_offset),
+        span: index.span(start.start_offset, end_offset),
         info,
         body,
         body_span,
@@ -294,7 +309,7 @@ fn try_fence(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Fence
     Some((fence, i + 1))
 }
 
-fn try_table(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Table, usize)> {
+fn try_table(index: &SourceIndex, lines: &[RawLine], start_idx: usize) -> Option<(Table, usize)> {
     if start_idx + 1 >= lines.len() {
         return None;
     }
@@ -304,11 +319,11 @@ fn try_table(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Table
         return None;
     }
 
-    let header_parsed = parse_row_cells(&header_line.text, header_line.start_offset, source);
+    let header_parsed = parse_row_cells_at(&header_line.text, header_line.start_offset, index);
     let header = Row {
         cells: header_parsed.cells,
         cell_spans: header_parsed.cell_spans,
-        span: Span::from_offsets(source, header_line.start_offset, header_line.end_offset),
+        span: index.span(header_line.start_offset, header_line.end_offset),
     };
 
     let mut rows = Vec::new();
@@ -318,11 +333,11 @@ fn try_table(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Table
         if !ROW_RE.is_match(&ln.text) {
             break;
         }
-        let parsed = parse_row_cells(&ln.text, ln.start_offset, source);
+        let parsed = parse_row_cells_at(&ln.text, ln.start_offset, index);
         rows.push(Row {
             cells: parsed.cells,
             cell_spans: parsed.cell_spans,
-            span: Span::from_offsets(source, ln.start_offset, ln.end_offset),
+            span: index.span(ln.start_offset, ln.end_offset),
         });
         i += 1;
     }
@@ -330,7 +345,7 @@ fn try_table(source: &str, lines: &[RawLine], start_idx: usize) -> Option<(Table
         .last()
         .map_or(delim_line.end_offset, |r| r.span.end_offset);
     let table = Table {
-        span: Span::from_offsets(source, header_line.start_offset, end_offset),
+        span: index.span(header_line.start_offset, end_offset),
         header,
         rows,
     };
