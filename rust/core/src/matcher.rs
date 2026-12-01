@@ -3,10 +3,10 @@
 //! greedy left-to-right non-overlap resolution. All returned offsets are UTF-16
 //! (regex byte offsets converted at [`Hit`] construction).
 
-use crate::offsets::utf16_index;
 use crate::registry::{FormatFn, Registry, StepRegistration};
+use crate::span::SourceIndex;
+use crate::step_index::{StepIndex, candidate_steps};
 use crate::value::Value;
-use regex::Regex;
 use std::rc::Rc;
 
 /// UTF-16 start/end of one captured parameter within the sentence.
@@ -49,12 +49,29 @@ pub enum ResolvedSteps {
 /// registered step, in registration order. Port of `findHits`. Regex byte offsets
 /// are converted to UTF-16 at [`Hit`] construction.
 pub fn find_hits(sentence: &str, registry: &Registry) -> Vec<Hit> {
+    hits_of(sentence, registry, 0..registry.steps.len())
+}
+
+/// [`find_hits`], trying only the steps `index` says can match `sentence`. The
+/// index only narrows which steps are tried and never changes the answer. A
+/// caller matching many sentences against one registry builds it once with
+/// [`crate::step_index::create_step_index`].
+pub fn find_hits_indexed(sentence: &str, registry: &Registry, index: &StepIndex) -> Vec<Hit> {
+    hits_of(sentence, registry, candidate_steps(index, &registry.steps, sentence))
+}
+
+fn hits_of(
+    sentence: &str,
+    registry: &Registry,
+    positions: impl IntoIterator<Item = usize>,
+) -> Vec<Hit> {
     let mut hits = Vec::new();
-    for step in &registry.steps {
-        let Ok(unanchored) = Regex::new(&strip_anchors(step.compiled.regexp_source())) else {
-            continue;
-        };
-        for m in unanchored.find_iter(sentence) {
+    // Built on the first hit: byte offsets in the sentence → UTF-16.
+    let mut offsets: Option<SourceIndex> = None;
+    for position in positions {
+        let step = &registry.steps[position];
+        for m in step.scan.regex.find_iter(sentence) {
+            let utf16 = offsets.get_or_insert_with(|| SourceIndex::new(sentence));
             let matched_text = &sentence[m.start()..m.end()];
             let arguments = step.compiled.match_whole(matched_text).unwrap_or_default();
 
@@ -65,8 +82,8 @@ pub fn find_hits(sentence: &str, registry: &Registry) -> Vec<Hit> {
                 formats.push(registry.formats.get(&arg.parameter_type_name).cloned());
                 if let Some((gs, ge)) = arg.group {
                     param_spans.push(ParamSpan {
-                        start: utf16_index(sentence, m.start() + gs),
-                        end: utf16_index(sentence, m.start() + ge),
+                        start: utf16.utf16_at(m.start() + gs),
+                        end: utf16.utf16_at(m.start() + ge),
                     });
                 }
                 args.push(arg.value);
@@ -75,8 +92,8 @@ pub fn find_hits(sentence: &str, registry: &Registry) -> Vec<Hit> {
             hits.push(Hit {
                 expression: step.expression.clone(),
                 step_def: step.clone(),
-                match_start: utf16_index(sentence, m.start()),
-                match_end: utf16_index(sentence, m.end()),
+                match_start: utf16.utf16_at(m.start()),
+                match_end: utf16.utf16_at(m.end()),
                 args,
                 param_spans,
                 formats,
@@ -84,14 +101,6 @@ pub fn find_hits(sentence: &str, registry: &Registry) -> Vec<Hit> {
         }
     }
     hits
-}
-
-/// Strips a compiled expression's `^...$` anchors so an unanchored scan can find
-/// it anywhere in the sentence.
-fn strip_anchors(source: &str) -> String {
-    let s = source.strip_prefix('^').unwrap_or(source);
-    let s = s.strip_suffix('$').unwrap_or(s);
-    s.to_string()
 }
 
 /// Selects the greedy, left-to-right, non-overlapping subset of `hits`, or

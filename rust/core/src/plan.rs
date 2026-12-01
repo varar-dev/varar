@@ -9,17 +9,19 @@ use crate::diagnostics::{
     Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step, reference_cycle,
     reference_empty, reference_not_found,
 };
-use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits, resolve_hits};
+use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
 use crate::reference::{
     OathWorkspace, Reference, reference_of, section_candidates, section_key, slugify,
 };
 use crate::registry::{FormatFn, Registry, StepRegistration};
 use crate::sentences::split_sentences;
-use crate::span::Span;
+use crate::span::{SourceIndex, Span};
+use crate::step_index::{StepIndex, create_step_index};
 use crate::value::Value;
 use regex::Regex;
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
@@ -75,8 +77,9 @@ static WORD_CHAR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\p{L}\p{N
 
 /// Plans `doc` against `registry`. Port of `plan()`.
 pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> ExecutionPlan {
-    let source = &doc.source;
     let mut diagnostics = Vec::new();
+    let ctx = PlanContext::new(registry);
+    let index = ctx.index_of(doc);
 
     // A section another oath references stops being a standalone example: it
     // runs where it is referenced, not here (ADR 0016).
@@ -95,7 +98,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         .examples
         .iter()
         .filter(|ex| !consumed(ex))
-        .map(|ex| plan_candidate(ex, doc, registry, &mut diagnostics))
+        .map(|ex| plan_candidate(ex, doc, &ctx, &mut diagnostics))
         .collect();
 
     // Phase 2: group adjacent candidates into examples. A matching candidate
@@ -109,7 +112,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         match unit {
             CandidateUnit::HeaderBound { rows } => {
                 if let Some(m) = open.take() {
-                    examples.push(finish_merged(m, source));
+                    examples.push(finish_merged(m, &index));
                 }
                 examples.extend(rows);
             }
@@ -120,7 +123,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                 // so a section of several paragraphs stays one example.
                 let preceded = unit.preceded_by_delimiter;
                 let resolved =
-                    resolve_reference(&unit, doc, registry, workspace, &mut diagnostics, &[]);
+                    resolve_reference(&unit, doc, &ctx, workspace, &mut diagnostics, &[]);
                 for (i, spliced) in resolved.into_iter().enumerate() {
                     let mergeable = open.is_some() && (i > 0 || !preceded);
                     let current = if mergeable {
@@ -129,7 +132,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                         m
                     } else {
                         if let Some(m) = open.take() {
-                            examples.push(finish_merged(m, source));
+                            examples.push(finish_merged(m, &index));
                         }
                         let mut fresh = start_merged(spliced);
                         // An example that OPENS with a reference is named by
@@ -152,7 +155,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                 if !unit.matched {
                     // Prose paragraph — a delimiter. Drop it and end the open example.
                     if let Some(m) = open.take() {
-                        examples.push(finish_merged(m, source));
+                        examples.push(finish_merged(m, &index));
                     }
                     continue;
                 }
@@ -160,7 +163,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                     Some(m) if !unit.preceded_by_delimiter => merge_into(m, unit, false),
                     _ => {
                         if let Some(m) = open.take() {
-                            examples.push(finish_merged(m, source));
+                            examples.push(finish_merged(m, &index));
                         }
                         open = Some(start_merged(unit));
                     }
@@ -169,7 +172,7 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         }
     }
     if let Some(m) = open.take() {
-        examples.push(finish_merged(m, source));
+        examples.push(finish_merged(m, &index));
     }
 
     // A table or fence that doesn't attach to a step is just Markdown content,
@@ -179,6 +182,38 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         doc: doc.clone(),
         examples,
         diagnostics,
+    }
+}
+
+/// What one [`plan`] call derives once and every candidate then shares: the
+/// index that narrows which steps a sentence is tried against, and a
+/// [`SourceIndex`] per document spans are taken from — the planned one, plus any
+/// a reference block reaches into. Deriving either per sentence or per span is
+/// what made planning cost sentences × steps and spans × document length
+/// (varar-dev/varar#130).
+struct PlanContext<'r> {
+    registry: &'r Registry,
+    step_index: StepIndex,
+    /// Keyed by the document's address: every document is borrowed for the
+    /// whole `plan` call, so the address stays put and names one document.
+    indexes: RefCell<HashMap<*const Doc, Rc<SourceIndex>>>,
+}
+
+impl<'r> PlanContext<'r> {
+    fn new(registry: &'r Registry) -> PlanContext<'r> {
+        PlanContext {
+            registry,
+            step_index: create_step_index(&registry.steps),
+            indexes: RefCell::new(HashMap::new()),
+        }
+    }
+
+    fn index_of(&self, doc: &Doc) -> Rc<SourceIndex> {
+        self.indexes
+            .borrow_mut()
+            .entry(doc as *const Doc)
+            .or_insert_with(|| Rc::new(SourceIndex::new(&doc.source)))
+            .clone()
     }
 }
 
@@ -260,8 +295,8 @@ fn merge_into(open: &mut MergedExample, unit: StepsUnit, from_reference: bool) {
     }
 }
 
-fn finish_merged(open: MergedExample, source: &str) -> PlannedExample {
-    let span = Span::from_offsets(source, open.start_offset, open.end_offset);
+fn finish_merged(open: MergedExample, index: &SourceIndex) -> PlannedExample {
+    let span = index.span(open.start_offset, open.end_offset);
     PlannedExample {
         name: open.name,
         scope_stack: open.scope_stack,
@@ -282,7 +317,7 @@ fn finish_merged(open: MergedExample, source: &str) -> PlannedExample {
 fn resolve_reference(
     unit: &ReferenceUnit,
     from: &Doc,
-    registry: &Registry,
+    ctx: &PlanContext,
     workspace: &OathWorkspace,
     diagnostics: &mut Vec<Diagnostic>,
     chain: &[String],
@@ -321,15 +356,10 @@ fn resolve_reference(
     let mut deeper: Vec<String> = chain.to_vec();
     deeper.push(key);
     for candidate in section_candidates(target, &unit.reference.slug) {
-        match plan_candidate(candidate, target, registry, diagnostics) {
-            CandidateUnit::Reference(nested) => out.extend(resolve_reference(
-                &nested,
-                target,
-                registry,
-                workspace,
-                diagnostics,
-                &deeper,
-            )),
+        match plan_candidate(candidate, target, ctx, diagnostics) {
+            CandidateUnit::Reference(nested) => {
+                out.extend(resolve_reference(&nested, target, ctx, workspace, diagnostics, &deeper))
+            }
             // A header-bound table produces one example per row, which a
             // spliced step list cannot express; an `error` fence declares an
             // outcome for an example, not for a reusable fragment. Both are
@@ -366,7 +396,7 @@ fn tag_with_doc(mut unit: StepsUnit, doc_path: &str, host_path: &str) -> StepsUn
 fn plan_candidate(
     ex: &crate::ast::Example,
     doc: &Doc,
-    registry: &Registry,
+    ctx: &PlanContext,
     diagnostics: &mut Vec<Diagnostic>,
 ) -> CandidateUnit {
     // A block whose whole text is a link to an oath section is a reference, not
@@ -382,7 +412,7 @@ fn plan_candidate(
         }
     }
 
-    let source = &doc.source;
+    let index = ctx.index_of(doc);
     let mut had_ambiguous = false;
     let body = &ex.body;
 
@@ -393,28 +423,31 @@ fn plan_candidate(
             continue;
         }
         let text = text_of(block);
-        let (block_hits, ambiguities) = plan_block(text, registry);
+        let (block_hits, ambiguities) = plan_block(text, ctx);
         for collision in &ambiguities {
-            let span = lift_span(source, block, collision.match_start, collision.match_end);
+            let span = lift_span(&index, block, collision.match_start, collision.match_end);
             diagnostics.push(ambiguous_match(span));
             had_ambiguous = true;
         }
         if !had_ambiguous && !block_hits.is_empty() {
+            // Hit offsets are UTF-16 offsets into the block's text.
+            let text_index = SourceIndex::new(text);
             let block_steps: Vec<PlannedStep> = block_hits
                 .into_iter()
                 .map(|hit| PlannedStep {
-                    text: crate::offsets::utf16_slice(text, hit.match_start, hit.match_end)
+                    text: text_index
+                        .slice(text, hit.match_start, hit.match_end)
                         .to_string(),
-                    match_span: lift_span(source, block, hit.match_start, hit.match_end),
+                    match_span: lift_span(&index, block, hit.match_start, hit.match_end),
                     param_spans: hit
                         .param_spans
                         .iter()
-                        .map(|p| lift_span(source, block, p.start, p.end))
+                        .map(|p| lift_span(&index, block, p.start, p.end))
                         .collect(),
                     param_texts: hit
                         .param_spans
                         .iter()
-                        .map(|p| crate::offsets::utf16_slice(text, p.start, p.end).to_string())
+                        .map(|p| text_index.slice(text, p.start, p.end).to_string())
                         .collect(),
                     doc_path: None,
                     step_def: hit.step_def,
@@ -432,7 +465,7 @@ fn plan_candidate(
     let bound = if had_ambiguous {
         None
     } else {
-        detect_header_bound(body, &steps_by_block, source)
+        detect_header_bound(body, &steps_by_block, &index)
     };
     if let Some(bound) = bound {
         let header_binding = HeaderBinding {
@@ -573,12 +606,12 @@ struct Ambiguity {
     match_end: usize,
 }
 
-fn plan_block(text: &str, registry: &Registry) -> (Vec<Hit>, Vec<Ambiguity>) {
+fn plan_block(text: &str, ctx: &PlanContext) -> (Vec<Hit>, Vec<Ambiguity>) {
     let mut all_steps = Vec::new();
     let mut all_ambiguities = Vec::new();
     for sentence in split_sentences(text) {
         let off = sentence.start_offset;
-        let adjusted: Vec<Hit> = find_hits(&sentence.text, registry)
+        let adjusted: Vec<Hit> = find_hits_indexed(&sentence.text, ctx.registry, &ctx.step_index)
             .into_iter()
             .map(|h| {
                 let param_spans = h
@@ -628,7 +661,7 @@ struct HeaderBoundResult {
 fn detect_header_bound(
     body: &[Block],
     steps_by_block: &BTreeMap<usize, Vec<PlannedStep>>,
-    source: &str,
+    index: &SourceIndex,
 ) -> Option<HeaderBoundResult> {
     for idx in 1..body.len() {
         let Block::Table(table) = &body[idx] else {
@@ -663,7 +696,7 @@ fn detect_header_bound(
         let header_spans: Vec<Span> = header_cells
             .iter()
             .zip(&offsets)
-            .map(|(cell, &o)| lift_span(source, above, o, o + utf16_len(cell)))
+            .map(|(cell, &o)| lift_span(index, above, o, o + utf16_len(cell)))
             .collect();
         return Some(HeaderBoundResult {
             table: table.clone(),
@@ -751,12 +784,12 @@ fn segment_map_of(block: &Block) -> Option<&[SegmentOffset]> {
     }
 }
 
-fn lift_span(source: &str, block: &Block, block_start: usize, block_end: usize) -> Span {
+fn lift_span(index: &SourceIndex, block: &Block, block_start: usize, block_end: usize) -> Span {
     match segment_map_of(block) {
         Some(sm) => {
             let start = lift_segment_offset(sm, block_start);
             let end = lift_segment_offset(sm, block_end);
-            Span::from_offsets(source, start, end)
+            index.span(start, end)
         }
         None => block.span(),
     }

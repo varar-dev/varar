@@ -2,7 +2,7 @@
 //! stack — port of `structurer.ts` / `Structurer.java`.
 
 use crate::ast::{Block, Doc, Example, Heading, TableOrFence};
-use crate::span::Span;
+use crate::span::SourceIndex;
 
 /// Groups `blocks` (scanned from `source`) into a [`Doc`].
 ///
@@ -12,6 +12,11 @@ use crate::span::Span;
 /// into examples using that flag plus which candidates match a step. See ADR
 /// 0012.
 pub fn structure(path: &str, source: &str, blocks: Vec<Block>) -> Doc {
+    structure_indexed(path, source, blocks, &SourceIndex::new(source))
+}
+
+/// [`structure`] with the [`SourceIndex`] of `source` already built.
+pub fn structure_indexed(path: &str, source: &str, blocks: Vec<Block>, index: &SourceIndex) -> Doc {
     let mut examples: Vec<Example> = Vec::new();
     let mut orphan_attachments: Vec<TableOrFence> = Vec::new();
     let mut headings: Vec<Heading> = Vec::new();
@@ -55,11 +60,8 @@ pub fn structure(path: &str, source: &str, blocks: Vec<Block>) -> Doc {
                 };
                 if let Some(idx) = target {
                     let block_span = block.span();
-                    examples[idx].span = Span::from_offsets(
-                        source,
-                        examples[idx].span.start_offset,
-                        block_span.end_offset,
-                    );
+                    examples[idx].span =
+                        index.span(examples[idx].span.start_offset, block_span.end_offset);
                     examples[idx].body.push(block);
                 } else {
                     orphan_attachments.push(match block {

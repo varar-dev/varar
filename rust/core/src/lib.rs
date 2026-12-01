@@ -46,6 +46,7 @@ pub mod result;
 pub mod scanner;
 pub mod sentences;
 pub mod span;
+pub mod step_index;
 pub mod step_kind;
 pub mod step_role;
 pub mod structurer;
