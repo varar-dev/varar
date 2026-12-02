@@ -70,6 +70,14 @@ export type PlanRenameResult =
         // branch of an optional or alternation group to write back.
         readonly text: string
       }>
+      // Sentences the new expression would match that the rename does not
+      // rewrite (#120): today explanation, after the rename an example. The
+      // client asks before applying a rename that has any.
+      readonly captured: ReadonlyArray<{
+        readonly uri: string
+        readonly range: Range
+        readonly text: string
+      }>
       readonly handlerSync?: HandlerSync | undefined
     }
   | { readonly ok: false; readonly error: string }

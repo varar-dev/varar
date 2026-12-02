@@ -255,6 +255,27 @@ function registerStepRename(
       })
       if (!plan.ok) throw new Error(plan.error)
 
+      // A new expression can match sentences the old one did not: explanation
+      // that would silently start running as an example (#120). Say which,
+      // and only go ahead if the author says so.
+      if (plan.captured.length > 0) {
+        const where = plan.captured
+          .map((c) => `${workspace.asRelativePath(Uri.parse(c.uri))}:${c.range.start.line + 1}`)
+          .join('\n')
+        const n = plan.captured.length
+        const choice = await window.showWarningMessage(
+          `This rename also makes ${n} more sentence${n === 1 ? '' : 's'} run as ${n === 1 ? 'an example' : 'examples'}.`,
+          {
+            modal: true,
+            detail:
+              `"${plan.newExpression}" also matches, at:\n${where}\n\n` +
+              'If those sentences are explanation, reword them so they match no step, or pick a different expression.',
+          },
+          'Rename anyway',
+        )
+        if (choice !== 'Rename anyway') return undefined
+      }
+
       const edit = new WorkspaceEdit()
       edit.replace(
         Uri.parse(plan.stepDef.uri),

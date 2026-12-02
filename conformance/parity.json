@@ -156,6 +156,14 @@
       }
     },
     {
+      "name": "sites",
+      "what": "every place a step matches in a document, prose included (#120)",
+      "why": "TypeScript only, on purpose: only the language server's rename refactor asks where a new expression would match, to warn about sentences it would turn into examples. The matcher's own planning never needs it.",
+      "files": {
+        "typescript": "sites.ts"
+      }
+    },
+    {
       "name": "json-reader",
       "what": "JSON text \u2192 the port's value model, so a conformance gate can compare an artifact against a golden by content",
       "files": {

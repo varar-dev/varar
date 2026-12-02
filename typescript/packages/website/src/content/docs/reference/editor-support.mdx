@@ -147,6 +147,11 @@ the new form adds a parameter or changes a parameter's type, the editor prompts
 for the value each affected example should use, so the oaths stay runnable
 through the rename.
 
+A new expression can also match sentences the old one didn't — a sentence of
+explanation that happens to contain the new words. Before applying such a
+rename, the editor lists those places and asks: after the rename they would
+run as examples. Choose **Rename anyway**, or cancel and pick different words.
+
 ## Using the language server in other editors
 
 `@varar/lsp` is a plain LSP server with a `varar-lsp` executable. Any editor

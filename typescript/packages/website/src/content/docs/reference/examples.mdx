@@ -554,6 +554,22 @@ also accept a single drifted example — see
 An unacknowledged drift never rewrites the baseline: the old entry stays, so the
 run keeps failing until you accept it or restore the step.
 
+### New examples
+
+The opposite also happens: a paragraph that was prose **starts** matching a step
+— most often because a step was renamed, or a new one added, and an ordinary
+sentence of explanation happens to contain its words. That is not drift and
+never fails the run; when the runner rewrites the baseline, it names each such
+paragraph instead:
+
+```text
+varar: varar/transfer.md:3 became an example: "A buyer pays once. When the payment is captured, …" — if that sentence is explanation, reword it so it matches no step
+```
+
+You see the same line for an example you meant to write — once, on the run that
+records it. The [editor](/reference/editor-support/#cross-file-rename) also warns
+before a rename does this.
+
 ### Why it's important
 
 The whole promise of Varar is that the Markdown is the test. If an example could
