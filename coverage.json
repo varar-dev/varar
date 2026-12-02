@@ -96,5 +96,19 @@
       "total": 0,
       "pct": null
     }
+  },
+  {
+    "port": "dart",
+    "label": "Dart",
+    "lines": {
+      "covered": 1575,
+      "total": 1731,
+      "pct": 91.0
+    },
+    "branches": {
+      "covered": 0,
+      "total": 0,
+      "pct": null
+    }
   }
 ]

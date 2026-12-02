@@ -1,0 +1,135 @@
+// The drift gate and discovery of the package:test adapter, exercised through
+// collectVarar — everything runVarar does short of declaring tests.
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:varar/varar.dart';
+import 'package:varar_core/varar_core.dart';
+import 'package:varar_test/varar_test.dart';
+
+final withdraw = steps()..stimulus('I withdraw {int}', () {});
+final nothing = steps();
+final ambiguous =
+    steps()
+      ..stimulus('I have {int} cukes', () {})
+      ..stimulus('I have 5 cukes', () {});
+
+void main() {
+  late Directory root;
+  late StringBuffer notices;
+
+  void write(String rel, String contents) =>
+      File('${root.path}/$rel')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(contents);
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('varar-test');
+    notices = StringBuffer();
+    write('varar.config.json', '{"docs": {"include": ["varar/**/*.md"], "exclude": []}}');
+  });
+  tearDown(() => root.deleteSync(recursive: true));
+
+  List<VararCase> collect(Steps<Object?> s, {bool update = false}) =>
+      collectVarar([s], root: root.path, update: update, notices: notices);
+
+  String? lock() {
+    final file = File('${root.path}/varar.lock');
+    return file.existsSync() ? file.readAsStringSync() : null;
+  }
+
+  test('one case per example, named within its oath', () {
+    write('varar/bank.md', '# Bank\n\nI withdraw 40.\n\n---\n\nI withdraw 10.\n');
+    final cases = collect(withdraw);
+    expect(
+      [for (final c in cases) (c.oathPath, c.name)],
+      [('varar/bank.md', 'Bank › I withdraw 40'), ('varar/bank.md', 'Bank › I withdraw 10')],
+    );
+    expect(
+      [for (final c in cases) c.lines],
+      [
+        [3],
+        [7],
+      ],
+    );
+  });
+
+  test('a clean run records the baseline', () {
+    write('varar/bank.md', 'I withdraw 40.\n');
+    collect(withdraw);
+    expect(lock(), '$lockHeader\nvarar/bank.md\tI withdraw 40\n');
+  });
+
+  test('a paragraph that stops matching fails, and keeps its baseline', () {
+    write('varar/bank.md', 'I withdraw 40.\n');
+    collect(withdraw);
+    final before = lock();
+    final finding = collect(nothing).single;
+    expect(finding.name, 'varar:drift:1');
+    expect(finding.run, isNull);
+    expect(finding.message, contains('varar/bank.md:1'));
+    expect(finding.message, contains('(drift): "I withdraw 40"'));
+    expect(lock(), before);
+  });
+
+  test('update accepts drift and re-records the baseline', () {
+    write('varar/bank.md', 'I withdraw 40.\n');
+    collect(withdraw);
+    expect(collect(nothing, update: true), isEmpty);
+    expect(lock(), '$lockHeader\nvarar/bank.md\n');
+  });
+
+  test('a stale lock entry is reported without update and pruned with it', () {
+    write('varar/bank.md', 'I withdraw 40.\n');
+    write('varar.lock', '$lockHeader\nbank.md\tI withdraw 40\nvarar/bank.md\tI withdraw 40\n');
+    collect(withdraw);
+    expect(lock(), contains('\nbank.md\t'));
+    collect(withdraw, update: true);
+    expect(lock(), '$lockHeader\nvarar/bank.md\tI withdraw 40\n');
+  });
+
+  test('a paragraph that becomes an example is a notice, not a failure', () {
+    write('varar/bank.md', 'I withdraw 40.\n\nThen the branch closed for good.\n');
+    collect(withdraw);
+    final both =
+        steps()
+          ..stimulus('I withdraw {int}', () {})
+          ..stimulus('the branch closed', () {});
+    final cases = collect(both);
+    expect(cases.every((c) => c.run != null), isTrue);
+    expect(
+      notices.toString(),
+      'varar: varar/bank.md:3 became an example: "Then the branch closed for good" — '
+      'if that sentence is explanation, reword it so it matches no step\n',
+    );
+  });
+
+  test('an ambiguous step is a failing case, not a silently missing example', () {
+    write('varar/cukes.md', 'I have 5 cukes.\n');
+    final finding = collect(ambiguous).single;
+    expect(finding.name, 'varar:ambiguous-match:1');
+    expect(finding.message, startsWith('varar/cukes.md:1:1: Ambiguous step: "I have 5 cukes"'));
+  });
+
+  test('a section another oath references runs there, not on its own', () {
+    write('varar/shared.md', '## Setup\n\nI withdraw 1.\n');
+    write('varar/bank.md', '[Setup](./shared.md#setup)\n\nI withdraw 40.\n');
+    final cases = collect(withdraw);
+    expect([for (final c in cases) c.oathPath], ['varar/bank.md']);
+    expect(cases.single.referenced.keys, ['varar/shared.md']);
+    // Only this oath's own lines: the spliced step's line is in shared.md.
+    expect(cases.single.lines, [3]);
+  });
+
+  test('a failing example throws the failure the run record is built from', () async {
+    write('varar/q.md', 'The answer is 42.\n');
+    final wrong = steps()..sensor('The answer is {int}', () => 43);
+    final run = collect(wrong).single.run!;
+    await expectLater(
+      run,
+      throwsA(
+        isA<StepFailure>().having((f) => f.message, 'message', 'cell 1: expected 42 but was 43'),
+      ),
+    );
+  });
+}

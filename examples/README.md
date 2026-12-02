@@ -23,6 +23,7 @@ whole team, and checked against the code on every test run.
 | [`rust-cargotest`](rust-cargotest) | Rust + cargo test | `cargo test` | [![rust-cargotest](https://github.com/varar-dev/varar-examples/actions/workflows/rust-cargotest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/rust-cargotest.yml) |
 | [`csharp-vstest`](csharp-vstest) | C# + dotnet test | `dotnet test` | [![csharp-vstest](https://github.com/varar-dev/varar-examples/actions/workflows/csharp-vstest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/csharp-vstest.yml) |
 | [`go-gotest`](go-gotest) | Go + go test | `go test` | [![go-gotest](https://github.com/varar-dev/varar-examples/actions/workflows/go-gotest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/go-gotest.yml) |
+| [`dart-test`](dart-test) | Dart + package:test | `dart test` | [![dart-test](https://github.com/varar-dev/varar-examples/actions/workflows/dart-test.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/dart-test.yml) |
 
 `typescript-vitest` implements the full example set; the other projects
 implement a feature-covering subset — `hello-varar` (basic steps),

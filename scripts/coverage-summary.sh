@@ -16,6 +16,9 @@
 #                                                   projects merged by ReportGenerator)
 #   Go          go/coverage/lcov.info              (go test -coverpkg → lcov via
 #                                                   scripts/gocover-to-lcov.sh)
+#   Dart        dart/coverage/lcov.info            (dart test --coverage-path per
+#                                                   package, merged by
+#                                                   scripts/lcov-merge.sh)
 #
 # lcov gives LF/LH (lines found/hit) and BRF/BRH (branches); JaCoCo's CSV gives
 # per-class LINE_/BRANCH_ MISSED+COVERED columns we sum. A missing report yields
@@ -102,8 +105,12 @@ CS_JSON=$(port_json csharp "C#"                "$(lcov_totals dotnet/coverage/lc
 # scripts/gocover-to-lcov.sh (see the Makefile coverage target). Absent it, the
 # row renders n/a but still carries its build badge.
 GO_JSON=$(port_json go     "Go"                "$(lcov_totals go/coverage/lcov.info)")
+# Dart: `dart test --coverage-path` writes one lcov per package, merged into this
+# one by scripts/lcov-merge.sh (see the Makefile coverage target). Absent it, the
+# row renders n/a but still carries its build badge.
+DART_JSON=$(port_json dart "Dart"              "$(lcov_totals dart/coverage/lcov.info)")
 
-jq -n --slurpfile a <(printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$TS_JSON" "$JVM_JSON" "$PY_JSON" "$RB_JSON" "$RUST_JSON" "$CS_JSON" "$GO_JSON") \
+jq -n --slurpfile a <(printf '%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n' "$TS_JSON" "$JVM_JSON" "$PY_JSON" "$RB_JSON" "$RUST_JSON" "$CS_JSON" "$GO_JSON" "$DART_JSON") \
   '$a' > "$JSON_OUT"
 
 echo "Wrote $JSON_OUT"
@@ -146,6 +153,7 @@ build_badge() {
     rust)   wf=rust ;;
     csharp) wf=dotnet ;;
     go)     wf=go ;;
+    dart)   wf=dart ;;
     *)      wf="$1" ;;
   esac
   printf '[![Build](https://github.com/varar-dev/varar/actions/workflows/%s.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/%s.yml)' "$wf" "$wf"

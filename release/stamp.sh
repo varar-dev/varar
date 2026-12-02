@@ -55,4 +55,7 @@ stamp_ruby "$VERSION"
 log "stamping Rust crates (+ pinning internal deps, relocking)"
 stamp_rust "$VERSION"
 
+log "stamping Dart packages (+ pinning internal deps)"
+stamp_dart "$VERSION"
+
 log "stamped $VERSION"

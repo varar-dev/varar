@@ -8,7 +8,7 @@ description: Use when starting or reviewing a new Varar language port (Java, Kot
 ## Overview
 
 Varar is hexagonal + multi-language (ADR 0001). **TypeScript, Python, Java,
-Kotlin, Ruby, Rust, C#, and Go are all complete ports at full parity** — there is no
+Kotlin, Ruby, Rust, C#, Go, and Dart are all complete ports at full parity** — there is no
 single reference implementation, so seek inspiration from whichever existing
 ports are closest to your target rather than treating any one language as
 canonical. (Rust and C# are behaviourally complete and conformance-verified but
@@ -27,7 +27,13 @@ module-scope accumulator and no threaded-registry bookends), and
 state). Ruby is
 also the precedent for a **block-based author DSL** (`steps(...) do stimulus …
 sensor … end`); Ruby, Rust, and C# all shipped with their tree-sitter
-dialect wired from the start (see the repo-integration checklist). Every port follows the
+dialect wired from the start (see the repo-integration checklist). Dart (ADR
+0018/0019) is the precedent for a language whose strings are already UTF-16, for
+**one value per step file handed to the test entry point** (no
+import-for-side-effect, no injected builder: `final x = steps(f)..stimulus(…)`,
+then `runVarar([x])`), for **plain closures applied by arity**, and for working
+around a cucumber-expressions library that exposes neither its AST nor group
+offsets. Every port follows the
 same package shape and is proven correct by reproducing the shared
 `conformance/bundles/*/golden/*.json` — never by writing fresh
 tests against a new spec (the one carve-out is **drift**, whose *algorithm* is
@@ -396,6 +402,12 @@ suite:
 
 - **`<lang>/` workspace** at the repo root, using that ecosystem's workspace
   tool (pnpm / uv / Maven reactor / Bundler `path:` gems).
+- **Toolchain pin**: add the language to the repo-root `.tool-versions` (and
+  `examples/.tool-versions`) if asdf manages it; the CI workflow reads the
+  version from there rather than naming one.
+- **`conformance/parity.json`**: add the port and a path for every required
+  capability (`make parity`), and add its directory to `PORT_DIRS` in
+  `release/lint-commits.sh` so `(spec)` commits must reach it.
 - **Root `Makefile` target** (`make <lang>`) running that port's full gate
   (build + tests + lint + the example projects), threaded into `check:`. Update
   the Makefile header comment.
@@ -495,7 +507,9 @@ suite:
   Ruby** (`tree-sitter-dialects/ruby.ts`) — the cleanest full example, including
   a block-DSL query and single/double-quote string decoding.
 - **Allow the grammar's install script** in `typescript/pnpm-workspace.yaml`:
-  add `tree-sitter-<lang>: true` to the `allowBuilds` map. Every tree-sitter
+  add the grammar package to the `allowBuilds` map — as `false`, like the
+  others: only the prebuilt wasm is used, so the native build is declined
+  explicitly rather than run. Every tree-sitter
   grammar compiles a native parser in a postinstall script, and pnpm 10+ blocks
   dependency install scripts unless they are allowlisted. Easy to miss because
   the failure is asymmetric: `pnpm install` **refuses** interactively but only

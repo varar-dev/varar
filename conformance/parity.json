@@ -18,7 +18,8 @@
     "ruby": "ruby/packages/core/lib/varar/core",
     "rust": "rust/core/src",
     "dotnet": "dotnet/Varar.Core",
-    "go": "go/core"
+    "go": "go/core",
+    "dart": "dart/packages/core/lib/src"
   },
   "$comment_kotlin": "Kotlin has no core of its own \u2014 java/kotlin and java/kotest sit on the Java core.",
   "capabilities": [
@@ -32,7 +33,8 @@
         "ruby": "parse.rb",
         "rust": "parse.rs",
         "dotnet": "Parse.cs",
-        "go": "parse.go"
+        "go": "parse.go",
+        "dart": "parse.dart"
       }
     },
     {
@@ -45,7 +47,8 @@
         "ruby": "reference.rb",
         "rust": "reference.rs",
         "dotnet": "Reference.cs",
-        "go": "reference.go"
+        "go": "reference.go",
+        "dart": "reference.dart"
       }
     },
     {
@@ -58,7 +61,8 @@
         "ruby": "plan.rb",
         "rust": "plan.rs",
         "dotnet": "Plan.cs",
-        "go": "plan.go"
+        "go": "plan.go",
+        "dart": "plan.dart"
       }
     },
     {
@@ -71,7 +75,8 @@
         "ruby": "execute.rb",
         "rust": "execute.rs",
         "dotnet": "Execute.cs",
-        "go": "execute.go"
+        "go": "execute.go",
+        "dart": "execute.dart"
       }
     },
     {
@@ -84,7 +89,8 @@
         "ruby": "drift.rb",
         "rust": "drift.rs",
         "dotnet": "Drift.cs",
-        "go": "drift.go"
+        "go": "drift.go",
+        "dart": "drift.dart"
       }
     },
     {
@@ -97,7 +103,8 @@
         "ruby": "failure_anchor.rb",
         "rust": "failure_anchor.rs",
         "dotnet": "FailureAnchor.cs",
-        "go": "failure_anchor.go"
+        "go": "failure_anchor.go",
+        "dart": "failure_anchor.dart"
       }
     },
     {
@@ -110,7 +117,8 @@
         "ruby": "result.rb",
         "rust": "result.rs",
         "dotnet": "Result.cs",
-        "go": "result.go"
+        "go": "result.go",
+        "dart": "result.dart"
       }
     },
     {
@@ -123,7 +131,8 @@
         "ruby": "failure.rb",
         "rust": "failure.rs",
         "dotnet": "Failure.cs",
-        "go": "failure.go"
+        "go": "failure.go",
+        "dart": "failure.dart"
       }
     },
     {
@@ -136,7 +145,8 @@
         "ruby": "conformance.rb",
         "rust": "conformance.rs",
         "dotnet": "Conformance.cs",
-        "go": "conformance.go"
+        "go": "conformance.go",
+        "dart": "conformance.dart"
       }
     },
     {
@@ -150,7 +160,7 @@
     {
       "name": "near-miss",
       "what": "sentences that would match a step but for their capital first letter (#118)",
-      "why": "TypeScript only, on purpose: only authoring tools report near misses, and both of them — `varar lint` and the one language server that serves every language — are written in TypeScript. The matcher itself never relaxes case, so no runtime needs it.",
+      "why": "TypeScript only, on purpose: only authoring tools report near misses, and both of them \u2014 `varar lint` and the one language server that serves every language \u2014 are written in TypeScript. The matcher itself never relaxes case, so no runtime needs it.",
       "files": {
         "typescript": "near-miss.ts"
       }
@@ -172,7 +182,7 @@
         "dotnet": "JsonValue.cs",
         "go": "json_value.go"
       },
-      "why": "TypeScript, Python and Ruby need no module: their artifacts are already native trees, so the stdlib parser (JSON.parse / json.loads / JSON.parse) compares directly. A module is required where the port has no stdlib JSON at all (Java, Rust) or where the artifact is a Value tree the parsed JSON has to be lifted into (.NET, Go)."
+      "why": "TypeScript, Python, Ruby and Dart need no module: their artifacts are already native trees, so the stdlib parser (JSON.parse / json.loads / JSON.parse / jsonDecode) compares directly. A module is required where the port has no stdlib JSON at all (Java, Rust) or where the artifact is a Value tree the parsed JSON has to be lifted into (.NET, Go)."
     }
   ]
 }

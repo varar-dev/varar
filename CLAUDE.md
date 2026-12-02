@@ -15,6 +15,8 @@ This is a multi-language monorepo (ADR 0001). Top level:
 - `java/` — the Maven multi-module workspace for the Java port (JDK pinned in the
   repo-root `.tool-versions`, alongside every other asdf toolchain; run
   `make install-tools` to install them all).
+- `dart/` — the pub workspace for the Dart port (core, facade, config, runner,
+  the `package:test` adapter; ADR 0018/0019). Publishing to pub.dev is parked.
 - `conformance/` — language-neutral corpora read by every port. Five of them,
   gating different things: `bundles/<n>/{example.md, *.steps.ts, golden/*.json}`
   (the pure core), `config/cases/` (the
@@ -33,7 +35,7 @@ This is a multi-language monorepo (ADR 0001). Top level:
   real file is produced — `varar.lock` (ADR 0017, plain text) and
   `.varar/<oath>.json`.)
   **Anything no corpus pins is what drifts**: `result`/`failure` lived in four
-  of seven ports for months because no golden mentioned them. Adding a
+  of the then seven ports for months because no golden mentioned them. Adding a
   cross-port concept means adding the corpus that holds it, not just the code.
 - `doc/` — shared design docs (ADRs, specs, plans, ARCHITECTURE).
 - `examples/` — one standalone sample project per language/test-framework
@@ -97,11 +99,11 @@ so this costs nothing but the pin.
 ## Workflow
 
 - **Root gate.** `make check` (or plain `make`) at the repo root builds and tests
-  all seven ports; `make typescript` / `make python` / `make java` / `make ruby` /
-  `make rust` / `make dotnet` / `make go` run one (`java` covers Kotlin too).
+  all eight ports; `make typescript` / `make python` / `make java` / `make ruby` /
+  `make rust` / `make dotnet` / `make go` / `make dart` run one (`java` covers Kotlin too).
   Each target runs the same commands as that port's CI workflow in
   `.github/workflows/` (`typescript.yml`, `python.yml`, `java.yml`, `ruby.yml`,
-  `rust.yml`, `dotnet.yml`, `go.yml` — all also trigger on `conformance/**`).
+  `rust.yml`, `dotnet.yml`, `go.yml`, `dart.yml` — all also trigger on `conformance/**`).
 - **Trunk-based development.** We commit small, working increments straight to `main` — no long-lived feature branches. Keep each commit self-contained and green (build + tests pass), so trunk is always releasable.
 - **Type-check is a separate gate.** vitest runs source through esbuild/tsx, which strips types without checking them — a fully green suite can still fail `tsc`. Run `pnpm -r build` (exit 0) before calling any change done, especially after touching a shared type, an AST node, or a package's public exports (new required fields and new exports are the usual culprits). Note `pnpm build` and `pnpm check` both exclude the website packages — the Starlight website is built separately via `pnpm --filter @varar/website... build`, run in two CI places: the `test` job (a PR gate — its `<Editor>` components assert every port in `languages.json` has example files, so a forgotten port fails the build) and the `deploy-website` job (which also deploys to https://varar.dev). The legacy `packages/website` is never built. To check the website locally: `pnpm --filter @varar/website build`.
   - `pnpm -r build` only type-checks each package's `src/` (its `tsconfig.json` emits with `rootDir: src`). **Test files (`tests/**`) are type-checked by `pnpm typecheck`** (root `tsconfig.tests.json`, `noEmit`, covers every non-website package's `tests/`). It's part of `pnpm check`, so run `pnpm check` (or `pnpm typecheck` alone) after touching tests — a green vitest run does *not* mean the tests type-check. Note `expectTypeOf` assertions are validated here by `tsc`, not by vitest (we don't run `vitest --typecheck`).
@@ -135,7 +137,8 @@ on everything since the last release tag):
   while appearing in no changelog section.
 - **`spec` means every port, and it's checked.** `release/lint-commits.sh`
   fails a `(spec)` commit whose diff misses a port directory (`typescript`,
-  `python`, `java` — Kotlin lives there too — `ruby`, `rust`, `dotnet`, `go`).
+  `python`, `java` — Kotlin lives there too — `ruby`, `rust`, `dotnet`, `go`,
+  `dart`).
   A change that genuinely can't land everywhere at once says so in the commit
   body, and the deferral becomes greppable
   (`git log --grep=Ports-deferred`) instead of invisible:
@@ -179,7 +182,7 @@ on everything since the last release tag):
   per-language conventional path — `languages.json` (`stepsGlob`/`stepsPath`) is
   the source of truth (TS `src/varar/`, Python `tests/varar/`, Ruby `spec/varar/`
   or `test/varar/`, JVM package `varar` with the `["varar.*"]` package wildcard,
-  Rust `src/varar/`, C# `steps/`, Go package root). The repo-root
+  Rust `src/varar/`, C# `steps/`, Go package root, Dart `test/varar/`). The repo-root
   `varar.config.json` mirrors `examples/typescript-vitest` for the LSP when the
   repo root is the workspace folder.
 
@@ -199,7 +202,7 @@ Because the diffs are anchored to source spans (`startOffset`/`endOffset`), edit
 
 ## What's intentionally absent
 
-- No `Given`/`When`/`Then` named exports — two role functions (`stimulus`/`sensor`, bound to a per-example state: `steps(factory)` in TypeScript/Python/Ruby/Kotlin, `Steps.state(factory)` in Java/.NET) chosen by what a step does, not by a keyword. Keywords are author-side narration, never matched. The arrange/act (given/when) concepts remain useful narration, but they share one mechanism: `stimulus`.
+- No `Given`/`When`/`Then` named exports — two role functions (`stimulus`/`sensor`, bound to a per-example state: `steps(factory)` in TypeScript/Python/Ruby/Kotlin/Dart, `Steps.state(factory)` in Java/.NET) chosen by what a step does, not by a keyword. Keywords are author-side narration, never matched. The arrange/act (given/when) concepts remain useful narration, but they share one mechanism: `stimulus`.
 - No lifecycle hooks in the BDD layer — use the adapter's native `beforeEach`/`afterEach`.
 - No tags in v1.
 - No Gherkin AST, no `cucumber-messages`. The parser emits its own minimal immutable AST.

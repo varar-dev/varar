@@ -1,0 +1,199 @@
+import 'span.dart';
+
+/// Maps a block-text offset to its source offset. Block text is the raw source
+/// minus BLOCK markers only (list bullets, blockquote `>` prefixes).
+final class SegmentOffset {
+  const SegmentOffset({required this.textOffset, required this.sourceOffset});
+  final int textOffset;
+  final int sourceOffset;
+
+  Map<String, Object?> toJson() => {'textOffset': textOffset, 'sourceOffset': sourceOffset};
+}
+
+sealed class Block {
+  const Block(this.span);
+  final Span span;
+  String get kind;
+  Map<String, Object?> toJson();
+}
+
+/// A block that carries prose: a paragraph, a list item or a blockquote. These
+/// are the candidate examples.
+sealed class TextBlock extends Block {
+  const TextBlock(super.span, this.text, this.segmentMap);
+  final String text;
+  final List<SegmentOffset> segmentMap;
+}
+
+final class Heading extends Block {
+  const Heading({required this.level, required this.text, required Span span}) : super(span);
+  final int level;
+  final String text;
+  @override
+  String get kind => 'heading';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'level': level,
+    'text': text,
+    'span': span.toJson(),
+  };
+}
+
+final class Paragraph extends TextBlock {
+  const Paragraph({
+    required String text,
+    required Span span,
+    required List<SegmentOffset> segmentMap,
+  }) : super(span, text, segmentMap);
+  @override
+  String get kind => 'paragraph';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'text': text,
+    'span': span.toJson(),
+    'segmentMap': [for (final s in segmentMap) s.toJson()],
+  };
+}
+
+final class ListItem extends TextBlock {
+  const ListItem({
+    required String text,
+    required Span span,
+    required List<SegmentOffset> segmentMap,
+    required this.ordered,
+    required this.markerSpan,
+  }) : super(span, text, segmentMap);
+  final bool ordered;
+  final Span markerSpan;
+  @override
+  String get kind => 'list_item';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'text': text,
+    'span': span.toJson(),
+    'segmentMap': [for (final s in segmentMap) s.toJson()],
+    'ordered': ordered,
+    'markerSpan': markerSpan.toJson(),
+  };
+}
+
+final class Blockquote extends TextBlock {
+  const Blockquote({
+    required String text,
+    required Span span,
+    required List<SegmentOffset> segmentMap,
+  }) : super(span, text, segmentMap);
+  @override
+  String get kind => 'blockquote';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'text': text,
+    'span': span.toJson(),
+    'segmentMap': [for (final s in segmentMap) s.toJson()],
+  };
+}
+
+final class Row {
+  const Row({required this.cells, required this.cellSpans, required this.span});
+  final List<String> cells;
+  final List<Span> cellSpans;
+  final Span span;
+
+  Map<String, Object?> toJson() => {
+    'cells': cells,
+    'cellSpans': [for (final s in cellSpans) s.toJson()],
+    'span': span.toJson(),
+  };
+}
+
+final class Table extends Block {
+  const Table({required Span span, required this.header, required this.rows}) : super(span);
+  final Row header;
+  final List<Row> rows;
+  @override
+  String get kind => 'table';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'span': span.toJson(),
+    'header': header.toJson(),
+    'rows': [for (final r in rows) r.toJson()],
+  };
+}
+
+final class Fence extends Block {
+  const Fence({required Span span, required this.info, required this.body, required this.bodySpan})
+    : super(span);
+  final String info;
+  final String body;
+  final Span bodySpan;
+  @override
+  String get kind => 'fence';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'span': span.toJson(),
+    'info': info,
+    'body': body,
+    'bodySpan': bodySpan.toJson(),
+  };
+}
+
+final class ThematicBreak extends Block {
+  const ThematicBreak({required Span span}) : super(span);
+  @override
+  String get kind => 'thematic_break';
+  @override
+  Map<String, Object?> toJson() => {'kind': kind, 'span': span.toJson()};
+}
+
+/// A candidate example: a text block plus any tables/fences that trail it.
+final class Example {
+  const Example({
+    required this.scopeStack,
+    required this.span,
+    required this.body,
+    required this.precededByDelimiter,
+  });
+
+  /// The chain of heading texts above this block, outer→inner.
+  final List<String> scopeStack;
+  final Span span;
+
+  /// Always non-empty. The first entry is the candidate's text block.
+  final List<Block> body;
+
+  /// True when a heading or thematic break sits between this candidate and
+  /// the previous one (also true for the first candidate). See ADR 0012.
+  final bool precededByDelimiter;
+
+  Map<String, Object?> toJson() => {
+    'scopeStack': scopeStack,
+    'span': span.toJson(),
+    'body': [for (final b in body) b.toJson()],
+    'precededByDelimiter': precededByDelimiter,
+  };
+}
+
+final class Doc {
+  const Doc({
+    required this.path,
+    required this.source,
+    required this.examples,
+    required this.orphanAttachments,
+    required this.headings,
+  });
+  final String path;
+  final String source;
+  final List<Example> examples;
+
+  /// Tables and fences that attach to no candidate.
+  final List<Block> orphanAttachments;
+
+  /// Every heading in the document, in order (ADR 0016).
+  final List<Heading> headings;
+}

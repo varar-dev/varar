@@ -39,8 +39,8 @@ By opening a PR you're saying all of the following are true:
 Agents produce mistakes at scale, so this repo is fenced accordingly. Your
 PR passes through all of these:
 
-- **`make check`** — the root gate. Builds and tests all seven ports —
-  TypeScript, Python, Java/Kotlin, Ruby, Rust, .NET and Go — with exactly the
+- **`make check`** — the root gate. Builds and tests all eight ports —
+  TypeScript, Python, Java/Kotlin, Ruby, Rust, .NET, Go and Dart — with exactly the
   same commands as that port's CI workflow (`.github/workflows/*.yml`).
 - **Conformance corpus** — `conformance/bundles/` is a language-neutral
   test suite; every port must match the golden files byte-for-byte.
@@ -54,10 +54,10 @@ PR passes through all of these:
   (copy-paste detection) in TypeScript; ruff in Python; spotless in
   Java/Kotlin; rubocop in Ruby; `cargo fmt --check` and clippy (warnings are
   errors) in Rust; `dotnet format --verify-no-changes` in .NET; gofmt and
-  `go vet` in Go.
+  `go vet` in Go; `dart format` and `dart analyze --fatal-infos` in Dart.
 - **No cross-package re-exports** — packages expose their own API only,
   enforced by a lint in Python and Ruby.
-- **Coverage** — `make coverage` reports for all seven ports; TypeScript and
+- **Coverage** — `make coverage` reports for all eight ports; TypeScript and
   Python enforce ratcheting floors (raise, never lower).
 - **Dogfooding** — the tool's own oaths (the `.md` files in `examples/`,
   run by each language's sample project) run in the test suite, so

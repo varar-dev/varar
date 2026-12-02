@@ -50,8 +50,11 @@ deploy runs near the end:
 5. **Maven Central** — by far the slowest (GPG-signed, atomic multi-module
    deploy, and the client waits for the portal to finish publishing), so
    everything quicker is already done by the time it runs.
-6. **Go modules** — pushes the `go/vX.Y.Z` module tag.
-7. **varar-examples** — a git sync of `examples/` to the `varar-dev/varar-examples`
+6. **pub.dev** — parked (`PUB_DEV_ENABLED=0` in `release/lib.sh`): reports OK
+   without publishing the Dart packages. Sorts before Go modules by file name;
+   neither depends on the other.
+7. **Go modules** — pushes the `go/vX.Y.Z` module tag.
+8. **varar-examples** — a git sync of `examples/` to the `varar-dev/varar-examples`
    repo, pinned to the just-published versions. It runs **last on purpose**: it
    pins each sample to a released artifact (and runs the Go one against the
    published module), so every registry above it must have published first.

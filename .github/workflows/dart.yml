@@ -1,0 +1,79 @@
+name: Dart
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'dart/**'
+      - 'conformance/**'
+      - 'examples/**'
+      - '.github/workflows/dart.yml'
+  pull_request:
+    paths:
+      - 'dart/**'
+      - 'conformance/**'
+      - 'examples/**'
+      - '.github/workflows/dart.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Dart version is never written here — it comes from the repo-root
+      # .tool-versions, the same pin `make install-tools` installs locally, so
+      # CI and a developer machine cannot drift apart.
+      - name: Toolchain pin
+        id: pin
+        run: echo "dart=$(awk '/^dart /{print $2; exit}' .tool-versions)" >> "$GITHUB_OUTPUT"
+
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ steps.pin.outputs.dart }}
+
+      # The dart/ pub workspace: format (no diff) and analyze every package.
+      - name: pub get
+        working-directory: dart
+        run: dart pub get
+      - name: format
+        working-directory: dart
+        run: dart format --output=none --set-exit-if-changed .
+      - name: analyze
+        working-directory: dart
+        run: dart analyze --fatal-infos
+
+      # The conformance fixtures live beside every other language's, outside
+      # the workspace, and are formatted where they live.
+      - name: format conformance fixtures
+        run: dart format --output=none --set-exit-if-changed conformance/bundles
+
+      # Each package's tests: the doc stage + drift + hash (core), the author
+      # API (varar), registry/plan/trace against the shared goldens
+      # (conformance), the config corpus (config), discovery + the run-result
+      # wire format (runner), and the package:test adapter's drift gate (test).
+      - name: test
+        working-directory: dart
+        run: |
+          set -e
+          for p in core varar conformance config runner test; do
+            (cd "packages/$p" && dart test)
+          done
+
+      # Standalone sample project (see examples/dart-test): runs the Markdown
+      # oaths through the local packages via `dart test`.
+      - name: examples
+        working-directory: examples/dart-test
+        run: |
+          dart pub get
+          dart format --output=none --set-exit-if-changed .
+          dart analyze --fatal-infos
+          dart test
+
+      # The adapter smoke contract: the golden corpora only see the pure core, so an
+      # adapter can be conformance-green and still test nothing. This runs the sample's
+      # real test command against a deliberately drifted baseline and requires it to go
+      # red. See conformance/adapter/README.md.
+      - name: adapter smoke contract
+        run: conformance/adapter/smoke.sh examples/dart-test

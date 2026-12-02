@@ -38,6 +38,15 @@ DOTNET_NUGET_AUTOPUBLISH="${DOTNET_NUGET_AUTOPUBLISH:-0}"
 # release/targets/71-go-modules.sh.
 GO_MODULES_ENABLED="${GO_MODULES_ENABLED:-1}"
 
+# Single source of truth for whether the Dart port ships to pub.dev. Same parked
+# pattern the Rust and Go ports started with: while 0, 70-pub-dev.sh reports OK
+# without publishing AND 72-varar-examples.sh omits the dart-* samples (their
+# pubspec_overrides.yaml points at dart/ in-repo, and without it `varar_test`
+# can't resolve until the packages are on pub.dev). Flip to 1 only once the
+# packages are publishable — see the go-live checklist in
+# release/targets/70-pub-dev.sh.
+PUB_DEV_ENABLED="${PUB_DEV_ENABLED:-0}"
+
 log()  { printf '\033[1;34m[release]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[release]\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31m[release]\033[0m ERROR: %s\n' "$*" >&2; exit 1; }
@@ -104,6 +113,18 @@ stamp_rust() {
   perl -pi -e "s/^(varar(?:-[a-z]+)? = \{ path = \"[a-z]+\", version = )\"[^\"]*\"/\${1}\"$version\"/" rust/Cargo.toml
   # Refresh Cargo.lock so the committed tree stays consistent (cf. uv lock).
   (cd rust && cargo update --workspace --quiet)
+}
+
+# Stamp <version> into the Dart pub workspace: every package's own `version:`
+# and its exact pins on the sibling packages (a published package resolves
+# those from pub.dev, so they move together with the release). External
+# dependencies are left alone — the substitution is anchored to the `varar`
+# names. dart/pubspec.lock records only external packages, so there is nothing
+# to relock.
+stamp_dart() {
+  local version="$1"
+  perl -pi -e "s/^version: .*/version: $version/" dart/packages/*/pubspec.yaml
+  perl -pi -e "s/^(  varar(?:_[a-z]+)?): [0-9][\\w.+-]*\$/\$1: $version/" dart/packages/*/pubspec.yaml
 }
 
 # Everything before v0.1.0 predates the conventional-commit convention; that
