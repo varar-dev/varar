@@ -123,7 +123,15 @@ internal static class VararAdapter
             ImmutableArray<Drift> drifts;
             try
             {
-                drifts = DriftDetection.ReconcileDrift(baselineStore, relName, doc, plan, update);
+                // A paragraph that became an example since the baseline was recorded is reported
+                // as the baseline is rewritten — a warning, never a failure (#120).
+                drifts = DriftDetection.ReconcileDrift(
+                    baselineStore,
+                    relName,
+                    doc,
+                    plan,
+                    update,
+                    example => Notify(logger, DriftDetection.NewExampleNotice(relName, example)));
             }
             catch (Exception e)
             {
@@ -145,6 +153,22 @@ internal static class VararAdapter
                     Diagnostics.DriftDetected(drift.Name, drift.Span).Message);
                 yield return testCase;
             }
+        }
+    }
+
+    /// <summary>
+    /// A notice for the person running the tests: a VSTest warning (which <c>dotnet test</c> prints
+    /// in a normal run), or stderr when there is no logger.
+    /// </summary>
+    private static void Notify(IMessageLogger? logger, string message)
+    {
+        if (logger is null)
+        {
+            Console.Error.WriteLine(message);
+        }
+        else
+        {
+            logger.SendMessage(TestMessageLevel.Warning, message);
         }
     }
 

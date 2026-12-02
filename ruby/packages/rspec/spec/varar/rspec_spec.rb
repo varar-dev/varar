@@ -143,6 +143,20 @@ module Varar
           expect(File.read(File.join(tmp, 'varar.lock'))).not_to include(prose)
         end
       end
+
+      it 'names a paragraph that became an example on stderr when it rewrites the baseline (#120)' do
+        Dir.mktmpdir do |tmp|
+          project(tmp)
+          drifted_baseline(tmp)
+          ENV['VARAR_UPDATE'] = '1'
+          begin
+            expect { described_class.generate(root: tmp) }
+              .to output(/varar: w\.md:3 became an example: "life, the universe and everything is 42"/).to_stderr
+          ensure
+            ENV.delete('VARAR_UPDATE')
+          end
+        end
+      end
     end
   end
 end

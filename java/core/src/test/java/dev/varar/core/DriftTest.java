@@ -422,4 +422,71 @@ class DriftTest {
         List<Drift.Drifted> drift = Drift.detectDrift(baseline, doc, planWithSelf(doc, marketReg(false)));
         assertEquals(List.of("I buy 3 shares@9"), bare(drift));
     }
+
+    // ---- New examples: the inverse of drift (#120) ----------------------------------------
+
+    private static Registry sensorReg(String expression) {
+        return Registry.addStep(Registry.createRegistry(), expression, "steps.ts", 1, NOOP_HANDLER, StepKind.SENSOR);
+    }
+
+    private static final String CAPTURE =
+            "A buyer pays once. When the payment is captured, each owner is due their share.\n\n"
+                    + "Maya pays, and the payment should be captured.\n";
+
+    @Test
+    void aRenameThatTurnsExplanationIntoAnExampleReportsItAsNew() {
+        Ast.Doc doc = Parse.parse("t.md", CAPTURE);
+        Registry before = sensorReg("the payment should be captured");
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(doc, Plan.plan(doc, before, Reference.emptyWorkspace()));
+        assertEquals(List.of("Maya pays, and the payment should be captured"), baseline.paragraphs());
+        // Renamed to read as a claim. The example itself no longer matches (that is drift), and the
+        // intro paragraph now does — nobody edited it.
+        Registry after = sensorReg("the payment is captured");
+        assertEquals(
+                List.of(new Drift.NewExample(
+                        "A buyer pays once. When the payment is captured, each owner is due their share", 1)),
+                Drift.newExamples(baseline, doc, Plan.plan(doc, after, Reference.emptyWorkspace())));
+    }
+
+    @Test
+    void anExampleTheBaselineAlreadyKnowsEvenRewordedIsNotNew() {
+        Ast.Doc doc = Parse.parse("w.md", "I withdraw 40.");
+        Drift.OathBaseline baseline = new Drift.OathBaseline(List.of("I withdraw 41"));
+        assertEquals(List.of(), Drift.newExamples(baseline, doc, planOf("I withdraw 40.", reg(true))));
+    }
+
+    @Test
+    void nothingIsNewOnAFirstRunWhenThereIsNoBaseline() {
+        Ast.Doc doc = Parse.parse("w.md", "I withdraw 40.");
+        assertEquals(List.of(), Drift.newExamples(null, doc, planOf("I withdraw 40.", reg(true))));
+    }
+
+    @Test
+    void theNewExampleNoticeNamesTheOathLineAndParagraph() {
+        assertEquals(
+                "varar: varar/t.md:1 became an example: \"When the payment is captured\" \u2014 if that sentence is explanation, reword it so it matches no step",
+                Drift.newExampleNotice("varar/t.md", new Drift.NewExample("When the payment is captured", 1)));
+    }
+
+    @Test
+    void reconcileReportsNewExamplesOnlyWhenItRewritesTheBaseline() {
+        MemoryStore store = new MemoryStore();
+        Ast.Doc doc = Parse.parse("t.md", CAPTURE);
+        Registry before = sensorReg("the payment should be captured");
+        Registry after = sensorReg("the payment is captured");
+        Drift.reconcile(store, "t.md", doc, Plan.plan(doc, before, Reference.emptyWorkspace()), false);
+        // The rename drifts the old example: no rewrite, so nothing is reported yet.
+        Drift.Reconciliation gated =
+                Drift.reconcile(store, "t.md", doc, Plan.plan(doc, after, Reference.emptyWorkspace()), false);
+        assertEquals(1, gated.drifts().size());
+        assertEquals(List.of(), gated.newExamples());
+        // Accepting it rewrites the baseline — and that is when the new example is reported.
+        Drift.Reconciliation accepted =
+                Drift.reconcile(store, "t.md", doc, Plan.plan(doc, after, Reference.emptyWorkspace()), true);
+        assertEquals(List.of(), accepted.drifts());
+        assertEquals(
+                List.of(new Drift.NewExample(
+                        "A buyer pays once. When the payment is captured, each owner is due their share", 1)),
+                accepted.newExamples());
+    }
 }

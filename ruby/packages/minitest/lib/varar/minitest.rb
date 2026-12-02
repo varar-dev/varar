@@ -109,7 +109,10 @@ module Varar
         end
       end
 
-      Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update).each do |drift|
+      # A paragraph that became an example (#120) is named on stderr when the
+      # baseline is rewritten — a notice, never a failure.
+      notify = ->(line) { $stderr.write("#{line}\n") }
+      Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update, notify: notify).each do |drift|
         message = Core::Diagnostics.drift_detected(drift.name, drift.span).message
         klass.define_method("test_var_drift_#{drift.line}") { raise ::Minitest::Assertion, message }
       end

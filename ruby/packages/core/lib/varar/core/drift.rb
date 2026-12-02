@@ -16,6 +16,8 @@ module Varar
     LockFile = Data.define(:version, :oaths)
     # A paragraph the baseline says was an example and now matches no step.
     Drift = Data.define(:name, :line, :span)
+    # A paragraph that became an example since the baseline was recorded (#120).
+    NewExample = Data.define(:text, :line)
 
     # Oath drift detection: a paragraph the committed varar.lock baseline
     # recorded as an example that now matches no step. Pure, byte-identical to
@@ -145,6 +147,34 @@ module Varar
         best
       end
 
+      # The inverse of drift (#120): paragraphs that are examples now but that
+      # the baseline does not recognise — no baseline paragraph is at least
+      # SIMILARITY_THRESHOLD similar. Usually a new example someone wrote; but it
+      # is also how a step rename or a new step definition turns a sentence of
+      # explanation into an example nobody meant. Never gated, only reported
+      # when the baseline is rewritten, so it is seen when it is introduced.
+      # Empty when there is no baseline yet: on a first run everything is new,
+      # and saying so is noise.
+      def new_examples(baseline, doc, plan)
+        return [] if baseline.nil?
+
+        known = baseline.paragraphs.map { |text| tokenize(text) }
+        doc.examples.select { |candidate| live?(candidate.span, plan) }.filter_map do |candidate|
+          text = Plan.derive_example_key(candidate.body)
+          tokens = tokenize(text)
+          next if known.any? { |k| similarity(k, tokens) >= SIMILARITY_THRESHOLD }
+
+          NewExample.new(text: text, line: candidate.span.start_line)
+        end
+      end
+
+      # The one-line notice every adapter prints for a new example when it
+      # rewrites the baseline. Shared so the wording is the same in every port.
+      def new_example_notice(oath_path, example)
+        "varar: #{oath_path}:#{example.line} became an example: \"#{example.text}\" " \
+          '— if that sentence is explanation, reword it so it matches no step'
+      end
+
       def drift_diagnostics(drifts)
         drifts.map { |d| Diagnostics.drift_detected(d.name, d.span) }
       end
@@ -152,8 +182,11 @@ module Varar
       # One oath's baseline reconciliation against a BaselineStore. In update
       # mode, accept all drift (re-record, report nothing); otherwise detect
       # drift and rewrite the baseline only on a clean run, so an unacknowledged
-      # drift keeps its old entry (and stays red).
-      def reconcile_drift(store, oath_path, doc, plan, update: false)
+      # drift keeps its old entry (and stays red). When the baseline is
+      # rewritten, +notify+ (if given) receives one new_example_notice line per
+      # paragraph that became an example (#120) — the adapter prints it; it
+      # never fails or gates anything.
+      def reconcile_drift(store, oath_path, doc, plan, update: false, notify: nil)
         text = store.read
         lock = text ? parse_lock_file(text) : nil
         baseline = lock ? lock.oaths[oath_path] : nil
@@ -162,6 +195,7 @@ module Varar
           oaths = lock ? lock.oaths.dup : {}
           oaths[oath_path] = derive_oath_baseline(doc, plan)
           store.write(stringify_lock_file(LockFile.new(version: LOCK_VERSION, oaths: oaths)))
+          new_examples(baseline, doc, plan).each { |ex| notify&.call(new_example_notice(oath_path, ex)) }
         end
         drifts
       end

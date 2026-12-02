@@ -31,11 +31,14 @@ afterEach(() => {
   delete process.env.VARAR_UPDATE
 })
 
-function run(writeStderr: (s: string) => void = () => {}): Promise<void> {
+function run(
+  writeStderr: (s: string) => void = () => {},
+  meta: Record<string, unknown> = {},
+): Promise<void> {
   const modules = [
     {
       moduleId: join(dir, OATH),
-      meta: () => ({ vararBaseline: baseline }),
+      meta: () => ({ vararBaseline: baseline, ...meta }),
       children: {
         allTests: () => [
           { meta: () => ({ vararResult: { name: 'A', status: 'passed', lines: [3] } }) },
@@ -102,4 +105,22 @@ test('a run migrates a version 2 varar.lock.json to varar.lock', async () => {
   expect(existsSync(join(dir, 'varar.lock.json'))).toBe(false)
   // The legacy entry survives the migration (a plain run never prunes).
   expect(lock()).toEqual({ 'gone.md': { paragraphs: ['Gone'] }, [OATH]: baseline })
+})
+
+// #120: a paragraph that newly became an example is named when the lock is
+// rewritten — the moment an accidental one is cheap to undo.
+test('writing the lock names each paragraph that became an example', async () => {
+  const err: string[] = []
+  await run((s) => err.push(s), {
+    vararNewExamples: [{ text: 'When the payment is captured, each owner is paid', line: 1 }],
+  })
+  expect(err.join('')).toContain(
+    'varar: varar/a.md:1 became an example: "When the payment is captured, each owner is paid"',
+  )
+})
+
+test('no notice when nothing became an example', async () => {
+  const err: string[] = []
+  await run((s) => err.push(s))
+  expect(err.join('')).not.toContain('became an example')
 })

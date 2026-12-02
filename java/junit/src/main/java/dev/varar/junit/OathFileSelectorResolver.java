@@ -406,8 +406,13 @@ final class OathFileSelectorResolver implements SelectorResolver {
      * OathFileDescriptor#oathPath()} — the same relative, POSIX-separated path every port keys by.
      */
     private void addDriftChildren(OathFileDescriptor fileDescriptor, TestSource fileSource, Plan.ExecutionPlan plan) {
-        List<Drift.Drifted> drifts =
-                Drift.reconcileDrift(baselineStore, fileDescriptor.oathPath(), plan.doc(), plan, update);
+        Drift.Reconciliation reconciliation =
+                Drift.reconcile(baselineStore, fileDescriptor.oathPath(), plan.doc(), plan, update);
+        // A paragraph that became an example since the rewritten baseline (#120): reported, never gated.
+        for (Drift.NewExample example : reconciliation.newExamples()) {
+            System.err.println(Drift.newExampleNotice(fileDescriptor.oathPath(), example));
+        }
+        List<Drift.Drifted> drifts = reconciliation.drifts();
         // Two drifts can land on one paragraph (a lock listing a text more often than the document
         // now has it, ADR 0017), so a repeat on a line gets an occurrence suffix to keep its
         // UniqueId unique.

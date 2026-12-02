@@ -124,20 +124,40 @@ fn cached_run(
 /// reconciled here, on the main thread: a clean run rewrites `varar.lock`;
 /// `VARAR_UPDATE=1` accepts drift instead of failing.
 pub fn trials(root: &Path, build_registry: BuildRegistry, context: ContextFactory) -> Vec<Trial> {
+    let (trials, notices) = trials_and_notices(root, build_registry, context);
+    print_notices(&notices);
+    trials
+}
+
+/// As [`trials`], but returning the new-example notices (#120) instead of
+/// printing them: one line per paragraph that became an example since the
+/// baseline this run rewrote. Never gated — [`run`] prints them to stderr.
+pub fn trials_and_notices(
+    root: &Path,
+    build_registry: BuildRegistry,
+    context: ContextFactory,
+) -> (Vec<Trial>, Vec<String>) {
     trials_recording(root, build_registry, context, &Arc::new(Mutex::new(Results::new())))
 }
 
-/// As [`trials`], but recording each example's outcome into `results` so the
-/// harness can persist them once the run is over.
+fn print_notices(notices: &[String]) {
+    for notice in notices {
+        eprintln!("{notice}");
+    }
+}
+
+/// As [`trials_and_notices`], but recording each example's outcome into
+/// `results` so the harness can persist them once the run is over.
 fn trials_recording(
     root: &Path,
     build_registry: BuildRegistry,
     context: ContextFactory,
     results: &Arc<Mutex<Results>>,
-) -> Vec<Trial> {
+) -> (Vec<Trial>, Vec<String>) {
     let config = read_config(root);
     let update = matches!(std::env::var("VARAR_UPDATE").as_deref(), Ok("1") | Ok("true"));
     let mut trials = Vec::new();
+    let mut notices = Vec::new();
     let oaths = find_oaths(&config, root);
 
     // Drop baselines for oaths the config no longer discovers. Reconciliation is
@@ -228,17 +248,25 @@ fn trials_recording(
         }
 
         // Drift reconciliation (main thread): rewrites the baseline on a clean
-        // run; each drifted paragraph becomes a failing trial (ADR 0002).
+        // run; each drifted paragraph becomes a failing trial (ADR 0002). A
+        // rewrite also reports the paragraphs that became examples (#120).
         let mut store = FileBaselineStore::new(root);
         let doc = parse(&rel, &source);
-        for drifted in reconcile_drift(&mut store, &rel, &doc, &execution, update) {
+        let reconciled = reconcile_drift(&mut store, &rel, &doc, &execution, update);
+        notices.extend(
+            reconciled
+                .new_examples
+                .iter()
+                .map(|example| drift::new_example_notice(&rel, example)),
+        );
+        for drifted in reconciled.drifts {
             let message = drift::message(&drifted);
             trials.push(Trial::test(format!("{rel}::varar:drift:{}", drifted.line), move || {
                 Err(Failed::from(message))
             }));
         }
     }
-    trials
+    (trials, notices)
 }
 
 /// The `harness = false` entry point: parse `cargo test` args, build the trials,
@@ -246,13 +274,15 @@ fn trials_recording(
 pub fn run(root: &Path, build_registry: BuildRegistry, context: ContextFactory) {
     let args = Arguments::from_args();
     let results = Arc::new(Mutex::new(Results::new()));
-    let conclusion =
-        libtest_mimic::run(&args, trials_recording(root, build_registry, context, &results));
+    let (trials, notices) = trials_recording(root, build_registry, context, &results);
+    let conclusion = libtest_mimic::run(&args, trials);
     // `cargo test` has no end-of-run hook, so this is the moment: every trial has
     // finished, and nothing has exited yet (ADR 0014).
     if let Ok(mut results) = results.lock() {
         results.flush_all(root);
     }
+    // After the test output, where it is seen rather than scrolled past.
+    print_notices(&notices);
     conclusion.exit();
 }
 

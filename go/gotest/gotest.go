@@ -14,6 +14,8 @@
 package gotest
 
 import (
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -51,8 +53,16 @@ type Case struct {
 // Collect enumerates every example (and any drift) matched by varar.config.json
 // under root, without touching a *testing.T — the unit-testable core of Run.
 // Drift is reconciled here: a clean run rewrites the baseline; when update is
-// false each drifted paragraph becomes a failing Case.
+// false each drifted paragraph becomes a failing Case. Whenever the baseline is
+// rewritten, each paragraph that became an example since the previous one is
+// reported on stderr (#120) — a notice, never a failure.
 func Collect(root string, build BuildRegistry, ctx ContextFactory, update bool) ([]Case, error) {
+	return CollectTo(root, build, ctx, update, os.Stderr)
+}
+
+// CollectTo is Collect with the new-example notices (#120) written to notices
+// instead of stderr.
+func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool, notices io.Writer) ([]Case, error) {
 	cfg, err := config.ReadConfig(root)
 	if err != nil {
 		return nil, err
@@ -126,10 +136,15 @@ func Collect(root string, build BuildRegistry, ctx ContextFactory, update bool) 
 		}
 
 		// Drift reconciliation: rewrites the baseline on a clean run; each
-		// drifted paragraph becomes a failing case (ADR 0002).
+		// drifted paragraph becomes a failing case (ADR 0002). A paragraph that
+		// became an example as the baseline was rewritten is only reported (#120).
 		store := runner.NewFileBaselineStore(root)
 		doc := core.Parse(rel, source)
-		for _, drifted := range core.ReconcileDrift(store, rel, doc, plan, update) {
+		drifts, fresh := core.ReconcileDriftReportingNew(store, rel, doc, plan, update)
+		for _, example := range fresh {
+			fmt.Fprintln(notices, core.NewExampleNotice(rel, example))
+		}
+		for _, drifted := range drifts {
 			cases = append(cases, Case{
 				Name:         rel + "::varar:drift:" + strconv.Itoa(drifted.Line),
 				Source:       source,

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Microsoft.VisualStudio.TestPlatform.ObjectModel;
+using Microsoft.VisualStudio.TestPlatform.ObjectModel.Logging;
 using VsTestResult = Microsoft.VisualStudio.TestPlatform.ObjectModel.TestResult;
 using Varar;
 using Varar.Config;
@@ -117,6 +118,25 @@ public class DriftGateTests
         Assert.Equal(TestOutcome.Passed, Assert.Single(reporter.Results).Outcome);
     }
 
+    [Fact]
+    public void RewritingTheBaselineWarnsAboutAParagraphThatBecameAnExample()
+    {
+        using var w = new TempWorkspace();
+        w.Discover();
+        // The baseline predates "The count is 1." becoming an example.
+        w.BaselineOnlyClaims("I increment");
+
+        var logger = new RecordingLogger();
+        var cases = VararAdapter.Discover("csharp-vstest.dll", _ => w.Workspace, logger).ToList();
+
+        Assert.DoesNotContain(cases, c => DriftMessage(c) is not null);
+        var (level, message) = Assert.Single(logger.Messages);
+        Assert.Equal(TestMessageLevel.Warning, level);
+        Assert.Equal(
+            $"varar: {OathPath}:5 became an example: \"The count is 1\" — if that sentence is explanation, reword it so it matches no step",
+            message);
+    }
+
     private static string? DriftMessage(TestCase testCase) =>
         testCase.GetPropertyValue(
             TestProperty.Find("Varar.DriftMessage") ?? throw new InvalidOperationException("property not registered"))
@@ -166,6 +186,17 @@ public class DriftGateTests
                 DriftDetection.StringifyLockFile(new LockFile(3, lockFile.Oaths.SetItem(OathPath, claimed))));
         }
 
+        /// <summary>
+        /// Rewrites the baseline so it records only <paramref name="paragraphs"/> — the state left
+        /// before the rest of the oath's paragraphs became examples.
+        /// </summary>
+        public void BaselineOnlyClaims(params string[] paragraphs) =>
+            File.WriteAllText(
+                LockPath,
+                DriftDetection.StringifyLockFile(new LockFile(
+                    3,
+                    ImmutableDictionary<string, OathBaseline>.Empty.Add(OathPath, new OathBaseline([.. paragraphs])))));
+
         public void Dispose() => Directory.Delete(_root, recursive: true);
 
         // Built the way the adapter builds it in production — by folding every
@@ -184,6 +215,14 @@ public class DriftGateTests
             s.Stimulus("I increment", state => Value.Map([new("count", Value.Of(state["count"].AsInt() + 1))]));
             s.Sensor("The count is {int}", (state, n) => state["count"]);
         }
+    }
+
+    private sealed class RecordingLogger : IMessageLogger
+    {
+        public List<(TestMessageLevel Level, string Message)> Messages { get; } = [];
+
+        public void SendMessage(TestMessageLevel testMessageLevel, string message) =>
+            Messages.Add((testMessageLevel, message));
     }
 
     private sealed class RecordingReporter : ITestReporter

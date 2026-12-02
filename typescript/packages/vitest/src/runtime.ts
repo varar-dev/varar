@@ -7,6 +7,8 @@ import {
   detectDrift,
   driftDiagnostics,
   isCellMismatchError,
+  type NewExample,
+  newExamples,
   type OathBaseline,
   type OathWorkspace,
   parse,
@@ -66,6 +68,9 @@ const pendingBaselines = new Map<string, OathBaseline>()
 // baseline and attached on the same channel.
 const pendingDocuments = new Map<string, Readonly<Record<string, string>>>()
 
+// The new examples of each oath's derived baseline, parked beside it.
+const pendingNewExamples = new Map<string, ReadonlyArray<NewExample>>()
+
 // The key the file-level task meta carries the derived baseline under. The
 // reporter reads it back through vitest's TestModule.meta().
 export const VARAR_BASELINE_META = 'vararBaseline'
@@ -81,6 +86,11 @@ export const VARAR_CONSUMED_META = 'vararConsumed'
 // 0016), parked on the file's task meta for the reporter to hash into the run
 // result's `documents`. Absent when nothing was spliced in.
 export const VARAR_DOCUMENTS_META = 'vararDocuments'
+
+// The paragraphs the derived baseline records as examples that the committed
+// one does not know (#120), parked beside the baseline for the reporter to
+// name when it writes the lock.
+export const VARAR_NEW_EXAMPLES_META = 'vararNewExamples'
 
 export type CollectedExample = {
   readonly name: string
@@ -140,7 +150,10 @@ export function collectVararExamples(
   const update = ports.update ?? updateRequested()
   const drifts = update ? [] : detectDrift(ports.baseline ?? undefined, p.doc, p)
   for (const d of driftDiagnostics(drifts)) reporter.diagnostic(d)
-  if (drifts.length === 0) pendingBaselines.set(path, deriveOathBaseline(p.doc, p))
+  if (drifts.length === 0) {
+    pendingBaselines.set(path, deriveOathBaseline(p.doc, p))
+    pendingNewExamples.set(path, newExamples(ports.baseline ?? undefined, p.doc, p))
+  }
   const examples = examplesWithRuns(p, contextFactory(), reporter).map(({ example, run }) => ({
     name: example.name,
     key: example.key,
@@ -257,6 +270,9 @@ function attachBaseline(ctx: TaskContext, path: string): void {
   if (!baseline) return
   pendingBaselines.delete(path)
   fileMeta[VARAR_BASELINE_META] = baseline
+  const added = pendingNewExamples.get(path) ?? []
+  pendingNewExamples.delete(path)
+  if (added.length > 0) fileMeta[VARAR_NEW_EXAMPLES_META] = added
 }
 
 // A single failing cell diffs as its bare value ("JMK" vs "JFK"); several diff

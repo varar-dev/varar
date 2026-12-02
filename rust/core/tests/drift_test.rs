@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 use varar_core::drift::{
-    BaselineStore, Drifted, LOCK_HEADER, LockFile, OathBaseline, derive_oath_baseline,
-    detect_drift, live_examples, message, parse_lock_file, prune_baselines, prune_lock_file,
-    reconcile_drift, stringify_lock_file,
+    BaselineStore, Drifted, LOCK_HEADER, LockFile, NewExample, OathBaseline, derive_oath_baseline,
+    detect_drift, live_examples, message, new_example_notice, new_examples, parse_lock_file,
+    prune_baselines, prune_lock_file, reconcile_drift, stringify_lock_file,
 };
 use varar_core::handler::Handler;
 use varar_core::parse::parse;
@@ -216,10 +216,13 @@ fn reconcile_records_then_reports_and_preserves_on_drift() {
     let doc = parse("w.md", source);
     let mut store = MemoryStore::default();
     assert!(
-        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(true)), false).is_empty()
+        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(true)), false)
+            .drifts
+            .is_empty()
     );
     let before_lock = store.contents.clone();
-    let drifts = reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), false);
+    let drifts =
+        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), false).drifts;
     assert_eq!(vec!["I withdraw 40@1".to_string()], bare(&drifts));
     assert_eq!(before_lock, store.contents); // preserved while unacknowledged
 }
@@ -231,7 +234,9 @@ fn reconcile_update_mode_accepts_drift() {
     let mut store = MemoryStore::default();
     reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(true)), false);
     assert!(
-        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), true).is_empty()
+        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), true)
+            .drifts
+            .is_empty()
     );
     let lock = parse_lock_file(store.contents.as_ref().unwrap()).unwrap();
     assert!(lock.oaths.get("w.md").unwrap().paragraphs.is_empty());
@@ -510,4 +515,87 @@ fn a_paragraph_outside_the_consumed_section_still_drifts() {
     let p = plan_in_own_workspace(HOISTED, &market_reg(false));
     let drift = detect_drift(Some(&baseline), &doc, &p);
     assert_eq!(bare(&drift), vec!["I buy 3 shares@9".to_string()]);
+}
+
+// ---- New examples: the inverse of drift (#120) ------------------------------
+
+fn sensor_reg(expression: &str) -> Registry {
+    add_step(&create_registry(), expression, "steps.ts", 1, Handler::noop(), Some(StepKind::Sensor))
+        .unwrap()
+}
+
+const CAPTURE: &str = "A buyer pays once. When the payment is captured, each owner is due their share.\n\n\
+                       Maya pays, and the payment should be captured.\n";
+
+#[test]
+fn a_rename_that_turns_explanation_into_an_example_reports_it_as_new() {
+    let doc = parse("t.md", CAPTURE);
+    let before = sensor_reg("the payment should be captured");
+    let baseline = derive_oath_baseline(&doc, &plan(&doc, &before, &empty_workspace()));
+    assert_eq!(baseline.paragraphs, strings(&["Maya pays, and the payment should be captured"]));
+    // Renamed to read as a claim. The example itself no longer matches (that is
+    // drift), and the intro paragraph now does — nobody edited it.
+    let after = sensor_reg("the payment is captured");
+    assert_eq!(
+        new_examples(Some(&baseline), &doc, &plan(&doc, &after, &empty_workspace())),
+        vec![NewExample {
+            text: "A buyer pays once. When the payment is captured, each owner is due their share"
+                .to_string(),
+            line: 1,
+        }]
+    );
+}
+
+#[test]
+fn an_example_the_baseline_already_knows_even_reworded_is_not_new() {
+    let doc = parse("w.md", "I withdraw 40.");
+    let baseline = OathBaseline {
+        paragraphs: strings(&["I withdraw 41"]),
+    };
+    assert!(new_examples(Some(&baseline), &doc, &plan_of("I withdraw 40.", &reg(true))).is_empty());
+}
+
+#[test]
+fn nothing_is_new_on_a_first_run_when_there_is_no_baseline() {
+    let doc = parse("w.md", "I withdraw 40.");
+    assert!(new_examples(None, &doc, &plan_of("I withdraw 40.", &reg(true))).is_empty());
+}
+
+#[test]
+fn the_new_example_notice_names_the_oath_line_and_paragraph() {
+    let example = NewExample {
+        text: "When the payment is captured".to_string(),
+        line: 1,
+    };
+    assert_eq!(
+        new_example_notice("varar/t.md", &example),
+        "varar: varar/t.md:1 became an example: \"When the payment is captured\" \u{2014} if that sentence is explanation, reword it so it matches no step"
+    );
+}
+
+#[test]
+fn reconcile_reports_new_examples_only_when_it_rewrites_the_baseline() {
+    let mut store = MemoryStore::default();
+    let doc = parse("t.md", CAPTURE);
+    let before = sensor_reg("the payment should be captured");
+    let first =
+        reconcile_drift(&mut store, "t.md", &doc, &plan(&doc, &before, &empty_workspace()), false);
+    assert!(first.new_examples.is_empty(), "a first run reports nothing new");
+    let after = sensor_reg("the payment is captured");
+    // The rename drifts the old example, so a plain run writes nothing — and reports nothing.
+    let gated =
+        reconcile_drift(&mut store, "t.md", &doc, &plan(&doc, &after, &empty_workspace()), false);
+    assert_eq!(gated.drifts.len(), 1);
+    assert!(gated.new_examples.is_empty());
+    // Accepting it rewrites the baseline, and that is when the new example shows.
+    let accepted =
+        reconcile_drift(&mut store, "t.md", &doc, &plan(&doc, &after, &empty_workspace()), true);
+    assert_eq!(
+        accepted
+            .new_examples
+            .iter()
+            .map(|e| e.line)
+            .collect::<Vec<_>>(),
+        vec![1]
+    );
 }

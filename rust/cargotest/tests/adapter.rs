@@ -51,7 +51,7 @@ fn a_mismatching_example_fails_with_a_rendered_message() {
 mod drift_gate {
     use super::{build_registry, context};
     use std::path::{Path, PathBuf};
-    use varar_cargotest::trials;
+    use varar_cargotest::{trials, trials_and_notices};
     use varar_core::drift::LOCK_HEADER;
 
     // A prose paragraph the plan never turns into an example, followed by one it
@@ -167,5 +167,30 @@ mod drift_gate {
         assert!(!project.read_lock().contains(PROSE));
         assert!(project.read_lock().starts_with(LOCK_HEADER));
         assert!(!project.has_legacy_lock());
+    }
+
+    // #120: a paragraph the baseline does not know that is an example now is
+    // reported when the run rewrites the baseline — never as a failing trial.
+    // Holds whether or not the drift test's VARAR_UPDATE leaks in: either way
+    // this baseline has no drift, so it is rewritten.
+    #[test]
+    fn reports_a_paragraph_that_became_an_example_when_it_rewrites_the_baseline() {
+        let project = TempProject::new("new-example");
+        std::fs::write(project.path().join("varar.lock"), format!("{LOCK_HEADER}\nq.md\n"))
+            .unwrap();
+        let (trials, notices) = trials_and_notices(project.path(), build_registry, context);
+        assert_eq!(drift_trials(&trials), Vec::<&str>::new());
+        assert_eq!(
+            notices,
+            vec![
+                "varar: q.md:3 became an example: \"the answer is 42\" \u{2014} if that sentence is explanation, reword it so it matches no step"
+            ]
+        );
+        assert!(project.read_lock().contains("q.md\tthe answer is 42"));
+
+        // A first run, with no baseline at all, reports nothing.
+        let project = TempProject::new("new-example-first-run");
+        let (_, notices) = trials_and_notices(project.path(), build_registry, context);
+        assert_eq!(notices, Vec::<String>::new());
     }
 }

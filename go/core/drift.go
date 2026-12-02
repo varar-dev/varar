@@ -201,6 +201,59 @@ func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted 
 	return drifts
 }
 
+// NewExample is a paragraph that became an example since the baseline was
+// recorded (#120).
+type NewExample struct {
+	Text string
+	Line int
+}
+
+// NewExamples is the inverse of drift (#120): paragraphs that are examples now
+// but that the baseline does not recognise — no baseline paragraph is at least
+// DriftSimilarityThreshold similar. Usually a new example someone wrote; but it
+// is also how a step rename or a new step definition turns a sentence of
+// explanation into an example nobody meant. Never gated, only reported when the
+// baseline is rewritten, so it is seen when it is introduced. Empty when there
+// is no baseline yet: on a first run everything is new, and saying so is noise.
+func NewExamples(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []NewExample {
+	if baseline == nil {
+		return nil
+	}
+	known := make([]map[string]struct{}, len(baseline.Paragraphs))
+	for i, p := range baseline.Paragraphs {
+		known[i] = tokenize(p)
+	}
+	var out []NewExample
+	for _, c := range doc.Examples {
+		if !isLive(c.Span, plan) {
+			continue
+		}
+		text := deriveExampleKey(c.Body)
+		tokens := tokenize(text)
+		recognised := false
+		for _, k := range known {
+			if similarity(k, tokens) >= DriftSimilarityThreshold {
+				recognised = true
+				break
+			}
+		}
+		if !recognised {
+			out = append(out, NewExample{Text: text, Line: c.Span.StartLine})
+		}
+	}
+	return out
+}
+
+// NewExampleNotice is the one-line notice every adapter prints for a new
+// example when it rewrites the baseline. Shared so the wording is the same in
+// every port.
+func NewExampleNotice(oathPath string, example NewExample) string {
+	return fmt.Sprintf(
+		"varar: %s:%d became an example: \"%s\" — if that sentence is explanation, reword it so it matches no step",
+		oathPath, example.Line, example.Text,
+	)
+}
+
 // DriftMessage is the human-readable message for a drift.
 func DriftMessage(drifted Drifted) string {
 	return fmt.Sprintf(
@@ -269,21 +322,32 @@ func PruneBaselines(store BaselineStore, keepPaths []string, update bool) []stri
 // update accepts all drift; otherwise detect drift and rewrite the baseline only
 // on a clean run.
 func ReconcileDrift(store BaselineStore, oathPath string, doc Doc, plan ExecutionPlan, update bool) []Drifted {
+	drifts, _ := ReconcileDriftReportingNew(store, oathPath, doc, plan, update)
+	return drifts
+}
+
+// ReconcileDriftReportingNew is ReconcileDrift that also returns the paragraphs
+// that became examples since the previous baseline (#120) — non-empty only when
+// the baseline is actually rewritten, so an adapter prints a NewExampleNotice
+// for each exactly when the lock absorbs them. Never a failure.
+func ReconcileDriftReportingNew(store BaselineStore, oathPath string, doc Doc, plan ExecutionPlan, update bool) ([]Drifted, []NewExample) {
 	var lock *LockFile
 	if contents, ok := store.Read(); ok {
 		lock = ParseLockFile(contents)
 	}
+	var baseline *OathBaseline
+	if lock != nil {
+		if b, ok := lock.Oaths[oathPath]; ok {
+			baseline = &b
+		}
+	}
 	var drifts []Drifted
 	if !update {
-		var baseline *OathBaseline
-		if lock != nil {
-			if b, ok := lock.Oaths[oathPath]; ok {
-				baseline = &b
-			}
-		}
 		drifts = DetectDrift(baseline, doc, plan)
 	}
+	var fresh []NewExample
 	if update || len(drifts) == 0 {
+		fresh = NewExamples(baseline, doc, plan)
 		oaths := map[string]OathBaseline{}
 		if lock != nil {
 			for path, baseline := range lock.Oaths {
@@ -293,7 +357,7 @@ func ReconcileDrift(store BaselineStore, oathPath string, doc Doc, plan Executio
 		oaths[oathPath] = DeriveOathBaseline(doc, plan)
 		store.Write(StringifyLockFile(LockFile{Version: 3, Oaths: oaths}))
 	}
-	return drifts
+	return drifts, fresh
 }
 
 // StringifyLockFile serializes a varar.lock deterministically: the header, then

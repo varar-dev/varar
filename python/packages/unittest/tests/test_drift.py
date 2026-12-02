@@ -108,3 +108,18 @@ def test_var_update_prunes_a_baseline_path_the_globs_no_longer_match(harness, mo
 
     assert result.wasSuccessful()
     assert list(_lock(harness).oaths) == ["features/calc.md"]
+
+
+# #120: a paragraph that starts matching a step is reported on stderr when the
+# baseline is rewritten — never gated.
+def test_a_paragraph_that_became_an_example_is_reported_when_the_baseline_is_rewritten(
+    harness, capsys
+):
+    _project(harness, "features/calc.md", "I add 2\n\nTotals grow. I add 7.\n")
+    _write_lock(harness, "features/calc.md\tI add 2")
+    result, _ = harness.generate_and_run()
+    assert result.wasSuccessful()
+    assert capsys.readouterr().err == (
+        'varar: features/calc.md:3 became an example: "Totals grow. I add 7"'
+        " — if that sentence is explanation, reword it so it matches no step\n"
+    )

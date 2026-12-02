@@ -157,6 +157,42 @@ export function detectDrift(
   return drifts
 }
 
+// The inverse of drift (#120): paragraphs that are examples now but that the
+// baseline does not recognise — no baseline paragraph is at least
+// DRIFT_SIMILARITY_THRESHOLD similar. Usually a new example someone wrote; but
+// it is also how a step rename or a new step definition turns a sentence of
+// explanation into an example nobody meant. Never gated, only reported when the
+// baseline is rewritten, so it is seen when it is introduced. Empty when there
+// is no baseline yet: on a first run everything is new, and saying so is noise.
+export function newExamples(
+  baseline: OathBaseline | undefined,
+  doc: Doc,
+  plan: ExecutionPlan,
+): ReadonlyArray<NewExample> {
+  if (!baseline) return []
+  const known = baseline.paragraphs.map(tokenize)
+  return doc.examples
+    .filter((candidate) => isLive(candidate.span, plan))
+    .map((candidate) => ({ candidate, text: deriveExampleKey(candidate.body) }))
+    .filter(({ text }) => {
+      const tokens = tokenize(text)
+      return !known.some((k) => similarity(k, tokens) >= DRIFT_SIMILARITY_THRESHOLD)
+    })
+    .map(({ candidate, text }) => ({ text, line: candidate.span.startLine }))
+}
+
+// A paragraph that became an example since the baseline was recorded.
+export type NewExample = {
+  readonly text: string
+  readonly line: number
+}
+
+// The one-line notice every adapter prints for a new example when it rewrites
+// the baseline. Shared so the wording is the same in every port.
+export function newExampleNotice(oathPath: string, example: NewExample): string {
+  return `varar: ${oathPath}:${example.line} became an example: "${example.text}" — if that sentence is explanation, reword it so it matches no step`
+}
+
 // Project drifts onto the shared Diagnostic rail — the single way every surface
 // (CLI exit, vitest/pytest test, LSP squiggle, browser editor) reports drift.
 export function driftDiagnostics(drifts: ReadonlyArray<Drift>): ReadonlyArray<Diagnostic> {
