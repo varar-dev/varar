@@ -1,3 +1,4 @@
+import type { NearMiss } from './near-miss.ts'
 import type { Span } from './span.ts'
 
 export type Severity = 'error' | 'warning'
@@ -17,6 +18,7 @@ export type DiagnosticCode =
   | 'reference-empty'
   | 'reference-cycle'
   | 'ambiguous-anchor'
+  | 'near-miss'
 
 export type Candidate = {
   readonly expression: string
@@ -144,5 +146,21 @@ export function ambiguousAnchor(input: {
       `(lines ${input.headingLines.join(', ')}).\n` +
       'Rename the headings so each has an anchor of its own.',
     span: input.span,
+  }
+}
+
+// A sentence that would match a step if it didn't start with a capital letter
+// (#118). Matching is case-sensitive, so the sentence is silently prose. A
+// warning, never an error: the sentence may be prose on purpose, and only an
+// authoring tool (lint, the language server) reports it — never a run.
+export function nearMiss(miss: NearMiss): Diagnostic {
+  const fix = miss.suggestion
+    ? `Write the expression's first word as an alternation to let the sentence open with it: "${miss.suggestion.expression}".`
+    : 'Lower-case the first letter, or change the expression to accept it.'
+  return {
+    severity: 'warning',
+    code: 'near-miss',
+    message: `This sentence would match the step "${miss.stepDef.expression}" if it didn't start with a capital letter, so it is prose. ${fix}`,
+    span: miss.span,
   }
 }

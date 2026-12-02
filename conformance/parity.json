@@ -148,6 +148,14 @@
       }
     },
     {
+      "name": "near-miss",
+      "what": "sentences that would match a step but for their capital first letter (#118)",
+      "why": "TypeScript only, on purpose: only authoring tools report near misses, and both of them — `varar lint` and the one language server that serves every language — are written in TypeScript. The matcher itself never relaxes case, so no runtime needs it.",
+      "files": {
+        "typescript": "near-miss.ts"
+      }
+    },
+    {
       "name": "json-reader",
       "what": "JSON text \u2192 the port's value model, so a conformance gate can compare an artifact against a golden by content",
       "files": {
