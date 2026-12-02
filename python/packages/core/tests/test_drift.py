@@ -20,7 +20,7 @@ from varar_core.drift import (
 from varar_core.parse import parse
 from varar_core.plan import plan
 from varar_core.registry import add_step, create_registry
-from varar_core.reference import empty_workspace
+from varar_core.reference import build_workspace, empty_workspace
 
 
 def _noop(*_args: object, **_kwargs: object) -> None:
@@ -385,3 +385,61 @@ def test_prune_baselines_is_a_no_op_when_there_is_no_baseline_yet() -> None:
     store = MemoryStore()
     assert prune_baselines(store, ["varar/w.md"], update=True) == ()
     assert store.contents is None
+
+
+# ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -------
+
+
+def _market_reg(with_buy: bool = True):
+    r = add_step(
+        create_registry(),
+        expression="the market is open",
+        expression_source_file="steps.ts",
+        expression_source_line=1,
+        handler=_noop,
+        kind="stimulus",
+    )
+    if with_buy:
+        r = add_step(
+            r,
+            expression="I buy {int} shares",
+            expression_source_file="steps.ts",
+            expression_source_line=2,
+            handler=_noop,
+            kind="stimulus",
+        )
+    return r
+
+
+HOISTED = (
+    "## The market\n\nNow the market is open.\n\n"
+    "## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n"
+)
+
+
+def test_hoisting_setup_into_a_same_file_referenced_section_is_not_drift() -> None:
+    before = "## Buying\n\nNow the market is open. I buy 3 shares.\n"
+    before_doc = parse("m.md", before)
+    baseline = derive_oath_baseline(
+        before_doc, plan(before_doc, _market_reg(), build_workspace([before_doc]))
+    )
+    doc = parse("m.md", HOISTED)
+    # The old paragraph's closest match is now the consumed setup sentence: it
+    # still runs, spliced in at the reference, so nothing drifted.
+    assert detect_drift(baseline, doc, plan(doc, _market_reg(), build_workspace([doc]))) == ()
+
+
+def test_a_consumed_section_is_not_recorded_as_when_the_whole_file_is_referenced() -> None:
+    doc = parse("m.md", HOISTED)
+    p = plan(doc, _market_reg(), build_workspace([doc]))
+    assert [HOISTED[s.start_offset : s.end_offset] for s in p.consumed] == [
+        "Now the market is open."
+    ]
+    assert live_examples(doc, p) == ("[The market](#the-market)", "I buy 3 shares")
+
+
+def test_a_paragraph_outside_the_consumed_section_still_drifts() -> None:
+    doc = parse("m.md", HOISTED)
+    baseline = derive_oath_baseline(doc, plan(doc, _market_reg(True), build_workspace([doc])))
+    drift = detect_drift(baseline, doc, plan(doc, _market_reg(False), build_workspace([doc])))
+    assert _bare(drift) == [("I buy 3 shares", 9)]

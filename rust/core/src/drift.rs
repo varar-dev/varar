@@ -123,6 +123,13 @@ pub fn derive_oath_baseline(doc: &Doc, plan: &ExecutionPlan) -> OathBaseline {
 /// equally similar paragraphs, the k-th occurrence of a text in the baseline
 /// takes the k-th of them in document order (the last, if fewer), so repeated
 /// paragraphs pair up in order.
+///
+/// A paragraph in a section a reference block consumes (ADR 0016) is neither
+/// live nor drifted: it is not live here, but it still runs where it is
+/// referenced, and a broken step there fails as `reference-empty`. So a
+/// baseline paragraph that now lands in a consumed section — setup hoisted
+/// into a section the example links to — is not drift (#117), the same as
+/// when the whole file is referenced.
 pub fn detect_drift(
     baseline: Option<&OathBaseline>,
     doc: &Doc,
@@ -138,6 +145,14 @@ pub fn detect_drift(
         .map(|c| tokenize(&derive_example_key(&c.body)))
         .collect();
     let live: Vec<bool> = candidates.iter().map(|c| is_live(c.span, plan)).collect();
+    let consumed: Vec<bool> = candidates
+        .iter()
+        .map(|c| {
+            plan.consumed
+                .iter()
+                .any(|s| s.start_offset == c.span.start_offset && s.end_offset == c.span.end_offset)
+        })
+        .collect();
 
     let mut drifts = Vec::new();
     let mut occurrences: HashMap<&str, usize> = HashMap::new();
@@ -163,7 +178,8 @@ pub fn detect_drift(
             continue; // no recognizable paragraph — a rewrite/removal, not drift
         }
         let bi = best[(*occurrence).min(best.len()) - 1];
-        if !live[bi] {
+        // Still an example, or runs where it is referenced (#117) — not drift.
+        if !live[bi] && !consumed[bi] {
             let cand = &candidates[bi];
             drifts.push(Drifted {
                 name: text.clone(),

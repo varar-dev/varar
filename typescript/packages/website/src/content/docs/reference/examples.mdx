@@ -491,15 +491,22 @@ The distinction is deliberate:
 - A paragraph that **stops** matching is **drift** — surfaced, and held until you
   explicitly accept it.
 
-One asymmetry is worth knowing. A section another oath
-[references](#reference-blocks) plans no example in its own file, so its
-paragraphs are not in the baseline at all: the file's entry records only that
+One asymmetry is worth knowing. A section that a
+[reference](#reference-blocks) consumes — from another oath, or from elsewhere
+in the same one — plans no example where it is written, so its paragraphs are
+not in the baseline at all. A whole file that is referenced records only that
 it was discovered. If a step definition stops matching a shared paragraph, the
 run still fails — as `reference-empty`, once, at the reference that depends on
 it — rather than as drift at the section. That is the intended signal, and it
-has one consequence: delete every reference to a section and it becomes an
-ordinary example again with no baseline history, so it is treated as new, not
-restored.
+has two consequences:
+
+- **Turning setup into a shared section is not drift.** Move a paragraph out of
+  an example into a section the example links to, and its old baseline entry
+  now finds it in a consumed section: it still runs, where it is referenced, so
+  nothing is reported.
+- **Un-sharing a section starts its history afresh.** Delete every reference to
+  a section and it becomes an ordinary example again with no baseline history,
+  so it is treated as new, not restored.
 
 ### The baseline file
 

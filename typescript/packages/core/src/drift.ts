@@ -106,7 +106,14 @@ export function deriveOathBaseline(doc: Doc, plan: ExecutionPlan): OathBaseline 
 // Among equally similar paragraphs, the k-th occurrence of a text in the
 // baseline takes the k-th of them in document order (the last, if fewer), so
 // repeated paragraphs pair up in order.
-//   matched & live → not drift · matched & dead → DRIFT · no match → remove+add
+//
+// A paragraph in a section a reference block consumes (ADR 0016) is neither:
+// it is not live here, but it still runs where it is referenced, and a broken
+// step there fails as `reference-empty`. So a baseline paragraph that now lands
+// in a consumed section — setup hoisted into a section the example links to —
+// is not drift (#117), the same as when the whole file is referenced.
+//   matched & live → not drift · matched & consumed → not drift
+//   matched & dead → DRIFT · no match → remove+add
 export function detectDrift(
   baseline: OathBaseline | undefined,
   doc: Doc,
@@ -116,6 +123,11 @@ export function detectDrift(
   const candidates = doc.examples
   const tokens = candidates.map((c) => tokenize(deriveExampleKey(c.body)))
   const live = candidates.map((c) => isLive(c.span, plan))
+  const consumed = candidates.map((c) =>
+    plan.consumed.some(
+      (s) => s.startOffset === c.span.startOffset && s.endOffset === c.span.endOffset,
+    ),
+  )
 
   const drifts: Drift[] = []
   const occurrences = new Map<string, number>()
@@ -139,6 +151,7 @@ export function detectDrift(
     if (bestIdx === undefined) continue // no recognizable paragraph — a rewrite/removal, not drift
     const candidate = candidates[bestIdx]
     if (!candidate || live[bestIdx]) continue // still an example — not drift
+    if (consumed[bestIdx]) continue // runs where it is referenced — not drift (#117)
     drifts.push({ name: text, line: candidate.span.startLine, span: candidate.span })
   }
   return drifts

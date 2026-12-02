@@ -421,4 +421,51 @@ public class DriftTests
         Assert.Empty(DriftDetection.PruneBaselines(store, ["varar/w.md"], update: true));
         Assert.Null(store.Contents);
     }
+
+    // ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -------
+
+    private static Registry MarketReg(bool withBuy = true)
+    {
+        var r = Registry.AddStep(Registry.Create(), new StepInput("the market is open", "steps.cs", 1, (_, _) => null, StepKind.Stimulus));
+        if (withBuy)
+        {
+            r = Registry.AddStep(r, new StepInput("I buy {int} shares", "steps.cs", 2, (_, _) => null, StepKind.Stimulus));
+        }
+
+        return r;
+    }
+
+    private const string Hoisted =
+        "## The market\n\nNow the market is open.\n\n## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n";
+
+    [Fact]
+    public void HoistingSetupIntoASameFileReferencedSectionIsNotDrift()
+    {
+        var beforeDoc = Parse.Run("m.md", "## Buying\n\nNow the market is open. I buy 3 shares.\n");
+        var baseline = DriftDetection.DeriveOathBaseline(
+            beforeDoc,
+            Plan.Run(beforeDoc, MarketReg(), Reference_.BuildWorkspace([beforeDoc])));
+        var doc = Parse.Run("m.md", Hoisted);
+        // The old paragraph's closest match is now the consumed setup sentence: it still runs,
+        // spliced in at the reference, so nothing drifted.
+        Assert.Empty(DriftDetection.DetectDrift(baseline, doc, Plan.Run(doc, MarketReg(), Reference_.BuildWorkspace([doc]))));
+    }
+
+    [Fact]
+    public void AConsumedSectionIsNotRecordedAsWhenTheWholeFileIsReferenced()
+    {
+        var doc = Parse.Run("m.md", Hoisted);
+        var p = Plan.Run(doc, MarketReg(), Reference_.BuildWorkspace([doc]));
+        Assert.Equal(["Now the market is open."], p.Consumed.Select(s => Hoisted[s.StartOffset..s.EndOffset]).ToArray());
+        Assert.Equal(["[The market](#the-market)", "I buy 3 shares"], DriftDetection.LiveExamples(doc, p));
+    }
+
+    [Fact]
+    public void AParagraphOutsideTheConsumedSectionStillDrifts()
+    {
+        var doc = Parse.Run("m.md", Hoisted);
+        var baseline = DriftDetection.DeriveOathBaseline(doc, Plan.Run(doc, MarketReg(true), Reference_.BuildWorkspace([doc])));
+        var drift = DriftDetection.DetectDrift(baseline, doc, Plan.Run(doc, MarketReg(false), Reference_.BuildWorkspace([doc])));
+        Assert.Equal(new[] { ("I buy 3 shares", 9) }, Bare(drift));
+    }
 }

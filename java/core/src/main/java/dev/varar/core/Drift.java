@@ -144,6 +144,11 @@ public final class Drift {
      * baseline takes the k-th of them in document order (the last, if fewer), so repeated
      * paragraphs pair up in order. No sourceHash short-circuit — a step rename leaves the Markdown
      * untouched.
+     *
+     * <p>A paragraph in a section a reference block consumes (ADR 0016) is neither live nor
+     * drifted: it is not live here, but it still runs where it is referenced, and a broken step
+     * there fails as {@code reference-empty}. So a baseline paragraph that now lands in a consumed
+     * section — setup hoisted into a section the example links to — is not drift (#117).
      */
     public static List<Drifted> detectDrift(OathBaseline baseline, Ast.Doc doc, Plan.ExecutionPlan plan) {
         List<Drifted> drifts = new ArrayList<>();
@@ -152,9 +157,13 @@ public final class Drift {
         int n = candidates.size();
         List<Set<String>> tokens = new ArrayList<>(n);
         boolean[] live = new boolean[n];
+        boolean[] consumed = new boolean[n];
         for (int i = 0; i < n; i++) {
+            Span span = candidates.get(i).span();
             tokens.add(tokenize(Plan.deriveExampleKey(candidates.get(i).body())));
-            live[i] = isLive(candidates.get(i).span(), plan);
+            live[i] = isLive(span, plan);
+            consumed[i] = plan.consumed().stream()
+                    .anyMatch(s -> s.startOffset() == span.startOffset() && s.endOffset() == span.endOffset());
         }
         Map<String, Integer> occurrences = new HashMap<>();
         for (String text : baseline.paragraphs()) {
@@ -176,6 +185,7 @@ public final class Drift {
             if (best.isEmpty()) continue; // no recognizable paragraph — a rewrite/removal, not drift
             int bestIdx = best.get(Math.min(occurrence, best.size()) - 1);
             if (live[bestIdx]) continue; // still an example — not drift
+            if (consumed[bestIdx]) continue; // runs where it is referenced — not drift (#117)
             Ast.Example cand = candidates.get(bestIdx);
             drifts.add(new Drifted(text, cand.span().startLine(), cand.span()));
         }

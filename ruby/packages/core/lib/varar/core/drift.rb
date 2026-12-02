@@ -92,13 +92,24 @@ module Varar
       # looks like drift. Among equally similar paragraphs, the k-th occurrence
       # of a text in the baseline takes the k-th of them in document order (the
       # last, if fewer), so repeated paragraphs pair up in order.
-      #   matched & live → not drift · matched & dead → DRIFT · no match → remove+add
+      #
+      # A paragraph in a section a reference block consumes (ADR 0016) is
+      # neither: it is not live here, but it still runs where it is referenced,
+      # and a broken step there fails as `reference-empty`. So a baseline
+      # paragraph that now lands in a consumed section — setup hoisted into a
+      # section the example links to — is not drift (#117), the same as when the
+      # whole file is referenced.
+      #   matched & live → not drift · matched & consumed → not drift
+      #   matched & dead → DRIFT · no match → remove+add
       def detect_drift(baseline, doc, plan)
         return [] if baseline.nil?
 
         candidates = doc.examples
         tokens = candidates.map { |c| tokenize(Plan.derive_example_key(c.body)) }
         live = candidates.map { |c| live?(c.span, plan) }
+        consumed = candidates.map do |c|
+          plan.consumed.any? { |s| s.start_offset == c.span.start_offset && s.end_offset == c.span.end_offset }
+        end
         occurrences = Hash.new(0)
 
         baseline.paragraphs.filter_map do |text|
@@ -108,7 +119,8 @@ module Varar
           next if best.empty?
 
           best_idx = best[[occurrences[text], best.length].min - 1]
-          next if live[best_idx]
+          next if live[best_idx] # still an example — not drift
+          next if consumed[best_idx] # runs where it is referenced — not drift (#117)
 
           Drift.new(name: text, line: candidates[best_idx].span.start_line, span: candidates[best_idx].span)
         end

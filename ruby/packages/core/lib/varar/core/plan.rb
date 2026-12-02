@@ -40,7 +40,11 @@ module Varar
       end
     end
 
-    ExecutionPlan = Data.define(:doc, :examples, :diagnostics)
+    # `consumed` holds the spans of the candidate paragraphs left out because a
+    # reference block consumes the section they sit in (ADR 0016) — from this
+    # document or another. They run where they are referenced, not here, so
+    # drift treats them as neither live nor drifted (#117).
+    ExecutionPlan = Data.define(:doc, :examples, :diagnostics, :consumed)
 
     # Produce an ExecutionPlan from a Doc + Registry: match step expressions
     # against every text block, attach trailing tables/fences, detect
@@ -162,7 +166,8 @@ module Varar
         end
         flush.call
 
-        ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics)
+        ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics,
+                          consumed: doc.examples.select { |ex| consumed.call(ex) }.map(&:span))
       end
 
       # ADR 0017 §1. Name every example of one oath, in document order. A

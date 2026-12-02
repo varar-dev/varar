@@ -19,6 +19,11 @@ type ExecutionPlan struct {
 	Doc         Doc
 	Examples    []PlannedExample
 	Diagnostics []Diagnostic
+	// Consumed holds the spans of the candidate paragraphs left out because a
+	// reference block consumes the section they sit in (ADR 0016) — from this
+	// document or another. They run where they are referenced, not here, so
+	// drift treats them as neither live nor drifted (#117).
+	Consumed []Span
 }
 
 // PlannedExample is one matched-and-runnable example.
@@ -100,8 +105,10 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 
 	// Phase 1: plan each candidate paragraph independently.
 	units := make([]candidateUnit, 0, len(doc.Examples))
+	consumedSpans := []Span{}
 	for _, ex := range doc.Examples {
 		if consumed(ex) {
+			consumedSpans = append(consumedSpans, ex.Span)
 			continue
 		}
 		units = append(units, planCandidate(ex, doc, ctx, &diagnostics))
@@ -173,6 +180,7 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		Doc:         doc,
 		Examples:    nameExamples(examples),
 		Diagnostics: diagnostics,
+		Consumed:    consumedSpans,
 	}
 }
 

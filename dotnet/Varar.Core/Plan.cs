@@ -55,7 +55,11 @@ public sealed record PlannedExample(
 public sealed record ExecutionPlan(
     Doc Doc,
     ImmutableArray<PlannedExample> Examples,
-    ImmutableArray<Diagnostic> Diagnostics);
+    ImmutableArray<Diagnostic> Diagnostics,
+    // The spans of the candidate paragraphs left out because a reference block consumes the section
+    // they sit in (ADR 0016) — from this document or another. They run where they are referenced,
+    // not here, so drift treats them as neither live nor drifted (#117).
+    ImmutableArray<Span> Consumed);
 
 /// <summary>Matching + planning. Port of <c>plan.ts</c>.</summary>
 public static class Plan
@@ -162,7 +166,11 @@ public static class Plan
 
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
-        return new ExecutionPlan(doc, NameExamples(examples.ToImmutable()), diagnostics.ToImmutable());
+        return new ExecutionPlan(
+            doc,
+            NameExamples(examples.ToImmutable()),
+            diagnostics.ToImmutable(),
+            [.. doc.Examples.Where(Consumed).Select(ex => ex.Span)]);
     }
 
     // ADR 0017 §1. Name every example of one oath, in document order. A header-bound row keeps its
