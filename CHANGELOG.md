@@ -9,6 +9,59 @@ This file is generated from conventional commit messages by
 [git-cliff](https://git-cliff.org) — do not edit it by hand. It is written at
 release time by `make prepare`; preview the next release with `make changelog`.
 
+## [0.9.0] - 2026-12-02
+
+### TypeScript (npm)
+
+- Added: **cli:** Varar init adds varar.lock.json to .prettierignore
+- Added: **cli:** Varar lint warns about a sentence that would match a step but for its capital first letter
+- Fixed: **vitest:** A step file outside the steps globs fails with an error naming it, not as a stale transform
+- Fixed: **vitest:** A step-file edit no longer keeps failing as a stale oath transform until vitest's cache is cleared
+- Fixed: **vitest:** VARAR_UPDATE accepts drift even when a pool runs the oaths in a sandbox
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+- Performance: **vitest:** Step files are scanned once per run, not once per oath
+
+### Python (PyPI)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+
+### Java & Kotlin (Maven Central)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+
+### Ruby (RubyGems)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+
+### Rust (crates.io)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+- Performance: **cargotest:** An oath is planned once per test thread, not once per example
+
+### C# / .NET (NuGet)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+
+### Go (Go modules)
+
+- Performance: **core:** Loading long oaths against many step definitions takes time proportional to their size
+
+### VS Code extension (Marketplace & Open VSX)
+
+- Added: A near-miss warning with a quick-fix that lets the sentence open with the step
+- Added: A step rename warns before it turns sentences of explanation into examples
+- Fixed: Renaming a step no longer writes optional-group notation into documents
+
+### Specification (all ports)
+
+- ⚠️ **Breaking:** Tests are named after their heading, and the drift baseline is varar.lock, one paragraph per line
+  Test names change in every adapter. Each example is now named after the heading above it (`Withdrawals`, or `Withdrawals › I deposit 100` when several examples share it) instead of its whole first paragraph, and adapters that named tests after the innermost heading with `[n]`/`_n` suffixes (go test, cargo test, vstest, pytest, unittest, Minitest) now use the same names. Update `go test -run` patterns and pytest node ids that select by name; CI histories keyed by test name start fresh. The drift baseline file is now `varar.lock`: run your suite once (no flags needed) to migrate — it reads `varar.lock.json`, writes `varar.lock` and deletes the old file — then commit both changes, and add `varar.lock merge=union` to `.gitattributes`. Drift reconciliation APIs (`reconcileDrift`, `reconcile_drift`, `ReconcileDrift`) no longer take the oath source.
+- ⚠️ **Breaking:** A whole-table sensor that returns records checks only the columns it returns
+  A sensor that returns a record with a key that is not a column of its table — extra data next to the computed columns, whether from a whole-table sensor or a header-bound row — now fails with `unknown column "<key>"` instead of the key being ignored; remove the key. A record with no column of the table at all (an empty object) now fails too. A whole-table record that leaves a column out no longer fails with `missing column`: that column is simply not checked.
+- Added: The runner names each paragraph that became an example when it rewrites varar.lock
+- Fixed: A failing sensor in a referenced section quotes that section's text, not the running oath's
+- Fixed: Moving setup into a section the example references is no longer reported as drift
+
 ## [0.8.1] - 2026-09-14
 
 ### TypeScript (npm)

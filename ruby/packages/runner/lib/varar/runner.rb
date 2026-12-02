@@ -9,7 +9,7 @@ module Varar
   # rendering, and the filesystem drift baseline store. Depends on the facade
   # and config; never on a test framework. Port of varar-runner.
   module Runner
-    VERSION = '0.8.1'
+    VERSION = '0.9.0'
   end
 end
 

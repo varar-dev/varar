@@ -7,7 +7,7 @@
   <parent>
     <groupId>dev.varar</groupId>
     <artifactId>parent</artifactId>
-    <version>0.8.2-SNAPSHOT</version>
+    <version>0.9.0</version>
   </parent>
 
   <artifactId>config</artifactId>
