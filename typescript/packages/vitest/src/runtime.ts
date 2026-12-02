@@ -1,3 +1,5 @@
+import { basename, extname, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   buildWorkspace,
   type CellDiff,
@@ -12,7 +14,7 @@ import {
   toFailure,
 } from '@varar/core'
 import { examplesWithRuns, planOath } from '@varar/runner'
-import { buildRegistry, contextFactory } from '@varar/varar/registry'
+import { buildRegistry, contextFactory, stepFilesCalled } from '@varar/varar/registry'
 import { test } from 'vitest'
 
 export type CollectPorts = {
@@ -39,6 +41,12 @@ export type CollectPorts = {
     readonly sources: Readonly<Record<string, string>>
     readonly referenced: ReadonlyArray<string>
   }
+  // The absolute paths the `steps` globs matched, and the globs themselves,
+  // inlined by the plugin. The build-time plan saw only these files, so a
+  // steps() call from any other file — a helper reached by a plain import —
+  // registered steps or parameter types that plan never knew about (#124).
+  readonly stepFiles?: ReadonlyArray<string>
+  readonly stepGlobs?: ReadonlyArray<string>
 }
 
 // Baselines derived at collection time, keyed by oath path, waiting for a test
@@ -94,6 +102,7 @@ export function collectVararExamples(
         throw new Error(d.message)
       }),
   }
+  if (ports.stepFiles) reportStepsOutsideGlobs(path, ports.stepFiles, ports.stepGlobs ?? [])
   const registry = buildRegistry()
   const workspace = runtimeWorkspace(path, source, ports)
   const p = planOath(path, source, registry, workspace)
@@ -138,11 +147,78 @@ export function collectVararExamples(
     test('varar:stale-oath-transform', () => {
       throw new Error(
         `expected ${ports.expectedCount} example(s) in ${path} but the runtime planned ` +
-          `${examples.length} — the step definitions changed after this oath was transformed; re-run the suite`,
+          `${examples.length}. ${STALE_CAUSES}`,
       )
     })
   }
   return examples
+}
+
+// The build-time plan and the runtime plan disagree. Either the step files
+// changed in between (a re-run fixes it), or the runtime registered steps the
+// build-time scan cannot see (a re-run never fixes it), so say both.
+const STALE_CAUSES =
+  'Either a step file changed after this oath was transformed — re-run the suite — or a ' +
+  'step definition or parameter type is registered where the build-time scan cannot see it: ' +
+  'in a file the `steps` globs in varar.config.json do not match, or with an expression ' +
+  'built at runtime rather than written as a string literal.'
+
+// A stack frame names a module by path, or by file URL under some loaders;
+// vite may append a query. Normalise to a bare absolute path.
+function framePath(file: string): string {
+  const bare = file.split('?')[0] ?? file
+  return bare.startsWith('file:') ? fileURLToPath(bare) : bare
+}
+
+// Fail the oath when steps() was called from a file the `steps` globs do not
+// match. The plugin names an oath's tests from a plan built by scanning only
+// the matched files, and the editor finds steps the same way, so what such a
+// file declares is invisible to both while the runtime uses it. The two plans
+// then disagree on every run, which the stale-transform guard would report as
+// a transform a re-run can fix — it cannot (#124).
+function reportStepsOutsideGlobs(
+  path: string,
+  stepFiles: ReadonlyArray<string>,
+  stepGlobs: ReadonlyArray<string>,
+): void {
+  const message = stepsOutsideGlobsMessage({
+    path,
+    called: stepFilesCalled(),
+    stepFiles,
+    stepGlobs,
+    cwd: process.cwd(),
+  })
+  if (message === undefined) return
+  test('varar:steps-outside-globs', () => {
+    throw new Error(message)
+  })
+}
+
+// The failure for steps() calls from files the `steps` globs do not match, or
+// undefined when every caller is a matched step file. `called` holds the
+// callers as stack frames name them.
+export function stepsOutsideGlobsMessage(input: {
+  readonly path: string
+  readonly called: ReadonlyArray<string>
+  readonly stepFiles: ReadonlyArray<string>
+  readonly stepGlobs: ReadonlyArray<string>
+  readonly cwd: string
+}): string | undefined {
+  const matched = new Set(input.stepFiles)
+  const outside = input.called.map(framePath).filter((f) => !matched.has(f))
+  const first = outside[0]
+  if (first === undefined) return undefined
+  const files = outside.map((f) => relative(input.cwd, f)).join(', ')
+  const globs = input.stepGlobs.length > 0 ? ` (${input.stepGlobs.join(', ')})` : ''
+  const ext = extname(first)
+  const renamed = `${basename(first, ext)}.steps${ext}`
+  return (
+    `${input.path}: steps() is called in ${files}, which the \`steps\` globs in ` +
+    `varar.config.json${globs} do not match. Varar names an oath's tests, and the editor ` +
+    'finds its steps, by reading only the files those globs match, so the step definitions ' +
+    'and parameter types declared there are invisible to both. Rename the file to match a ' +
+    `glob (e.g. \`${renamed}\`), or add a glob that matches it.`
+  )
 }
 
 // Structural slice of vitest's TestContext — enough to attach vararResult (per
@@ -245,7 +321,7 @@ export function vararTestBody(
       throw new Error(
         `stale oath transform: expected example #${index} of ${path} to be named ` +
           `${JSON.stringify(name)}${ex ? `, found ${JSON.stringify(ex.name)}` : ', but it no longer exists'}. ` +
-          'The step definitions changed after this oath was transformed — re-run the suite.',
+          STALE_CAUSES,
       )
     }
     const lines = ex.lines

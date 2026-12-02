@@ -28,6 +28,7 @@ export function isVararOathId(id: string, oathFiles: ReadonlySet<string>): boole
 export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugin {
   const cwd = options.cwd ?? process.cwd()
   let stepFiles: ReadonlyArray<string> = []
+  let stepGlobs: ReadonlyArray<string> = []
   // Absolute paths of the oath files discovered from `cfg.docs`. The `load`
   // hook transforms only these into virtual test modules — there is no longer
   // a `.md` extension to key off of.
@@ -64,6 +65,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
     },
     async configResolved() {
       const cfg = await loadConfig(cwd)
+      stepGlobs = cfg.steps
       stepFiles = findFiles(cwd, cfg.steps)
       oathFiles = new Set(findFiles(cwd, cfg.docs.include, cfg.docs.exclude))
       const abs = resolve(cwd, 'varar.config.json')
@@ -99,6 +101,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
       return generateVirtualModule({
         oathPath,
         stepImports: stepFiles,
+        stepGlobs,
         source,
         examples,
         baseline,
@@ -113,6 +116,9 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
 export type GenerateInput = {
   readonly oathPath: string
   readonly stepImports: ReadonlyArray<string>
+  // The `steps` globs the imports came from, quoted by the runtime when a
+  // steps() call arrives from a file they do not match.
+  readonly stepGlobs?: ReadonlyArray<string>
   readonly source?: string
   // Statically discovered examples (see discoverStaticExamples). Each one
   // becomes a `test("literal name", ...)` call placed at its own markdown
@@ -148,6 +154,8 @@ export function generateVirtualModule(input: GenerateInput): string {
     referenced: input.referencedKeys ?? [],
   })
   const examples = input.examples ?? []
+  const stepFilesJson = JSON.stringify(input.stepImports)
+  const stepGlobsJson = JSON.stringify(input.stepGlobs ?? [])
   const header: string[] = [
     "import { test } from 'vitest'",
     // Everything the generated module needs comes from @varar/vitest —
@@ -162,7 +170,7 @@ export function generateVirtualModule(input: GenerateInput): string {
     // collectVararExamples, so the only `test(...)` callsites in this module
     // are the real per-example ones below — static AST discovery sees an
     // exact test tree.
-    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson} })`,
+    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson} })`,
   ]
   // Every section of this oath is consumed by a reference elsewhere, so it
   // holds no standalone example. It is still a discovered oath: it plans, and

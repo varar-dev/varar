@@ -225,6 +225,15 @@ export function contextFactory(): (stepFile: string) => unknown | Promise<unknow
   }
 }
 
+// The files that called steps(), as their stack frames name them. An adapter
+// that plans before any step code runs (the vitest plugin scans only the files
+// its `steps` globs match) compares these against that set: a steps() call from
+// anywhere else registered steps or parameter types the build-time plan could
+// not see.
+export function stepFilesCalled(): ReadonlyArray<string> {
+  return [...contextFactoriesByFile.keys()]
+}
+
 export function buildRegistry(): Registry {
   let r = createRegistry()
   for (const t of customTypes) {

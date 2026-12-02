@@ -8,7 +8,7 @@ import {
 import { steps } from '@varar/varar'
 import { _resetBuilder } from '@varar/varar/registry'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { collectVararExamples, vararTestBody } from '../src/runtime.ts'
+import { collectVararExamples, stepsOutsideGlobsMessage, vararTestBody } from '../src/runtime.ts'
 
 beforeEach(() => _resetBuilder())
 afterEach(() => {
@@ -179,4 +179,31 @@ test('a plain error rethrows without expected/actual', async () => {
   const e = await rethrown(new Error('boom'))
   expect(e.expected).toBeUndefined()
   expect(e.actual).toBeUndefined()
+})
+
+// #124: a parameter type declared in a helper that a step file imports, but
+// that the `steps` globs do not match, is invisible to the build-time plan.
+// That is a setup error with one fix, not a stale transform a re-run cures.
+test('names a steps() call from a file the steps globs do not match', () => {
+  const message = stepsOutsideGlobsMessage({
+    path: 'varar/loan.md',
+    called: ['/p/src/varar/loan.steps.ts', 'file:///p/src/varar/dateParam.ts'],
+    stepFiles: ['/p/src/varar/loan.steps.ts'],
+    stepGlobs: ['src/varar/**/*.steps.ts'],
+    cwd: '/p',
+  })
+  expect(message).toContain('varar/loan.md: steps() is called in src/varar/dateParam.ts,')
+  expect(message).toContain('(src/varar/**/*.steps.ts) do not match')
+  expect(message).toContain('`dateParam.steps.ts`')
+})
+
+test('stays quiet when every steps() call comes from a matched step file', () => {
+  const message = stepsOutsideGlobsMessage({
+    path: 'varar/loan.md',
+    called: ['/p/src/varar/loan.steps.ts?v=1'],
+    stepFiles: ['/p/src/varar/loan.steps.ts'],
+    stepGlobs: ['src/varar/**/*.steps.ts'],
+    cwd: '/p',
+  })
+  expect(message).toBeUndefined()
 })

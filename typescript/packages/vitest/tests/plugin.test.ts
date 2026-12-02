@@ -79,6 +79,7 @@ describe('generateVirtualModule', () => {
       examples: [{ name: 'The answer is 42', line: 1, col: 1 }],
     })
     expect(out).toContain('expectedCount: 1')
+    expect(out).toContain('stepFiles: []')
     // No test(...) callsites other than the per-example ones: editors doing
     // static AST discovery must not see phantom diagnostic/guard tests.
     expect(out.match(/test\(/g)).toHaveLength(1)
