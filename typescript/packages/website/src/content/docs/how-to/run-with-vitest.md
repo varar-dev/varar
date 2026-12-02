@@ -91,6 +91,11 @@ VARAR_UPDATE=1 npx vitest run   # go green AND re-record varar.lock
 The plugin never writes during a transform; the reporter records the baseline at
 the end of the run.
 
+`VARAR_UPDATE` is read where you typed the command, not where the oaths run, so
+it also works when a pool runs them somewhere that can't see your shell's
+environment — such as workerd under `@cloudflare/vitest-pool-workers`, or a
+browser. There's nothing to forward.
+
 Commit the updated `varar.lock` — that is what makes the acknowledgment
 visible in review.
 

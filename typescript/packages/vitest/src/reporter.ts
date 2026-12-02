@@ -17,6 +17,7 @@ import {
 } from '@varar/runner'
 import type { Reporter, TestModule } from 'vitest/node'
 import { VARAR_BASELINE_META, VARAR_CONSUMED_META, VARAR_DOCUMENTS_META } from './runtime.ts'
+import { updateRequested } from './update-mode.ts'
 
 // Structural shape of the slice of vitest's TestModule API the collector reads.
 // `meta()` is typed `unknown` so both vitest's real `TestModule` (whose
@@ -171,7 +172,7 @@ export class VararResultsReporter implements Reporter {
     // `docs`, NOT the oaths that ran: a filtered run is a partial view, and
     // pruning against it would delete live baselines. Only VARAR_UPDATE writes;
     // a plain run just reports.
-    const update = process.env.VARAR_UPDATE === '1' || process.env.VARAR_UPDATE === 'true'
+    const update = updateRequested()
     const cfg = await loadConfig(this.cwd)
     const configured = findFiles(this.cwd, cfg.docs.include, cfg.docs.exclude).map((p) =>
       (relative(this.cwd, p) || p).split(sep).join('/'),

@@ -81,6 +81,24 @@ test('VARAR_UPDATE skips the drift gate', () => {
   expect(diags).toEqual([])
 })
 
+// #121: under a sandboxed pool (workerd, a browser) this process never sees
+// the shell's VARAR_UPDATE, so the flag the plugin inlined is what counts.
+test('the inlined update flag accepts drift where the environment cannot say so', () => {
+  delete process.env.VARAR_UPDATE
+  const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
+  const { reporter, diags } = capturingReporter()
+  collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline, update: true })
+  expect(diags).toEqual([])
+})
+
+test('the inlined update flag wins over this process’s own environment', () => {
+  process.env.VARAR_UPDATE = '1'
+  const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
+  const { reporter, diags } = capturingReporter()
+  collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline, update: false })
+  expect(diags.map((d) => d.code)).toContain('drift')
+})
+
 test('vararTestBody runs the example and attaches a passed vararResult to the task meta', async () => {
   const { stimulus } = steps(() => ({}))
   stimulus('I pass', () => {})
