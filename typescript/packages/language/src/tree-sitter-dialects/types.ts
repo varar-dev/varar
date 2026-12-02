@@ -11,6 +11,7 @@ export type LanguageId =
   | 'rust'
   | 'csharp'
   | 'go'
+  | 'dart'
 
 // One entry per language: the queries plus the three language-specific
 // behaviors (string decoding, handler-param extraction, regexp resolution).

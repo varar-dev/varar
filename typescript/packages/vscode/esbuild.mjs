@@ -65,6 +65,7 @@ for (const specifier of [
   'tree-sitter-rust/tree-sitter-rust.wasm',
   'tree-sitter-c-sharp/tree-sitter-c_sharp.wasm',
   'tree-sitter-go/tree-sitter-go.wasm',
+  'tree-sitter-dart-orchard/tree-sitter-dart_orchard.wasm',
 ]) {
   const src = requireFromLsp.resolve(specifier)
   await copyFile(src, `dist/${specifier.split('/').pop()}`)
