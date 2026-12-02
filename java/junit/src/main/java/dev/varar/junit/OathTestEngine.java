@@ -57,7 +57,7 @@ public final class OathTestEngine extends HierarchicalTestEngine<OathEngineExecu
 
     /**
      * Drops baselines for oaths the config no longer discovers. Reconciliation is per-oath and never
-     * sees a path that has gone, so {@code varar.lock.json} would otherwise accumulate dead entries
+     * sees a path that has gone, so {@code varar.lock} would otherwise accumulate dead entries
      * forever (issue #70). Once per discovery pass, here rather than in the resolver, which runs per
      * selector.
      *

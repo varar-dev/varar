@@ -17,18 +17,22 @@ Each example in the Markdown oaths becomes one vitest test.
 
 ## The drift baseline
 
-`varar.lock.json` records which paragraphs are currently examples. If a step
+`varar.lock` records which paragraphs are currently examples. If a step
 definition is renamed or deleted, the paragraph it used to match silently
 becomes prose again — the baseline is what turns that into a failing test
 instead of quietly losing coverage (ADR 0002). **Commit it.**
 
 The vitest plugin only *reads* the baseline (a Vite transform running in
-parallel workers is the wrong place to write a shared file). The CLI records it:
+parallel workers is the wrong place to write a shared file). The reporter
+records it at the end of every clean run:
 
 ```sh
-pnpm varar          # runs the oaths and records/updates varar.lock.json
+pnpm test                  # runs the oaths and records/updates varar.lock
 VARAR_UPDATE=1 pnpm test   # accept drift instead of failing
 ```
+
+`varar.lock` holds one paragraph per line, so `.gitattributes` can let git merge
+it by union: `varar.lock merge=union`.
 
 ## How it fits together
 

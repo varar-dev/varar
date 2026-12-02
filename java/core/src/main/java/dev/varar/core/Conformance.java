@@ -321,6 +321,7 @@ public final class Conformance {
     private static Map<String, Object> plannedExample(String source, Plan.PlannedExample ex) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", ex.name());
+        out.put("key", ex.key());
         out.put("scopeStack", List.copyOf(ex.scopeStack()));
         out.put("span", span(ex.span()));
         out.put("expectedOutcome", ex.expectedOutcome() != null ? ex.expectedOutcome() : "pass");

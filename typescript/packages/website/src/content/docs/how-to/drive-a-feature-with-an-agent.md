@@ -67,7 +67,7 @@ fail mechanically (see
   by weakening an assertion, because the assertion is the document.
 - **A step renamed or deleted** so an example quietly stops matching. That's
   [drift](/reference/examples/#drift-detection): the run fails until it's
-  explicitly acknowledged, and the acknowledgment rewrites `varar.lock.json` —
+  explicitly acknowledged, and the acknowledgment rewrites `varar.lock` —
   visible in the diff, not swallowed.
 
 What no mechanism can catch is a change to the oath's *meaning* that still
@@ -76,7 +76,7 @@ code produced, an example deleted, a new example that claims very little. Every
 one of those shows up in two places you review anyway:
 
 - **the oath diff** — read it as "did what we're promising change?", and
-- **`varar.lock.json` changes** — each one is an accepted drift; ask the agent
+- **`varar.lock` changes** — each one is an accepted drift; ask the agent
   why it accepted rather than restored.
 
 That's the division of labour: the tooling guards the link between document and

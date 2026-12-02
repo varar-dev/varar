@@ -3,29 +3,86 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I warm up my mental math. The square of 7 is 49",
+      "key": "The square of 2 is 4",
+      "name": "The square of 2 is 4",
+      "scopeStack": [],
+      "span": {
+        "endCol": 22,
+        "endLine": 1,
+        "endOffset": 21,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            },
+            {
+              "parameterType": "int",
+              "value": "4"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 22,
+            "endLine": 1,
+            "endOffset": 21,
+            "startCol": 1,
+            "startLine": 1,
+            "startOffset": 0
+          },
+          "matchedExpression": "The square of {int} is {int}.",
+          "paramSpans": [
+            {
+              "endCol": 16,
+              "endLine": 1,
+              "endOffset": 15,
+              "startCol": 15,
+              "startLine": 1,
+              "startOffset": 14
+            },
+            {
+              "endCol": 21,
+              "endLine": 1,
+              "endOffset": 20,
+              "startCol": 20,
+              "startLine": 1,
+              "startOffset": 19
+            }
+          ],
+          "text": "The square of 2 is 4."
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I warm up my mental math. The square of 7 is 49",
+      "name": "Squaring in my head",
       "scopeStack": [
         "Stateless steps",
         "Squaring in my head"
       ],
       "span": {
         "endCol": 49,
-        "endLine": 5,
-        "endOffset": 91,
+        "endLine": 7,
+        "endOffset": 114,
         "startCol": 1,
-        "startLine": 5,
-        "startOffset": 43
+        "startLine": 7,
+        "startOffset": 66
       },
       "steps": [
         {
           "args": [],
           "matchSpan": {
             "endCol": 25,
-            "endLine": 5,
-            "endOffset": 67,
+            "endLine": 7,
+            "endOffset": 90,
             "startCol": 1,
-            "startLine": 5,
-            "startOffset": 43
+            "startLine": 7,
+            "startOffset": 66
           },
           "matchedExpression": "I warm up my mental math",
           "paramSpans": [],
@@ -44,32 +101,251 @@
           ],
           "matchSpan": {
             "endCol": 49,
-            "endLine": 5,
-            "endOffset": 91,
+            "endLine": 7,
+            "endOffset": 114,
             "startCol": 27,
-            "startLine": 5,
-            "startOffset": 69
+            "startLine": 7,
+            "startOffset": 92
           },
           "matchedExpression": "The square of {int} is {int}.",
           "paramSpans": [
             {
               "endCol": 42,
-              "endLine": 5,
-              "endOffset": 84,
+              "endLine": 7,
+              "endOffset": 107,
               "startCol": 41,
-              "startLine": 5,
-              "startOffset": 83
+              "startLine": 7,
+              "startOffset": 106
             },
             {
               "endCol": 48,
-              "endLine": 5,
-              "endOffset": 90,
+              "endLine": 7,
+              "endOffset": 113,
               "startCol": 46,
-              "startLine": 5,
-              "startOffset": 88
+              "startLine": 7,
+              "startOffset": 111
             }
           ],
           "text": "The square of 7 is 49."
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I warm up my mental math. The square of 3 is 9",
+      "name": "Squaring several › I warm up my mental math",
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 11,
+        "endOffset": 184,
+        "startCol": 1,
+        "startLine": 11,
+        "startOffset": 137
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 25,
+            "endLine": 11,
+            "endOffset": 161,
+            "startCol": 1,
+            "startLine": 11,
+            "startOffset": 137
+          },
+          "matchedExpression": "I warm up my mental math",
+          "paramSpans": [],
+          "text": "I warm up my mental math"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            },
+            {
+              "parameterType": "int",
+              "value": "9"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 48,
+            "endLine": 11,
+            "endOffset": 184,
+            "startCol": 27,
+            "startLine": 11,
+            "startOffset": 163
+          },
+          "matchedExpression": "The square of {int} is {int}.",
+          "paramSpans": [
+            {
+              "endCol": 42,
+              "endLine": 11,
+              "endOffset": 178,
+              "startCol": 41,
+              "startLine": 11,
+              "startOffset": 177
+            },
+            {
+              "endCol": 47,
+              "endLine": 11,
+              "endOffset": 183,
+              "startCol": 46,
+              "startLine": 11,
+              "startOffset": 182
+            }
+          ],
+          "text": "The square of 3 is 9."
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I warm up my mental math. The square of 4 is 16",
+      "name": "Squaring several › I warm up my mental math (2)",
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 15,
+        "endOffset": 239,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 191
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 25,
+            "endLine": 15,
+            "endOffset": 215,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 191
+          },
+          "matchedExpression": "I warm up my mental math",
+          "paramSpans": [],
+          "text": "I warm up my mental math"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            },
+            {
+              "parameterType": "int",
+              "value": "16"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 49,
+            "endLine": 15,
+            "endOffset": 239,
+            "startCol": 27,
+            "startLine": 15,
+            "startOffset": 217
+          },
+          "matchedExpression": "The square of {int} is {int}.",
+          "paramSpans": [
+            {
+              "endCol": 42,
+              "endLine": 15,
+              "endOffset": 232,
+              "startCol": 41,
+              "startLine": 15,
+              "startOffset": 231
+            },
+            {
+              "endCol": 48,
+              "endLine": 15,
+              "endOffset": 238,
+              "startCol": 46,
+              "startLine": 15,
+              "startOffset": 236
+            }
+          ],
+          "text": "The square of 4 is 16."
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I warm up my mental math. The square of 4 is 16",
+      "name": "Squaring several › I warm up my mental math (3)",
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 19,
+        "endOffset": 294,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 246
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 25,
+            "endLine": 19,
+            "endOffset": 270,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 246
+          },
+          "matchedExpression": "I warm up my mental math",
+          "paramSpans": [],
+          "text": "I warm up my mental math"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            },
+            {
+              "parameterType": "int",
+              "value": "16"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 49,
+            "endLine": 19,
+            "endOffset": 294,
+            "startCol": 27,
+            "startLine": 19,
+            "startOffset": 272
+          },
+          "matchedExpression": "The square of {int} is {int}.",
+          "paramSpans": [
+            {
+              "endCol": 42,
+              "endLine": 19,
+              "endOffset": 287,
+              "startCol": 41,
+              "startLine": 19,
+              "startOffset": 286
+            },
+            {
+              "endCol": 48,
+              "endLine": 19,
+              "endOffset": 293,
+              "startCol": 46,
+              "startLine": 19,
+              "startOffset": 291
+            }
+          ],
+          "text": "The square of 4 is 16."
         }
       ]
     }

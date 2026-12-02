@@ -3,6 +3,7 @@
   "examples": [
     {
       "expectedOutcome": "pass",
+      "key": "10 / A",
       "name": "10 / A",
       "scopeStack": [
         "Scoring",

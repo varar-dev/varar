@@ -52,6 +52,7 @@ mod drift_gate {
     use super::{build_registry, context};
     use std::path::{Path, PathBuf};
     use varar_cargotest::trials;
+    use varar_core::drift::LOCK_HEADER;
 
     // A prose paragraph the plan never turns into an example, followed by one it
     // does. Recording the prose in the baseline is what a renamed or deleted step
@@ -80,6 +81,15 @@ mod drift_gate {
 
         fn drift_the_baseline(&self) {
             std::fs::write(
+                self.0.join("varar.lock"),
+                format!("{LOCK_HEADER}\nq.md\t{PROSE}\nq.md\tthe answer is 42\n"),
+            )
+            .unwrap();
+        }
+
+        // The same drift, recorded in a version 2 varar.lock.json (ADR 0017).
+        fn drift_the_legacy_baseline(&self) {
+            std::fs::write(
                 self.0.join("varar.lock.json"),
                 format!(
                     r#"{{"version":2,"oaths":{{"q.md":{{"sourceHash":"fnv1a:00000000","examples":[{{"name":"{PROSE}","line":1}}]}}}}}}"#
@@ -89,7 +99,11 @@ mod drift_gate {
         }
 
         fn read_lock(&self) -> String {
-            std::fs::read_to_string(self.0.join("varar.lock.json")).unwrap()
+            std::fs::read_to_string(self.0.join("varar.lock")).unwrap()
+        }
+
+        fn has_legacy_lock(&self) -> bool {
+            self.0.join("varar.lock.json").exists()
         }
     }
 
@@ -133,9 +147,17 @@ mod drift_gate {
         );
         assert_eq!(before, project.read_lock());
 
-        // VARAR_UPDATE=1 accepts the drift and re-records.
+        // A legacy varar.lock.json is still read, so its drift is caught too.
+        let project = TempProject::new("legacy-drifted");
+        project.drift_the_legacy_baseline();
+        let legacy = trials(project.path(), build_registry, context);
+        assert!(!drift_trials(&legacy).is_empty());
+        assert!(project.has_legacy_lock(), "an unacknowledged drift writes nothing");
+
+        // VARAR_UPDATE=1 accepts the drift and re-records — as varar.lock,
+        // retiring the legacy file.
         let project = TempProject::new("accepted");
-        project.drift_the_baseline();
+        project.drift_the_legacy_baseline();
         // SAFETY: no other thread reads the environment here — this test owns the
         // whole drift sequence, which is why the three phases share one function.
         unsafe { std::env::set_var("VARAR_UPDATE", "1") };
@@ -143,5 +165,7 @@ mod drift_gate {
         unsafe { std::env::remove_var("VARAR_UPDATE") };
         assert_eq!(drift_trials(&accepted), Vec::<&str>::new());
         assert!(!project.read_lock().contains(PROSE));
+        assert!(project.read_lock().starts_with(LOCK_HEADER));
+        assert!(!project.has_legacy_lock());
     }
 }

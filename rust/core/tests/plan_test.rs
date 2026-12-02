@@ -55,10 +55,12 @@ fn plan_produces_a_planned_example_with_steps_in_document_order() {
     assert_eq!(0, result.diagnostics.len());
     assert_eq!(1, result.examples.len());
     let ex = &result.examples[0];
+    // The whole paragraph is the key; its only heading names it (ADR 0017).
     assert_eq!(
         "Given I have 100 in my account. When I withdraw 40. Then I should have 60 left",
-        ex.name
+        ex.key
     );
+    assert_eq!("Withdrawing", ex.name);
     assert_eq!(vec!["Withdrawing".to_string()], ex.scope_stack);
     assert_eq!(
         vec![
@@ -69,6 +71,82 @@ fn plan_produces_a_planned_example_with_steps_in_document_order() {
         step_texts(ex)
     );
     assert_eq!(vec![Value::Int(100)], ex.steps[0].args);
+}
+
+#[test]
+fn the_example_key_is_the_entire_paragraph_even_when_only_part_of_it_matches_steps() {
+    let source = "It was a dark night. I withdraw 40. Nobody was watching.";
+    let result = plan(&parse("w.md", source), &reg(), &empty_workspace());
+    assert_eq!(1, result.examples.len());
+    assert_eq!("It was a dark night. I withdraw 40. Nobody was watching", result.examples[0].key);
+    // With no heading, the name is the key's first sentence.
+    assert_eq!("It was a dark night", result.examples[0].name);
+    assert_eq!(vec!["I withdraw 40".to_string()], step_texts(&result.examples[0]));
+}
+
+#[test]
+fn hard_line_breaks_inside_the_paragraph_collapse_to_single_spaces_in_the_key() {
+    let source = "I withdraw 40.\nI should have 60 left.";
+    let result = plan(&parse("w.md", source), &reg(), &empty_workspace());
+    assert_eq!("I withdraw 40. I should have 60 left", result.examples[0].key);
+}
+
+// ---- Names (ADR 0017) -------------------------------------------------------
+
+fn names(source: &str) -> Vec<String> {
+    plan(&parse("w.md", source), &reg(), &empty_workspace())
+        .examples
+        .into_iter()
+        .map(|ex| ex.name)
+        .collect()
+}
+
+fn strings(texts: &[&str]) -> Vec<String> {
+    texts.iter().map(|t| (*t).to_string()).collect()
+}
+
+#[test]
+fn an_example_alone_under_its_heading_is_named_by_the_heading() {
+    assert_eq!(strings(&["Withdrawing"]), names("# Bank\n\n## Withdrawing\n\nI withdraw 40."));
+}
+
+#[test]
+fn examples_sharing_a_heading_are_named_heading_then_first_sentence() {
+    assert_eq!(
+        strings(&[
+            "Withdrawing \u{203a} I withdraw 40",
+            "Withdrawing \u{203a} I withdraw 10"
+        ]),
+        names("## Withdrawing\n\nI withdraw 40. I should have 60 left.\n\n---\n\nI withdraw 10.")
+    );
+}
+
+#[test]
+fn names_that_are_still_equal_are_numbered_in_document_order() {
+    assert_eq!(
+        strings(&[
+            "Twice \u{203a} I withdraw 40",
+            "Twice \u{203a} I withdraw 40 (2)",
+            "Twice \u{203a} I withdraw 40 (3)"
+        ]),
+        names("## Twice\n\nI withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40.")
+    );
+    assert_eq!(
+        strings(&["I withdraw 40", "I withdraw 40 (2)"]),
+        names("I withdraw 40.\n\n---\n\nI withdraw 40.")
+    );
+}
+
+#[test]
+fn the_same_heading_text_under_different_parents_shares_no_group() {
+    // `Withdrawing` appears twice, under different parents: each is alone under
+    // its own chain, so each is named by the heading, then numbered.
+    assert_eq!(
+        strings(&["Withdrawing", "Withdrawing (2)"]),
+        names(
+            "# Cash\n\n## Withdrawing\n\nI withdraw 40.\n\n# Card\n\n## Withdrawing\n\nI withdraw 10."
+        )
+    );
 }
 
 #[test]
@@ -425,8 +503,8 @@ fn consecutive_matching_paragraphs_with_no_delimiter_merge_into_one_example() {
         ],
         step_texts(&result.examples[0])
     );
-    // The name is the first matching paragraph's text.
-    assert_eq!("I have 100 in my account", result.examples[0].name);
+    // The key is the first matching paragraph's text.
+    assert_eq!("I have 100 in my account", result.examples[0].key);
 }
 
 #[test]
@@ -527,6 +605,9 @@ fn a_paragraph_of_the_examples_own_extends_the_span_past_the_reference_block() {
         "[Setup](./shared.md#setup)\n\nI borrow a book.",
         &source[ex.span.start_offset..ex.span.end_offset]
     );
-    assert_eq!("I borrow a book", ex.name);
+    // Keyed by its own first matching paragraph, not the link; named by its
+    // only heading (ADR 0017).
+    assert_eq!("I borrow a book", ex.key);
+    assert_eq!("Late fees", ex.name);
     assert_eq!(vec!["Late fees".to_string()], ex.scope_stack);
 }

@@ -17,7 +17,7 @@ type RunInput = {
   update?: boolean
 }
 
-// One baseline store for the whole page (all oaths keyed inside varar.lock.json),
+// One baseline store for the whole page (all oaths keyed inside varar.lock),
 // living as long as the worker. Drift is measured against it across edits.
 const baselineStore = createMemoryBaselineStore()
 // Mirrors run-client.ts's WorkerRequest/WorkerResponse — the requestId lets

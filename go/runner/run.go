@@ -14,17 +14,15 @@ func PlanOath(name, source string, registry core.Registry, workspace core.OathWo
 	return core.Plan(core.Parse(name, source), registry, workspace)
 }
 
-// ExampleNames is the per-example display names: the innermost heading (or the
-// body-derived name when there is no heading), de-duplicated with a [n] suffix —
-// so header-bound rows share their binding sentence's name.
+// ExampleNames is the per-example display names: each example's planned name
+// (ADR 0017 — a flat reporter shows the name alone). Names are unique within an
+// oath except for header-bound rows, which can repeat across tables; those are
+// de-duplicated with a [n] suffix so every subtest stays addressable.
 func ExampleNames(plan core.ExecutionPlan) []string {
 	seen := map[string]int{}
 	names := make([]string, len(plan.Examples))
 	for i, ex := range plan.Examples {
 		base := ex.Name
-		if len(ex.ScopeStack) > 0 {
-			base = ex.ScopeStack[len(ex.ScopeStack)-1]
-		}
 		idx := seen[base]
 		seen[base] = idx + 1
 		if idx == 0 {

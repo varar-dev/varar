@@ -81,8 +81,9 @@ module Varar
       klass = Class.new(::Minitest::Test)
       seen = Hash.new(0)
       pairs.each do |example, run|
-        base = example.scope_stack.last || example.name
-        stem = identifier(base)
+        # The example's name (ADR 0017) — unique within the oath, but two names
+        # can still collapse to one identifier, so number those.
+        stem = identifier(example.name)
         idx = seen[stem]
         seen[stem] += 1
         method_name = idx.zero? ? "test_#{stem}" : "test_#{stem}_#{idx}"
@@ -108,7 +109,7 @@ module Varar
         end
       end
 
-      Core::Drifts.reconcile_drift(store, rel, source, plan.doc, plan, update: update).each do |drift|
+      Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update).each do |drift|
         message = Core::Diagnostics.drift_detected(drift.name, drift.span).message
         klass.define_method("test_var_drift_#{drift.line}") { raise ::Minitest::Assertion, message }
       end

@@ -24,7 +24,7 @@ describe('generateVirtualModule', () => {
       oathPath: '/abs/foo.md',
       stepImports: ['/abs/account.steps.ts'],
       source: 'Narration.\n\nThe answer is 42.\n',
-      examples: [{ name: 'The answer is 42', line: 3, col: 1 }],
+      examples: [{ name: 'The answer is 42', key: 'The answer is 42', line: 3, col: 1 }],
     })
     const lines = out.split('\n')
     // Header: everything the tests need, on one line, so the identity line
@@ -53,7 +53,7 @@ describe('generateVirtualModule', () => {
       oathPath: '/abs/foo.md',
       stepImports: [],
       source: '- The answer is 42.\n',
-      examples: [{ name: 'The answer is 42', line: 2, col: 3 }],
+      examples: [{ name: 'The answer is 42', key: 'The answer is 42', line: 2, col: 3 }],
     })
     expect(out.split('\n')[1]).toBe(
       '  test("The answer is 42", vararTestBody(EXAMPLES, 0, "The answer is 42", PATH))',
@@ -65,7 +65,7 @@ describe('generateVirtualModule', () => {
       oathPath: '/abs/foo.md',
       stepImports: [],
       source: 'The answer is 42.\n',
-      examples: [{ name: 'The answer is 42', line: 1, col: 1 }],
+      examples: [{ name: 'The answer is 42', key: 'The answer is 42', line: 1, col: 1 }],
     })
     const first = out.split('\n')[0] ?? ''
     expect(first).toContain('collectVararExamples')
@@ -77,7 +77,7 @@ describe('generateVirtualModule', () => {
       oathPath: '/abs/foo.md',
       stepImports: [],
       source: 'The answer is 42.\n',
-      examples: [{ name: 'The answer is 42', line: 1, col: 1 }],
+      examples: [{ name: 'The answer is 42', key: 'The answer is 42', line: 1, col: 1 }],
     })
     expect(out).toContain('expectedCount: 1')
     expect(out).toContain('stepFiles: []')
@@ -91,14 +91,14 @@ describe('generateVirtualModule', () => {
       oathPath: '/abs/foo.md',
       stepImports: [],
       source: 'The answer is 42.\n',
-      examples: [{ name: 'The answer is 42', line: 1, col: 1 }],
-      baseline: { sourceHash: 'fnv1a:00000000', examples: [{ name: 'The answer is 42', line: 1 }] },
+      examples: [{ name: 'The answer is 42', key: 'The answer is 42', line: 1, col: 1 }],
+      baseline: { paragraphs: ['The answer is 42'] },
     })
-    expect(out).toContain('"sourceHash":"fnv1a:00000000"')
+    expect(out).toContain('"paragraphs":["The answer is 42"]')
     expect(out).toContain('baseline:')
   })
 
-  test('inlines a null baseline when the oath is not yet in varar.lock.json', () => {
+  test('inlines a null baseline when the oath is not yet in varar.lock', () => {
     const out = generateVirtualModule({
       oathPath: '/abs/foo.md',
       stepImports: [],

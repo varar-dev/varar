@@ -28,7 +28,7 @@ export type CollectPorts = {
   // see appeared or vanished), a failing guard test is registered instead of
   // letting the suites silently diverge.
   readonly expectedCount?: number
-  // This oath's committed drift baseline (from varar.lock.json), injected by the
+  // This oath's committed drift baseline (from varar.lock), injected by the
   // plugin. When present, drift is detected and reported as a diagnostic (a
   // failing `varar:diagnostic:drift` test). VARAR_UPDATE=1 accepts all drift:
   // the gate is skipped and the baseline is re-recorded by the reporter at the
@@ -78,6 +78,7 @@ export const VARAR_DOCUMENTS_META = 'vararDocuments'
 
 export type CollectedExample = {
   readonly name: string
+  readonly key: string
   // Unique source lines of the example's matched steps, for the reporter.
   // Lines in THIS oath. A step a reference block spliced in from another oath
   // (ADR 0016) contributes none: its line belongs to that document, and a
@@ -128,14 +129,15 @@ export function collectVararExamples(
   //
   // The WRITE cannot happen here: this runs per oath, in a worker, in parallel.
   // So a clean (or accepted) run derives the new baseline and parks it for the
-  // reporter, which writes varar.lock.json once, in the main process, at the end
+  // reporter, which writes varar.lock once, in the main process, at the end
   // of the run. An unacknowledged drift parks nothing, so the old entry stands.
   const update = process.env.VARAR_UPDATE === '1' || process.env.VARAR_UPDATE === 'true'
   const drifts = update ? [] : detectDrift(ports.baseline ?? undefined, p.doc, p)
   for (const d of driftDiagnostics(drifts)) reporter.diagnostic(d)
-  if (drifts.length === 0) pendingBaselines.set(path, deriveOathBaseline(source, p.doc, p))
+  if (drifts.length === 0) pendingBaselines.set(path, deriveOathBaseline(p.doc, p))
   const examples = examplesWithRuns(p, contextFactory(), reporter).map(({ example, run }) => ({
     name: example.name,
+    key: example.key,
     lines: [
       ...new Set(
         example.steps.filter((s) => s.docPath === undefined).map((s) => s.matchSpan.startLine),
@@ -311,20 +313,22 @@ export function vararConsumedBody(path: string): (ctx: TaskContext) => void {
 export function vararTestBody(
   examples: ReadonlyArray<CollectedExample>,
   index: number,
-  name: string,
+  // The example's key, not its name: two examples under one heading are told
+  // apart only by a disambiguated name, so names can't identify them (ADR 0017).
+  key: string,
   path: string,
 ): (ctx: TaskContext) => Promise<void> {
   return async (ctx) => {
     attachBaseline(ctx, path)
     const ex = examples[index]
-    if (!ex || ex.name !== name) {
+    if (!ex || ex.key !== key) {
       throw new Error(
-        `stale oath transform: expected example #${index} of ${path} to be named ` +
-          `${JSON.stringify(name)}${ex ? `, found ${JSON.stringify(ex.name)}` : ', but it no longer exists'}. ` +
+        `stale oath transform: expected example #${index} of ${path} to be ` +
+          `${JSON.stringify(key)}${ex ? `, found ${JSON.stringify(ex.key)}` : ', but it no longer exists'}. ` +
           STALE_CAUSES,
       )
     }
-    const lines = ex.lines
+    const { name, lines } = ex
     try {
       await ex.run()
       ctx.task.meta.vararResult = { name, status: 'passed', lines }

@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I greet \"😀wörld\"",
+      "name": "It greets after an emoji",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I greet \"😀wörld\"",
+            "exampleName": "It greets after an emoji",
             "stepFile": "greet.steps"
           },
-          "exampleName": "I greet \"😀wörld\"",
+          "exampleName": "It greets after an emoji",
           "matchedExpression": "I greet {string}",
           "ordinal": 1,
           "outcome": "pass",

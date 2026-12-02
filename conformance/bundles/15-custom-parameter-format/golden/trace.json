@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "The late fee is £2.55",
+      "name": "A wrong fee renders in document notation",
       "outcome": "fail",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "The late fee is £2.55",
+            "exampleName": "A wrong fee renders in document notation",
             "stepFile": "money.steps"
           },
-          "exampleName": "The late fee is £2.55",
+          "exampleName": "A wrong fee renders in document notation",
           "failure": {
             "anchor": {
               "endCol": 22,

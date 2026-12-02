@@ -122,6 +122,7 @@ public static class Conformance
         var entries = new List<KeyValuePair<string, Value>>
         {
             new("name", Value.Of(ex.Name)),
+            new("key", Value.Of(ex.Key)),
             new("scopeStack", Value.List(ex.ScopeStack.Select(Value.Of))),
             new("span", SpanValue(ex.Span)),
             new("expectedOutcome", Value.Of(ex.ExpectedFail ? "fail" : "pass")),

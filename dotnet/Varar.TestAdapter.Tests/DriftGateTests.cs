@@ -11,7 +11,7 @@ namespace Varar.TestAdapter.Tests;
 
 /// <summary>
 /// The VSTest adapter's drift gate (ADR 0002): discovery reconciles every oath against
-/// <c>varar.lock.json</c>, a paragraph the baseline recorded as an example that no longer matches
+/// <c>varar.lock</c>, a paragraph the baseline recorded as an example that no longer matches
 /// any step becomes a failing test, and <c>VARAR_UPDATE=1</c> accepts it instead.
 ///
 /// <para>These tests drive <see cref="VararAdapter"/> through its injected-workspace seam, so they
@@ -42,7 +42,7 @@ public class DriftGateTests
 
         Assert.Single(cases);
         Assert.Null(DriftMessage(cases[0]));
-        Assert.True(File.Exists(w.LockPath), "discovery must record varar.lock.json");
+        Assert.True(File.Exists(w.LockPath), "discovery must record varar.lock");
         Assert.Contains(OathPath, w.ReadLock());
     }
 
@@ -141,7 +141,7 @@ public class DriftGateTests
 
         public VararAdapter.Workspace Workspace { get; }
 
-        public string LockPath => Path.Combine(_root, "varar.lock.json");
+        public string LockPath => Path.Combine(_root, "varar.lock");
 
         public IReadOnlyList<TestCase> Discover() =>
             [.. VararAdapter.Discover("csharp-vstest.dll", _ => Workspace, null)];
@@ -159,11 +159,11 @@ public class DriftGateTests
             var oath = lockFile.Oaths[OathPath];
             var claimed = oath with
             {
-                Examples = oath.Examples.Insert(0, new BaselineExample(paragraph.TrimEnd('.'), 1)),
+                Paragraphs = oath.Paragraphs.Insert(0, paragraph.TrimEnd('.')),
             };
             File.WriteAllText(
                 LockPath,
-                DriftDetection.StringifyLockFile(new LockFile(2, lockFile.Oaths.SetItem(OathPath, claimed))));
+                DriftDetection.StringifyLockFile(new LockFile(3, lockFile.Oaths.SetItem(OathPath, claimed))));
         }
 
         public void Dispose() => Directory.Delete(_root, recursive: true);

@@ -43,7 +43,7 @@ export default defineConfig({
   // then transforms each oath into a test per example.
   plugins: [vararPlugin()],
   test: {
-    // Records .varar/<oath>.json run results and the varar.lock.json drift
+    // Records .varar/<oath>.json run results and the varar.lock drift
     // baseline. \`VARAR_UPDATE=1 vitest run\` accepts drift and re-records it.
     reporters: ['default', new VararResultsReporter()],
   },

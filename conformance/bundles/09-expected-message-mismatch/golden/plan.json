@@ -4,7 +4,8 @@
     {
       "expectedErrorMessage": "expected message",
       "expectedOutcome": "fail",
-      "name": "I always boom",
+      "key": "I always boom",
+      "name": "A non-matching expected message still fails",
       "scopeStack": [
         "Message mismatch",
         "A non-matching expected message still fails"

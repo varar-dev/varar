@@ -34,7 +34,13 @@ pub struct ExecutionPlan {
 
 /// One matched-and-runnable example.
 pub struct PlannedExample {
+    /// What a report shows (ADR 0017): the innermost heading, `heading ›
+    /// first sentence` when several examples share it, numbered when still
+    /// equal. Presentation only — never an identity.
     pub name: String,
+    /// The example's identity: its first paragraph's normalised text (see
+    /// [`derive_example_key`]). Stable under heading edits and renumbering.
+    pub key: String,
     pub scope_stack: Vec<String>,
     pub span: Span,
     pub steps: Vec<PlannedStep>,
@@ -135,11 +141,11 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                             examples.push(finish_merged(m, &index));
                         }
                         let mut fresh = start_merged(spliced);
-                        // An example that OPENS with a reference is named by
+                        // An example that OPENS with a reference is keyed by
                         // its own first matching paragraph, not by the section
                         // it pulls in — and it sits under THIS document's
                         // headings, starting at the reference block.
-                        fresh.name_from_reference = true;
+                        fresh.key_from_reference = true;
                         fresh.scope_stack = unit.scope_stack.clone();
                         fresh.start_offset = unit.span.start_offset;
                         open.insert(fresh)
@@ -180,9 +186,70 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
 
     ExecutionPlan {
         doc: doc.clone(),
-        examples,
+        examples: name_examples(examples),
         diagnostics,
     }
+}
+
+/// ADR 0017 §1. Names every example of one oath, in document order. A
+/// header-bound row keeps its cell name. Any other example is named by its
+/// innermost heading when it is the only example under that heading chain, by
+/// `heading › first sentence` when it shares the chain, and by its first
+/// sentence when no heading encloses it. Names still equal after that get
+/// ` (2)`, ` (3)` … in document order.
+fn name_examples(examples: Vec<PlannedExample>) -> Vec<PlannedExample> {
+    let mut sharing: HashMap<&[String], usize> = HashMap::new();
+    for ex in examples.iter().filter(|ex| ex.header_binding.is_none()) {
+        *sharing.entry(ex.scope_stack.as_slice()).or_insert(0) += 1;
+    }
+    let bases: Vec<String> = examples
+        .iter()
+        .map(|ex| {
+            if ex.header_binding.is_some() {
+                ex.name.clone()
+            } else {
+                base_name(ex, sharing.get(ex.scope_stack.as_slice()).copied().unwrap_or(0))
+            }
+        })
+        .collect();
+    let mut seen: HashMap<String, usize> = HashMap::new();
+    examples
+        .into_iter()
+        .zip(bases)
+        .map(|(ex, base)| {
+            let n = seen.entry(base.clone()).or_insert(0);
+            *n += 1;
+            let name = if *n == 1 {
+                base
+            } else {
+                format!("{base} ({n})")
+            };
+            PlannedExample { name, ..ex }
+        })
+        .collect()
+}
+
+fn base_name(ex: &PlannedExample, sharing_chain: usize) -> String {
+    match ex.scope_stack.last() {
+        None => first_sentence(&ex.key),
+        Some(heading) if sharing_chain > 1 => {
+            format!("{heading} \u{203a} {}", first_sentence(&ex.key))
+        }
+        Some(heading) => heading.clone(),
+    }
+}
+
+/// The first sentence of an example's key, split as steps are, without its
+/// terminator.
+fn first_sentence(key: &str) -> String {
+    let mut first = split_sentences(key)
+        .into_iter()
+        .next()
+        .map_or_else(|| key.to_string(), |s| s.text);
+    if first.ends_with(['.', '!', '?']) {
+        first.pop();
+    }
+    first
 }
 
 /// What one [`plan`] call derives once and every candidate then shares: the
@@ -220,16 +287,16 @@ impl<'r> PlanContext<'r> {
 /// A step-bearing candidate accumulating into one example while adjacent matching
 /// candidates keep merging in.
 struct MergedExample {
-    name: String,
+    key: String,
     scope_stack: Vec<String>,
     start_offset: usize,
     end_offset: usize,
     steps: Vec<PlannedStep>,
     expected_outcome: Option<String>,
     expected_error_message: Option<String>,
-    /// True while the name came from a spliced (referenced) paragraph and is
+    /// True while the key came from a spliced (referenced) paragraph and is
     /// waiting to be replaced by the example's own first matching paragraph.
-    name_from_reference: bool,
+    key_from_reference: bool,
 }
 
 /// One candidate paragraph, planned in isolation.
@@ -256,7 +323,7 @@ struct ReferenceUnit {
 struct StepsUnit {
     matched: bool,
     preceded_by_delimiter: bool,
-    name: String,
+    key: String,
     scope_stack: Vec<String>,
     span: Span,
     steps: Vec<PlannedStep>,
@@ -266,22 +333,22 @@ struct StepsUnit {
 
 fn start_merged(unit: StepsUnit) -> MergedExample {
     MergedExample {
-        name: unit.name,
+        key: unit.key,
         scope_stack: unit.scope_stack,
         start_offset: unit.span.start_offset,
         end_offset: unit.span.end_offset,
         steps: unit.steps,
         expected_outcome: unit.expected_outcome,
         expected_error_message: unit.expected_error_message,
-        name_from_reference: false,
+        key_from_reference: false,
     }
 }
 
 fn merge_into(open: &mut MergedExample, unit: StepsUnit, from_reference: bool) {
-    if open.name_from_reference && !from_reference {
-        open.name = unit.name.clone();
+    if open.key_from_reference && !from_reference {
+        open.key = unit.key.clone();
         open.scope_stack = unit.scope_stack.clone();
-        open.name_from_reference = false;
+        open.key_from_reference = false;
     }
     open.end_offset = unit.span.end_offset;
     open.steps.extend(unit.steps);
@@ -298,7 +365,9 @@ fn merge_into(open: &mut MergedExample, unit: StepsUnit, from_reference: bool) {
 fn finish_merged(open: MergedExample, index: &SourceIndex) -> PlannedExample {
     let span = index.span(open.start_offset, open.end_offset);
     PlannedExample {
-        name: open.name,
+        // Named once the whole oath is planned (name_examples).
+        name: open.key.clone(),
+        key: open.key,
         scope_stack: open.scope_stack,
         span,
         steps: open.steps,
@@ -498,8 +567,10 @@ fn plan_candidate(
                 .collect();
             let mut nested_scope = ex.scope_stack.clone();
             nested_scope.push(bound.step.text.clone());
+            let cells = row.cells.join(" / ");
             rows.push(PlannedExample {
-                name: row.cells.join(" / "),
+                name: cells.clone(),
+                key: cells,
                 scope_stack: nested_scope,
                 span: row.span,
                 steps: vec![row_step],
@@ -592,7 +663,7 @@ fn plan_candidate(
     CandidateUnit::Steps(StepsUnit {
         matched: !runnable_steps.is_empty(),
         preceded_by_delimiter: ex.preceded_by_delimiter,
-        name: derive_example_name(body),
+        key: derive_example_key(body),
         scope_stack: ex.scope_stack.clone(),
         span: ex.span,
         steps: runnable_steps,
@@ -738,9 +809,10 @@ fn is_word_char(c: char) -> bool {
     WORD_CHAR_RE.is_match(c.encode_utf8(&mut buf))
 }
 
-/// The example name: the primary block's text with whitespace collapsed and a
-/// single trailing terminator stripped. Port of `deriveExampleName`.
-pub(crate) fn derive_example_name(body: &[Block]) -> String {
+/// The example key (ADR 0017): the primary block's text with whitespace
+/// collapsed and a single trailing terminator stripped — one line, since
+/// `varar.lock` stores one per line. Port of `deriveExampleKey`.
+pub fn derive_example_key(body: &[Block]) -> String {
     let Some(primary) = body.iter().find(|b| is_text_bearing(b)) else {
         return String::new();
     };

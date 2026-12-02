@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I mention *Emma*",
+      "name": "It captures an emphasized value",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I mention *Emma*",
+            "exampleName": "It captures an emphasized value",
             "stepFile": "mention.steps"
           },
-          "exampleName": "I mention *Emma*",
+          "exampleName": "It captures an emphasized value",
           "matchedExpression": "I mention {emph}",
           "ordinal": 1,
           "outcome": "pass",

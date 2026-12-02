@@ -31,9 +31,9 @@ function reg() {
 }
 
 test('plan produces a PlannedExample with steps in document order', () => {
-  // The whole paragraph becomes the example name (trailing terminator
-  // stripped), even when only parts of it match steps. The heading becomes
-  // a `describe` scope.
+  // The whole paragraph becomes the example key (trailing terminator
+  // stripped), even when only parts of it match steps. Its only heading names
+  // it (ADR 0017).
   const source =
     '# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should have 60 left.'
   const doc = parse('w.md', source)
@@ -42,9 +42,10 @@ test('plan produces a PlannedExample with steps in document order', () => {
   expect(result.examples).toHaveLength(1)
   const ex = result.examples[0]
   if (!ex) throw new Error('no example')
-  expect(ex.name).toBe(
+  expect(ex.key).toBe(
     'Given I have 100 in my account. When I withdraw 40. Then I should have 60 left',
   )
+  expect(ex.name).toBe('Withdrawing')
   expect(ex.scopeStack).toEqual(['Withdrawing'])
   expect(ex.steps.map((s) => s.text)).toEqual([
     'I have 100 in my account',
@@ -54,18 +55,55 @@ test('plan produces a PlannedExample with steps in document order', () => {
   expect(ex.steps[0]?.args).toEqual([100])
 })
 
-test('the example name is the entire paragraph even when only part of it matches steps', () => {
+test('the example key is the entire paragraph even when only part of it matches steps', () => {
   const source = 'It was a dark night. I withdraw 40. Nobody was watching.'
   const result = plan(parse('w.md', source), reg(), emptyWorkspace())
   expect(result.examples).toHaveLength(1)
-  expect(result.examples[0]?.name).toBe('It was a dark night. I withdraw 40. Nobody was watching')
+  expect(result.examples[0]?.key).toBe('It was a dark night. I withdraw 40. Nobody was watching')
+  // With no heading, the name is the key's first sentence.
+  expect(result.examples[0]?.name).toBe('It was a dark night')
   expect(result.examples[0]?.steps.map((s) => s.text)).toEqual(['I withdraw 40'])
 })
 
-test('hard line breaks inside the paragraph collapse to single spaces in the name', () => {
+test('hard line breaks inside the paragraph collapse to single spaces in the key', () => {
   const source = 'I withdraw 40.\nI should have 60 left.'
   const result = plan(parse('w.md', source), reg(), emptyWorkspace())
-  expect(result.examples[0]?.name).toBe('I withdraw 40. I should have 60 left')
+  expect(result.examples[0]?.key).toBe('I withdraw 40. I should have 60 left')
+})
+
+// ---- Names (ADR 0017) -------------------------------------------------------
+
+const names = (source: string): ReadonlyArray<string> =>
+  plan(parse('w.md', source), reg(), emptyWorkspace()).examples.map((ex) => ex.name)
+
+test('an example alone under its heading is named by the heading', () => {
+  expect(names('# Bank\n\n## Withdrawing\n\nI withdraw 40.')).toEqual(['Withdrawing'])
+})
+
+test('examples sharing a heading are named heading › first sentence', () => {
+  expect(
+    names('## Withdrawing\n\nI withdraw 40. I should have 60 left.\n\n---\n\nI withdraw 10.'),
+  ).toEqual(['Withdrawing › I withdraw 40', 'Withdrawing › I withdraw 10'])
+})
+
+test('names that are still equal are numbered in document order', () => {
+  expect(
+    names('## Twice\n\nI withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40.'),
+  ).toEqual(['Twice › I withdraw 40', 'Twice › I withdraw 40 (2)', 'Twice › I withdraw 40 (3)'])
+  expect(names('I withdraw 40.\n\n---\n\nI withdraw 40.')).toEqual([
+    'I withdraw 40',
+    'I withdraw 40 (2)',
+  ])
+})
+
+test('the same heading text under different parents shares no group', () => {
+  // `Withdrawing` appears twice, under different parents: each is alone under
+  // its own chain, so each is named by the heading, then numbered.
+  expect(
+    names(
+      '# Cash\n\n## Withdrawing\n\nI withdraw 40.\n\n# Card\n\n## Withdrawing\n\nI withdraw 10.',
+    ),
+  ).toEqual(['Withdrawing', 'Withdrawing (2)'])
 })
 
 test('plan emits an ambiguous-match diagnostic and produces no runnable example', () => {

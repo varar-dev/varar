@@ -1,6 +1,6 @@
 //! FNV-1a (32-bit) change-detector over UTF-16 code units — port of `hash.ts` /
-//! `Hash.java`. Byte-identical across every port so `varar.lock.json` fingerprints
-//! match. The `fnv1a:` prefix namespaces the algorithm.
+//! `Hash.java`. Byte-identical across every port so run-result
+//! (`.varar/<oath>.json`) fingerprints match. The `fnv1a:` prefix namespaces the algorithm.
 
 const FNV_OFFSET: u32 = 0x811c_9dc5;
 const FNV_PRIME: u32 = 0x0100_0193;

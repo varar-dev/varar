@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I divide 1 by 0",
+      "name": "Dividing by zero is rejected",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I divide 1 by 0",
+            "exampleName": "Dividing by zero is rejected",
             "stepFile": "division.steps"
           },
-          "exampleName": "I divide 1 by 0",
+          "exampleName": "Dividing by zero is rejected",
           "failure": {
             "anchor": {
               "endCol": 16,

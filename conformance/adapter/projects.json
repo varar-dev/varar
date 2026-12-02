@@ -5,7 +5,7 @@
     "that forgets to register itself fails the FIRST port's smoke run, not a code review.",
     "",
     "command runs from the project directory via `sh -c`. It MUST defeat the build tool's",
-    "result cache: the smoke run changes only varar.lock.json, and a tool that decides",
+    "result cache: the smoke run changes only varar.lock, and a tool that decides",
     "'nothing to do' from source timestamps reports a stale green and makes the whole",
     "contract vacuous. That is why go carries -count=1 and gradle carries cleanTest.",
     "",
@@ -14,7 +14,7 @@
     "for a drifted baseline and the contract went vacuous exactly where it was loudest.",
     "Running the samples WITH the cache keeps that path covered.",
     "",
-    "Every adapter reconciles varar.lock.json: it reads the baseline, gates on drift, and",
+    "Every adapter reconciles varar.lock: it reads the baseline, gates on drift, and",
     "rewrites it on a clean run. @varar/vitest was the last holdout — its plugin is a",
     "build-time transform and must not write during one — until its reporter's end-of-run",
     "hook took over the write, which is where every other port already does it.",
@@ -26,7 +26,6 @@
   "probe": {
     "oath": "varar/deep-thought.md",
     "name": "You're really not going to like it",
-    "line": 1,
     "stalePath": "deep-thought.md"
   },
   "projects": [

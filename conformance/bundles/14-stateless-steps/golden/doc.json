@@ -6,17 +6,49 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 43,
+              "sourceOffset": 0,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 22,
+            "endLine": 1,
+            "endOffset": 21,
+            "startCol": 1,
+            "startLine": 1,
+            "startOffset": 0
+          },
+          "text": "The square of 2 is 4."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [],
+      "span": {
+        "endCol": 22,
+        "endLine": 1,
+        "endOffset": 21,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 66,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 49,
-            "endLine": 5,
-            "endOffset": 91,
+            "endLine": 7,
+            "endOffset": 114,
             "startCol": 1,
-            "startLine": 5,
-            "startOffset": 43
+            "startLine": 7,
+            "startOffset": 66
           },
           "text": "I warm up my mental math. The square of 7 is 49."
         }
@@ -28,11 +60,116 @@
       ],
       "span": {
         "endCol": 49,
-        "endLine": 5,
-        "endOffset": 91,
+        "endLine": 7,
+        "endOffset": 114,
         "startCol": 1,
-        "startLine": 5,
-        "startOffset": 43
+        "startLine": 7,
+        "startOffset": 66
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 137,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 48,
+            "endLine": 11,
+            "endOffset": 184,
+            "startCol": 1,
+            "startLine": 11,
+            "startOffset": 137
+          },
+          "text": "I warm up my mental math. The square of 3 is 9."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 11,
+        "endOffset": 184,
+        "startCol": 1,
+        "startLine": 11,
+        "startOffset": 137
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 191,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 49,
+            "endLine": 15,
+            "endOffset": 239,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 191
+          },
+          "text": "I warm up my mental math. The square of 4 is 16."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 15,
+        "endOffset": 239,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 191
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 246,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 49,
+            "endLine": 19,
+            "endOffset": 294,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 246
+          },
+          "text": "I warm up my mental math. The square of 4 is 16."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stateless steps",
+        "Squaring several"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 19,
+        "endOffset": 294,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 246
       }
     }
   ],
@@ -42,11 +179,11 @@
       "level": 1,
       "span": {
         "endCol": 18,
-        "endLine": 1,
-        "endOffset": 17,
+        "endLine": 3,
+        "endOffset": 40,
         "startCol": 1,
-        "startLine": 1,
-        "startOffset": 0
+        "startLine": 3,
+        "startOffset": 23
       },
       "text": "Stateless steps"
     },
@@ -55,13 +192,26 @@
       "level": 2,
       "span": {
         "endCol": 23,
-        "endLine": 3,
-        "endOffset": 41,
+        "endLine": 5,
+        "endOffset": 64,
         "startCol": 1,
-        "startLine": 3,
-        "startOffset": 19
+        "startLine": 5,
+        "startOffset": 42
       },
       "text": "Squaring in my head"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 20,
+        "endLine": 9,
+        "endOffset": 135,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 116
+      },
+      "text": "Squaring several"
     }
   ],
   "orphanAttachments": [],

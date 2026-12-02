@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I greet \"éwörld\"",
+      "name": "It greets with combining marks",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I greet \"éwörld\"",
+            "exampleName": "It greets with combining marks",
             "stepFile": "greet.steps"
           },
-          "exampleName": "I greet \"éwörld\"",
+          "exampleName": "It greets with combining marks",
           "matchedExpression": "I greet {string}",
           "ordinal": 1,
           "outcome": "pass",

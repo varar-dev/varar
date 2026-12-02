@@ -47,7 +47,7 @@ test('executePlan calls sink.example for each PlannedExample', () => {
     sink: { example: (name) => names.push(name) },
     reporter: { diagnostic: () => {} },
   })
-  expect(names).toEqual(['Given I have 5 cukes', 'Given I have 9 cukes'])
+  expect(names).toEqual(['A', 'B'])
 })
 
 test('executePlan reports all diagnostics through reporter.diagnostic', () => {
@@ -630,7 +630,7 @@ test('observer receives a pass observation per executed step', async () => {
   })
   await run?.()
   expect(obs).toEqual([
-    { exampleName: 'I add 5', exampleIndex: 0, ordinal: 1, stepFile: 's.ts', outcome: 'pass' },
+    { exampleName: 'A', exampleIndex: 0, ordinal: 1, stepFile: 's.ts', outcome: 'pass' },
   ])
 })
 

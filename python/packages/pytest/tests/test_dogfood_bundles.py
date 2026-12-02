@@ -94,9 +94,8 @@ def test_bundle_07_row_check_mismatch_fails_with_cell_diff(pytester):
     _setup_bundle(pytester, "07-row-check-mismatch", "report.steps.py")
     result = pytester.runpytest("-v")
     result.assert_outcomes(failed=1)
-    # Header-bound row examples use the step text as their item name
-    # (scope_stack[-1] == "I report the score and grade"), not the ## heading.
-    result.stdout.fnmatch_lines(["*I report the score and grade*FAILED*"])
+    # A header-bound row is named by its cells (ADR 0017), not the ## heading.
+    result.stdout.fnmatch_lines(["*10 / A*FAILED*"])
     # The repr_failure output must include the column name and both values.
     result.stdout.fnmatch_lines(["*score*"])
     result.stdout.fnmatch_lines(["*expected*10*"])

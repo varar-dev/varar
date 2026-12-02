@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I greet \"world\"",
+      "key": "I greet \"world\"",
+      "name": "It captures a quoted string",
       "scopeStack": [
         "Greeting",
         "It captures a quoted string"

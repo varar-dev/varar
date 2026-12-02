@@ -20,7 +20,7 @@
     varar.config.json in this directory is load-bearing. This project TESTS the adapter; it is
     not itself a varar project. Referencing Varar.TestAdapter makes VSTest auto-load the adapter
     for this assembly, and the workspace walk-up would otherwise reach the repo-root
-    varar.config.json and reconcile a stray varar.lock.json into the repo root. An empty
+    varar.config.json and reconcile a stray varar.lock into the repo root. An empty
     docs.include discovers no oaths, so nothing is planned and nothing is written.
   -->
   <ItemGroup>

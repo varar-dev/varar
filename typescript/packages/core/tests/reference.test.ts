@@ -63,7 +63,7 @@ Maya borrows "Emma". She owes "£2.50".
   ])
 })
 
-test('the example is named by its own first matching paragraph, not the link', () => {
+test('the example is keyed by its own first matching paragraph, not the link', () => {
   const { main } = planWith(`# Late fees
 
 [A stocked library](./shared.md#a-stocked-library)
@@ -71,7 +71,8 @@ test('the example is named by its own first matching paragraph, not the link', (
 Maya borrows "Emma".
 `)
 
-  expect(main.examples[0]?.name).toBe('Maya borrows "Emma"')
+  expect(main.examples[0]?.key).toBe('Maya borrows "Emma"')
+  expect(main.examples[0]?.name).toBe('Late fees')
 })
 
 test('a spliced step carries the document its spans belong to', () => {

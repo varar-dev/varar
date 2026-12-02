@@ -121,7 +121,7 @@ fn cached_run(
 }
 
 /// Enumerate every example (and any drift) as `libtest-mimic` trials. Drift is
-/// reconciled here, on the main thread: a clean run rewrites `varar.lock.json`;
+/// reconciled here, on the main thread: a clean run rewrites `varar.lock`;
 /// `VARAR_UPDATE=1` accepts drift instead of failing.
 pub fn trials(root: &Path, build_registry: BuildRegistry, context: ContextFactory) -> Vec<Trial> {
     trials_recording(root, build_registry, context, &Arc::new(Mutex::new(Results::new())))
@@ -231,7 +231,7 @@ fn trials_recording(
         // run; each drifted paragraph becomes a failing trial (ADR 0002).
         let mut store = FileBaselineStore::new(root);
         let doc = parse(&rel, &source);
-        for drifted in reconcile_drift(&mut store, &rel, &source, &doc, &execution, update) {
+        for drifted in reconcile_drift(&mut store, &rel, &doc, &execution, update) {
             let message = drift::message(&drifted);
             trials.push(Trial::test(format!("{rel}::varar:drift:{}", drifted.line), move || {
                 Err(Failed::from(message))

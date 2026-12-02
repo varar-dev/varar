@@ -32,8 +32,18 @@ public sealed record HeaderBinding(
     ImmutableArray<Span> HeaderCellSpans,
     StepRegistration StepDef);
 
+/// <summary>One planned example.</summary>
+/// <param name="Name">
+/// What a report shows (ADR 0017): the innermost heading, <c>heading › first sentence</c> when
+/// several examples share it, numbered when still equal. Presentation only — never an identity.
+/// </param>
+/// <param name="Key">
+/// The example's identity: its first paragraph's normalised text (see
+/// <see cref="Plan.DeriveExampleKey"/>). Stable under heading edits and renumbering.
+/// </param>
 public sealed record PlannedExample(
     string Name,
+    string Key,
     ImmutableArray<string> ScopeStack,
     Span Span,
     ImmutableArray<PlannedStep> Steps,
@@ -114,10 +124,10 @@ public static class Plan
                                 Flush();
                                 current = StartMerged(resolved[i]);
 
-                                // An example that OPENS with a reference is named by its own first
+                                // An example that OPENS with a reference is keyed by its own first
                                 // matching paragraph, not by the section it pulls in, and it sits
                                 // under THIS document's headings, not the section's.
-                                current.NameFromReference = true;
+                                current.KeyFromReference = true;
                                 current.ScopeStack = ru.ScopeStack;
                                 current.StartOffset = ru.Span.StartOffset;
                                 open = current;
@@ -152,7 +162,51 @@ public static class Plan
 
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
-        return new ExecutionPlan(doc, examples.ToImmutable(), diagnostics.ToImmutable());
+        return new ExecutionPlan(doc, NameExamples(examples.ToImmutable()), diagnostics.ToImmutable());
+    }
+
+    // ADR 0017 §1. Name every example of one oath, in document order. A header-bound row keeps its
+    // cell name. Any other example is named by its innermost heading when it is the only example
+    // under that heading chain, by `heading › first sentence` when it shares the chain, and by its
+    // first sentence when no heading encloses it. Names still equal after that get ` (2)`, ` (3)` …
+    // in document order.
+    private static ImmutableArray<PlannedExample> NameExamples(ImmutableArray<PlannedExample> examples)
+    {
+        static string ChainOf(PlannedExample ex) => string.Join('\u0000', ex.ScopeStack);
+
+        var sharing = examples
+            .Where(ex => ex.HeaderBinding is null)
+            .GroupBy(ChainOf, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        return [.. examples.Select(ex =>
+        {
+            var baseName = ex.HeaderBinding is not null
+                ? ex.Name
+                : BaseName(ex, sharing.GetValueOrDefault(ChainOf(ex)));
+            int n = seen.GetValueOrDefault(baseName) + 1;
+            seen[baseName] = n;
+            return ex with { Name = n == 1 ? baseName : $"{baseName} ({n})" };
+        })];
+    }
+
+    private static string BaseName(PlannedExample ex, int sharingChain)
+    {
+        if (ex.ScopeStack.IsDefaultOrEmpty)
+        {
+            return FirstSentence(ex.Key);
+        }
+
+        var heading = ex.ScopeStack[^1];
+        return sharingChain > 1 ? $"{heading} › {FirstSentence(ex.Key)}" : heading;
+    }
+
+    // The first sentence of an example's key, split as steps are, without its terminator.
+    private static string FirstSentence(string key)
+    {
+        var sentences = Sentences.Split(key);
+        var first = sentences.IsDefaultOrEmpty ? key : sentences[0].Text;
+        return Regex.Replace(first, @"[.!?]$", string.Empty);
     }
 
     // What one Run call derives once and every candidate then shares: the index that narrows which
@@ -184,7 +238,7 @@ public static class Plan
     // keep merging in.
     private sealed class MergedExample
     {
-        public required string Name { get; set; }
+        public required string Key { get; set; }
 
         public required ImmutableArray<string> ScopeStack { get; set; }
 
@@ -199,10 +253,10 @@ public static class Plan
         public string? ExpectedErrorMessage { get; set; }
 
         /// <summary>
-        /// True while the name came from a spliced (referenced) paragraph and is waiting to be
+        /// True while the key came from a spliced (referenced) paragraph and is waiting to be
         /// replaced by the example's own first matching paragraph.
         /// </summary>
-        public bool NameFromReference { get; set; }
+        public bool KeyFromReference { get; set; }
     }
 
     // One candidate paragraph, planned in isolation.
@@ -221,7 +275,7 @@ public static class Plan
     private sealed record StepsUnit(
         bool Matched,
         bool PrecededByDelimiter,
-        string Name,
+        string Key,
         ImmutableArray<string> ScopeStack,
         Span Span,
         ImmutableArray<PlannedStep> Steps,
@@ -230,7 +284,7 @@ public static class Plan
 
     private static MergedExample StartMerged(StepsUnit unit) => new()
     {
-        Name = unit.Name,
+        Key = unit.Key,
         ScopeStack = unit.ScopeStack,
         StartOffset = unit.Span.StartOffset,
         EndOffset = unit.Span.EndOffset,
@@ -241,11 +295,11 @@ public static class Plan
 
     private static void MergeInto(MergedExample open, StepsUnit unit, bool fromReference)
     {
-        if (open.NameFromReference && !fromReference)
+        if (open.KeyFromReference && !fromReference)
         {
-            open.Name = unit.Name;
+            open.Key = unit.Key;
             open.ScopeStack = unit.ScopeStack;
-            open.NameFromReference = false;
+            open.KeyFromReference = false;
         }
 
         open.EndOffset = unit.Span.EndOffset;
@@ -264,7 +318,8 @@ public static class Plan
     }
 
     private static PlannedExample FinishMerged(MergedExample open, LineIndex lines) => new(
-        open.Name,
+        open.Key, // named once the whole oath is planned (NameExamples)
+        open.Key,
         open.ScopeStack,
         Span.At(lines, open.StartOffset, open.EndOffset),
         [.. open.Steps],
@@ -440,8 +495,10 @@ public static class Plan
                     i < row.Cells.Length ? row.Cells[i] : string.Empty,
                     i < row.CellSpans.Length ? row.CellSpans[i] : row.Span))];
 
+                var cells = string.Join(" / ", row.Cells);
                 rows.Add(new PlannedExample(
-                    string.Join(" / ", row.Cells),
+                    cells,
+                    cells,
                     ex.ScopeStack.Add(bound.Step.Text),
                     row.Span,
                     [rowStep],
@@ -513,7 +570,7 @@ public static class Plan
         return new StepsUnit(
             Matched: runnableSteps.Length > 0,
             PrecededByDelimiter: ex.PrecededByDelimiter,
-            Name: DeriveExampleName(ex.Body),
+            Key: DeriveExampleKey(ex.Body),
             ScopeStack: ex.ScopeStack,
             Span: ex.Span,
             Steps: runnableSteps,
@@ -596,7 +653,12 @@ public static class Plan
         return m.Success ? m.Index : -1;
     }
 
-    public static string DeriveExampleName(ImmutableArray<Block> body)
+    /// <summary>
+    /// An example's key (ADR 0017): its first paragraph's text, whitespace collapsed (a key is one
+    /// line — <c>varar.lock</c> stores one per line), with a single trailing <c>.</c>/<c>!</c>/<c>?</c>
+    /// stripped.
+    /// </summary>
+    public static string DeriveExampleKey(ImmutableArray<Block> body)
     {
         var primaryText = body.Select(BlockText).FirstOrDefault(t => t is not null);
         if (primaryText is null)

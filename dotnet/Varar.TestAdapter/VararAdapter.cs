@@ -37,7 +37,7 @@ internal static class VararAdapter
     /// per drift finding.
     /// </summary>
     /// <remarks>
-    /// Discovery is also where drift is reconciled against <c>varar.lock.json</c> (ADR 0002) — every
+    /// Discovery is also where drift is reconciled against <c>varar.lock</c> (ADR 0002) — every
     /// path into the executor funnels through here, and VSTest always discovers before it runs. A
     /// clean pass rewrites the baseline; a paragraph the baseline recorded as an example that now
     /// matches no step becomes a failing drift leaf, so the build goes red until the step is fixed
@@ -123,7 +123,7 @@ internal static class VararAdapter
             ImmutableArray<Drift> drifts;
             try
             {
-                drifts = DriftDetection.ReconcileDrift(baselineStore, relName, text, doc, plan, update);
+                drifts = DriftDetection.ReconcileDrift(baselineStore, relName, doc, plan, update);
             }
             catch (Exception e)
             {

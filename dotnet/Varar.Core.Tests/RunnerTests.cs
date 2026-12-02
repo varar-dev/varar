@@ -99,14 +99,14 @@ public class RunnerTests
     }
 
     [Fact]
-    public void ExampleNamesDeduplicateSharedBaseNames()
+    public void ExampleNamesAreThePlannedNames()
     {
-        // Two examples under the same innermost heading get a [1] suffix on the second. A `---`
-        // delimiter keeps them as two examples (ADR 0012 — adjacent matching paragraphs otherwise
-        // merge into one).
+        // Two examples under the same innermost heading are told apart by the planned name
+        // (ADR 0017). A `---` delimiter keeps them as two examples (ADR 0012 — adjacent matching
+        // paragraphs otherwise merge into one).
         var plan = Runner.Runner.PlanOath("w.md", "# Withdrawals\n\nI withdraw 40.\n\n---\n\nI withdraw 10.", WithdrawReg(), Reference_.EmptyWorkspace());
         var names = Runner.Runner.ExampleNames(plan);
-        Assert.Equal(new[] { "Withdrawals", "Withdrawals[1]" }, names);
+        Assert.Equal(new[] { "Withdrawals › I withdraw 40", "Withdrawals › I withdraw 10" }, names);
     }
 
     [Fact]
@@ -121,16 +121,47 @@ public class RunnerTests
             var store = new FileBaselineStore(root);
 
             // First run records the baseline and reports no drift.
-            var first = DriftDetection.ReconcileDrift(store, "w.md", source, doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(true), Reference_.EmptyWorkspace()));
+            var first = DriftDetection.ReconcileDrift(store, "w.md", doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(true), Reference_.EmptyWorkspace()));
             Assert.Empty(first);
-            Assert.True(File.Exists(Path.Combine(root, "varar.lock.json")));
+            Assert.True(File.Exists(Path.Combine(root, "varar.lock")));
 
             // The step is gone — same source drifts, and the baseline is preserved on disk.
             var before = store.Read();
-            var drifts = DriftDetection.ReconcileDrift(store, "w.md", source, doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(false), Reference_.EmptyWorkspace()));
+            var drifts = DriftDetection.ReconcileDrift(store, "w.md", doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(false), Reference_.EmptyWorkspace()));
             Assert.Single(drifts);
             Assert.Equal("I withdraw 40", drifts[0].Name);
             Assert.Equal(before, store.Read());
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheFileStoreReadsALegacyLockJsonAndRetiresItOnWrite()
+    {
+        // ADR 0017 migration: a version 2 varar.lock.json is read while varar.lock is absent, and
+        // the first write leaves exactly one baseline, varar.lock.
+        var root = Path.Combine(Path.GetTempPath(), "varar-drift-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            var legacyPath = Path.Combine(root, "varar.lock.json");
+            File.WriteAllText(legacyPath, """{"version":2,"oaths":{"w.md":{"sourceHash":"fnv1a:00000000","examples":[{"name":"I withdraw 40","line":1}]}}}""");
+            var store = new FileBaselineStore(root);
+            Assert.Equal(["I withdraw 40"], DriftDetection.ParseLockFile(store.Read()!)!.Oaths["w.md"].Paragraphs);
+
+            const string source = "I withdraw 40.";
+            var doc = Parse.Run("w.md", source);
+            var drifts = DriftDetection.ReconcileDrift(store, "w.md", doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(false), Reference_.EmptyWorkspace()));
+            Assert.Single(drifts); // the legacy baseline gates exactly like a v3 one
+
+            DriftDetection.ReconcileDrift(store, "w.md", doc, Runner.Runner.PlanOath("w.md", source, WithdrawReg(true), Reference_.EmptyWorkspace()));
+            Assert.False(File.Exists(legacyPath));
+            Assert.Equal(
+                $"{DriftDetection.LockHeader}\nw.md\tI withdraw 40\n",
+                File.ReadAllText(Path.Combine(root, "varar.lock")));
         }
         finally
         {

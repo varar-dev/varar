@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I shelve 3 books. The shelf holds 3 books",
+      "key": "I shelve 3 books. The shelf holds 3 books",
+      "name": "Shelf invariants",
       "scopeStack": [
         "Late fees",
         "Shelf invariants"

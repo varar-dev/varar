@@ -44,10 +44,11 @@ test('collectVararExamples returns one indexed example per BDD example, with ste
   const examples = collectVararExamples('belly.md', '# Eating\n\nI have 5 cukes. I eat 2.', {
     reporter: { diagnostic: () => {} },
   })
-  // Paragraph-as-test: one paragraph becomes one example; the heading just
-  // forms a `describe` scope. The example name is the entire paragraph (with
-  // the trailing terminator stripped).
-  expect(examples.map((e) => e.name)).toEqual(['I have 5 cukes. I eat 2'])
+  // Paragraph-as-test: one paragraph becomes one example, named by its
+  // heading and keyed by the entire paragraph (with the trailing terminator
+  // stripped) — ADR 0017.
+  expect(examples.map((e) => e.name)).toEqual(['Eating'])
+  expect(examples.map((e) => e.key)).toEqual(['I have 5 cukes. I eat 2'])
   expect(examples[0]?.lines).toEqual([3])
   await examples[0]?.run()
   expect(calls).toEqual(['have:5', 'eat:2'])
@@ -56,10 +57,7 @@ test('collectVararExamples returns one indexed example per BDD example, with ste
 test('the drift gate reports a baseline example that no longer matches', () => {
   // No steps registered, so "The vault is sealed." matches nothing; the
   // baseline says it was an example → drift.
-  const baseline: OathBaseline = {
-    sourceHash: 'fnv1a:00000000',
-    examples: [{ name: 'The vault is sealed', line: 1 }],
-  }
+  const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
   const { reporter, diags } = capturingReporter()
   collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline })
   expect(diags.map((d) => d.code)).toContain('drift')
@@ -69,10 +67,7 @@ test('the drift gate reports a baseline example that no longer matches', () => {
 test('the drift gate stays quiet when the baseline example still matches', () => {
   const { stimulus } = steps(() => ({}))
   stimulus('I open the vault', () => {})
-  const baseline: OathBaseline = {
-    sourceHash: 'fnv1a:00000000',
-    examples: [{ name: 'I open the vault', line: 1 }],
-  }
+  const baseline: OathBaseline = { paragraphs: ['I open the vault'] }
   const { reporter, diags } = capturingReporter()
   collectVararExamples('vault.md', 'I open the vault.', { reporter, baseline })
   expect(diags.map((d) => d.code)).not.toContain('drift')
@@ -80,10 +75,7 @@ test('the drift gate stays quiet when the baseline example still matches', () =>
 
 test('VARAR_UPDATE skips the drift gate', () => {
   process.env.VARAR_UPDATE = '1'
-  const baseline: OathBaseline = {
-    sourceHash: 'fnv1a:00000000',
-    examples: [{ name: 'The vault is sealed', line: 1 }],
-  }
+  const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
   const { reporter, diags } = capturingReporter()
   collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline })
   expect(diags).toEqual([])

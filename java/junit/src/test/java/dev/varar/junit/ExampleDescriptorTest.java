@@ -175,8 +175,9 @@ class ExampleDescriptorTest {
     @Test
     void uniqueIdIsLineBasedNotNameBased(@TempDir Path workspace) throws Exception {
         // Same step-bearing paragraph position (line 3 in both files), deliberately different
-        // leading narration ("Setup complete. ") so Plan's deriveExampleName (first sentence of
-        // the example's body) differs between the two files -- proving the UniqueId tracks the
+        // heading and leading narration ("Setup complete. ") so both the example's name (its
+        // heading, ADR 0017) and its key (Plan's deriveExampleKey, the whole paragraph) differ
+        // between the two files -- proving the UniqueId tracks the
         // example's *position*, not its Markdown-derived display text (the exact risk the design
         // doc flags: an author editing wording must not change a UniqueId, or UniqueIdSelector
         // re-run-single-test silently breaks).

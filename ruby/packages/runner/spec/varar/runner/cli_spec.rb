@@ -43,6 +43,38 @@ module Varar
             expect(out.string).to include('skipped varar.config.json (already exists)')
           end
         end
+
+        it 'creates .gitattributes merging varar.lock by union' do
+          Dir.mktmpdir do |dir|
+            out = StringIO.new
+            described_class.run_init(dir, out, framework: :rspec)
+
+            expect(File.read(File.join(dir, '.gitattributes'))).to eq("varar.lock merge=union\n")
+            expect(out.string).to include('created .gitattributes (varar.lock merge=union)')
+          end
+        end
+
+        it 'appends to an existing .gitattributes, adding a missing final newline' do
+          Dir.mktmpdir do |dir|
+            File.write(File.join(dir, '.gitattributes'), '*.png binary')
+            out = StringIO.new
+            described_class.run_init(dir, out, framework: :rspec)
+
+            expect(File.read(File.join(dir, '.gitattributes'))).to eq("*.png binary\nvarar.lock merge=union\n")
+            expect(out.string).to include('updated .gitattributes (added varar.lock merge=union)')
+          end
+        end
+
+        it 'leaves a .gitattributes that already merges varar.lock alone (idempotent)' do
+          Dir.mktmpdir do |dir|
+            described_class.run_init(dir, StringIO.new, framework: :rspec)
+            out = StringIO.new
+            described_class.run_init(dir, out, framework: :rspec)
+
+            expect(File.read(File.join(dir, '.gitattributes'))).to eq("varar.lock merge=union\n")
+            expect(out.string).to include('skipped .gitattributes (already merges varar.lock by union)')
+          end
+        end
       end
     end
   end

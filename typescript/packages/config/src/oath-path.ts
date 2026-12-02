@@ -1,7 +1,7 @@
 import { relative, sep } from 'node:path'
 
 // An oath's identity: its path relative to the workspace root, POSIX
-// separators. The same string keys varar.lock.json and .varar/<oathPath>.json,
+// separators. The same string keys varar.lock and .varar/<oathPath>.json,
 // and it is what every port hands to parse()/plan() as `doc.path` — so a
 // relative reference from one oath to another resolves against a path that
 // means the same thing in every runtime (ADR 0016).

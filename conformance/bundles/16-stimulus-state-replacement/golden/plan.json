@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+      "key": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+      "name": "A stimulus return replaces the state rather than merging into it",
       "scopeStack": [
         "Stimulus state replacement",
         "A stimulus return replaces the state rather than merging into it"

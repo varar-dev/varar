@@ -141,8 +141,32 @@ fn baseline_store_round_trips_and_reconcile_writes_lock() {
     let execution = plan(&doc, &registry, &empty_workspace());
 
     // Clean run: no drift, and the baseline is written.
-    let drifts = reconcile_drift(&mut store, "hi.md", source, &doc, &execution, false);
+    let drifts = reconcile_drift(&mut store, "hi.md", &doc, &execution, false);
     assert!(drifts.is_empty());
-    assert!(store.read().is_some(), "varar.lock.json should be written");
-    assert!(root.join("varar.lock.json").is_file());
+    assert!(store.read().is_some(), "varar.lock should be written");
+    assert!(root.join("varar.lock").is_file());
+}
+
+// ADR 0017: a version 2 varar.lock.json is read while it is the only baseline,
+// and the first write replaces it with varar.lock.
+#[test]
+fn baseline_store_migrates_a_legacy_lock_json() {
+    let root = tmp("legacy-lock");
+    let legacy = r#"{"version":2,"oaths":{"hi.md":{"sourceHash":"fnv1a:00000000","examples":[{"name":"I greet","line":3}]}}}"#;
+    std::fs::write(root.join("varar.lock.json"), legacy).unwrap();
+    let mut store = FileBaselineStore::new(&root);
+    assert_eq!(Some(legacy.to_string()), store.read());
+
+    store.write("# new\n");
+    assert_eq!(Some("# new\n".to_string()), store.read());
+    assert!(root.join("varar.lock").is_file());
+    assert!(!root.join("varar.lock.json").exists());
+}
+
+#[test]
+fn baseline_store_prefers_varar_lock_over_a_leftover_lock_json() {
+    let root = tmp("both-locks");
+    std::fs::write(root.join("varar.lock.json"), "{}").unwrap();
+    std::fs::write(root.join("varar.lock"), "text").unwrap();
+    assert_eq!(Some("text".to_string()), FileBaselineStore::new(&root).read());
 }

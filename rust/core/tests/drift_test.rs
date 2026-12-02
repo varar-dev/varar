@@ -2,12 +2,11 @@
 
 use std::collections::BTreeMap;
 use varar_core::drift::{
-    BaselineExample, BaselineStore, Drifted, LockFile, OathBaseline, derive_oath_baseline,
+    BaselineStore, Drifted, LOCK_HEADER, LockFile, OathBaseline, derive_oath_baseline,
     detect_drift, live_examples, message, parse_lock_file, prune_baselines, prune_lock_file,
     reconcile_drift, stringify_lock_file,
 };
 use varar_core::handler::Handler;
-use varar_core::hash::hash_source;
 use varar_core::parse::parse;
 use varar_core::plan::{ExecutionPlan, plan};
 use varar_core::reference::empty_workspace;
@@ -67,52 +66,52 @@ impl BaselineStore for MemoryStore {
     }
 }
 
-fn library_lock() -> LockFile {
-    let mut oaths = BTreeMap::new();
-    oaths.insert(
-        "library.md".to_string(),
-        OathBaseline {
-            source_hash: "fnv1a:1a2b3c4d".to_string(),
-            examples: vec![BaselineExample {
-                name: "I check out".to_string(),
-                line: 7,
-            }],
-        },
-    );
-    LockFile { version: 2, oaths }
+fn strings(texts: &[&str]) -> Vec<String> {
+    texts.iter().map(|t| (*t).to_string()).collect()
 }
 
-#[test]
-fn hash_matches_the_typescript_vectors() {
-    assert_eq!("fnv1a:4f9f2cab", hash_source("hello"));
-    assert_eq!("fnv1a:1a47e90b", hash_source("abc"));
-    assert_eq!("fnv1a:4eace75e", hash_source("# Title\n"));
+fn lock_of(entries: &[(&str, &[&str])]) -> LockFile {
+    LockFile {
+        version: 3,
+        oaths: entries
+            .iter()
+            .map(|(path, paragraphs)| {
+                (
+                    (*path).to_string(),
+                    OathBaseline {
+                        paragraphs: strings(paragraphs),
+                    },
+                )
+            })
+            .collect(),
+    }
 }
 
 #[test]
 fn live_examples_records_one_entry_per_example_producing_paragraph() {
     let doc = parse("w.md", "I withdraw 40.");
     assert_eq!(
-        vec![BaselineExample {
-            name: "I withdraw 40".to_string(),
-            line: 1
-        }],
+        strings(&["I withdraw 40"]),
         live_examples(&doc, &plan_of("I withdraw 40.", &reg(true)))
     );
 }
 
 #[test]
-fn derive_oath_baseline_carries_the_fingerprint() {
+fn a_never_matched_paragraph_is_not_recorded_as_a_live_example() {
+    let doc = parse("w.md", "Just some prose.");
+    assert!(live_examples(&doc, &plan_of("Just some prose.", &reg(true))).is_empty());
+}
+
+#[test]
+fn derive_oath_baseline_records_the_live_paragraph_texts_and_nothing_else() {
     let source = "I withdraw 40.";
     let doc = parse("w.md", source);
-    let baseline = derive_oath_baseline(source, &doc, &plan_of(source, &reg(true)));
-    assert_eq!(hash_source(source), baseline.source_hash);
+    let baseline = derive_oath_baseline(&doc, &plan_of(source, &reg(true)));
     assert_eq!(
-        vec![BaselineExample {
-            name: "I withdraw 40".to_string(),
-            line: 1
-        }],
-        baseline.examples
+        OathBaseline {
+            paragraphs: strings(&["I withdraw 40"])
+        },
+        baseline
     );
 }
 
@@ -126,7 +125,7 @@ fn no_baseline_means_no_drift() {
 fn a_renamed_step_drifts() {
     let source = "I withdraw 40.";
     let doc = parse("w.md", source);
-    let baseline = derive_oath_baseline(source, &doc, &plan_of(source, &reg(true)));
+    let baseline = derive_oath_baseline(&doc, &plan_of(source, &reg(true)));
     assert_eq!(
         vec!["I withdraw 40@1".to_string()],
         bare(&detect_drift(Some(&baseline), &doc, &plan_of(source, &reg(false))))
@@ -136,8 +135,7 @@ fn a_renamed_step_drifts() {
 #[test]
 fn an_in_place_typo_drifts() {
     let before = "I withdraw 40.";
-    let baseline =
-        derive_oath_baseline(before, &parse("w.md", before), &plan_of(before, &reg(true)));
+    let baseline = derive_oath_baseline(&parse("w.md", before), &plan_of(before, &reg(true)));
     let after = "I withdrraw 40.";
     let after_doc = parse("w.md", after);
     assert_eq!(
@@ -149,8 +147,7 @@ fn an_in_place_typo_drifts() {
 #[test]
 fn a_deleted_paragraph_is_not_drift() {
     let before = "I withdraw 40.";
-    let baseline =
-        derive_oath_baseline(before, &parse("w.md", before), &plan_of(before, &reg(true)));
+    let baseline = derive_oath_baseline(&parse("w.md", before), &plan_of(before, &reg(true)));
     let after_doc = parse("w.md", "");
     assert!(detect_drift(Some(&baseline), &after_doc, &plan_of("", &reg(true))).is_empty());
 }
@@ -158,8 +155,7 @@ fn a_deleted_paragraph_is_not_drift() {
 #[test]
 fn moving_and_rewording_a_still_matching_example_does_not_drift() {
     let before = "I withdraw 40.\n\nI withdraw 10.";
-    let baseline =
-        derive_oath_baseline(before, &parse("w.md", before), &plan_of(before, &reg(true)));
+    let baseline = derive_oath_baseline(&parse("w.md", before), &plan_of(before, &reg(true)));
     let after = "I withdraw 11.\n\nI withdraw 40.";
     assert!(
         detect_drift(Some(&baseline), &parse("w.md", after), &plan_of(after, &reg(true)))
@@ -170,8 +166,7 @@ fn moving_and_rewording_a_still_matching_example_does_not_drift() {
 #[test]
 fn move_reword_prose_on_old_line_does_not_false_positive() {
     let before = "I withdraw 40.";
-    let baseline =
-        derive_oath_baseline(before, &parse("w.md", before), &plan_of(before, &reg(true)));
+    let baseline = derive_oath_baseline(&parse("w.md", before), &plan_of(before, &reg(true)));
     let after = "Just some notes.\n\nI withdraw 41.";
     assert!(
         detect_drift(Some(&baseline), &parse("w.md", after), &plan_of(after, &reg(true)))
@@ -182,8 +177,7 @@ fn move_reword_prose_on_old_line_does_not_false_positive() {
 #[test]
 fn a_paragraph_rewritten_past_recognition_is_not_drift() {
     let before = "I withdraw 40.";
-    let baseline =
-        derive_oath_baseline(before, &parse("w.md", before), &plan_of(before, &reg(true)));
+    let baseline = derive_oath_baseline(&parse("w.md", before), &plan_of(before, &reg(true)));
     let after = "The branch closed years ago.";
     assert!(
         detect_drift(Some(&baseline), &parse("w.md", after), &plan_of(after, &reg(true)))
@@ -197,10 +191,7 @@ const ROMAN: &str = "Each row gives a decimal and a roman number:\n\n| decimal |
 fn header_bound_table_records_its_binding_paragraph_once() {
     let doc = parse("r.md", ROMAN);
     assert_eq!(
-        vec![BaselineExample {
-            name: "Each row gives a decimal and a roman number:".to_string(),
-            line: 1
-        }],
+        strings(&["Each row gives a decimal and a roman number:"]),
         live_examples(&doc, &plan(&doc, &roman_reg(true), &empty_workspace()))
     );
 }
@@ -208,8 +199,7 @@ fn header_bound_table_records_its_binding_paragraph_once() {
 #[test]
 fn a_header_bound_binding_paragraph_that_stops_matching_drifts() {
     let doc = parse("r.md", ROMAN);
-    let baseline =
-        derive_oath_baseline(ROMAN, &doc, &plan(&doc, &roman_reg(true), &empty_workspace()));
+    let baseline = derive_oath_baseline(&doc, &plan(&doc, &roman_reg(true), &empty_workspace()));
     assert_eq!(
         vec!["Each row gives a decimal and a roman number:@1".to_string()],
         bare(&detect_drift(
@@ -226,12 +216,10 @@ fn reconcile_records_then_reports_and_preserves_on_drift() {
     let doc = parse("w.md", source);
     let mut store = MemoryStore::default();
     assert!(
-        reconcile_drift(&mut store, "w.md", source, &doc, &plan_of(source, &reg(true)), false)
-            .is_empty()
+        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(true)), false).is_empty()
     );
     let before_lock = store.contents.clone();
-    let drifts =
-        reconcile_drift(&mut store, "w.md", source, &doc, &plan_of(source, &reg(false)), false);
+    let drifts = reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), false);
     assert_eq!(vec!["I withdraw 40@1".to_string()], bare(&drifts));
     assert_eq!(before_lock, store.contents); // preserved while unacknowledged
 }
@@ -241,41 +229,93 @@ fn reconcile_update_mode_accepts_drift() {
     let source = "I withdraw 40.";
     let doc = parse("w.md", source);
     let mut store = MemoryStore::default();
-    reconcile_drift(&mut store, "w.md", source, &doc, &plan_of(source, &reg(true)), false);
+    reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(true)), false);
     assert!(
-        reconcile_drift(&mut store, "w.md", source, &doc, &plan_of(source, &reg(false)), true)
-            .is_empty()
+        reconcile_drift(&mut store, "w.md", &doc, &plan_of(source, &reg(false)), true).is_empty()
     );
     let lock = parse_lock_file(store.contents.as_ref().unwrap()).unwrap();
-    assert_eq!(Vec::<BaselineExample>::new(), lock.oaths.get("w.md").unwrap().examples);
-}
-
-const EXPECTED_LOCK: &str = "{\n  \"version\": 2,\n  \"oaths\": {\n    \"library.md\": {\n      \"sourceHash\": \"fnv1a:1a2b3c4d\",\n      \"examples\": [\n        {\n          \"name\": \"I check out\",\n          \"line\": 7\n        }\n      ]\n    }\n  }\n}\n";
-
-#[test]
-fn stringify_matches_the_typescript_serializer_byte_for_byte() {
-    assert_eq!(EXPECTED_LOCK, stringify_lock_file(&library_lock()));
+    assert!(lock.oaths.get("w.md").unwrap().paragraphs.is_empty());
 }
 
 #[test]
 fn parse_round_trips_a_valid_lock() {
-    let parsed = parse_lock_file(&stringify_lock_file(&library_lock())).unwrap();
-    assert_eq!("fnv1a:1a2b3c4d", parsed.oaths.get("library.md").unwrap().source_hash);
+    let lock = lock_of(&[
+        ("library.md", &["I check out", "I return it", "I check out"]),
+        ("consumed.md", &[]),
+    ]);
+    assert_eq!(Some(lock.clone()), parse_lock_file(&stringify_lock_file(&lock)));
+}
+
+#[test]
+fn stringify_writes_one_paragraph_per_line_paths_sorted_a_bare_path_for_none() {
+    let lock = lock_of(&[("zebra.md", &["I stripe", "I gallop"]), ("alpha.md", &[])]);
     assert_eq!(
-        vec![BaselineExample {
-            name: "I check out".to_string(),
-            line: 7
-        }],
-        parsed.oaths.get("library.md").unwrap().examples
+        format!("{LOCK_HEADER}\nalpha.md\nzebra.md\tI stripe\nzebra.md\tI gallop\n"),
+        stringify_lock_file(&lock)
     );
 }
 
 #[test]
+fn the_header_is_exact() {
+    assert_eq!(
+        "# varar.lock v3 \u{2014} generated by Varar; commit it. See https://varar.dev/reference/examples/#drift-detection",
+        LOCK_HEADER
+    );
+}
+
+#[test]
+fn parse_ignores_blank_and_comment_lines_and_crlf_line_endings() {
+    let text = format!("{LOCK_HEADER}\r\n\r\n# a note\r\nw.md\tI withdraw 40\r\n");
+    assert_eq!(Some(lock_of(&[("w.md", &["I withdraw 40"])])), parse_lock_file(&text));
+}
+
+#[test]
 fn parse_rejects_malformed_input() {
-    assert!(parse_lock_file("not json").is_none());
-    assert!(parse_lock_file("{}").is_none());
-    assert!(parse_lock_file("{\"version\":1,\"oaths\":{}}").is_none());
-    assert!(parse_lock_file("{\"version\":2,\"oaths\":{\"a.md\":{\"examples\":[]}}}").is_none());
+    assert!(parse_lock_file("not a lock").is_none());
+    assert!(parse_lock_file("w.md\tI withdraw 40\n").is_none()); // no header
+    assert!(parse_lock_file(&format!("{LOCK_HEADER}\n\tI withdraw 40\n")).is_none()); // no path
+    assert!(parse_lock_file("{}").is_none()); // JSON, but not a version 2 lock
+    assert!(parse_lock_file("{\"version\":1,\"specs\":{}}").is_none()); // old version-1 format
+    assert!(parse_lock_file("{\"version\":2,\"oaths\":{\"a.md\":{}}}").is_none());
+}
+
+// ADR 0017: a version 2 varar.lock.json still reads while a project migrates.
+// Only the names survive; sourceHash was never read and line only broke ties.
+#[test]
+fn parse_reads_a_version_2_lock_json_as_paragraph_texts() {
+    let legacy = r#"{"version":2,"oaths":{"w.md":{"sourceHash":"fnv1a:1a2b3c4d","examples":[{"name":"I withdraw 40","line":1},{"name":"I withdraw 10","line":3}]}}}"#;
+    assert_eq!(
+        Some(lock_of(&[("w.md", &["I withdraw 40", "I withdraw 10"])])),
+        parse_lock_file(legacy)
+    );
+}
+
+// Without `line`, repeated paragraphs pair up by occurrence: the k-th repeat in
+// the lock is the k-th equally similar paragraph in the document, so each one
+// drifts at its own place instead of all of them at the first copy.
+#[test]
+fn repeated_paragraphs_that_stop_matching_each_drift_at_their_own_occurrence() {
+    let source = "I withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40.";
+    let doc = parse("w.md", source);
+    let baseline = derive_oath_baseline(&doc, &plan_of(source, &reg(true)));
+    assert_eq!(strings(&["I withdraw 40", "I withdraw 40", "I withdraw 40"]), baseline.paragraphs);
+    assert_eq!(
+        strings(&["I withdraw 40@1", "I withdraw 40@5", "I withdraw 40@9"]),
+        bare(&detect_drift(Some(&baseline), &doc, &plan_of(source, &reg(false))))
+    );
+}
+
+#[test]
+fn a_lock_listing_a_paragraph_more_often_than_the_document_reuses_the_last_copy() {
+    let source = "I withdraw 40.";
+    let doc = parse("w.md", source);
+    let baseline = OathBaseline {
+        paragraphs: strings(&["I withdraw 40", "I withdraw 40"]),
+    };
+    assert_eq!(
+        strings(&["I withdraw 40@1", "I withdraw 40@1"]),
+        bare(&detect_drift(Some(&baseline), &doc, &plan_of(source, &reg(false))))
+    );
 }
 
 // ---- Merged examples keep per-paragraph drift granularity (ADR 0012) -------
@@ -304,30 +344,15 @@ fn two_paragraphs_that_merge_into_one_example_are_each_a_live_baseline_entry() {
     let plan1 = plan(&doc, &deposit_withdraw_reg(true), &empty_workspace());
     // One planned example (the two paragraphs merged), but two live entries.
     assert_eq!(1, plan1.examples.len());
-    assert_eq!(
-        vec![
-            BaselineExample {
-                name: "I deposit 100".to_string(),
-                line: 1
-            },
-            BaselineExample {
-                name: "I withdraw 40".to_string(),
-                line: 3
-            },
-        ],
-        live_examples(&doc, &plan1)
-    );
+    assert_eq!(strings(&["I deposit 100", "I withdraw 40"]), live_examples(&doc, &plan1));
 }
 
 #[test]
 fn deleting_one_step_def_of_a_merged_example_drifts_only_the_now_prose_paragraph() {
     let source = "I deposit 100.\n\nI withdraw 40.";
     let doc = parse("w.md", source);
-    let baseline = derive_oath_baseline(
-        source,
-        &doc,
-        &plan(&doc, &deposit_withdraw_reg(true), &empty_workspace()),
-    );
+    let baseline =
+        derive_oath_baseline(&doc, &plan(&doc, &deposit_withdraw_reg(true), &empty_workspace()));
     // The deposit step is gone: its paragraph becomes prose, splitting the
     // example. The withdraw paragraph is still live; the deposit one drifts.
     let drift = detect_drift(
@@ -356,11 +381,11 @@ fn drift_message_names_the_paragraph() {
 fn lock_with_stale_path() -> String {
     let source = "I withdraw 40.";
     let doc = parse("w.md", source);
-    let baseline = derive_oath_baseline(source, &doc, &plan(&doc, &reg(true), &empty_workspace()));
+    let baseline = derive_oath_baseline(&doc, &plan(&doc, &reg(true), &empty_workspace()));
     let mut oaths = BTreeMap::new();
     oaths.insert("varar/w.md".to_string(), baseline.clone());
     oaths.insert("w.md".to_string(), baseline);
-    stringify_lock_file(&LockFile { version: 2, oaths })
+    stringify_lock_file(&LockFile { version: 3, oaths })
 }
 
 fn keep(paths: &[&str]) -> Vec<String> {

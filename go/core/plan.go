@@ -1,6 +1,7 @@
 package core
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,7 +23,13 @@ type ExecutionPlan struct {
 
 // PlannedExample is one matched-and-runnable example.
 type PlannedExample struct {
-	Name                 string
+	// Name is what a report shows (ADR 0017): the innermost heading,
+	// `heading › first sentence` when several examples share it, numbered when
+	// still equal. Presentation only — never an identity.
+	Name string
+	// Key is the example's identity: its first paragraph's normalised text (see
+	// deriveExampleKey). Stable under heading edits and renumbering.
+	Key                  string
 	ScopeStack           []string
 	Span                 Span
 	Steps                []PlannedStep
@@ -128,11 +135,11 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 				} else {
 					flush()
 					current = startMerged(spliced)
-					// An example that OPENS with a reference is named by its
+					// An example that OPENS with a reference is keyed by its
 					// own first matching paragraph, not by the section it
 					// pulls in — and it sits under THIS document's headings,
 					// not the section's.
-					current.nameFromReference = true
+					current.keyFromReference = true
 					current.scopeStack = unit.scopeStack
 					current.startOffset = unit.span.StartOffset
 					open = current
@@ -164,9 +171,65 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 
 	return ExecutionPlan{
 		Doc:         doc,
-		Examples:    examples,
+		Examples:    nameExamples(examples),
 		Diagnostics: diagnostics,
 	}
+}
+
+// nameExamples names every example of one oath, in document order (ADR 0017
+// §1). A header-bound row keeps its cell name. Any other example is named by its
+// innermost heading when it is the only example under that heading chain, by
+// `heading › first sentence` when it shares the chain, and by its first
+// sentence when no heading encloses it. Names still equal after that get
+// ` (2)`, ` (3)` … in document order.
+func nameExamples(examples []PlannedExample) []PlannedExample {
+	chainOf := func(ex PlannedExample) string { return strings.Join(ex.ScopeStack, "\x00") }
+	sharing := map[string]int{}
+	for _, ex := range examples {
+		if ex.HeaderBinding == nil {
+			sharing[chainOf(ex)]++
+		}
+	}
+	seen := map[string]int{}
+	out := make([]PlannedExample, len(examples))
+	for i, ex := range examples {
+		base := ex.Name
+		if ex.HeaderBinding == nil {
+			base = baseName(ex, sharing[chainOf(ex)])
+		}
+		seen[base]++
+		if n := seen[base]; n == 1 {
+			ex.Name = base
+		} else {
+			ex.Name = fmt.Sprintf("%s (%d)", base, n)
+		}
+		out[i] = ex
+	}
+	return out
+}
+
+func baseName(ex PlannedExample, sharingChain int) string {
+	if len(ex.ScopeStack) == 0 {
+		return firstSentence(ex.Key)
+	}
+	heading := ex.ScopeStack[len(ex.ScopeStack)-1]
+	if sharingChain > 1 {
+		return heading + " \u203a " + firstSentence(ex.Key)
+	}
+	return heading
+}
+
+// firstSentence is the first sentence of an example's key, split as steps are,
+// without its terminator.
+func firstSentence(key string) string {
+	first := key
+	if sentences := splitSentences(key); len(sentences) > 0 {
+		first = sentences[0].text
+	}
+	if r, size := utf8.DecodeLastRuneInString(first); size > 0 && (r == '.' || r == '!' || r == '?') {
+		first = first[:len(first)-size]
+	}
+	return first
 }
 
 // planContext is what one Plan call derives once and every candidate then
@@ -206,17 +269,17 @@ func (ctx *planContext) indexOf(doc Doc) *sourceIndex {
 // mergedExample is a step-bearing candidate accumulating into one example while
 // adjacent matching candidates keep merging in.
 type mergedExample struct {
-	name                 string
+	key                  string
 	scopeStack           []string
 	startOffset          int
 	endOffset            int
 	steps                []PlannedStep
 	expectedOutcome      *string
 	expectedErrorMessage *string
-	// nameFromReference is true while the name came from a spliced (referenced)
+	// keyFromReference is true while the key came from a spliced (referenced)
 	// paragraph and is waiting to be replaced by the example's own first
 	// matching paragraph.
-	nameFromReference bool
+	keyFromReference bool
 }
 
 // candidateUnit is one candidate paragraph, planned in isolation. When
@@ -233,7 +296,7 @@ type candidateUnit struct {
 
 	matched              bool
 	precededByDelimiter  bool
-	name                 string
+	key                  string
 	scopeStack           []string
 	span                 Span
 	steps                []PlannedStep
@@ -243,7 +306,7 @@ type candidateUnit struct {
 
 func startMerged(unit candidateUnit) *mergedExample {
 	m := &mergedExample{
-		name:        unit.name,
+		key:         unit.key,
 		scopeStack:  unit.scopeStack,
 		startOffset: unit.span.StartOffset,
 		endOffset:   unit.span.EndOffset,
@@ -261,10 +324,10 @@ func startMerged(unit candidateUnit) *mergedExample {
 }
 
 func mergeInto(open *mergedExample, unit candidateUnit, fromReference bool) {
-	if open.nameFromReference && !fromReference {
-		open.name = unit.name
+	if open.keyFromReference && !fromReference {
+		open.key = unit.key
 		open.scopeStack = unit.scopeStack
-		open.nameFromReference = false
+		open.keyFromReference = false
 	}
 	open.endOffset = unit.span.EndOffset
 	open.steps = append(open.steps, unit.steps...)
@@ -282,7 +345,9 @@ func mergeInto(open *mergedExample, unit candidateUnit, fromReference bool) {
 
 func finishMerged(open *mergedExample, idx *sourceIndex) PlannedExample {
 	return PlannedExample{
-		Name:                 open.name,
+		// Named once the whole oath is planned (nameExamples).
+		Name:                 open.key,
+		Key:                  open.key,
 		ScopeStack:           open.scopeStack,
 		Span:                 idx.spanAt(open.startOffset, open.endOffset),
 		Steps:                open.steps,
@@ -459,8 +524,10 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				rowChecks[i] = NewRowCheck(header, cellAt(row, i), cellSpanAt(row, i))
 			}
 			nestedScope := append(append([]string{}, ex.ScopeStack...), bound.step.Text)
+			cells := strings.Join(row.Cells, " / ")
 			rows = append(rows, PlannedExample{
-				Name:       strings.Join(row.Cells, " / "),
+				Name:       cells,
+				Key:        cells,
 				ScopeStack: nestedScope,
 				Span:       row.Span,
 				Steps:      []PlannedStep{rowStep},
@@ -562,7 +629,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 	return candidateUnit{
 		matched:              len(runnableSteps) > 0,
 		precededByDelimiter:  ex.PrecededByDelimiter,
-		name:                 deriveExampleName(body),
+		key:                  deriveExampleKey(body),
 		scopeStack:           ex.ScopeStack,
 		span:                 ex.Span,
 		steps:                runnableSteps,
@@ -698,9 +765,10 @@ func isWordChar(r rune) bool {
 	return unicode.IsLetter(r) || unicode.IsNumber(r) || r == '_'
 }
 
-// deriveExampleName is the example name: the primary block's text with
-// whitespace collapsed and a single trailing terminator stripped.
-func deriveExampleName(body []Block) string {
+// deriveExampleKey is the example's key (its identity, ADR 0017): the primary
+// block's text with whitespace collapsed (a key must be one line: varar.lock
+// stores one per line) and a single trailing terminator stripped.
+func deriveExampleKey(body []Block) string {
 	var primary Block
 	for _, b := range body {
 		if isTextBearing(b) {

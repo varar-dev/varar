@@ -252,6 +252,7 @@ pub fn to_plan_artifact(plan: &ExecutionPlan) -> Value {
 fn planned_example(source: &str, ex: &PlannedExample) -> Value {
     let mut pairs = vec![
         ("name", Value::from(ex.name.as_str())),
+        ("key", Value::from(ex.key.as_str())),
         (
             "scopeStack",
             Value::List(

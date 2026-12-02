@@ -222,17 +222,31 @@ test('adds .varar/ to an existing .gitignore, but never creates one', async () =
   }
 })
 
-test('adds varar.lock.json to an existing .prettierignore, but never creates one', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'varar-init-prettierignore-'))
+// ADR 0017: varar.lock merges by union, so init sets that up — creating
+// .gitattributes when the project has none, appending when it has one.
+test('creates .gitattributes with a union merge for varar.lock', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'varar-init-gitattributes-'))
   try {
     await runInit({ cwd: dir, writeStdout: () => {} })
-    expect(existsSync(join(dir, '.prettierignore'))).toBe(false)
-    writeFileSync(join(dir, '.prettierignore'), 'dist\n')
+    expect(readFileSync(join(dir, '.gitattributes'), 'utf8')).toBe('varar.lock merge=union\n')
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('appends the union merge to an existing .gitattributes, once', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'varar-init-gitattributes-'))
+  try {
+    writeFileSync(join(dir, '.gitattributes'), '*.png binary')
     await runInit({ cwd: dir, writeStdout: () => {} })
-    expect(readFileSync(join(dir, '.prettierignore'), 'utf8')).toBe('dist\nvarar.lock.json\n')
+    expect(readFileSync(join(dir, '.gitattributes'), 'utf8')).toBe(
+      '*.png binary\nvarar.lock merge=union\n',
+    )
     // Idempotent: a second run leaves the file exactly as it is.
     await runInit({ cwd: dir, writeStdout: () => {} })
-    expect(readFileSync(join(dir, '.prettierignore'), 'utf8')).toBe('dist\nvarar.lock.json\n')
+    expect(readFileSync(join(dir, '.gitattributes'), 'utf8')).toBe(
+      '*.png binary\nvarar.lock merge=union\n',
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

@@ -1,15 +1,32 @@
 {
   "examples": [
     {
-      "name": "I warm up my mental math. The square of 7 is 49",
+      "name": "The square of 2 is 4",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I warm up my mental math. The square of 7 is 49",
+            "exampleName": "The square of 2 is 4",
             "stepFile": "squares.steps"
           },
-          "exampleName": "I warm up my mental math. The square of 7 is 49",
+          "exampleName": "The square of 2 is 4",
+          "matchedExpression": "The square of {int} is {int}.",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "The square of 2 is 4."
+        }
+      ]
+    },
+    {
+      "name": "Squaring in my head",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Squaring in my head",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring in my head",
           "matchedExpression": "I warm up my mental math",
           "ordinal": 1,
           "outcome": "pass",
@@ -17,14 +34,98 @@
         },
         {
           "contextKey": {
-            "exampleName": "I warm up my mental math. The square of 7 is 49",
+            "exampleName": "Squaring in my head",
             "stepFile": "squares.steps"
           },
-          "exampleName": "I warm up my mental math. The square of 7 is 49",
+          "exampleName": "Squaring in my head",
           "matchedExpression": "The square of {int} is {int}.",
           "ordinal": 2,
           "outcome": "pass",
           "stepText": "The square of 7 is 49."
+        }
+      ]
+    },
+    {
+      "name": "Squaring several › I warm up my mental math",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math",
+          "matchedExpression": "I warm up my mental math",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I warm up my mental math"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math",
+          "matchedExpression": "The square of {int} is {int}.",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The square of 3 is 9."
+        }
+      ]
+    },
+    {
+      "name": "Squaring several › I warm up my mental math (2)",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math (2)",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math (2)",
+          "matchedExpression": "I warm up my mental math",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I warm up my mental math"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math (2)",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math (2)",
+          "matchedExpression": "The square of {int} is {int}.",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The square of 4 is 16."
+        }
+      ]
+    },
+    {
+      "name": "Squaring several › I warm up my mental math (3)",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math (3)",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math (3)",
+          "matchedExpression": "I warm up my mental math",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I warm up my mental math"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Squaring several › I warm up my mental math (3)",
+            "stepFile": "squares.steps"
+          },
+          "exampleName": "Squaring several › I warm up my mental math (3)",
+          "matchedExpression": "The square of {int} is {int}.",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The square of 4 is 16."
         }
       ]
     }

@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I greet \"😀wörld\"",
+      "key": "I greet \"😀wörld\"",
+      "name": "It greets after an emoji",
       "scopeStack": [
         "😀 Emoji World",
         "It greets after an emoji"

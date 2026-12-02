@@ -49,11 +49,14 @@ export type {
 } from './diagnostics.ts'
 export { ambiguousAnchor, ambiguousMatch, driftDetected } from './diagnostics.ts'
 export { compareDocString, DOC_STRING_COLUMN } from './doc-string-diff.ts'
-export type { BaselineExample, Drift, LockFile, OathBaseline } from './drift.ts'
+export type { Drift, LockFile, OathBaseline } from './drift.ts'
 export {
   deriveOathBaseline,
   detectDrift,
   driftDiagnostics,
+  LEGACY_LOCK_FILE_NAME,
+  LOCK_FILE_NAME,
+  LOCK_HEADER,
   liveExamples,
   parseLockFile,
   pruneBaselines,

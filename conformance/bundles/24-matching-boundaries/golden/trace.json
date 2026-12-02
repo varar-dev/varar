@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "The parcel is heavy: it weighs 5kg",
+      "name": "A parameter glued to a word",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "The parcel is heavy: it weighs 5kg",
+            "exampleName": "A parameter glued to a word",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "The parcel is heavy: it weighs 5kg",
+          "exampleName": "A parameter glued to a word",
           "matchedExpression": "it weighs {int}kg",
           "ordinal": 1,
           "outcome": "pass",
@@ -18,15 +18,15 @@
       ]
     },
     {
-      "name": "I have 1 cucumber in my belly",
+      "name": "An optional that is absent, then present",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I have 1 cucumber in my belly",
+            "exampleName": "An optional that is absent, then present",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "I have 1 cucumber in my belly",
+          "exampleName": "An optional that is absent, then present",
           "matchedExpression": "I have {int} cucumber(s) in my belly",
           "ordinal": 1,
           "outcome": "pass",
@@ -34,10 +34,10 @@
         },
         {
           "contextKey": {
-            "exampleName": "I have 1 cucumber in my belly",
+            "exampleName": "An optional that is absent, then present",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "I have 1 cucumber in my belly",
+          "exampleName": "An optional that is absent, then present",
           "matchedExpression": "I have {int} cucumber(s) in my belly",
           "ordinal": 2,
           "outcome": "pass",
@@ -46,15 +46,15 @@
       ]
     },
     {
-      "name": "Right now the light is green",
+      "name": "One side of an alternation",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "Right now the light is green",
+            "exampleName": "One side of an alternation",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "Right now the light is green",
+          "exampleName": "One side of an alternation",
           "matchedExpression": "the light is red/green",
           "ordinal": 1,
           "outcome": "pass",
@@ -63,15 +63,15 @@
       ]
     },
     {
-      "name": "On Sundays I blog in the garden",
+      "name": "An expression inside longer words",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "On Sundays I blog in the garden",
+            "exampleName": "An expression inside longer words",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "On Sundays I blog in the garden",
+          "exampleName": "An expression inside longer words",
           "matchedExpression": "log in",
           "ordinal": 1,
           "outcome": "pass",
@@ -80,15 +80,15 @@
       ]
     },
     {
-      "name": "At noon the café serves 3 crêpes today",
+      "name": "Words outside ASCII",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "At noon the café serves 3 crêpes today",
+            "exampleName": "Words outside ASCII",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "At noon the café serves 3 crêpes today",
+          "exampleName": "Words outside ASCII",
           "matchedExpression": "the café serves {int} crêpes today",
           "ordinal": 1,
           "outcome": "pass",
@@ -97,15 +97,15 @@
       ]
     },
     {
-      "name": "Sales grew by 12% last year",
+      "name": "An expression with no words of its own",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "Sales grew by 12% last year",
+            "exampleName": "An expression with no words of its own",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "Sales grew by 12% last year",
+          "exampleName": "An expression with no words of its own",
           "matchedExpression": "{int}%",
           "ordinal": 1,
           "outcome": "pass",

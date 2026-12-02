@@ -85,13 +85,13 @@ fails as [drift](/reference/examples/#drift-detection). Accepting it is one
 command — the same one every other port uses:
 
 ```bash
-VARAR_UPDATE=1 npx vitest run   # go green AND re-record varar.lock.json
+VARAR_UPDATE=1 npx vitest run   # go green AND re-record varar.lock
 ```
 
 The plugin never writes during a transform; the reporter records the baseline at
 the end of the run.
 
-Commit the updated `varar.lock.json` — that is what makes the acknowledgment
+Commit the updated `varar.lock` — that is what makes the acknowledgment
 visible in review.
 
 ## Set-up and tear-down

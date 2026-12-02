@@ -112,7 +112,32 @@ module Varar
           File.write(target, content)
           out.puts "created #{rel}"
         end
+        ensure_gitattributes(cwd, out)
         0
+      end
+
+      GITATTRIBUTES_ENTRY = 'varar.lock merge=union'
+
+      # varar.lock holds one example-producing paragraph per line, so git can
+      # merge it by keeping both sides' lines; a line left over from the losing
+      # side reads as a removed paragraph, not drift, and the next run drops it
+      # (ADR 0017). Creates .gitattributes when there is none, appends the entry
+      # otherwise, and leaves a file that already has it alone.
+      def self.ensure_gitattributes(cwd, out)
+        target = File.join(cwd, '.gitattributes')
+        unless File.exist?(target)
+          File.write(target, "#{GITATTRIBUTES_ENTRY}\n")
+          out.puts "created .gitattributes (#{GITATTRIBUTES_ENTRY})"
+          return
+        end
+        source = File.read(target, encoding: 'UTF-8')
+        if source.match?(/^varar\.lock\s+merge=union\s*$/)
+          out.puts 'skipped .gitattributes (already merges varar.lock by union)'
+          return
+        end
+        sep = source.empty? || source.end_with?("\n") ? '' : "\n"
+        File.write(target, "#{source}#{sep}#{GITATTRIBUTES_ENTRY}\n")
+        out.puts "updated .gitattributes (added #{GITATTRIBUTES_ENTRY})"
       end
 
       # RSpec when its adapter is installed, Minitest when only that one is,

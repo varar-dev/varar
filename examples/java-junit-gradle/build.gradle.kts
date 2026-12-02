@@ -38,11 +38,13 @@ tasks.test {
     inputs.file("varar.config.json")
         .withPropertyName("vararConfig")
         .withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.file("varar.lock.json")
+    // `files`, not `file`: tolerant of an absent baseline (a first run, or a project still on the
+    // legacy varar.lock.json that the first run replaces with varar.lock).
+    inputs.files("varar.lock", "varar.lock.json")
         .withPropertyName("vararBaseline")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("vararUpdate", providers.environmentVariable("VARAR_UPDATE").orElse(""))
-    // The run rewrites varar.lock.json as it reconciles, so the task is not a pure function of
+    // The run rewrites varar.lock as it reconciles, so the task is not a pure function of
     // its inputs and its result must never be restored from the build cache: a cached PASS
     // recorded while the baseline was being re-recorded would hide real drift on a later run.
     // (The baseline is deliberately NOT declared as an output — `cleanTest` would delete it.)

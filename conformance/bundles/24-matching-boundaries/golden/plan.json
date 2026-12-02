@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "The parcel is heavy: it weighs 5kg",
+      "key": "The parcel is heavy: it weighs 5kg",
+      "name": "A parameter glued to a word",
       "scopeStack": [
         "Matching boundaries",
         "A parameter glued to a word"
@@ -49,7 +50,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "I have 1 cucumber in my belly",
+      "key": "I have 1 cucumber in my belly",
+      "name": "An optional that is absent, then present",
       "scopeStack": [
         "Matching boundaries",
         "An optional that is absent, then present"
@@ -123,7 +125,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "Right now the light is green",
+      "key": "Right now the light is green",
+      "name": "One side of an alternation",
       "scopeStack": [
         "Matching boundaries",
         "One side of an alternation"
@@ -155,7 +158,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "On Sundays I blog in the garden",
+      "key": "On Sundays I blog in the garden",
+      "name": "An expression inside longer words",
       "scopeStack": [
         "Matching boundaries",
         "An expression inside longer words"
@@ -187,7 +191,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "At noon the café serves 3 crêpes today",
+      "key": "At noon the café serves 3 crêpes today",
+      "name": "Words outside ASCII",
       "scopeStack": [
         "Matching boundaries",
         "Words outside ASCII"
@@ -233,7 +238,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "Sales grew by 12% last year",
+      "key": "Sales grew by 12% last year",
+      "name": "An expression with no words of its own",
       "scopeStack": [
         "Matching boundaries",
         "An expression with no words of its own"

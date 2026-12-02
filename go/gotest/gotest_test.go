@@ -45,8 +45,8 @@ func TestCollectEnumeratesOnePassingExample(t *testing.T) {
 		t.Errorf("unexpected drift: %s", cases[0].DriftMessage)
 	}
 	// A clean run writes the baseline.
-	if _, err := os.Stat(filepath.Join(root, "varar.lock.json")); err != nil {
-		t.Error("expected varar.lock.json to be written")
+	if _, err := os.Stat(filepath.Join(root, "varar.lock")); err != nil {
+		t.Error("expected varar.lock to be written")
 	}
 }
 

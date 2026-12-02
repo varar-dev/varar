@@ -1,8 +1,10 @@
 """test_drift.py — port of typescript/packages/core/tests/drift.test.ts."""
 from __future__ import annotations
 
+import json
+
 from varar_core.drift import (
-    BaselineExample,
+    LOCK_HEADER,
     OathBaseline,
     LockFile,
     derive_oath_baseline,
@@ -15,7 +17,6 @@ from varar_core.drift import (
     reconcile_drift,
     stringify_lock_file,
 )
-from varar_core.hash import hash_source
 from varar_core.parse import parse
 from varar_core.plan import plan
 from varar_core.registry import add_step, create_registry
@@ -71,9 +72,7 @@ class MemoryStore:
 
 def test_live_examples_records_one_entry_per_example_producing_paragraph() -> None:
     doc = parse("w.md", "I withdraw 40.")
-    assert live_examples(doc, plan(doc, _reg(), empty_workspace())) == (
-        BaselineExample(name="I withdraw 40", line=1),
-    )
+    assert live_examples(doc, plan(doc, _reg(), empty_workspace())) == ("I withdraw 40",)
 
 
 def test_a_never_matched_paragraph_is_not_a_live_example() -> None:
@@ -81,12 +80,10 @@ def test_a_never_matched_paragraph_is_not_a_live_example() -> None:
     assert live_examples(doc, plan(doc, _reg(), empty_workspace())) == ()
 
 
-def test_derive_oath_baseline_carries_the_source_fingerprint() -> None:
-    source = "I withdraw 40."
-    doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _reg(), empty_workspace()))
-    assert baseline.source_hash == hash_source(source)
-    assert baseline.examples == (BaselineExample(name="I withdraw 40", line=1),)
+def test_derive_oath_baseline_records_the_live_paragraph_texts_and_nothing_else() -> None:
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(), empty_workspace()))
+    assert baseline == OathBaseline(paragraphs=("I withdraw 40",))
 
 
 def test_no_baseline_means_no_drift() -> None:
@@ -95,57 +92,50 @@ def test_no_baseline_means_no_drift() -> None:
 
 
 def test_an_unchanged_oath_and_steps_have_no_drift() -> None:
-    source = "I withdraw 40."
-    doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _reg(), empty_workspace()))
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(), empty_workspace()))
     assert detect_drift(baseline, doc, plan(doc, _reg(), empty_workspace())) == ()
 
 
 def test_a_renamed_step_drifts_matched_by_name() -> None:
-    source = "I withdraw 40."
-    doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _reg(True), empty_workspace()))
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(True), empty_workspace()))
     drift = detect_drift(baseline, doc, plan(doc, _reg(False), empty_workspace()))
     assert _bare(drift) == [("I withdraw 40", 1)]
 
 
-def test_an_in_place_typo_drifts_matched_by_line() -> None:
-    before = "I withdraw 40."
-    before_doc = parse("w.md", before)
-    baseline = derive_oath_baseline(before, before_doc, plan(before_doc, _reg(), empty_workspace()))
+def test_an_in_place_typo_drifts() -> None:
+    before_doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(before_doc, plan(before_doc, _reg(), empty_workspace()))
     after_doc = parse("w.md", "I withdrraw 40.")
     drift = detect_drift(baseline, after_doc, plan(after_doc, _reg(), empty_workspace()))
     assert _bare(drift) == [("I withdraw 40", 1)]
 
 
 def test_a_deleted_paragraph_is_not_drift() -> None:
-    before = "I withdraw 40."
-    before_doc = parse("w.md", before)
-    baseline = derive_oath_baseline(before, before_doc, plan(before_doc, _reg(), empty_workspace()))
+    before_doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(before_doc, plan(before_doc, _reg(), empty_workspace()))
     after_doc = parse("w.md", "")
     assert detect_drift(baseline, after_doc, plan(after_doc, _reg(), empty_workspace())) == ()
 
 
 def test_moving_and_rewording_a_still_matching_example_does_not_drift() -> None:
-    before = "I withdraw 40.\n\nI withdraw 10."
-    before_doc = parse("w.md", before)
-    baseline = derive_oath_baseline(before, before_doc, plan(before_doc, _reg(), empty_workspace()))
+    before_doc = parse("w.md", "I withdraw 40.\n\nI withdraw 10.")
+    baseline = derive_oath_baseline(before_doc, plan(before_doc, _reg(), empty_workspace()))
     after_doc = parse("w.md", "I withdraw 11.\n\nI withdraw 40.")
     assert detect_drift(baseline, after_doc, plan(after_doc, _reg(), empty_workspace())) == ()
 
 
 def test_move_plus_reword_plus_prose_on_old_line_does_not_false_positive() -> None:
-    before = "I withdraw 40."
-    before_doc = parse("w.md", before)
-    baseline = derive_oath_baseline(before, before_doc, plan(before_doc, _reg(), empty_workspace()))
+    before_doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(before_doc, plan(before_doc, _reg(), empty_workspace()))
     after_doc = parse("w.md", "Just some notes.\n\nI withdraw 41.")
     assert detect_drift(baseline, after_doc, plan(after_doc, _reg(), empty_workspace())) == ()
 
 
 def test_a_paragraph_rewritten_past_recognition_is_remove_add_not_drift() -> None:
-    before = "I withdraw 40."
-    before_doc = parse("w.md", before)
-    baseline = derive_oath_baseline(before, before_doc, plan(before_doc, _reg(), empty_workspace()))
+    before_doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(before_doc, plan(before_doc, _reg(), empty_workspace()))
     after_doc = parse("w.md", "The branch closed years ago.")
     assert detect_drift(baseline, after_doc, plan(after_doc, _reg(), empty_workspace())) == ()
 
@@ -159,21 +149,20 @@ _ROMAN = (
 def test_header_bound_table_records_its_binding_paragraph_once() -> None:
     doc = parse("r.md", _ROMAN)
     assert live_examples(doc, plan(doc, _roman_reg(), empty_workspace())) == (
-        BaselineExample(name="Each row gives a decimal and a roman number:", line=1),
+        "Each row gives a decimal and a roman number:",
     )
 
 
 def test_a_header_bound_binding_paragraph_that_stops_matching_drifts() -> None:
     doc = parse("r.md", _ROMAN)
-    baseline = derive_oath_baseline(_ROMAN, doc, plan(doc, _roman_reg(True), empty_workspace()))
+    baseline = derive_oath_baseline(doc, plan(doc, _roman_reg(True), empty_workspace()))
     drift = detect_drift(baseline, doc, plan(doc, _roman_reg(False), empty_workspace()))
     assert _bare(drift) == [("Each row gives a decimal and a roman number:", 1)]
 
 
 def test_drift_diagnostics_are_error_severity() -> None:
-    source = "I withdraw 40."
-    doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _reg(True), empty_workspace()))
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(True), empty_workspace()))
     diags = drift_diagnostics(detect_drift(baseline, doc, plan(doc, _reg(False), empty_workspace())))
     assert len(diags) == 1
     assert diags[0].severity == "error"
@@ -185,9 +174,12 @@ def test_reconcile_records_on_first_run_then_reports_and_preserves_on_drift() ->
     source = "I withdraw 40."
     doc = parse("w.md", source)
     store = MemoryStore()
-    assert reconcile_drift(store, "w.md", source, doc, plan(doc, _reg(True), empty_workspace())) == ()
+    assert reconcile_drift(store, "w.md", doc, plan(doc, _reg(True), empty_workspace())) == ()
+    lock = parse_lock_file(store.contents or "")
+    assert lock is not None
+    assert lock.oaths["w.md"].paragraphs == ("I withdraw 40",)
     before = store.contents
-    drift = reconcile_drift(store, "w.md", source, doc, plan(doc, _reg(False), empty_workspace()))
+    drift = reconcile_drift(store, "w.md", doc, plan(doc, _reg(False), empty_workspace()))
     assert _bare(drift) == [("I withdraw 40", 1)]
     assert store.contents == before  # baseline untouched while drift unacknowledged
 
@@ -196,80 +188,103 @@ def test_reconcile_update_mode_accepts_drift() -> None:
     source = "I withdraw 40."
     doc = parse("w.md", source)
     store = MemoryStore()
-    reconcile_drift(store, "w.md", source, doc, plan(doc, _reg(True), empty_workspace()))
+    reconcile_drift(store, "w.md", doc, plan(doc, _reg(True), empty_workspace()))
     drift = reconcile_drift(
-        store, "w.md", source, doc, plan(doc, _reg(False), empty_workspace()), update=True
+        store, "w.md", doc, plan(doc, _reg(False), empty_workspace()), update=True
     )
     assert drift == ()
     lock = parse_lock_file(store.contents or "")
     assert lock is not None
-    assert lock.oaths["w.md"].examples == ()
+    assert lock.oaths["w.md"].paragraphs == ()
 
 
-_EXPECTED_LOCK = """\
-{
-  "version": 2,
-  "oaths": {
-    "library.md": {
-      "sourceHash": "fnv1a:1a2b3c4d",
-      "examples": [
-        {
-          "name": "I check out",
-          "line": 7
-        }
-      ]
-    }
-  }
-}
-"""
-
-
-def test_stringify_matches_the_typescript_serializer_byte_for_byte() -> None:
-    lock = LockFile(
-        version=2,
-        oaths={
-            "library.md": OathBaseline(
-                source_hash="fnv1a:1a2b3c4d",
-                examples=(BaselineExample(name="I check out", line=7),),
-            )
-        },
+def test_the_lock_header_is_exact() -> None:
+    assert LOCK_HEADER == (
+        "# varar.lock v3 — generated by Varar; commit it. "
+        "See https://varar.dev/reference/examples/#drift-detection"
     )
-    assert stringify_lock_file(lock) == _EXPECTED_LOCK
 
 
 def test_parse_round_trips_a_valid_lock() -> None:
     lock = LockFile(
-        version=2,
+        version=3,
         oaths={
-            "library.md": OathBaseline(
-                source_hash="fnv1a:1a2b3c4d",
-                examples=(BaselineExample(name="I check out", line=7),),
-            )
+            "library.md": OathBaseline(paragraphs=("I check out", "I return it", "I check out")),
+            "consumed.md": OathBaseline(paragraphs=()),
         },
     )
     assert parse_lock_file(stringify_lock_file(lock)) == lock
 
 
-def test_stringify_sorts_oath_paths() -> None:
+def test_stringify_writes_one_paragraph_per_line_paths_sorted_a_bare_path_for_none() -> None:
     lock = LockFile(
-        version=2,
+        version=3,
         oaths={
-            "zebra.md": OathBaseline(source_hash="fnv1a:00000001", examples=()),
-            "alpha.md": OathBaseline(source_hash="fnv1a:00000002", examples=()),
+            "zebra.md": OathBaseline(paragraphs=("I stripe", "I gallop")),
+            "alpha.md": OathBaseline(paragraphs=()),
         },
     )
-    text = stringify_lock_file(lock)
-    assert text.index("alpha.md") < text.index("zebra.md")
-    assert text.endswith("}\n")
+    assert stringify_lock_file(lock) == (
+        f"{LOCK_HEADER}\nalpha.md\nzebra.md\tI stripe\nzebra.md\tI gallop\n"
+    )
+
+
+def test_parse_ignores_blank_and_comment_lines_and_crlf_line_endings() -> None:
+    text = f"{LOCK_HEADER}\r\n\r\n# a note\r\nw.md\tI withdraw 40\r\n"
+    assert parse_lock_file(text) == LockFile(
+        version=3, oaths={"w.md": OathBaseline(paragraphs=("I withdraw 40",))}
+    )
 
 
 def test_parse_rejects_malformed_input() -> None:
-    assert parse_lock_file("not json") is None
-    assert parse_lock_file("{}") is None
-    # The old version-1 "specs" format is rejected outright — no migration.
-    assert parse_lock_file('{"version":1,"specs":{}}') is None
-    assert parse_lock_file('{"version":3,"oaths":{}}') is None
-    assert parse_lock_file('{"version":2,"oaths":{"a.md":{"examples":[]}}}') is None
+    assert parse_lock_file("not a lock") is None
+    assert parse_lock_file("w.md\tI withdraw 40\n") is None  # no header
+    assert parse_lock_file(f"{LOCK_HEADER}\n\tI withdraw 40\n") is None  # no path
+    assert parse_lock_file("{}") is None  # JSON, but not a version 2 lock
+    assert parse_lock_file('{"version":1,"specs":{}}') is None  # old version-1 format
+    assert parse_lock_file("{not json") is None
+
+
+# ADR 0017: a version 2 varar.lock.json still reads while a project migrates.
+# Only the names survive; sourceHash was never read and line only broke ties.
+def test_parse_reads_a_version_2_lock_json_as_paragraph_texts() -> None:
+    legacy = json.dumps(
+        {
+            "version": 2,
+            "oaths": {
+                "w.md": {
+                    "sourceHash": "fnv1a:1a2b3c4d",
+                    "examples": [
+                        {"name": "I withdraw 40", "line": 1},
+                        {"name": "I withdraw 10", "line": 3},
+                    ],
+                }
+            },
+        }
+    )
+    assert parse_lock_file(legacy) == LockFile(
+        version=3,
+        oaths={"w.md": OathBaseline(paragraphs=("I withdraw 40", "I withdraw 10"))},
+    )
+
+
+# Without `line`, repeated paragraphs pair up by occurrence: the k-th repeat in
+# the lock is the k-th equally similar paragraph in the document, so each one
+# drifts at its own place instead of all of them at the first copy.
+def test_repeated_paragraphs_that_stop_matching_each_drift_at_their_own_occurrence() -> None:
+    source = "I withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40."
+    doc = parse("w.md", source)
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(True), empty_workspace()))
+    assert baseline.paragraphs == ("I withdraw 40", "I withdraw 40", "I withdraw 40")
+    drift = detect_drift(baseline, doc, plan(doc, _reg(False), empty_workspace()))
+    assert _bare(drift) == [("I withdraw 40", 1), ("I withdraw 40", 5), ("I withdraw 40", 9)]
+
+
+def test_a_lock_listing_a_paragraph_more_often_than_the_document_reuses_the_last_copy() -> None:
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = OathBaseline(paragraphs=("I withdraw 40", "I withdraw 40"))
+    drift = detect_drift(baseline, doc, plan(doc, _reg(False), empty_workspace()))
+    assert _bare(drift) == [("I withdraw 40", 1), ("I withdraw 40", 1)]
 
 
 # ---- Merged examples keep per-paragraph drift granularity (ADR 0012) -------
@@ -303,16 +318,13 @@ def test_two_paragraphs_that_merge_are_each_recorded_as_a_live_baseline_entry() 
     plan1 = plan(doc, _deposit_withdraw_reg(), empty_workspace())
     # One planned example (the two paragraphs merged), but two live entries.
     assert len(plan1.examples) == 1
-    assert live_examples(doc, plan1) == (
-        BaselineExample(name="I deposit 100", line=1),
-        BaselineExample(name="I withdraw 40", line=3),
-    )
+    assert live_examples(doc, plan1) == ("I deposit 100", "I withdraw 40")
 
 
 def test_deleting_one_step_def_of_a_merged_example_drifts_only_the_now_prose_paragraph() -> None:
     source = "I deposit 100.\n\nI withdraw 40."
     doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _deposit_withdraw_reg(True), empty_workspace()))
+    baseline = derive_oath_baseline(doc, plan(doc, _deposit_withdraw_reg(True), empty_workspace()))
     # The deposit step is gone: its paragraph becomes prose, splitting the
     # example. The withdraw paragraph is still live; the deposit one drifts.
     drift = detect_drift(baseline, doc, plan(doc, _deposit_withdraw_reg(False), empty_workspace()))
@@ -324,10 +336,9 @@ def _lock_with_stale_path() -> str:
 
     The state a deleted or moved .md leaves behind (#70).
     """
-    source = "I withdraw 40."
-    doc = parse("w.md", source)
-    baseline = derive_oath_baseline(source, doc, plan(doc, _reg(), empty_workspace()))
-    return stringify_lock_file(LockFile(version=2, oaths={"varar/w.md": baseline, "w.md": baseline}))
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = derive_oath_baseline(doc, plan(doc, _reg(), empty_workspace()))
+    return stringify_lock_file(LockFile(version=3, oaths={"varar/w.md": baseline, "w.md": baseline}))
 
 
 def test_prune_lock_file_keeps_only_the_paths_it_is_given() -> None:

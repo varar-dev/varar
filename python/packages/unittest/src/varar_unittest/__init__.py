@@ -140,14 +140,20 @@ def _oath_test_case(
 
     methods: dict[str, Any] = {"__doc__": rel}
     seen: dict[str, int] = {}
+    seen_names: dict[str, int] = {}
     for example, run in pairs:
-        # Innermost heading as the display name, same rule as pytest-varar;
-        # method names are the identifier-safe projection of it.
-        base = example.scope_stack[-1] if example.scope_stack else example.name
+        # The example's name is the display name (ADR 0017), same as
+        # pytest-varar; method names are the identifier-safe projection of it,
+        # suffixed when two names project onto one identifier.
+        base = example.name
+        # Names are unique per oath, except header-bound rows that repeat
+        # across tables — those get the [n] display suffix pytest-varar uses.
+        shown = seen_names.get(base, 0)
+        seen_names[base] = shown + 1
+        display = base if shown == 0 else f"{base}[{shown}]"
         stem = _identifier(base)
         idx = seen.get(stem, 0)
         seen[stem] = idx + 1
-        display = base if idx == 0 else f"{base}[{idx}]"
         method_name = f"test_{stem}" if idx == 0 else f"test_{stem}_{idx}"
         methods[method_name] = _make_test_method(
             run, display, source, rel, example, results, referenced
@@ -158,7 +164,7 @@ def _oath_test_case(
     # (VARAR_UPDATE=1 accepts and re-records instead).
     update = os.environ.get("VARAR_UPDATE") in ("1", "true")
     drifts = reconcile_drift(
-        store, rel, source, execution_plan.doc, execution_plan, update=update
+        store, rel, execution_plan.doc, execution_plan, update=update
     )
     for d in drifts:
         methods[f"test_var_drift_{d.line}"] = _make_drift_method(

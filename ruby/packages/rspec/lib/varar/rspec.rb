@@ -74,7 +74,7 @@ module Varar
       plan = Runner.plan_oath(rel, source, loaded.registry, workspace)
       referenced = referenced_sources(plan, workspace)
       pairs = Runner.examples_with_runs(plan, loaded.create_context, Runner::RecordingReporter.new)
-      drifts = Core::Drifts.reconcile_drift(store, rel, source, plan.doc, plan, update: update)
+      drifts = Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update)
 
       ::RSpec.describe(rel) do
         pairs.each do |example, run|

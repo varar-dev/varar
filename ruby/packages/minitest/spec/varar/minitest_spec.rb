@@ -78,6 +78,11 @@ module Varar
       end
 
       def drifted_baseline(tmp, prose)
+        File.write(File.join(tmp, 'varar.lock'), "#{Core::Drifts::LOCK_HEADER}\nw.md\t#{prose}\n")
+      end
+
+      # A version 2 lock, as written before ADR 0017.
+      def legacy_baseline(tmp, prose)
         File.write(File.join(tmp, 'varar.lock.json'), <<~JSON)
           {
             "version": 2,
@@ -91,11 +96,33 @@ module Varar
         JSON
       end
 
+      it 'reads a version 2 varar.lock.json, and a clean run replaces it with varar.lock' do
+        Dir.mktmpdir do |tmp|
+          drift_project(tmp, prose)
+          legacy_baseline(tmp, prose)
+          namespace = Module.new
+          described_class.generate_tests(namespace, root: tmp)
+          klass = namespace.constants.map { |c| namespace.const_get(c) }.first
+          # The legacy baseline is read: its prose paragraph drifts.
+          expect(klass.instance_methods(false).grep(/^test_var_drift_/)).not_to be_empty
+
+          ENV['VARAR_UPDATE'] = '1'
+          begin
+            described_class.generate_tests(Module.new, root: tmp)
+          ensure
+            ENV.delete('VARAR_UPDATE')
+          end
+          expect(File.exist?(File.join(tmp, 'varar.lock.json'))).to be(false)
+          expect(File.read(File.join(tmp, 'varar.lock')))
+            .to eq("#{Core::Drifts::LOCK_HEADER}\nw.md\tlife, the universe and everything is 42\n")
+        end
+      end
+
       it 'records the baseline on a clean run' do
         Dir.mktmpdir do |tmp|
           drift_project(tmp, prose)
           described_class.generate_tests(Module.new, root: tmp)
-          expect(File.read(File.join(tmp, 'varar.lock.json'))).to include('w.md')
+          expect(File.read(File.join(tmp, 'varar.lock'))).to include('w.md')
         end
       end
 
@@ -103,7 +130,7 @@ module Varar
         Dir.mktmpdir do |tmp|
           drift_project(tmp, prose)
           drifted_baseline(tmp, prose)
-          before = File.read(File.join(tmp, 'varar.lock.json'))
+          before = File.read(File.join(tmp, 'varar.lock'))
 
           namespace = Module.new
           described_class.generate_tests(namespace, root: tmp)
@@ -116,7 +143,7 @@ module Varar
               .to raise_error(::Minitest::Assertion, /no longer matches any step/)
           end
           # The baseline is preserved, not silently re-recorded, while drift stands.
-          expect(File.read(File.join(tmp, 'varar.lock.json'))).to eq(before)
+          expect(File.read(File.join(tmp, 'varar.lock'))).to eq(before)
         end
       end
 
@@ -134,7 +161,7 @@ module Varar
 
           klass = namespace.constants.map { |c| namespace.const_get(c) }.first
           expect(klass.instance_methods(false).grep(/^test_var_drift_/)).to be_empty
-          expect(File.read(File.join(tmp, 'varar.lock.json'))).not_to include(prose)
+          expect(File.read(File.join(tmp, 'varar.lock'))).not_to include(prose)
         end
       end
     end

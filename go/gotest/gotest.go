@@ -3,7 +3,7 @@
 // Run turns every Markdown example matched by varar.config.json into one Go
 // subtest (t.Run), reported/filtered/listed by `go test` like a native subtest,
 // with failures rendered anchored to the .md source. Drift is reconciled on the
-// main goroutine: a clean run rewrites varar.lock.json; VARAR_UPDATE=1 accepts
+// main goroutine: a clean run rewrites varar.lock; VARAR_UPDATE=1 accepts
 // drift instead of failing.
 //
 // Usage from a consumer's oaths_test.go:
@@ -129,7 +129,7 @@ func Collect(root string, build BuildRegistry, ctx ContextFactory, update bool) 
 		// drifted paragraph becomes a failing case (ADR 0002).
 		store := runner.NewFileBaselineStore(root)
 		doc := core.Parse(rel, source)
-		for _, drifted := range core.ReconcileDrift(store, rel, source, doc, plan, update) {
+		for _, drifted := range core.ReconcileDrift(store, rel, doc, plan, update) {
 			cases = append(cases, Case{
 				Name:         rel + "::varar:drift:" + strconv.Itoa(drifted.Line),
 				Source:       source,

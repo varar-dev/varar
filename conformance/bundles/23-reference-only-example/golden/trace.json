@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I shelve 3 books. The shelf holds 3 books",
+      "name": "Shelf invariants",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I shelve 3 books. The shelf holds 3 books",
+            "exampleName": "Shelf invariants",
             "stepFile": "library.steps"
           },
-          "exampleName": "I shelve 3 books. The shelf holds 3 books",
+          "exampleName": "Shelf invariants",
           "matchedExpression": "I shelve {int} books",
           "ordinal": 1,
           "outcome": "pass",
@@ -17,10 +17,10 @@
         },
         {
           "contextKey": {
-            "exampleName": "I shelve 3 books. The shelf holds 3 books",
+            "exampleName": "Shelf invariants",
             "stepFile": "library.steps"
           },
-          "exampleName": "I shelve 3 books. The shelf holds 3 books",
+          "exampleName": "Shelf invariants",
           "matchedExpression": "The shelf holds {int} books",
           "ordinal": 2,
           "outcome": "pass",

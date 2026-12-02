@@ -25,8 +25,8 @@ class PlanTest {
 
     @Test
     void planProducesAPlannedExampleWithStepsInDocumentOrder() {
-        // The whole paragraph becomes the example name (trailing terminator stripped), even when
-        // only parts of it match steps. The heading becomes a `describe` scope.
+        // The whole paragraph becomes the example key (trailing terminator stripped), even when
+        // only parts of it match steps. Its only heading names it (ADR 0017).
         String source =
                 "# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should" + " have 60 left.";
         Ast.Doc doc = Parse.parse("w.md", source);
@@ -34,12 +34,73 @@ class PlanTest {
         assertEquals(0, result.diagnostics().size());
         assertEquals(1, result.examples().size());
         Plan.PlannedExample ex = result.examples().get(0);
-        assertEquals("Given I have 100 in my account. When I withdraw 40. Then I should have 60 left", ex.name());
+        assertEquals("Given I have 100 in my account. When I withdraw 40. Then I should have 60 left", ex.key());
+        assertEquals("Withdrawing", ex.name());
         assertEquals(List.of("Withdrawing"), ex.scopeStack());
         assertEquals(
                 List.of("I have 100 in my account", "I withdraw 40", "I should have 60 left"),
                 ex.steps().stream().map(Plan.PlannedStep::text).toList());
         assertEquals(List.of(100), ex.steps().get(0).args());
+    }
+
+    @Test
+    void theExampleKeyIsTheEntireParagraphEvenWhenOnlyPartOfItMatchesSteps() {
+        String source = "It was a dark night. I withdraw 40. Nobody was watching.";
+        Plan.ExecutionPlan result = Plan.plan(Parse.parse("w.md", source), reg(), Reference.emptyWorkspace());
+        assertEquals(1, result.examples().size());
+        assertEquals(
+                "It was a dark night. I withdraw 40. Nobody was watching",
+                result.examples().get(0).key());
+        // With no heading, the name is the key's first sentence.
+        assertEquals("It was a dark night", result.examples().get(0).name());
+    }
+
+    @Test
+    void hardLineBreaksInsideTheParagraphCollapseToSingleSpacesInTheKey() {
+        String source = "I withdraw 40.\nI should have 60 left.";
+        Plan.ExecutionPlan result = Plan.plan(Parse.parse("w.md", source), reg(), Reference.emptyWorkspace());
+        assertEquals(
+                "I withdraw 40. I should have 60 left", result.examples().get(0).key());
+    }
+
+    // ---- Names (ADR 0017) -------------------------------------------------------
+
+    private static List<String> names(String source) {
+        return Plan.plan(Parse.parse("w.md", source), reg(), Reference.emptyWorkspace()).examples().stream()
+                .map(Plan.PlannedExample::name)
+                .toList();
+    }
+
+    @Test
+    void anExampleAloneUnderItsHeadingIsNamedByTheHeading() {
+        assertEquals(List.of("Withdrawing"), names("# Bank\n\n## Withdrawing\n\nI withdraw 40."));
+    }
+
+    @Test
+    void examplesSharingAHeadingAreNamedHeadingThenFirstSentence() {
+        assertEquals(
+                List.of("Withdrawing \u203a I withdraw 40", "Withdrawing \u203a I withdraw 10"),
+                names("## Withdrawing\n\nI withdraw 40. I should have 60 left.\n\n---\n\nI withdraw 10."));
+    }
+
+    @Test
+    void namesThatAreStillEqualAreNumberedInDocumentOrder() {
+        assertEquals(
+                List.of(
+                        "Twice \u203a I withdraw 40",
+                        "Twice \u203a I withdraw 40 (2)",
+                        "Twice \u203a I withdraw 40 (3)"),
+                names("## Twice\n\nI withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40."));
+        assertEquals(List.of("I withdraw 40", "I withdraw 40 (2)"), names("I withdraw 40.\n\n---\n\nI withdraw 40."));
+    }
+
+    @Test
+    void theSameHeadingTextUnderDifferentParentsSharesNoGroup() {
+        // `Withdrawing` appears twice, under different parents: each is alone under its own chain,
+        // so each is named by the heading, then numbered.
+        assertEquals(
+                List.of("Withdrawing", "Withdrawing (2)"),
+                names("# Cash\n\n## Withdrawing\n\nI withdraw 40.\n\n# Card\n\n## Withdrawing\n\nI withdraw 10."));
     }
 
     @Test
@@ -419,8 +480,8 @@ class PlanTest {
                 result.examples().get(0).steps().stream()
                         .map(Plan.PlannedStep::text)
                         .toList());
-        // The name is the first matching paragraph's text.
-        assertEquals("I have 100 in my account", result.examples().get(0).name());
+        // The key is the first matching paragraph's text.
+        assertEquals("I have 100 in my account", result.examples().get(0).key());
     }
 
     @Test

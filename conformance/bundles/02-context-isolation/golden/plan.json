@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I increment. The count is 1",
+      "key": "I increment. The count is 1",
+      "name": "First example starts fresh",
       "scopeStack": [
         "Counter",
         "First example starts fresh"
@@ -63,7 +64,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "I increment the count. The count is 1",
+      "key": "I increment the count. The count is 1",
+      "name": "Second example starts fresh",
       "scopeStack": [
         "Counter",
         "Second example starts fresh"

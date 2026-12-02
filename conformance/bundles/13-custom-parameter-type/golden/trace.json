@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I fly to LHR. The destination code is lhr",
+      "name": "Flying to London",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I fly to LHR. The destination code is lhr",
+            "exampleName": "Flying to London",
             "stepFile": "airports.steps"
           },
-          "exampleName": "I fly to LHR. The destination code is lhr",
+          "exampleName": "Flying to London",
           "matchedExpression": "I fly to {airport}",
           "ordinal": 1,
           "outcome": "pass",
@@ -17,10 +17,10 @@
         },
         {
           "contextKey": {
-            "exampleName": "I fly to LHR. The destination code is lhr",
+            "exampleName": "Flying to London",
             "stepFile": "airports.steps"
           },
-          "exampleName": "I fly to LHR. The destination code is lhr",
+          "exampleName": "Flying to London",
           "matchedExpression": "The destination code is {word}.",
           "ordinal": 2,
           "outcome": "pass",

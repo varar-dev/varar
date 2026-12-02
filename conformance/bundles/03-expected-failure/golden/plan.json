@@ -4,7 +4,8 @@
     {
       "expectedErrorMessage": "division by zero",
       "expectedOutcome": "fail",
-      "name": "I divide 1 by 0",
+      "key": "I divide 1 by 0",
+      "name": "Dividing by zero is rejected",
       "scopeStack": [
         "Division",
         "Dividing by zero is rejected"

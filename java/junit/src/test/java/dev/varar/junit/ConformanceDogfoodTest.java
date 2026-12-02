@@ -143,9 +143,11 @@ class ConformanceDogfoodTest {
                         // 13-custom-parameter-type/golden/trace.json: one example, "pass".
                         new BundleCase(
                                 "13-custom-parameter-type", "dev.varar.conformance.bundle13.AirportsSteps", 1, 0),
-                        // 14-stateless-steps/golden/trace.json: one example, "pass" -- the
-                        // step file declares no state factory (factory-less steps()).
-                        new BundleCase("14-stateless-steps", "dev.varar.conformance.bundle14.SquaresSteps", 1, 0),
+                        // 14-stateless-steps/golden/trace.json: five examples, all "pass" -- the
+                        // step file declares no state factory (factory-less steps()). Three of
+                        // them share one name before numbering (ADR 0017), so this also proves
+                        // the engine runs every one of them, not one per distinct name.
+                        new BundleCase("14-stateless-steps", "dev.varar.conformance.bundle14.SquaresSteps", 5, 0),
                         // 15-custom-parameter-format/golden/trace.json: one example, outcome
                         // "fail" -- the sensor deliberately returns the wrong Money, so the
                         // cell mismatch (rendered "£2.60" via the type's format) is a genuine

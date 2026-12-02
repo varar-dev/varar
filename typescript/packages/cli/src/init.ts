@@ -151,9 +151,9 @@ function ensureDevDependencies(
   writeStdout(`updated package.json (devDependencies: ${added.join(', ')})\n`)
 }
 
-// Append one entry to an ignore file the project already has. Creating such a
-// file is a decision that is not init's to make — a project with no
-// .prettierignore may well have no prettier.
+// Append one entry to a file of line entries. By default only to a file the
+// project already has: creating an ignore file is a decision that is not
+// init's to make. `create` is for a file Varar itself needs (.gitattributes).
 function ensureIgnoreEntry(
   cwd: string,
   file: string,
@@ -161,9 +161,15 @@ function ensureIgnoreEntry(
   present: RegExp,
   already: string,
   writeStdout: (s: string) => void,
+  create = false,
 ): void {
   const target = join(cwd, file)
-  if (!existsSync(target)) return
+  if (!existsSync(target)) {
+    if (!create) return
+    writeFileSync(target, `${entry}\n`)
+    writeStdout(`created ${file} (${entry})\n`)
+    return
+  }
   const source = readFileSync(target, 'utf8')
   if (present.test(source)) {
     writeStdout(`skipped ${file} (already ${already})\n`)
@@ -179,17 +185,19 @@ function ensureGitignore(cwd: string, writeStdout: (s: string) => void): void {
   ensureIgnoreEntry(cwd, '.gitignore', '.varar/', /^\.varar\/?$/m, 'ignores .varar/', writeStdout)
 }
 
-// varar.lock.json is rewritten on every run with a canonical two-space
-// indentation, so a formatter that also claims it rewrites it right back — the
-// two tools then churn the file against each other on every commit.
-function ensurePrettierignore(cwd: string, writeStdout: (s: string) => void): void {
+// varar.lock holds one example-producing paragraph per line, so git can merge
+// it by keeping both sides' lines; a line left over from the losing side reads
+// as a removed paragraph, not drift, and the next run drops it (ADR 0017).
+// Unlike an ignore file, init creates .gitattributes when there is none.
+function ensureGitattributes(cwd: string, writeStdout: (s: string) => void): void {
   ensureIgnoreEntry(
     cwd,
-    '.prettierignore',
-    'varar.lock.json',
-    /^varar\.lock\.json$/m,
-    'ignores varar.lock.json',
+    '.gitattributes',
+    'varar.lock merge=union',
+    /^varar\.lock\s+merge=union\s*$/m,
+    'merges varar.lock by union',
     writeStdout,
+    true,
   )
 }
 
@@ -234,6 +242,6 @@ export async function runInit(opts: InitOptions): Promise<InitResult> {
   ensureRunnerConfig(opts.cwd, runner, opts.writeStdout)
   ensureDevDependencies(opts.cwd, runner, opts.writeStdout)
   ensureGitignore(opts.cwd, opts.writeStdout)
-  ensurePrettierignore(opts.cwd, opts.writeStdout)
+  ensureGitattributes(opts.cwd, opts.writeStdout)
   return { exitCode: 0 }
 }

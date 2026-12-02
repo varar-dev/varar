@@ -1,6 +1,6 @@
 // Package runner is the imperative shell shared by var test-runner adapters:
 // oath discovery (the shared glob semantics), planning/running examples, failure
-// rendering, and the filesystem varar.lock.json baseline store for drift. It
+// rendering, and the filesystem varar.lock baseline store for drift. It
 // contains no pipeline logic — it delegates to core. Steps are supplied by
 // the caller (Go compiles step files in; there is no dynamic load_steps) as a
 // Registry plus a context factory.
