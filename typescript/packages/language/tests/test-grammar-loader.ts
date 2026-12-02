@@ -12,6 +12,7 @@ const GRAMMAR_FILES: Readonly<Record<string, string>> = {
   rust: 'tree-sitter-rust/tree-sitter-rust.wasm',
   csharp: 'tree-sitter-c-sharp/tree-sitter-c_sharp.wasm',
   go: 'tree-sitter-go/tree-sitter-go.wasm',
+  dart: 'tree-sitter-dart-orchard/tree-sitter-dart_orchard.wasm',
 }
 
 export function createTestGrammarLoader(): GrammarLoader {

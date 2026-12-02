@@ -28,6 +28,7 @@
       "ignoreDependencies": [
         "@tree-sitter-grammars/tree-sitter-kotlin",
         "tree-sitter-c-sharp",
+        "tree-sitter-dart-orchard",
         "tree-sitter-go",
         "tree-sitter-java",
         "tree-sitter-python",
@@ -41,6 +42,7 @@
       "ignoreDependencies": [
         "@tree-sitter-grammars/tree-sitter-kotlin",
         "tree-sitter-c-sharp",
+        "tree-sitter-dart-orchard",
         "tree-sitter-go",
         "tree-sitter-java",
         "tree-sitter-python",

@@ -277,6 +277,9 @@ importers:
       tree-sitter-c-sharp:
         specifier: ^0.24.0
         version: 0.24.0
+      tree-sitter-dart-orchard:
+        specifier: ^0.7.1
+        version: 0.7.1
       tree-sitter-go:
         specifier: ^0.25.0
         version: 0.25.0
@@ -316,6 +319,9 @@ importers:
       tree-sitter-c-sharp:
         specifier: ^0.24.0
         version: 0.24.0
+      tree-sitter-dart-orchard:
+        specifier: ^0.7.1
+        version: 0.7.1
       tree-sitter-go:
         specifier: ^0.25.0
         version: 0.25.0
@@ -3386,6 +3392,14 @@ packages:
 
   tree-sitter-c-sharp@0.24.0:
     resolution: {integrity: sha512-M7VLq8mZEmPz3HNyocw484Pdai/DdSycrSlFrLqzjmhUPqhph3VellWbtx9mWcyTXgHWpNQzymFDrLt8IIna5w==}
+    peerDependencies:
+      tree-sitter: ^0.25.0
+    peerDependenciesMeta:
+      tree-sitter:
+        optional: true
+
+  tree-sitter-dart-orchard@0.7.1:
+    resolution: {integrity: sha512-105bvfUGTNig4ETQg2xIafyEYP4na++9JPjN8/lF8kYheI9ocRcZJNjtcHsueQ9TvUfiDLoaUTlcKm3DOPXspw==}
     peerDependencies:
       tree-sitter: ^0.25.0
     peerDependenciesMeta:
@@ -6880,6 +6894,11 @@ snapshots:
       is-number: 7.0.0
 
   tree-sitter-c-sharp@0.24.0:
+    dependencies:
+      node-addon-api: 8.9.2
+      node-gyp-build: 4.8.4
+
+  tree-sitter-dart-orchard@0.7.1:
     dependencies:
       node-addon-api: 8.9.2
       node-gyp-build: 4.8.4

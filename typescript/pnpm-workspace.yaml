@@ -49,6 +49,7 @@ allowBuilds:
   sharp: false
   "@tree-sitter-grammars/tree-sitter-kotlin": false
   tree-sitter-c-sharp: false
+  tree-sitter-dart-orchard: false
   tree-sitter-go: false
   tree-sitter-java: false
   tree-sitter-javascript: false

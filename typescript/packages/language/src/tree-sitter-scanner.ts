@@ -4,6 +4,7 @@ import type { GrammarLoader } from './grammar-loader.ts'
 import type { StepDefScanner } from './scanner.ts'
 import type { ParameterTypeDef, StepDef } from './step-defs.ts'
 import { csharpSpec } from './tree-sitter-dialects/csharp.ts'
+import { dartSpec } from './tree-sitter-dialects/dart.ts'
 import { goSpec } from './tree-sitter-dialects/go.ts'
 import { javaSpec } from './tree-sitter-dialects/java.ts'
 import { kotlinSpec } from './tree-sitter-dialects/kotlin.ts'
@@ -26,6 +27,7 @@ type Dialect = {
 // (loaded per languageId) differs, which is why TSX is a separate LanguageId.
 const SPECS: Readonly<Partial<Record<LanguageId, LanguageSpec>>> = {
   csharp: csharpSpec,
+  dart: dartSpec,
   go: goSpec,
   java: javaSpec,
   kotlin: kotlinSpec,
@@ -46,6 +48,7 @@ const EXTENSIONS: ReadonlyArray<readonly [string, LanguageId]> = [
   ['.rs', 'rust'],
   ['.cs', 'csharp'],
   ['.go', 'go'],
+  ['.dart', 'dart'],
 ]
 
 export function languageIdForPath(path: string): LanguageId | undefined {
