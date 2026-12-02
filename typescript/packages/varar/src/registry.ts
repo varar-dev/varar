@@ -8,4 +8,5 @@ export {
   _resetBuilder,
   buildRegistry,
   contextFactory,
+  stepFilesCalled,
 } from './internal.ts'
