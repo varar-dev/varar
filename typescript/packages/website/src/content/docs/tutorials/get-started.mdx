@@ -1,6 +1,6 @@
 ---
 title: Get started on your computer
-description: Install Varar, configure a project, run your first oath — and watch it fail on purpose. In TypeScript, Java, Kotlin, Python, Ruby, Rust, C# or Go.
+description: Install Varar, configure a project, run your first oath — and watch it fail on purpose. In TypeScript, Java, Kotlin, Python, Ruby, Rust, C#, Go or Dart.
 ---
 
 import { Tabs, TabItem, Steps } from '@astrojs/starlight/components';
@@ -167,6 +167,14 @@ test-framework adapter to a project you can already build and test.
        }
        ```
      </TabItem>
+     <TabItem label="Dart">
+       ```dart title="test/varar/deep_thought.steps.dart"
+       import 'package:varar/varar.dart';
+
+       final deepThought = steps()
+         ..sensor('life, the universe and everything is {int}', () => 42);
+       ```
+     </TabItem>
    </Tabs>
 
 4. Run it
@@ -182,8 +190,8 @@ test-framework adapter to a project you can already build and test.
    1 example, 1 passed, 0 failed
    ```
 
-   pytest, RSpec, JUnit, cargo test, dotnet test and go test each report the
-   same example passing in their own format. The Markdown file just ran as a
+   pytest, RSpec, JUnit, cargo test, dotnet test, go test and dart test each
+   report the same example passing in their own format. The Markdown file just ran as a
    test, and the software kept its word.
 
 5. Watch it fail on purpose
@@ -239,6 +247,11 @@ test-framework adapter to a project you can already build and test.
        s.Sensor("life, the universe and everything is {int}", func(state varar.Value, args []varar.Value) (*varar.Value, error) {
        	return varar.Ptr(varar.IntValue(43)), nil
        })
+       ```
+     </TabItem>
+     <TabItem label="Dart">
+       ```dart
+       ..sensor('life, the universe and everything is {int}', () => 43);
        ```
      </TabItem>
    </Tabs>

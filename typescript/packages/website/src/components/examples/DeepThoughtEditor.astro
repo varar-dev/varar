@@ -3,6 +3,7 @@ import Editor from '$components/Editor.astro'
 import File from '$components/File.astro'
 import Version from '$components/Version.astro'
 import deepThoughtStepsCsharp from '$examples/csharp-vstest/steps/deep-thought.steps.cs?raw'
+import deepThoughtStepsDart from '$examples/dart-test/test/varar/deep_thought.steps.dart?raw'
 import deepThoughtStepsGo from '$examples/go-gotest/deep_thought.steps.go?raw'
 import deepThoughtStepsJava from '$examples/java-junit-maven/src/test/java/varar/DeepThoughtSteps.java?raw'
 import deepThoughtStepsKotlin from '$examples/kotlin-junit/src/test/kotlin/varar/deep-thought.steps.kt?raw'
@@ -22,6 +23,7 @@ import deepThoughtSource from '$examples/typescript-vitest/varar/deep-thought.md
     <Version label="Break it">{deepThoughtStepsTypeScript.replace('42', '43')}</Version>
   </File>
   <File uri="file:///deep-thought.steps.cs">{deepThoughtStepsCsharp}</File>
+  <File uri="file:///deep_thought.steps.dart">{deepThoughtStepsDart}</File>
   <File uri="file:///deepthought.steps.go">{deepThoughtStepsGo}</File>
   <File uri="file:///DeepThoughtSteps.java">{deepThoughtStepsJava}</File>
   <File uri="file:///deep-thought.steps.kt">{deepThoughtStepsKotlin}</File>

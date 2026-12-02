@@ -130,6 +130,20 @@ can use it as a `{name}` placeholder.
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({Money fee});
+
+    final library = steps<Ctx>(() => (fee: gbp(0)))
+      ..param(
+        'money',
+        RegExp(r'£\d+\.\d{2}'),
+        (String raw) => gbp(double.parse(raw.substring(1))),
+        (Money m) => '£${m.value.toStringAsFixed(2)}',
+      )
+      ..sensor('owes a {money} late fee', (Ctx state) => state.fee);
+    ```
+  </TabItem>
 </Tabs>
 
 This page is the reference for the three fields of a custom parameter type and
@@ -254,14 +268,15 @@ a `format` that renders a mismatch back as `*value*`.
 Custom parameter types are declared in a step file with `param`, alongside
 `steps`: a chained `.param()` (TypeScript), the returned `param` function
 (Python), the binder's `param` (Java), a `param` call inside the `steps` block
-(Kotlin and Ruby), or `param`/`Param` on the steps builder (Rust, C#, Go).
+(Kotlin and Ruby), `param`/`Param` on the steps builder (Rust, C#, Go), or a
+`..param()` cascade on the `steps` value (Dart).
 
 Whether another step file's expressions can use that type depends on the
 language:
 
 | Language | Visible to other step files? | Order |
 | --- | --- | --- |
-| TypeScript, Python, Ruby | Yes: every file's types share one registry. | Any order. All types are defined before any expression is compiled. |
+| TypeScript, Python, Ruby, Dart | Yes: every file's types share one registry. | Any order. All types are defined before any expression is compiled. |
 | C# | Yes: every step class registers into one registry. | The declaring class must register first. Step classes register in order of their full type name. |
 | Rust, Go | Yes, when your `build_registry` / `BuildRegistry` threads one registry through every file. | Declare the type before any step that uses it, in the same file or an earlier one. |
 | Java, Kotlin | No: each step class has its own types. | Declare the type before the steps that use it. A type name must still be unique across the project. |

@@ -181,5 +181,27 @@
       "lang": "bash",
       "code": "go test"
     }
+  },
+  {
+    "id": "dart",
+    "label": "Dart",
+    "icon": "seti:dart",
+    "ext": ".dart",
+    "stepsGlob": "test/varar/**/*.steps.dart",
+    "stepsPath": "test/varar/deep_thought.steps.dart",
+    "hasCli": false,
+    "prerequisite": {
+      "toolchain": "The Dart SDK 3.7 or newer",
+      "note": "The adapter runs under package:test. If your project has no tests yet, add it too: dart pub add dev:test."
+    },
+    "install": {
+      "lang": "bash",
+      "code": "dart pub add dev:varar dev:varar_test"
+    },
+    "scaffold": null,
+    "run": {
+      "lang": "bash",
+      "code": "dart test"
+    }
   }
 ]

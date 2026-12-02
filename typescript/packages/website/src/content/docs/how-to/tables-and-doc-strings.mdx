@@ -116,6 +116,21 @@ keyed by the header, and returns the computed columns:
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    import 'package:varar_example_dart_test/roman_numerals.dart';
+    import 'package:varar/varar.dart';
+
+    final romanNumerals = steps()
+      ..sensor(
+        'a decimal and a roman number',
+        (Object? state, Map<String, String> row) => {
+          'decimal': row['decimal'],
+          'roman': toRoman(int.parse(row['decimal']!)),
+        },
+      );
+    ```
+  </TabItem>
 </Tabs>
 
 Each row runs as its own check. If `toRoman(9)` returned `"VIIII"`, only the
@@ -229,6 +244,17 @@ Uppercase each one:
     	}
     	return varar.Ptr(varar.ListOf(out)), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor(
+      'Uppercase each one:',
+      (Object? state, List<List<String>> rows) => [
+        // skip the header row
+        for (final [before, ...] in rows.skip(1)) {'before': before, 'after': before.toUpperCase()},
+      ],
+    )
     ```
   </TabItem>
 </Tabs>
@@ -349,6 +375,11 @@ the text the software actually produces:
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('Greet {word}:', (Object? state, String name) => [name, 'Hello, $name!\n'])
+    ```
+  </TabItem>
 </Tabs>
 
 The comparison is exact equality, **including the trailing newline**. This step
@@ -406,6 +437,11 @@ whose doc string fills its only slot returns the text bare:
     s.Sensor("Greet Bob:", func(state varar.Value, args []varar.Value) (*varar.Value, error) {
     	return varar.Ptr(varar.StrValue("Hello, Bob!\n")), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('Greet Bob:', (Object? state, String doc) => 'Hello, Bob!\n')
     ```
   </TabItem>
 </Tabs>

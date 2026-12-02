@@ -14,7 +14,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { python } from '@codemirror/lang-python'
 import { rust } from '@codemirror/lang-rust'
 import { StreamLanguage } from '@codemirror/language'
-import { csharp, kotlin } from '@codemirror/legacy-modes/mode/clike'
+import { csharp, dart, kotlin } from '@codemirror/legacy-modes/mode/clike'
 import { go } from '@codemirror/legacy-modes/mode/go'
 import { ruby } from '@codemirror/legacy-modes/mode/ruby'
 import type { Extension } from '@codemirror/state'
@@ -29,6 +29,7 @@ export const CM_LANGUAGE: Readonly<Record<SiteLang, () => Extension>> = {
   rust: () => rust(),
   csharp: () => StreamLanguage.define(csharp),
   go: () => StreamLanguage.define(go),
+  dart: () => StreamLanguage.define(dart),
 }
 
 // The language-neutral `.md` oath (`langOfPath` → `undefined`) highlights as
