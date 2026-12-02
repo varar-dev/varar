@@ -1,6 +1,6 @@
 # ADR 0017 — An example's name is its heading; its identity is its text; the lock is a set
 
-- **Status:** Proposed
+- **Status:** Accepted (not yet implemented)
 - **Date:** 2026-12-02
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, drift, run-result, reporting, cross-language, breaking
@@ -46,10 +46,17 @@ changing it.
 
 - `sourceHash` changes on **every** edit to the oath, including typo fixes in
   prose. Two branches that touch the same oath therefore always conflict on that
-  line, even when neither changed an example. It is never read for detection: ADR
-  0002's implementation note records that detection always re-plans, "the
-  fingerprint is recorded but not used to gate detection". Today it is only
-  type-checked on parse.
+  line, even when neither changed an example. It was meant as a fast path: ADR
+  0002 planned to skip detection when the oath's hash matched the baseline's. The
+  fast path was abandoned during implementation because it is unsound. The main
+  kind of drift is a step renamed or deleted while the Markdown stays untouched,
+  so a matching hash proves nothing. ADR 0002's implementation note records
+  that detection always re-plans, and "the fingerprint is recorded but not used
+  to gate detection". Today every port writes it and only type-checks it on
+  parse, and no port or editor reads it. A sound fast path would have to hash
+  the step definitions too, and since #130 planning is fast enough not to need
+  one. The run result's own `sourceHash` (ADR 0014) is a different field, and it
+  is used: it tells a stale failure from a live one.
 - `line` changes whenever anything is inserted above the example. It only breaks
   ties between equally similar paragraphs.
 - The JSON layout is five lines and two levels of nesting per example, so edits
@@ -128,14 +135,18 @@ Git merges such a file line by line. Edits to different examples, or to
 different oaths, never conflict. Two branches changing the same example still
 conflict, which is a real conflict.
 
-**Recommended (opt-in):** `varar.lock merge=union` in `.gitattributes`. A union
+**`merge=union`:** `varar init` writes `varar.lock merge=union` to
+`.gitattributes`, adding the line to an existing file and creating the file if
+there is none. `varar init` exists in the TypeScript, Python and Ruby ports.
+The docs give the same line to projects set up without it, which includes every
+Java, Kotlin, Rust, C# and Go project. A union
 merge keeps both sides' lines. The extra lines are harmless: a baseline entry
 that matches nothing in the source counts as removed, not drifted, and the next
 run rewrites the file without it. One case does surface: if one branch
 deliberately turned an example into prose and the other branch's lock still lists
 it, the merged lock reports drift once. That is the right question to ask after
-such a merge, and `VARAR_UPDATE=1` answers it. The docs and `varar init` suggest
-the line; Varar doesn't edit `.gitattributes` itself.
+such a merge, and `VARAR_UPDATE=1` answers it. Outside `varar init`, Varar
+never touches `.gitattributes`.
 
 **Migration:** for one minor release every port reads `varar.lock.json` when
 `varar.lock` is absent, and the first writing run writes `varar.lock` and deletes
@@ -168,9 +179,9 @@ the JSON file. After that the JSON reader goes.
 
 - **Keep JSON; drop `sourceHash` and `line` only.** This is cheap and removes most
   conflicts: those caused by the hash line and by line shifts. Adjacent example
-  edits would still share hunks, and union merge stays impossible. It is a
-  reasonable first step if this ADR is too much at once, since the v2 reader only
-  needs to stop requiring the two fields.
+  edits would still share hunks, and union merge stays impossible. Rejected as a
+  separate first step: the names change in a breaking release anyway, and one
+  migration is easier on users than two.
 - **JSON Lines.** One JSON object per line merges line by line too, but every
   line repeats its keys and quotes, and it isn't easier to read than tab-separated
   text.
@@ -179,14 +190,14 @@ the JSON file. After that the JSON reader goes.
 - **Name by first sentence only (no headings).** Shorter than today, but it keeps
   #123's six-identical-names case.
 
-## Questions for the decider
+## Decisions taken (2026-12-02)
 
-1. **Disambiguation:** `Heading › first sentence`, or the issue's `Heading (2)`?
-   The first is longer but says which example failed. The second is stable under
-   rewording.
-2. **Scope:** one ADR and one breaking release, or ship "drop `sourceHash` and
-   `line`" now as a non-breaking v2 change and do the rest later?
-3. **`.gitattributes`:** suggest `merge=union` in docs only, or have `varar init`
-   write it?
-4. **File name:** `varar.lock` (signals the format changed), or keep
-   `varar.lock.json` with text content (no rename, but a misleading extension)?
+1. **Disambiguation:** `Heading › first sentence`, numbered ` (2)`, ` (3)` … when
+   that is still identical. It says which example failed, which `Heading (2)`
+   alone does not.
+2. **Scope:** everything ships in one breaking release: names, keys and the new
+   lock format together.
+3. **`.gitattributes`:** `varar init` writes the `merge=union` line, and the docs
+   show it to everyone else.
+4. **File name:** `varar.lock`. The new name signals the new format, and a
+   `.json` extension on a text file would mislead.
