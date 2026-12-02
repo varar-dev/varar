@@ -251,8 +251,30 @@ a `format` that renders a mismatch back as `*value*`.
 
 ## Scope
 
-Custom parameter types are declared per step file with `param`, alongside
-`steps` — a chained `.param()` (TypeScript), the returned `param` function
-(Python), the binder's `param` (Java), or a `param` call inside the `steps`
-block (Kotlin and Ruby). A type declared in one step file is not visible to
-another file's expressions — like state, parameter types are a per-file concern.
+Custom parameter types are declared in a step file with `param`, alongside
+`steps`: a chained `.param()` (TypeScript), the returned `param` function
+(Python), the binder's `param` (Java), a `param` call inside the `steps` block
+(Kotlin and Ruby), or `param`/`Param` on the steps builder (Rust, C#, Go).
+
+Whether another step file's expressions can use that type depends on the
+language:
+
+| Language | Visible to other step files? | Order |
+| --- | --- | --- |
+| TypeScript, Python, Ruby | Yes: every file's types share one registry. | Any order. All types are defined before any expression is compiled. |
+| C# | Yes: every step class registers into one registry. | The declaring class must register first. Step classes register in order of their full type name. |
+| Rust, Go | Yes, when your `build_registry` / `BuildRegistry` threads one registry through every file. | Declare the type before any step that uses it, in the same file or an earlier one. |
+| Java, Kotlin | No: each step class has its own types. | Declare the type before the steps that use it. A type name must still be unique across the project. |
+
+Inside a file, declare a type before the steps that use it. Some languages
+compile each expression as soon as it is registered.
+
+A shared type must still be declared in a file the [`steps` globs](/reference/configuration/#steps)
+match. A type declared in a helper module that step files merely import works
+at run time but is invisible to the editor, and under vitest the run fails with
+`varar:steps-outside-globs`. Give shared types a step file of their own, such as
+`date.steps.ts`.
+
+The editor treats parameter types as shared in every language. In Java and
+Kotlin it can therefore match a step that uses another class's type, which
+then fails when the tests run.

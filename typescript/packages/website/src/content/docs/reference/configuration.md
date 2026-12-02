@@ -44,6 +44,15 @@ globs; see [Run oaths through vitest](/how-to/run-with-vitest/).
 
 An array of globs matching your step-definition files. Also no default.
 
+Every file that declares steps or [parameter types](/reference/custom-parameters/)
+must match one of these globs. A file reached only through a plain `import` (or
+`require`) from a step file still runs, but the editor reads step definitions
+from the matched files alone, so it can't see what that file declares. Under
+vitest, where test names are also worked out from the matched files before any
+step code runs, the run fails with a `varar:steps-outside-globs` error naming
+the file. To share a parameter type between step files, put it in a step file
+of its own, for example `date.steps.ts`.
+
 On the JVM ports, entries are fully-qualified class names rather than file
 globs, because that is how the JVM loads them. An entry may also be a package
 wildcard: `varar.*` includes every step class directly in the `varar` package
