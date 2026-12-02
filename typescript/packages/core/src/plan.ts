@@ -708,7 +708,12 @@ export function deriveExampleKey(body: ReadonlyArray<Block>): string {
     .replace(/[.!?]$/, '')
 }
 
-function liftSpan(lines: LineIndex, block: Block, blockStart: number, blockEnd: number): Span {
+export function liftSpan(
+  lines: LineIndex,
+  block: Block,
+  blockStart: number,
+  blockEnd: number,
+): Span {
   if (block.kind !== 'paragraph' && block.kind !== 'list_item' && block.kind !== 'blockquote') {
     return block.span
   }

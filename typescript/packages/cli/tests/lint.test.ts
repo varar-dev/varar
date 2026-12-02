@@ -93,6 +93,17 @@ describe('varar lint (against loaded step definitions)', () => {
     // Dead code is worth saying out loud, but it does not break a build.
     expect(r.status).toBe(0)
   })
+
+  // #118: the sentence opens with the step, so its capital letter makes it
+  // prose — and the example still passes, having bought nothing.
+  test('a sentence that would match but for its capital letter is a near-miss warning', () => {
+    const r = lint('lint-near-miss')
+    expect(r.stdout).toMatch(
+      /payout\.md:3:1 {2}warning {2}near-miss {2}This sentence would match the step "the coowner \{string\} has bought \{int\} shares"/,
+    )
+    expect(r.stdout).toContain('"The/the coowner {string} has bought {int} shares"')
+    expect(r.status).toBe(0)
+  })
 })
 
 test('a reference whose anchor names two headings in its file is an ambiguous-anchor error', async () => {

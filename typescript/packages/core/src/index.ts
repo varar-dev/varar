@@ -47,7 +47,7 @@ export type {
   DiagnosticCode,
   Severity,
 } from './diagnostics.ts'
-export { ambiguousAnchor, ambiguousMatch, driftDetected } from './diagnostics.ts'
+export { ambiguousAnchor, ambiguousMatch, driftDetected, nearMiss } from './diagnostics.ts'
 export { compareDocString, DOC_STRING_COLUMN } from './doc-string-diff.ts'
 export type { Drift, LockFile, OathBaseline } from './drift.ts'
 export {
@@ -87,6 +87,8 @@ export { toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'
 export { findHits, resolveHits } from './matcher.ts'
+export type { NearMiss, NearMissFix } from './near-miss.ts'
+export { findNearMisses } from './near-miss.ts'
 export { compareParams } from './param-diff.ts'
 export { parse } from './parse.ts'
 export type { ExecutionPlan, PlannedExample, PlannedStep } from './plan.ts'

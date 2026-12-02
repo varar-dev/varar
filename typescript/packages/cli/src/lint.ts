@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs'
 import { relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { findFiles, loadConfig, toOathPath } from '@varar/config'
-import { buildWorkspace, parse, plan, type StepRegistration } from '@varar/core'
+import {
+  buildWorkspace,
+  findNearMisses,
+  nearMiss,
+  parse,
+  plan,
+  type StepRegistration,
+} from '@varar/core'
 import { loadSteps } from '@varar/runner'
 
 export type LintOptions = {
@@ -36,7 +43,9 @@ type Item = {
  * What lint deliberately does NOT report is a sentence that matches nothing.
  * That is prose, by design — the whole point of a Varar oath is that most of the
  * document is documentation. A sentence that USED to be an example is caught by
- * drift detection against varar.lock (the runner adapter), not here.
+ * drift detection against varar.lock (the runner adapter), not here. The one
+ * exception is a near miss (#118): a sentence that would match a step but for
+ * its capital first letter, reported as a warning.
  */
 export async function runLint(opts: LintOptions): Promise<LintResult> {
   const cfg = await loadConfig(opts.cwd)
@@ -57,7 +66,11 @@ export async function runLint(opts: LintOptions): Promise<LintResult> {
   const workspace = buildWorkspace([...docs.values()])
   for (const [path, doc] of docs) {
     const execution = plan(doc, registry, workspace)
-    for (const d of execution.diagnostics) {
+    // The near misses are the one unmatched sentence lint does report: one that
+    // would match a step but for its capital first letter (#118). It is prose
+    // only by accident.
+    const diagnostics = [...execution.diagnostics, ...findNearMisses(doc, registry).map(nearMiss)]
+    for (const d of diagnostics) {
       items.push({
         path: rel(opts.cwd, path),
         severity: d.severity,
