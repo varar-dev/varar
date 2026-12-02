@@ -7,7 +7,7 @@ PATH
   remote: packages/core
   specs:
     varar-core (0.8.1)
-      cucumber-cucumber-expressions (= 20.0.0)
+      cucumber-cucumber-expressions (= 20.2.0)
 
 PATH
   remote: packages/minitest
@@ -34,7 +34,7 @@ PATH
   remote: packages/varar
   specs:
     varar (0.8.1)
-      cucumber-cucumber-expressions (= 20.0.0)
+      cucumber-cucumber-expressions (= 20.2.0)
       varar-core (= 0.8.1)
 
 GEM
@@ -42,7 +42,7 @@ GEM
   specs:
     ast (2.4.3)
     bigdecimal (4.1.2)
-    cucumber-cucumber-expressions (20.0.0)
+    cucumber-cucumber-expressions (20.2.0)
       bigdecimal
     diff-lcs (1.6.2)
     drb (2.2.3)
