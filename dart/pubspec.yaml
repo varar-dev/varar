@@ -1,0 +1,13 @@
+name: varar_workspace
+publish_to: none
+environment:
+  sdk: ^3.7.0
+workspace:
+  - packages/core
+  - packages/varar
+  - packages/conformance
+  - packages/config
+  - packages/runner
+  - packages/test
+dev_dependencies:
+  lints: ^5.0.0

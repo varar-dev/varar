@@ -1,0 +1,213 @@
+/// The `package:test` adapter (ADR 0019).
+///
+/// [runVarar] turns every Markdown example matched by `varar.config.json`
+/// into one test — listed, filtered and reported by `dart test` like any
+/// other — with failures anchored to the `.md` source. Drift is reconciled
+/// against `varar.lock`: a clean run rewrites it, a drifted paragraph is a
+/// failing test, and `VARAR_UPDATE=1` accepts drift instead.
+///
+/// From a project's `test/varar_test.dart`:
+///
+/// ```dart
+/// import 'package:varar_test/varar_test.dart';
+///
+/// import 'varar/yahtzee.steps.dart';
+///
+/// void main() => runVarar([yahtzee]);
+/// ```
+library;
+
+import 'dart:io';
+
+import 'package:test/test.dart';
+import 'package:varar/registry.dart';
+import 'package:varar/varar.dart';
+import 'package:varar_config/varar_config.dart';
+import 'package:varar_core/varar_core.dart';
+import 'package:varar_runner/varar_runner.dart';
+
+/// One enumerated test: an example to run, or a finding that fails on sight
+/// (a drifted paragraph, an ambiguous step, a broken reference).
+final class VararCase {
+  const VararCase._({
+    required this.oathPath,
+    required this.name,
+    required this.source,
+    this.run,
+    this.message,
+    this.exampleName = '',
+    this.lines = const [],
+    this.referenced = const {},
+  });
+
+  /// The oath's path relative to the project root, POSIX separators.
+  final String oathPath;
+
+  /// The test's name within its oath.
+  final String name;
+  final String source;
+
+  /// Runs the example; throws a `StepFailure` when it fails. Null for a
+  /// finding.
+  final Future<void> Function()? run;
+
+  /// Why a finding fails. Null for an example.
+  final String? message;
+
+  /// The example's identity in the run-result payload (ADR 0014).
+  final String exampleName;
+  final List<int> lines;
+
+  /// The other documents this example's steps were spliced in from, by path.
+  final Map<String, String> referenced;
+}
+
+/// Enumerate every example (and every finding) of the oaths under [root],
+/// without declaring a test — the unit-testable core of [runVarar].
+///
+/// Drift is reconciled here, once per oath: a clean run rewrites the baseline,
+/// and unless [update] is set each drifted paragraph becomes a failing case.
+/// Each paragraph that became an example as the baseline was rewritten is
+/// written to [notices] (#120) — a notice, never a failure.
+List<VararCase> collectVarar(
+  Iterable<Steps<Object?>> steps, {
+  String root = '.',
+  bool update = false,
+  StringSink? notices,
+}) {
+  final config = readConfig(root);
+  final loaded = loadSteps(steps);
+  final store = FileBaselineStore(root);
+  final files = findOaths(config, root);
+  final sources = {for (final f in files) toOathPath(root, f): File(f).readAsStringSync()};
+
+  // Drop baselines for oaths the config no longer discovers (#70). Once per
+  // run, against everything the docs globs match — which this always is:
+  // `dart test --name` filters the tests, not the discovery.
+  final pruned = pruneLock(lockText: store.read(), keepPaths: sources.keys, update: update);
+  if (pruned.lockText != null) store.write(pruned.lockText!);
+
+  // Whether a section is a standalone example depends on whether another oath
+  // references it, which is whole-project knowledge (ADR 0016).
+  final docs = {for (final e in sources.entries) e.key: parse(e.key, e.value)};
+  final workspace = buildWorkspace(docs.values.toList());
+
+  final cases = <VararCase>[];
+  for (final MapEntry(key: oathPath, value: source) in sources.entries) {
+    final doc = docs[oathPath]!;
+    final executionPlan = plan(doc, loaded.registry, workspace);
+    final queued = collectExamples(executionPlan, createContext: loaded.createContext);
+    final names = exampleNames(executionPlan);
+    final referenced = referencedSources(executionPlan, workspace);
+    for (var i = 0; i < queued.length; i++) {
+      final example = executionPlan.examples[i];
+      cases.add(
+        VararCase._(
+          oathPath: oathPath,
+          name: names[i],
+          source: source,
+          run: queued[i].run,
+          exampleName: example.name,
+          lines: exampleLines(example),
+          referenced: referenced,
+        ),
+      );
+    }
+
+    // A plan diagnostic is an author mistake nothing else would report: an
+    // ambiguous step runs no example at all, so without this it would pass.
+    for (final d in executionPlan.diagnostics) {
+      if (d.severity != Severity.error) continue;
+      cases.add(
+        VararCase._(
+          oathPath: oathPath,
+          name: 'varar:${d.code}:${d.span.startLine}',
+          source: source,
+          message: '$oathPath:${d.span.startLine}:${d.span.startCol}: ${d.message}',
+        ),
+      );
+    }
+
+    // Drift reconciliation (ADR 0002): never silently accepted.
+    final reconciled = reconcileLock(
+      lockText: store.read(),
+      oathPath: oathPath,
+      doc: doc,
+      plan: executionPlan,
+      update: update,
+    );
+    if (reconciled.lockText != null) store.write(reconciled.lockText!);
+    for (final fresh in reconciled.newExamples) {
+      (notices ?? stderr).writeln(newExampleNotice(oathPath, fresh));
+    }
+    for (final drift in reconciled.drifts) {
+      cases.add(
+        VararCase._(
+          oathPath: oathPath,
+          name: 'varar:drift:${drift.line}',
+          source: source,
+          message:
+              '$oathPath:${drift.line}: '
+              '${driftDetected(name: drift.name, span: drift.span).message}',
+        ),
+      );
+    }
+  }
+  return cases;
+}
+
+/// Declare one test per Markdown example of the project at [root] (the
+/// directory `dart test` runs in), grouped by oath. [steps] is every step
+/// file's `Steps`.
+///
+/// Set `VARAR_UPDATE=1` to accept drift and re-record `varar.lock`.
+void runVarar(Iterable<Steps<Object?>> steps, {String root = '.'}) {
+  final update = const {'1', 'true'}.contains(Platform.environment['VARAR_UPDATE']);
+  final cases = collectVarar(steps, root: root, update: update);
+  // Run results for the language server (ADR 0014), written once every test
+  // has finished.
+  final results = ResultsCollector();
+  tearDownAll(() => results.flush(root));
+
+  final byOath = <String, List<VararCase>>{};
+  for (final c in cases) {
+    (byOath[c.oathPath] ??= []).add(c);
+  }
+  for (final MapEntry(key: oathPath, value: oathCases) in byOath.entries) {
+    group(oathPath, () {
+      for (final c in oathCases) {
+        test(c.name, () async {
+          final run = c.run;
+          if (run == null) fail(c.message!);
+          try {
+            await run();
+          } catch (error, stackTrace) {
+            results.record(
+              c.oathPath,
+              c.source,
+              ExampleResult(
+                name: c.exampleName,
+                passed: false,
+                lines: c.lines,
+                // Built from the failure itself: it carries the anchor the
+                // executor resolved, so an editor underlines the failing step.
+                failure: toFailure(error, c.oathPath, c.lines.isEmpty ? 0 : c.lines.first),
+              ),
+              c.referenced,
+            );
+            Error.throwWithStackTrace(
+              TestFailure(renderFailure(error)),
+              error is StepFailure ? error.stackTrace : stackTrace,
+            );
+          }
+          results.record(
+            c.oathPath,
+            c.source,
+            ExampleResult(name: c.exampleName, passed: true, lines: c.lines),
+            c.referenced,
+          );
+        });
+      }
+    });
+  }
+}

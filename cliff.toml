@@ -7,13 +7,13 @@
 # kept verbatim in `footer` below.
 #
 # The changelog is organised for CONSUMERS: one section per distribution
-# channel (npm, PyPI, Maven Central, RubyGems, crates.io, NuGet, Go modules, VS
-# Code Marketplace), derived from the commit scope. See "Commit messages &
+# channel (npm, PyPI, Maven Central, RubyGems, crates.io, NuGet, Go modules,
+# pub.dev, VS Code Marketplace), derived from the commit scope. See "Commit messages &
 # changelog" in CLAUDE.md for the scope convention (`ts/vitest`,
-# `py/core`, `java`, `ruby`, `rust`, `dotnet`, `go`, `vscode`, `spec`, …).
+# `py/core`, `java`, `ruby`, `rust`, `dotnet`, `go`, `dart`, `vscode`, `spec`, …).
 # A section stays dormant while its port's publishing is parked, because
 # lint-commits.sh only accepts that scope once the matching flag is 1 in lib.sh
-# (CRATES_IO_ENABLED / DOTNET_ENABLED / GO_MODULES_ENABLED), so no such
+# (CRATES_IO_ENABLED / DOTNET_ENABLED / GO_MODULES_ENABLED / PUB_DEV_ENABLED), so no such
 # entry can appear until go-live — see the targets under release/targets/.
 
 [changelog]
@@ -76,6 +76,7 @@ body = """
 {{- self::section(title="Rust (crates.io)", key="rust", commits=commits) }}
 {{- self::section(title="C# / .NET (NuGet)", key="dotnet", commits=commits) }}
 {{- self::section(title="Go (Go modules)", key="go", commits=commits) }}
+{{- self::section(title="Dart (pub.dev)", key="dart", commits=commits) }}
 {{- self::section(title="VS Code extension (Marketplace & Open VSX)", key="vscode", commits=commits) }}
 {{- self::section(title="Specification (all ports)", key="spec", commits=commits) }}
 """

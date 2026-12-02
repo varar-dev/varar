@@ -1,0 +1,14 @@
+# Inside the varar monorepo this sample runs against the local packages. The
+# release sync (release/targets/72-varar-examples.sh) leaves this file out, so
+# the published sample resolves varar_test from pub.dev.
+dependency_overrides:
+  varar:
+    path: ../../dart/packages/varar
+  varar_config:
+    path: ../../dart/packages/config
+  varar_core:
+    path: ../../dart/packages/core
+  varar_runner:
+    path: ../../dart/packages/runner
+  varar_test:
+    path: ../../dart/packages/test

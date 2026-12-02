@@ -96,6 +96,14 @@ go_exclude=()
 if [[ "$GO_MODULES_ENABLED" != "1" ]]; then
   go_exclude+=(--exclude 'go-*/' --exclude 'go-*.yml')
 fi
+# And for the Dart sample while pub.dev publishing is parked: without its
+# pubspec_overrides.yaml (monorepo-only, never synced) `varar_test` has to come
+# from pub.dev, where it is not yet. PUB_DEV_ENABLED (lib.sh) flips this and the
+# pin block below together — see 70-pub-dev.sh's go-live checklist.
+dart_exclude=()
+if [[ "$PUB_DEV_ENABLED" != "1" ]]; then
+  dart_exclude+=(--exclude 'dart-*/' --exclude 'dart-*.yml')
+fi
 rsync -a --copy-links \
   --exclude 'node_modules/' \
   --exclude 'pnpm-workspace.yaml' \
@@ -110,9 +118,13 @@ rsync -a --copy-links \
   --exclude 'Gemfile.lock' \
   --exclude 'Cargo.lock' \
   --exclude 'go.sum' \
+  --exclude '.dart_tool/' \
+  --exclude 'pubspec.lock' \
+  --exclude 'pubspec_overrides.yaml' \
   ${rust_exclude[@]+"${rust_exclude[@]}"} \
   ${csharp_exclude[@]+"${csharp_exclude[@]}"} \
   ${go_exclude[@]+"${go_exclude[@]}"} \
+  ${dart_exclude[@]+"${dart_exclude[@]}"} \
   examples/ "$DEST"/
 
 # Pin the JVM samples to the released Maven Central artifacts (idempotent even
@@ -282,6 +294,35 @@ if [[ "$GO_MODULES_ENABLED" == "1" ]]; then
     (cd "$sample" && go test ./...) ||
       die "varar-examples: $(basename "$sample") fails against the released module go/v$VERSION"
     log "varar-examples: $(basename "$sample") green against go/v$VERSION"
+  done
+fi
+
+# Pin the Dart sample to the released pub.dev packages. Its
+# pubspec_overrides.yaml — what points it at dart/ in this repo — is excluded
+# from the sync above, so the caret constraints below are what resolves. Gated
+# by PUB_DEV_ENABLED; while parked the dart-* samples aren't synced at all.
+#
+# 70-pub-dev.sh runs first (glob order) and has already uploaded the packages,
+# but pub.dev can take a moment to serve a new version — hence the retry.
+if [[ "$PUB_DEV_ENABLED" == "1" ]]; then
+  require_tool dart
+  perl -pi -e "s/^(  varar(?:_[a-z]+)?): .*/\$1: ^$VERSION/" "$DEST"/dart-*/pubspec.yaml
+  for sample in "$DEST"/dart-*/; do
+    resolved=0
+    for attempt in 1 2 3 4 5; do
+      if (cd "$sample" && dart pub get); then
+        resolved=1
+        break
+      fi
+      warn "varar-examples: dart pub get failed in $(basename "$sample") (attempt $attempt/5) — pub.dev may not serve $VERSION yet; retrying in 15s"
+      sleep 15
+    done
+    [[ "$resolved" == "1" ]] ||
+      die "varar-examples: dart pub get never resolved varar_test $VERSION in $(basename "$sample")"
+    (cd "$sample" && dart test) ||
+      die "varar-examples: $(basename "$sample") fails against the released packages $VERSION"
+    rm -rf "$sample/.dart_tool" "$sample/pubspec.lock"
+    log "varar-examples: $(basename "$sample") green against pub.dev $VERSION"
   done
 fi
 

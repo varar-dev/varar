@@ -37,6 +37,11 @@ SCOPES=(ts py java ruby vscode spec)
 # the 71-go-modules.sh target and the varar-examples go pin. Until then Go work
 # must be chore(go): — it ships nothing to a consumer.
 [[ "${GO_MODULES_ENABLED:-0}" == "1" ]] && SCOPES+=(go)
+# Dart is parked (PUB_DEV_ENABLED in lib.sh): `dart` becomes a changelog-visible
+# consumer scope only once pub.dev publishing goes live, in lock-step with the
+# 70-pub-dev.sh target and the varar-examples dart pin. Until then Dart work
+# must be chore(dart): — it ships nothing to a consumer.
+[[ "${PUB_DEV_ENABLED:-0}" == "1" ]] && SCOPES+=(dart)
 CONSUMER_SCOPE="^($(IFS='|'; echo "${SCOPES[*]}"))(/[a-z0-9._-]+)?\$"
 
 # Non-conventional commits already on main (pre-convention, or slipped in via
@@ -65,7 +70,7 @@ EXEMPT=(
 #
 # The trailer is the point: it makes divergence a decision on the record rather
 # than an omission, and `git log --grep=Ports-deferred` lists the debt.
-PORT_DIRS=(typescript python java ruby rust dotnet go)
+PORT_DIRS=(typescript python java ruby rust dotnet go dart)
 # Kotlin lives in the java/ tree (java/kotlin, java/kotest) and needs no entry.
 
 # Pushed (spec) commits that predate this rule and can't be reworded now.

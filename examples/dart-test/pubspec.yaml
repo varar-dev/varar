@@ -1,0 +1,9 @@
+name: varar_example_dart_test
+description: A sample project that runs Markdown oaths as tests with Varar and package:test.
+publish_to: none
+environment:
+  sdk: ^3.7.0
+dev_dependencies:
+  test: ^1.25.0
+  varar: ^0.9.0
+  varar_test: ^0.9.0

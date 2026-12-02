@@ -1,0 +1,85 @@
+import 'cell_diff.dart';
+import 'span.dart';
+
+/// A failure the core itself raises. `toString()` is the bare message, so an
+/// `error` fence matches the same text in every port.
+sealed class VararError implements Exception {
+  VararError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// One or more compared CELLS differ — an inline capture, a table cell, a
+/// header-bound row's cell, or a doc string. Carries the mismatched cells so
+/// adapters render and record them.
+final class CellMismatchError extends VararError {
+  CellMismatchError(this.cells)
+    : super(cells.map((c) => '${c.column}: expected ${c.expected} but was ${c.actual}').join('; '));
+  final List<CellDiff> cells;
+}
+
+/// The step returned the wrong TYPE or SHAPE (a non-list where a table was
+/// input, a row count that is off, an unknown column). An author mistake, not
+/// a value diff.
+final class ReturnShapeError extends VararError {
+  ReturnShapeError(super.message);
+}
+
+/// An example carrying an `error` fence ran without failing.
+final class UnexpectedPassError extends VararError {
+  UnexpectedPassError([super.message = 'expected the example to fail, but it passed']);
+}
+
+/// A registration-time (author wiring) error — never a step failure.
+final class RegistryError implements Exception {
+  RegistryError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// A caught step failure plus where it points in the Markdown. This is what an
+/// example's `run()` throws: the original error (a [VararError], or whatever
+/// the handler threw), its stack trace, and the anchor the executor resolved
+/// while it still knew the step.
+final class StepFailure implements Exception {
+  StepFailure({
+    required this.error,
+    required this.stackTrace,
+    required this.anchor,
+    required this.path,
+    required this.stepText,
+    this.docPath,
+  });
+
+  /// The original error.
+  final Object error;
+  final StackTrace stackTrace;
+
+  /// Where the failure points: the first mismatched cell, else the step.
+  final Span anchor;
+
+  /// The document [anchor] belongs to — the oath, or the one a spliced step
+  /// was written in.
+  final String path;
+
+  /// Set only when the step was spliced in from another oath (ADR 0016).
+  final String? docPath;
+  final String stepText;
+
+  String get message => errorMessage(error);
+
+  @override
+  String toString() => '$message\n    at $stepText ($path:${anchor.startLine}:${anchor.startCol})';
+}
+
+/// The message of anything thrown: a core error's bare message, an
+/// `Exception('…')` without its `Exception: ` prefix, else `toString()`.
+String errorMessage(Object? error) {
+  if (error is VararError) return error.message;
+  if (error is StepFailure) return error.message;
+  final text = error.toString();
+  const prefix = 'Exception: ';
+  return text.startsWith(prefix) ? text.substring(prefix.length) : text;
+}

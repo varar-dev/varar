@@ -1,0 +1,11 @@
+name: varar_conformance
+description: The registry, plan and trace gates of the shared conformance corpus, for the Dart port.
+publish_to: none
+environment:
+  sdk: ^3.7.0
+resolution: workspace
+dependencies:
+  varar: 0.9.0
+  varar_core: 0.9.0
+dev_dependencies:
+  test: ^1.25.0

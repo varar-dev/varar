@@ -54,7 +54,7 @@
       // bumping them would fight the release script (and, before the port is
       // published, just fail to look the name up at all).
       matchPackageNames: [
-        "/^[Vv]arar([.-]|$)/", // PyPI, RubyGems, crates.io, NuGet
+        "/^[Vv]arar([._-]|$)/", // PyPI, RubyGems, crates.io, NuGet, pub.dev
         "/^@varar\\//", // npm
         "/^dev\\.varar:/", // Maven Central (Maven and Gradle alike)
         "/^github\\.com\\/varar-dev\\//", // Go modules
@@ -150,6 +150,13 @@
       commitMessagePrefix: "chore(go):",
     },
     {
+      // The Dart pub workspace (dart/pubspec.yaml + its packages) and the
+      // examples/dart-test sample.
+      matchManagers: ["pub"],
+      groupName: "dart dependencies",
+      commitMessagePrefix: "chore(dart):",
+    },
+    {
       // The .NET port: NuGet package references plus the SDK pin in
       // dotnet/global.json and the tools in dotnet/.config/dotnet-tools.json.
       matchManagers: ["nuget"],
@@ -157,7 +164,7 @@
       commitMessagePrefix: "chore(dotnet):",
     },
     {
-      // Cross-cutting: CI action pins across all eight workflows.
+      // Cross-cutting: CI action pins across all nine workflows.
       matchManagers: ["github-actions"],
       groupName: "ci actions",
       commitMessagePrefix: "ci:",

@@ -13,8 +13,9 @@
 #   make rust       # cargo fmt/clippy/test (varar-core) + examples/rust-cargotest
 #   make dotnet     # dotnet format --verify-no-changes + build + test (net10.0)
 #   make go         # gofmt + go vet + go test (go/ module) + examples/go-gotest
+#   make dart       # dart format/analyze/test (dart/ pub workspace) + examples/dart-test
 #   make parity     # every core capability exists in every port that needs it
-#   make coverage   # test with coverage in all seven ports (reports below)
+#   make coverage   # test with coverage in all eight ports (reports below)
 #   make install-tools # add missing asdf plugins + install every toolchain the
 #                   # root .tool-versions pins (JDK, .NET, Ruby, adr-tools)
 #   make update-deps# bump every port's deps locally (Renovate does this as
@@ -29,9 +30,9 @@
 # against a deliberately drifted baseline and requires it to go red. It runs
 # after the port's own sample run, which leaves the project built and warm.
 
-.PHONY: check commits parity typescript python java ruby rust dotnet go coverage changelog prepare release update-deps install-tools
+.PHONY: check commits parity typescript python java ruby rust dotnet go dart coverage changelog prepare release update-deps install-tools
 
-check: commits parity typescript python java ruby rust dotnet go
+check: commits parity typescript python java ruby rust dotnet go dart
 
 # One-shot local toolchain bootstrap: add any missing asdf plugin, then install
 # every version pinned in the root .tool-versions (Node and pnpm included, and
@@ -119,12 +120,26 @@ go:
 	cd examples/go-gotest && test -z "$$(gofmt -l .)" && go vet ./... && go test ./...
 	conformance/adapter/smoke.sh examples/go-gotest
 
+# Dart port: the dart/ pub workspace — format (no diff), analyze, then each
+# package's tests (the doc stage + drift + hash in core; registry/plan/trace in
+# conformance, whose fixtures are formatted where they live, in
+# conformance/bundles; the config corpus; the runner; the package:test adapter)
+# — then the standalone sample project, which runs the Markdown oaths via
+# `dart test`.
+DART_PACKAGES = core varar conformance config runner test
+dart:
+	cd dart && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos
+	dart format --output=none --set-exit-if-changed conformance/bundles
+	set -e; for p in $(DART_PACKAGES); do (cd dart/packages/$$p && dart test); done
+	cd examples/dart-test && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
+	conformance/adapter/smoke.sh examples/dart-test
+
 # Coverage reports: typescript/coverage/index.html, python/htmlcov/index.html,
 # java/<module>/target/site/jacoco/index.html (jacoco runs on every verify),
 # ruby/coverage/index.html. lcov files (typescript/coverage/lcov.info,
 # python/coverage.lcov, ruby/coverage/lcov.info, rust/coverage/lcov.info,
-# dotnet/coverage/lcov.info, go/coverage/lcov.info) feed editor gutters and CI
-# integrations. scripts/coverage-summary.sh then distils all seven ports into the tracked
+# dotnet/coverage/lcov.info, go/coverage/lcov.info, dart/coverage/lcov.info) feed
+# editor gutters and CI integrations. scripts/coverage-summary.sh then distils all eight ports into the tracked
 # coverage.json and refreshes the coverage table in README.md.
 #
 # Rust needs cargo-llvm-cov (`cargo install cargo-llvm-cov` + the
@@ -141,6 +156,15 @@ coverage:
 	  && dotnet reportgenerator -reports:'coverage/raw/**/coverage.cobertura.xml' -targetdir:coverage -reporttypes:lcov "-filefilters:-*/obj/*"
 	cd go && mkdir -p coverage && go test -coverpkg=./... -coverprofile=coverage/cover.out ./... \
 	  && ../scripts/gocover-to-lcov.sh < coverage/cover.out > coverage/lcov.info
+	# Dart: every package's tests measure all five published packages (the core is
+	# mostly exercised from the conformance package), so the per-package lcov
+	# files overlap and are merged line by line rather than concatenated.
+	cd dart && dart pub get && rm -rf coverage && mkdir -p coverage/raw \
+	  && for p in $(DART_PACKAGES); do \
+	       (cd packages/$$p && dart test --coverage-path=../../coverage/raw/$$p.lcov \
+	         --coverage-package='^varar(_core|_config|_runner|_test)?$$') || exit 1; \
+	     done \
+	  && ../scripts/lcov-merge.sh coverage/raw/*.lcov > coverage/lcov.info
 	scripts/coverage-summary.sh
 
 # Preview the changelog that the next release would add (stdout only — the
@@ -178,3 +202,4 @@ update-deps:
 	cd ruby && bundle update
 	cd rust && cargo update
 	cd go && go get -u ./... && go mod tidy
+	cd dart && dart pub upgrade

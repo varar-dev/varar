@@ -95,6 +95,11 @@
       "dir": "examples/go-gotest",
       "adapter": "varar/go/gotest",
       "command": "go test -count=1 ./..."
+    },
+    {
+      "dir": "examples/dart-test",
+      "adapter": "varar_test",
+      "command": "dart test"
     }
   ]
 }
