@@ -5,7 +5,10 @@ import {
   type Doc,
   defineParameterType,
   type ExecutionPlan,
+  findNearMisses,
   hashSource,
+  type NearMiss,
+  nearMiss,
   type OathWorkspace,
   parse,
   plan,
@@ -90,6 +93,10 @@ export type DiagnosticRef = {
   readonly severity: 'error' | 'warning'
   readonly message: string
   readonly range: Range
+  // A ready-made fix, when the diagnostic has one: insert `newText` at `range`
+  // in `file`. A near miss (#118) carries the alternation that lets its
+  // sentence open with the step, inserted just inside the expression's quote.
+  readonly fix?: { readonly file: string; readonly range: Range; readonly newText: string }
 }
 
 export type WorkspaceIndex = {
@@ -111,6 +118,18 @@ export type WorkspaceIndex = {
 }
 
 const EMPTY_HANDLER = (): void => {}
+
+// The edit that applies a near miss's suggestion: its prefix (`The/`) inserted
+// just inside the expression's opening quote, in the step file the scanner
+// found it in. Absent when there is no suggestion or no scanned definition.
+function nearMissFix(miss: NearMiss, stepDefs: ReadonlyArray<StepDef>): DiagnosticRef['fix'] {
+  const def = stepDefs.find(
+    (s) => s.expression === miss.stepDef.expression && s.file === miss.stepDef.expressionSourceFile,
+  )
+  if (!miss.suggestion || !def) return undefined
+  const at = { ...def.expressionRange.start, character: def.expressionRange.start.character + 1 }
+  return { file: def.file, range: { start: at, end: at }, newText: miss.suggestion.prefix }
+}
 
 export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): WorkspaceIndex {
   const scanner = input.scanner
@@ -271,13 +290,23 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
         })
       }
     }
-    for (const d of result.diagnostics) {
+    // Near misses (#118) ride with the plan's own diagnostics: a sentence that
+    // would match a step but for its capital first letter. Its fix edits the
+    // step definition, so it needs the scanned expression's location — which
+    // only this index has.
+    const misses = findNearMisses(doc, registry)
+    const all = [
+      ...result.diagnostics.map((d) => ({ d, fix: undefined })),
+      ...misses.map((miss) => ({ d: nearMiss(miss), fix: nearMissFix(miss, stepDefs) })),
+    ]
+    for (const { d, fix } of all) {
       fileDiagnostics.push({
         oathPath: file.path,
         code: d.code,
         severity: d.severity,
         message: d.message,
         range: toRange(d.span),
+        ...(fix ? { fix } : {}),
       })
     }
     const planned: PlannedOath = {

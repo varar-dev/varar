@@ -118,6 +118,16 @@ an **Accept as prose** quick-fix: confirming that a paragraph is *intentionally*
 no longer an example records the new baseline — the editor equivalent of
 acknowledging the drift in the runner.
 
+### Let a sentence open with a step (near-miss quick-fix)
+
+A sentence that would match a step if its first letter weren't capitalised gets
+a `near-miss` warning: [matching is case-sensitive](/reference/examples/#how-a-sentence-matches),
+so the sentence is prose. The quick-fix edits the step definition rather than
+your sentence: it adds the capitalised word as an alternation at the start of
+the expression, so `'the visitor checks out the basket'` becomes
+`'The/the visitor checks out the basket'`. Every sentence that already matched
+still does.
+
 ### Generate Step Definition from selection
 
 Select a sentence in an oath and run **BDD: Generate Step Definition from

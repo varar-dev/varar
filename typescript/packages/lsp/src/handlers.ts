@@ -53,6 +53,17 @@ type Diagnostic = {
   readonly severity: 'error' | 'warning'
   readonly message: string
   readonly range: { readonly start: Position; readonly end: Position }
+  // The diagnostic's fix, as an edit to another file (a near miss's fix edits
+  // the step definition). Sent as the LSP diagnostic's `data`, which the client
+  // hands back with a code-action request, so the server needs no lookup.
+  readonly data?: DiagnosticFix
+}
+
+// Insert `newText` at `range` in the document at `uri`.
+export type DiagnosticFix = {
+  readonly uri: string
+  readonly range: { readonly start: Position; readonly end: Position }
+  readonly newText: string
 }
 
 // Ready-to-apply edit for the Rename refactor. The client just turns these
@@ -150,6 +161,11 @@ export function buildHandlers(store: Store): Handlers {
           severity: d.severity,
           message: d.message,
           range: d.range,
+          ...(d.fix
+            ? {
+                data: { uri: `file://${d.fix.file}`, range: d.fix.range, newText: d.fix.newText },
+              }
+            : {}),
         }))
     },
     generateSnippet({ text, uri, position }) {
@@ -829,7 +845,7 @@ function bumpUsed(used: Map<string, number>, name: string): void {
   used.set(name, (used.get(name) ?? 0) + 1)
 }
 
-function toLspRange(range: { start: Position; end: Position }): Range {
+export function toLspRange(range: { start: Position; end: Position }): Range {
   return {
     start: { line: range.start.line - 1, character: range.start.character - 1 },
     end: { line: range.end.line - 1, character: range.end.character - 1 },

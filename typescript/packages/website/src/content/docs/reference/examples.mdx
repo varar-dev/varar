@@ -114,7 +114,11 @@ step naturally sits mid-sentence.
 Getting this wrong is quiet rather than loud: a sentence that fails to match is
 prose, and prose is a delimiter, so the example it belonged to
 [splits in two](#where-an-example-begins-and-ends). The surviving half can still
-pass while asserting less.
+pass while asserting less. So the authoring tools look for exactly this: a
+sentence that would match a step if its first letter weren't capitalised is a
+`near-miss` warning in [`varar lint`](/reference/lint/) and in the
+[editor](/reference/editor-support/), which offers to add the alternation for
+you.
 
 The rule runs in the other direction too: an ordinary paragraph of explanation
 that happens to contain a step's literal words **becomes an example** and runs

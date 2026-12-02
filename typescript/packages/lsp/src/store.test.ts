@@ -1,6 +1,7 @@
 import { LOCK_HEADER, parseLockFile } from '@varar/core'
 import { DEFAULT_SNIPPET_TEMPLATE } from '@varar/language'
 import { describe, expect, it } from 'vitest'
+import { buildHandlers } from './handlers.ts'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
 import { createStore, type FileSystem } from './store.ts'
 
@@ -109,6 +110,28 @@ describe('createStore over a FileSystem', () => {
     // The now-prose paragraph is gone from the persisted baseline.
     expect(parseLockFile(await fs.read('/varar.lock'))?.oaths['vault.md']).toEqual({
       paragraphs: [],
+    })
+  })
+
+  // #118: the editor flags a sentence that opens with a step but capitalised,
+  // and carries the fix — the capitalised word as an alternative, inserted
+  // just inside the expression's opening quote in the step file.
+  it('flags a near miss with a fix that edits the step definition', async () => {
+    const fs = fakeFs({
+      '/s.steps.ts': `stimulus('the visitor checks out', () => {})\n`,
+      '/shop.md': 'The visitor checks out.\n',
+    })
+    const store = createStore({ fs, config, grammarLoader })
+    await store.reindex()
+    const [d] = buildHandlers(store)
+      .diagnosticsFor('file:///shop.md')
+      .filter((x) => x.code === 'near-miss')
+    expect(d?.severity).toBe('warning')
+    expect(d?.message).toContain('"The/the visitor checks out"')
+    expect(d?.data).toEqual({
+      uri: 'file:///s.steps.ts',
+      range: { start: { line: 1, character: 11 }, end: { line: 1, character: 11 } },
+      newText: 'The/',
     })
   })
 
