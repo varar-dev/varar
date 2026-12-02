@@ -106,6 +106,14 @@ describe('generateVirtualModule', () => {
     })
     expect(out).toContain('baseline: null')
   })
+
+  // #121: the oaths may run in a sandbox that never sees VARAR_UPDATE, so the
+  // flag is decided here, in Node, and travels inside the module.
+  test('inlines whether this run accepts drift', () => {
+    const base = { oathPath: '/abs/foo.md', stepImports: [], examples: [] }
+    expect(generateVirtualModule({ ...base, update: true })).toContain('update: true')
+    expect(generateVirtualModule(base)).toContain('update: false')
+  })
 })
 
 describe('vararVitestPlugin', () => {

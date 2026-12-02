@@ -6,6 +6,7 @@ import { legacyLockPath, lockPath as projectLockPath, readLockText } from '@vara
 import type { Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { discoverStaticExamples, type StaticExample } from './static-examples.ts'
+import { updateRequested } from './update-mode.ts'
 import {
   hasConsumedSection,
   type OathSources,
@@ -115,6 +116,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
         oathPath,
         stepImports: stepFiles,
         stepGlobs,
+        update: updateRequested(),
         source,
         examples,
         baseline,
@@ -132,6 +134,12 @@ export type GenerateInput = {
   // The `steps` globs the imports came from, quoted by the runtime when a
   // steps() call arrives from a file they do not match.
   readonly stepGlobs?: ReadonlyArray<string>
+  // Whether this run accepts drift (VARAR_UPDATE), read here, in the main Node
+  // process. The oaths may run in a sandbox that never sees the shell's
+  // environment — workerd under @cloudflare/vitest-pool-workers, a browser —
+  // so the answer travels inside the module rather than being looked up there
+  // (#121). Oath modules skip vitest's on-disk cache, so it is never stale.
+  readonly update?: boolean
   readonly source?: string
   // Statically discovered examples (see discoverStaticExamples). Each one
   // becomes a `test("literal name", ...)` call placed at its own markdown
@@ -183,7 +191,7 @@ export function generateVirtualModule(input: GenerateInput): string {
     // collectVararExamples, so the only `test(...)` callsites in this module
     // are the real per-example ones below — static AST discovery sees an
     // exact test tree.
-    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson} })`,
+    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, update: ${input.update === true} })`,
   ]
   // Every section of this oath is consumed by a reference elsewhere, so it
   // holds no standalone example. It is still a discovered oath: it plans, and

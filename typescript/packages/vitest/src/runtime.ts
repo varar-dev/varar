@@ -16,6 +16,7 @@ import {
 import { examplesWithRuns, planOath } from '@varar/runner'
 import { buildRegistry, contextFactory, stepFilesCalled } from '@varar/varar/registry'
 import { test } from 'vitest'
+import { updateRequested } from './update-mode.ts'
 
 export type CollectPorts = {
   // Defaults to registering one failing vitest test per diagnostic. The
@@ -47,6 +48,11 @@ export type CollectPorts = {
   // registered steps or parameter types that plan never knew about (#124).
   readonly stepFiles?: ReadonlyArray<string>
   readonly stepGlobs?: ReadonlyArray<string>
+  // Whether this run accepts drift (VARAR_UPDATE), decided by the plugin in
+  // the main Node process and inlined. This process may be a sandbox that never
+  // sees the shell's environment (#121), so the plugin's answer wins; only a
+  // caller that passes nothing (a unit test) falls back to this environment.
+  readonly update?: boolean
 }
 
 // Baselines derived at collection time, keyed by oath path, waiting for a test
@@ -131,7 +137,7 @@ export function collectVararExamples(
   // So a clean (or accepted) run derives the new baseline and parks it for the
   // reporter, which writes varar.lock once, in the main process, at the end
   // of the run. An unacknowledged drift parks nothing, so the old entry stands.
-  const update = process.env.VARAR_UPDATE === '1' || process.env.VARAR_UPDATE === 'true'
+  const update = ports.update ?? updateRequested()
   const drifts = update ? [] : detectDrift(ports.baseline ?? undefined, p.doc, p)
   for (const d of driftDiagnostics(drifts)) reporter.diagnostic(d)
   if (drifts.length === 0) pendingBaselines.set(path, deriveOathBaseline(p.doc, p))
