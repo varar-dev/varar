@@ -9,7 +9,7 @@ import {
   TextDocuments,
 } from 'vscode-languageserver'
 import { TextDocument } from 'vscode-languageserver-textdocument'
-import { buildHandlers } from './handlers.ts'
+import { buildHandlers, type DiagnosticFix, toLspRange } from './handlers.ts'
 import { createRunResultsStore, type LspDiagnostic, runLspDiagnostics } from './run-results.ts'
 import { SEMANTIC_LEGEND, semanticTokenData } from './semantic-tokens.ts'
 import { createStore, type Store, type StoreDeps } from './store.ts'
@@ -168,11 +168,9 @@ export function registerHandlers(
       severity: d.severity === 'error' ? 1 : 2,
       source: 'var',
       message: d.message,
-      range: {
-        start: { line: d.range.start.line - 1, character: d.range.start.character - 1 },
-        end: { line: d.range.end.line - 1, character: d.range.end.character - 1 },
-      },
+      range: toLspRange(d.range),
       code: d.code,
+      ...(d.data ? { data: { ...d.data, range: toLspRange(d.data.range) } } : {}),
     }))
   }
 
@@ -220,19 +218,35 @@ export function registerHandlers(
   // range. The action carries a server command; the client rounds back through
   // executeCommand below.
   connection.onCodeAction((params) => {
+    const actions: CodeAction[] = []
     const drifted = params.context.diagnostics.filter((d) => d.code === 'drift')
-    if (drifted.length === 0) return []
-    const action: CodeAction = {
-      title: 'Accept as prose (var drift)',
-      kind: CodeActionKind.QuickFix,
-      diagnostics: drifted,
-      command: {
-        title: 'Accept as prose',
-        command: 'varar.acceptDrift',
-        arguments: [params.textDocument.uri],
-      },
+    if (drifted.length > 0) {
+      actions.push({
+        title: 'Accept as prose (var drift)',
+        kind: CodeActionKind.QuickFix,
+        diagnostics: drifted,
+        command: {
+          title: 'Accept as prose',
+          command: 'varar.acceptDrift',
+          arguments: [params.textDocument.uri],
+        },
+      })
     }
-    return [action]
+    // A near miss (#118) carries its fix: the capitalised word inserted as an
+    // alternative at the start of the step's expression, in the step file.
+    for (const d of params.context.diagnostics) {
+      if (d.code !== 'near-miss') continue
+      const fix = d.data as DiagnosticFix | undefined
+      if (!fix) continue
+      actions.push({
+        title: `Let the sentence open with this step: add "${fix.newText}" to its expression`,
+        kind: CodeActionKind.QuickFix,
+        diagnostics: [d],
+        isPreferred: true,
+        edit: { changes: { [fix.uri]: [{ range: fix.range, newText: fix.newText }] } },
+      })
+    }
+    return actions
   })
 
   connection.onExecuteCommand(async (params) => {
