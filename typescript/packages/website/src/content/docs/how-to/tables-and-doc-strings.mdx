@@ -10,6 +10,12 @@ step may `return` a value; Varar compares it against what the Markdown claims an
 anchors any mismatch to the exact cell or character span. There are three
 shapes.
 
+Table cells reach your step trimmed, as in any Markdown table, so a cell can't
+carry leading or trailing spaces as written. When they matter, quote the cell
+(`'  ab  '`) and strip the quotes in your step: Varar hands each cell over as
+written and gives quotes no meaning of its own. See
+[What a cell contains](/reference/examples/#what-a-cell-contains).
+
 ## Check a table row by row
 
 Use this when each row of a table is an independent example. Write the table
