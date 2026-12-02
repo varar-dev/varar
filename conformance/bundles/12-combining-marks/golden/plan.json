@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I greet \"éwörld\"",
+      "key": "I greet \"éwörld\"",
+      "name": "It greets with combining marks",
       "scopeStack": [
         "🎉 Café World",
         "It greets with combining marks"

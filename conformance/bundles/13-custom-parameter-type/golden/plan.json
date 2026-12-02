@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I fly to LHR. The destination code is lhr",
+      "key": "I fly to LHR. The destination code is lhr",
+      "name": "Flying to London",
       "scopeStack": [
         "Custom parameter types",
         "Flying to London"

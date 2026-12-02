@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findFiles, loadConfig, toOathPath } from '@varar/config'
 import { type OathBaseline, parseLockFile } from '@varar/core'
+import { legacyLockPath, lockPath as projectLockPath, readLockText } from '@varar/runner'
 import type { Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { discoverStaticExamples, type StaticExample } from './static-examples.ts'
@@ -36,13 +37,13 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
   // Absolute path to varar.config.json when one exists — watched so a config
   // edit re-transforms oaths in watch mode.
   let configJsonPath: string | undefined
-  // Absolute path to the committed drift baseline (varar.lock.json).
-  const lockPath = resolve(cwd, 'varar.lock.json')
+  // Absolute path to the committed drift baseline (varar.lock).
+  const lockPath = projectLockPath(cwd)
   return {
     name: '@varar/vitest',
     // Keep oath modules out of vitest's on-disk module cache (fsModuleCache).
     // It keys a module by its own source, but an oath's transform also depends
-    // on the step files, varar.lock.json, varar.config.json and every other
+    // on the step files, varar.lock, varar.config.json and every other
     // oath. Cached, a step-file edit left the old transform in place on every
     // later run, failing the stale-transform guard until the cache was cleared
     // by hand (#124). Re-planning is cheap: the scanned registry is reused
@@ -92,7 +93,8 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
       if (configJsonPath) this.addWatchFile(configJsonPath)
       // Editing the baseline re-transforms so the drift gate reflects it.
       this.addWatchFile(lockPath)
-      // This oath's identity: POSIX path relative to cwd. Keys varar.lock.json
+      this.addWatchFile(legacyLockPath(cwd))
+      // This oath's identity: POSIX path relative to cwd. Keys varar.lock
       // and .varar/, and is the `doc.path` both the static plan below and the
       // runtime plan see — they must agree (ADR 0016).
       const oathPath = toOathPath(cwd, absPath)
@@ -106,7 +108,8 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
         stepFiles: stepFiles.map((path) => ({ path, source: readFileSync(path, 'utf8') })),
         workspace,
       })
-      const lock = existsSync(lockPath) ? parseLockFile(readFileSync(lockPath, 'utf8')) : null
+      const lockText = readLockText(cwd)
+      const lock = lockText ? parseLockFile(lockText) : null
       const baseline = lock?.oaths[oathPath] ?? null
       return generateVirtualModule({
         oathPath,
@@ -134,7 +137,7 @@ export type GenerateInput = {
   // becomes a `test("literal name", ...)` call placed at its own markdown
   // line/column.
   readonly examples?: ReadonlyArray<StaticExample>
-  // This oath's drift baseline from varar.lock.json (or null when unbaselined),
+  // This oath's drift baseline from varar.lock (or null when unbaselined),
   // inlined so the runtime can run the read-only drift gate.
   readonly baseline?: OathBaseline | null
   // The sources of every oath this one references, transitively, and the
@@ -193,7 +196,7 @@ export function generateVirtualModule(input: GenerateInput): string {
   }
   const testCall = (ex: StaticExample, i: number): string => {
     const nameJson = JSON.stringify(ex.name)
-    return `test(${nameJson}, vararTestBody(EXAMPLES, ${i}, ${nameJson}, PATH))`
+    return `test(${nameJson}, vararTestBody(EXAMPLES, ${i}, ${JSON.stringify(ex.key)}, PATH))`
   }
   const lastLine = Math.max(1, ...examples.map((e) => e.line))
   const lines: string[] = new Array(lastLine).fill('')

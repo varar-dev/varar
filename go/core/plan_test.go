@@ -194,8 +194,11 @@ func TestReferenceOpenedExampleBelongsToReferringDocument(t *testing.T) {
 	if got := stepTexts(ex); !reflect.DeepEqual(got, wantSteps) {
 		t.Errorf("steps got %v, want %v", got, wantSteps)
 	}
-	if ex.Name != "I should have 60 left" {
-		t.Errorf("name got %q, want the example's own first matching paragraph", ex.Name)
+	if ex.Key != "I should have 60 left" {
+		t.Errorf("key got %q, want the example's own first matching paragraph", ex.Key)
+	}
+	if ex.Name != "Balance" {
+		t.Errorf("name got %q, want its only heading", ex.Name)
 	}
 	if want := []string{"Late fees", "Balance"}; !reflect.DeepEqual(ex.ScopeStack, want) {
 		t.Errorf("scopeStack got %v, want %v (the referring document's)", ex.ScopeStack, want)
@@ -226,7 +229,10 @@ func TestReferenceOnlyExampleSpansTheReferenceBlock(t *testing.T) {
 	if want := []string{"Late fees"}; !reflect.DeepEqual(ex.ScopeStack, want) {
 		t.Errorf("scopeStack got %v, want %v", ex.ScopeStack, want)
 	}
-	if ex.Name != "I have 100 in my account" {
+	if ex.Key != "I have 100 in my account" {
+		t.Errorf("key got %q", ex.Key)
+	}
+	if ex.Name != "Late fees" {
 		t.Errorf("name got %q", ex.Name)
 	}
 }

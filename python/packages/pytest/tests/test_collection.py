@@ -65,9 +65,29 @@ def test_duplicate_heading_items_get_unique_node_ids(pytester):
     (pytester.path / "features/dup.md").write_text(oath, encoding="utf-8")
     result = pytester.runpytest("-v")
     result.assert_outcomes(passed=1, failed=1)
-    # First example keeps the bare heading; second gets the [1] suffix.
-    result.stdout.fnmatch_lines(["*features/dup.md::same heading*"])
-    result.stdout.fnmatch_lines(["*features/dup.md::same heading[[]1[]]*"])
+    # Both sit under the same heading chain, so each is named
+    # `heading › first sentence`; the second, still equal, is numbered (ADR 0017).
+    result.stdout.fnmatch_lines(["*features/dup.md::same heading › I add 2 the total is 2 PASSED*"])
+    result.stdout.fnmatch_lines(["*features/dup.md::same heading › I add 2 the total is 9 FAILED*"])
+
+
+def test_repeated_examples_are_numbered_into_unique_node_ids(pytester):
+    """Two identical examples under one heading are told apart by the core's
+    ` (2)` numbering (ADR 0017)."""
+    oath = (
+        "# Calc\n\n"
+        "I add 2\nthe total is 2\n\n"
+        "---\n\n"
+        "I add 2\nthe total is 2\n"
+    )
+    _write_varar_config(pytester)
+    _write_steps(pytester)
+    (pytester.path / "features").mkdir()
+    (pytester.path / "features/dup.md").write_text(oath, encoding="utf-8")
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(passed=2)
+    result.stdout.fnmatch_lines(["*features/dup.md::Calc › I add 2 the total is 2 PASSED*"])
+    result.stdout.fnmatch_lines(["*features/dup.md::Calc › I add 2 the total is 2 (2) PASSED*"])
 
 
 def test_non_matching_md_is_ignored(pytester):

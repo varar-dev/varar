@@ -80,7 +80,7 @@ class ExecuteTest {
         Plan.ExecutionPlan p = planOf("# A\n\nI have 5 cukes\n\n# B\n\nI have 9 cukes", r);
         List<Execute.QueuedExample> queued = Execute.collectExamples(p, silentPorts());
         assertEquals(
-                List.of("I have 5 cukes", "I have 9 cukes"),
+                List.of("A", "B"), // each alone under its heading (ADR 0017)
                 queued.stream().map(Execute.QueuedExample::name).toList());
     }
 

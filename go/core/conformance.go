@@ -417,6 +417,7 @@ func plannedExampleValue(source string, ex PlannedExample) Value {
 	}
 	m := map[string]Value{
 		"name":            StrValue(ex.Name),
+		"key":             StrValue(ex.Key),
 		"scopeStack":      ListOf(scope),
 		"span":            spanValue(ex.Span),
 		"expectedOutcome": StrValue(outcome),

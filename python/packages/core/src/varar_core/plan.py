@@ -97,7 +97,14 @@ class HeaderBinding:
 
 @dataclass(frozen=True, slots=True)
 class PlannedExample:
+    # What a report shows (ADR 0017): the innermost heading, `heading › first
+    # sentence` when several examples share it, numbered when still equal.
+    # Presentation only — never an identity.
     name: str
+    # The example's identity: its first paragraph's normalised text (see
+    # derive_example_key). Stable under heading edits and renumbering.
+    key: str
+    # Heading texts above this example, outer→inner.
     scope_stack: tuple[str, ...]
     span: Span
     steps: tuple[PlannedStep, ...]
@@ -314,25 +321,68 @@ def _detect_header_bound(
 
 
 # ---------------------------------------------------------------------------
-# Derive example name
+# Derive example key and name
 # ---------------------------------------------------------------------------
 
 
-def derive_example_name(body: tuple[Block, ...]) -> str:
-    """Mirror deriveExampleName from plan.ts."""
+def derive_example_key(body: tuple[Block, ...]) -> str:
+    """Mirror deriveExampleKey from plan.ts."""
     primary = next(
         (b for b in body if b.kind in ("paragraph", "list_item", "blockquote")),
         None,
     )
     if primary is None:
         return ""
-    # The entire paragraph is the test name — an example is often a paragraph
-    # where only some sentences match steps, and the narration around them is
-    # part of what the test asserts about. Hard line breaks inside the
-    # paragraph collapse to single spaces (test names must be one line), and a
-    # single trailing . ! ? is stripped (embedded terminators are left alone).
-    name = re.sub(r"\s+", " ", primary.text).strip()  # type: ignore[union-attr]
-    return re.sub(r"[.!?]$", "", name)
+    # The entire paragraph is the key — an example is often a paragraph where
+    # only some sentences match steps, and the narration around them is part of
+    # what identifies it. Hard line breaks inside the paragraph collapse to
+    # single spaces (a key must be one line: varar.lock stores one per line),
+    # and a single trailing . ! ? is stripped (embedded terminators are left
+    # alone).
+    key = re.sub(r"\s+", " ", primary.text).strip()  # type: ignore[union-attr]
+    return re.sub(r"[.!?]$", "", key)
+
+
+def _name_examples(examples: tuple[PlannedExample, ...]) -> tuple[PlannedExample, ...]:
+    """ADR 0017 §1. Name every example of one oath, in document order.
+
+    A header-bound row keeps its cell name. Any other example is named by its
+    innermost heading when it is the only example under that heading chain, by
+    ``heading › first sentence`` when it shares the chain, and by its first
+    sentence when no heading encloses it. Names still equal after that get
+    `` (2)``, `` (3)`` … in document order.
+    """
+    sharing: dict[tuple[str, ...], int] = {}
+    for ex in examples:
+        if ex.header_binding is None:
+            sharing[ex.scope_stack] = sharing.get(ex.scope_stack, 0) + 1
+    seen: dict[str, int] = {}
+    named: list[PlannedExample] = []
+    for ex in examples:
+        base = (
+            ex.name
+            if ex.header_binding is not None
+            else _base_name(ex, sharing.get(ex.scope_stack, 0))
+        )
+        n = seen.get(base, 0) + 1
+        seen[base] = n
+        named.append(replace(ex, name=base if n == 1 else f"{base} ({n})"))
+    return tuple(named)
+
+
+def _base_name(ex: PlannedExample, sharing_chain: int) -> str:
+    if not ex.scope_stack:
+        return _first_sentence(ex.key)
+    heading = ex.scope_stack[-1]
+    return f"{heading} › {_first_sentence(ex.key)}" if sharing_chain > 1 else heading
+
+
+def _first_sentence(key: str) -> str:
+    """The first sentence of an example's key, split as steps are, without its
+    terminator."""
+    sentences = split_sentences(key)
+    first = sentences[0].text if sentences else key
+    return re.sub(r"[.!?]$", "", first)
 
 
 # ---------------------------------------------------------------------------
@@ -372,7 +422,7 @@ class _StepsUnit:
 
     matched: bool
     preceded_by_delimiter: bool
-    name: str
+    key: str
     scope_stack: tuple[str, ...]
     span: Span
     steps: tuple[PlannedStep, ...]
@@ -388,21 +438,21 @@ class _MergedExample:
     """A step-bearing candidate accumulating adjacent matching candidates into
     one example while no delimiter separates them."""
 
-    name: str
+    key: str
     scope_stack: tuple[str, ...]
     start_offset: int
     end_offset: int
     steps: list[PlannedStep]
     expected_outcome: Literal["fail"] | None = None
     expected_error_message: str | None = None
-    # True while the name came from a spliced (referenced) paragraph and is
+    # True while the key came from a spliced (referenced) paragraph and is
     # waiting to be replaced by the example's own first matching paragraph.
-    name_from_reference: bool = False
+    key_from_reference: bool = False
 
 
 def _start_merged(unit: _StepsUnit) -> _MergedExample:
     return _MergedExample(
-        name=unit.name,
+        key=unit.key,
         scope_stack=unit.scope_stack,
         start_offset=unit.span.start_offset,
         end_offset=unit.span.end_offset,
@@ -415,10 +465,10 @@ def _start_merged(unit: _StepsUnit) -> _MergedExample:
 def _merge_into(
     open_ex: _MergedExample, unit: _StepsUnit, from_reference: bool = False
 ) -> None:
-    if open_ex.name_from_reference and not from_reference:
-        open_ex.name = unit.name
+    if open_ex.key_from_reference and not from_reference:
+        open_ex.key = unit.key
         open_ex.scope_stack = unit.scope_stack
-        open_ex.name_from_reference = False
+        open_ex.key_from_reference = False
     open_ex.end_offset = unit.span.end_offset
     open_ex.steps.extend(unit.steps)
     # Any error fence in a merged part marks the whole example expected-to-fail;
@@ -435,7 +485,9 @@ def _merge_into(
 def _finish_merged(open_ex: _MergedExample, source_index: SourceIndex) -> PlannedExample:
     span = span_at(source_index, open_ex.start_offset, open_ex.end_offset)
     return PlannedExample(
-        name=open_ex.name,
+        # Named once the whole oath is planned (_name_examples).
+        name=open_ex.key,
+        key=open_ex.key,
         scope_stack=open_ex.scope_stack,
         span=span,
         steps=tuple(open_ex.steps),
@@ -504,11 +556,11 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
                 else:
                     flush()
                     current = _start_merged(spliced)
-                    # An example that OPENS with a reference is named by its own
+                    # An example that OPENS with a reference is keyed by its own
                     # first matching paragraph, not by the section it pulls in —
                     # and it sits under THIS document's headings, not the
                     # section's.
-                    current.name_from_reference = True
+                    current.key_from_reference = True
                     current.scope_stack = unit.scope_stack
                     current.start_offset = unit.span.start_offset
                     open_ex = current
@@ -533,7 +585,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
 
     return ExecutionPlan(
         doc=doc,
-        examples=tuple(examples),
+        examples=_name_examples(tuple(examples)),
         diagnostics=tuple(diagnostics),
     )
 
@@ -734,9 +786,11 @@ def _plan_candidate(
                 )
                 for i, cell_name in enumerate(table.header.cells)
             )
+            cells = " / ".join(row.cells)
             rows.append(
                 PlannedExample(
-                    name=" / ".join(row.cells),
+                    name=cells,
+                    key=cells,
                     scope_stack=(*ex.scope_stack, binding_step.text),
                     span=row.span,  # type: ignore[arg-type]
                     steps=(row_step,),
@@ -817,7 +871,7 @@ def _plan_candidate(
     return _StepsUnit(
         matched=len(runnable_steps) > 0,
         preceded_by_delimiter=ex.preceded_by_delimiter,
-        name=derive_example_name(ex.body),
+        key=derive_example_key(ex.body),
         scope_stack=ex.scope_stack,
         span=ex.span,  # type: ignore[arg-type]
         steps=runnable_steps,

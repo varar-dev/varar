@@ -33,6 +33,7 @@ export type RegistryArtifact = {
 export type PlanArtifact = {
   readonly examples: ReadonlyArray<{
     readonly name: string
+    readonly key: string
     readonly scopeStack: ReadonlyArray<string>
     readonly span: Span
     readonly expectedOutcome: 'pass' | 'fail'
@@ -187,6 +188,7 @@ export function toPlanArtifact(plan: ExecutionPlan): PlanArtifact {
   return {
     examples: plan.examples.map((ex) => ({
       name: ex.name,
+      key: ex.key,
       scopeStack: ex.scopeStack,
       span: ex.span,
       expectedOutcome: ex.expectedOutcome ?? 'pass',

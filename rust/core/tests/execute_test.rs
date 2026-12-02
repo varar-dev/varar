@@ -90,7 +90,8 @@ fn collect_examples_returns_one_queued_example_per_planned_example_in_document_o
     let ports = ExecutePorts::silent();
     let queued = collect_examples(&p, &ports);
     let names: Vec<String> = queued.iter().map(|q| q.name.clone()).collect();
-    assert_eq!(vec!["I have 5 cukes".to_string(), "I have 9 cukes".to_string()], names);
+    // Each example is alone under its heading, so the heading names it (ADR 0017).
+    assert_eq!(vec!["A".to_string(), "B".to_string()], names);
 }
 
 #[test]

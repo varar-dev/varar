@@ -1,4 +1,9 @@
-export { createFileBaselineStore, lockPath } from './baseline-store.ts'
+export {
+  createFileBaselineStore,
+  legacyLockPath,
+  lockPath,
+  readLockText,
+} from './baseline-store.ts'
 export {
   buildOathResults,
   resultFilePath,

@@ -76,7 +76,7 @@
     },
     {
       "name": "drift",
-      "what": "baseline reconciliation against varar.lock.json",
+      "what": "baseline reconciliation against varar.lock (ADR 0017)",
       "files": {
         "typescript": "drift.ts",
         "python": "drift.py",

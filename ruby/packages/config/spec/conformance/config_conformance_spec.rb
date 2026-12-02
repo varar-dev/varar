@@ -4,7 +4,6 @@ require 'json'
 
 require 'spec_helper'
 require 'varar/config'
-require 'varar/core' # for CanonicalJson (test-only)
 
 module Varar
   # Reproduces the shared config corpus byte-for-byte: each case parses to its

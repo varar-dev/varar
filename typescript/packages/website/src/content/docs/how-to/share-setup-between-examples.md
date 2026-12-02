@@ -96,7 +96,8 @@ in place.
 - **A referenced section stops being a standalone example.** It runs where it is
   referenced, once per referencing example — not twice.
 - **The example keeps its own name.** An example that opens with a reference is
-  named after its own first matching paragraph, not the section it pulls in.
+  named after its own heading and first matching paragraph, not the section it
+  pulls in.
 - **A broken link fails the run.** A link to a file that is not an oath, to a
   heading that contributes no steps, or to a heading the file has twice, is an
   error — never silently prose.

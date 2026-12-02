@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+      "name": "A stimulus return replaces the state rather than merging into it",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+            "exampleName": "A stimulus return replaces the state rather than merging into it",
             "stepFile": "replace.steps"
           },
-          "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+          "exampleName": "A stimulus return replaces the state rather than merging into it",
           "matchedExpression": "I set a to 1 and b to 2",
           "ordinal": 1,
           "outcome": "pass",
@@ -17,10 +17,10 @@
         },
         {
           "contextKey": {
-            "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+            "exampleName": "A stimulus return replaces the state rather than merging into it",
             "stepFile": "replace.steps"
           },
-          "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+          "exampleName": "A stimulus return replaces the state rather than merging into it",
           "matchedExpression": "I set only b to 3",
           "ordinal": 2,
           "outcome": "pass",
@@ -28,10 +28,10 @@
         },
         {
           "contextKey": {
-            "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+            "exampleName": "A stimulus return replaces the state rather than merging into it",
             "stepFile": "replace.steps"
           },
-          "exampleName": "I set a to 1 and b to 2. I set only b to 3. Then a is 0 and b is 3",
+          "exampleName": "A stimulus return replaces the state rather than merging into it",
           "matchedExpression": "Then a is {int} and b is {int}",
           "ordinal": 3,
           "outcome": "pass",

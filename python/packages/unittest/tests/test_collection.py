@@ -61,8 +61,8 @@ def test_dotted_id_addresses_a_single_example(harness):
 
 
 def test_duplicate_heading_methods_get_unique_names(harness):
-    """Two paragraphs under identical ## headings must not collide: the second
-    method gets a _1 suffix and its display name the [1] suffix."""
+    """Two paragraphs under identical ## headings must not collide. Both share
+    the heading chain, so each is named `heading › first sentence` (ADR 0017)."""
     oath = (
         "# Calc\n\n"
         "## same heading\n\n"
@@ -74,11 +74,24 @@ def test_duplicate_heading_methods_get_unique_names(harness):
     ns = harness.generate()
     cls = ns["features_calc_md"]
     assert sorted(n for n in vars(cls) if n.startswith("test_")) == [
-        "test_same_heading",
-        "test_same_heading_1",
+        "test_same_heading_I_add_2_the_total_is_2",
+        "test_same_heading_I_add_2_the_total_is_9",
     ]
-    assert cls.test_same_heading.__doc__ == "same heading"
-    assert cls.test_same_heading_1.__doc__ == "same heading[1]"
+    assert cls.test_same_heading_I_add_2_the_total_is_2.__doc__ == (
+        "same heading › I add 2 the total is 2"
+    )
+
+
+def test_names_projecting_onto_one_identifier_get_unique_method_names(harness):
+    """`a + b` and `a - b` project onto the same identifier; the second method
+    gets a _1 suffix, while its display name stays its own."""
+    oath = "# Calc\n\n## a + b\n\nI add 2\n\n## a - b\n\nI add 3\n"
+    _write_calc(harness, oath)
+    ns = harness.generate()
+    cls = ns["features_calc_md"]
+    assert sorted(n for n in vars(cls) if n.startswith("test_")) == ["test_a_b", "test_a_b_1"]
+    assert cls.test_a_b.__doc__ == "a + b"
+    assert cls.test_a_b_1.__doc__ == "a - b"
 
 
 def test_non_matching_md_is_ignored(harness):

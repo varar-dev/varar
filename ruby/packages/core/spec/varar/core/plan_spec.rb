@@ -37,8 +37,54 @@ module Varar
         expect(result.examples.length).to eq(1)
         expect(step_texts(result.examples[0])).to eq(['I have 100 in my account', 'I withdraw 40',
                                                       'I should have 60 left'])
-        # The name is the first matching paragraph's text.
+        # The key is the first matching paragraph's text; with no heading, the
+        # name is its first sentence.
+        expect(result.examples[0].key).to eq('I have 100 in my account')
         expect(result.examples[0].name).to eq('I have 100 in my account')
+      end
+
+      # ---- Names (ADR 0017) ----
+
+      def names(source)
+        plan_source(source, account_reg).examples.map(&:name)
+      end
+
+      it 'keys an example by its whole first paragraph and names it by its only heading' do
+        source = "# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should have 60 left."
+        example = plan_source(source, account_reg).examples[0]
+        expect(example.key).to eq('Given I have 100 in my account. When I withdraw 40. Then I should have 60 left')
+        expect(example.name).to eq('Withdrawing')
+      end
+
+      it 'names an example with no heading by the first sentence of its key' do
+        example = plan_source('It was a dark night. I withdraw 40. Nobody was watching.', account_reg).examples[0]
+        expect(example.key).to eq('It was a dark night. I withdraw 40. Nobody was watching')
+        expect(example.name).to eq('It was a dark night')
+      end
+
+      it 'collapses hard line breaks inside the paragraph to single spaces in the key' do
+        example = plan_source("I withdraw 40.\nI should have 60 left.", account_reg).examples[0]
+        expect(example.key).to eq('I withdraw 40. I should have 60 left')
+      end
+
+      it 'names an example alone under its heading by the heading' do
+        expect(names("# Bank\n\n## Withdrawing\n\nI withdraw 40.")).to eq(['Withdrawing'])
+      end
+
+      it 'names examples sharing a heading heading › first sentence' do
+        expect(names("## Withdrawing\n\nI withdraw 40. I should have 60 left.\n\n---\n\nI withdraw 10."))
+          .to eq(['Withdrawing › I withdraw 40', 'Withdrawing › I withdraw 10'])
+      end
+
+      it 'numbers names that are still equal, in document order' do
+        expect(names("## Twice\n\nI withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40."))
+          .to eq(['Twice › I withdraw 40', 'Twice › I withdraw 40 (2)', 'Twice › I withdraw 40 (3)'])
+        expect(names("I withdraw 40.\n\n---\n\nI withdraw 40.")).to eq(['I withdraw 40', 'I withdraw 40 (2)'])
+      end
+
+      it 'does not group the same heading text under different parents' do
+        source = "# Cash\n\n## Withdrawing\n\nI withdraw 40.\n\n# Card\n\n## Withdrawing\n\nI withdraw 10."
+        expect(names(source)).to eq(['Withdrawing', 'Withdrawing (2)'])
       end
 
       it 'splits on a thematic break (---) between matching paragraphs' do
@@ -97,7 +143,10 @@ module Varar
         doc = Parse.parse('fees.md', source)
         plan = described_class.plan(doc, account_reg, Reference.build_workspace([shared, doc]))
         example = plan.examples[0]
-        expect(example.name).to eq('I have 100 in my account')
+        # Keyed by the spliced paragraph (nothing of its own follows), named by
+        # this document's heading.
+        expect(example.key).to eq('I have 100 in my account')
+        expect(example.name).to eq('Overdraft')
         expect(example.scope_stack).to eq(%w[Fees Overdraft])
         expect(source[example.span.start_offset...example.span.end_offset]).to eq('[Setup](./shared.md#setup)')
         expect(example.steps.map(&:doc_path)).to eq(['shared.md'])

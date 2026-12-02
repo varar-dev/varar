@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I echo the following:",
+      "name": "A wrong echo is caught",
       "outcome": "fail",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I echo the following:",
+            "exampleName": "A wrong echo is caught",
             "stepFile": "echo.steps"
           },
-          "exampleName": "I echo the following:",
+          "exampleName": "A wrong echo is caught",
           "failure": {
             "anchor": {
               "endCol": 1,

@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I convert 1 to roman numerals. The result is I",
+      "key": "I convert 1 to roman numerals. The result is I",
+      "name": "Converting 1",
       "scopeStack": [
         "Roman numerals",
         "Converting 1"

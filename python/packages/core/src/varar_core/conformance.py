@@ -234,6 +234,7 @@ def to_plan_artifact(plan: ExecutionPlan) -> dict[str, Any]:
     def _planned_example(ex: Any) -> dict[str, Any]:
         result: dict[str, Any] = {
             "name": ex.name,
+            "key": ex.key,
             "scopeStack": list(ex.scope_stack),
             "span": _span(ex.span),
             "expectedOutcome": ex.expected_outcome if ex.expected_outcome is not None else "pass",

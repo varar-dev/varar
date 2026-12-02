@@ -366,10 +366,10 @@ final class OathFileSelectorResolver implements SelectorResolver {
                 new OathFileDescriptor(uniqueId, oathPath, source, content, loadedSteps, plan, root);
         mergeChildren(fileDescriptor, source, onlyLine);
         // Reconcile drift once per oath (only on a full-file discovery — never a single-example
-        // re-run, where onlyLine is set): a clean run records/updates varar.lock.json; a paragraph
+        // re-run, where onlyLine is set): a clean run records/updates varar.lock; a paragraph
         // that was an example and no longer matches becomes a failing drift leaf.
         if (onlyLine == null) {
-            addDriftChildren(fileDescriptor, source, content, plan);
+            addDriftChildren(fileDescriptor, source, plan);
         }
         fileDescriptors.put(oathPath, fileDescriptor);
         return fileDescriptor;
@@ -401,17 +401,21 @@ final class OathFileSelectorResolver implements SelectorResolver {
     }
 
     /**
-     * Reconciles {@code fileDescriptor}'s oath against {@code varar.lock.json} and adds one failing
+     * Reconciles {@code fileDescriptor}'s oath against {@code varar.lock} and adds one failing
      * {@link DriftDescriptor} per drift. The oath path used as the baseline key is {@link
      * OathFileDescriptor#oathPath()} — the same relative, POSIX-separated path every port keys by.
      */
-    private void addDriftChildren(
-            OathFileDescriptor fileDescriptor, TestSource fileSource, String content, Plan.ExecutionPlan plan) {
+    private void addDriftChildren(OathFileDescriptor fileDescriptor, TestSource fileSource, Plan.ExecutionPlan plan) {
         List<Drift.Drifted> drifts =
-                Drift.reconcileDrift(baselineStore, fileDescriptor.oathPath(), content, plan.doc(), plan, update);
+                Drift.reconcileDrift(baselineStore, fileDescriptor.oathPath(), plan.doc(), plan, update);
+        // Two drifts can land on one paragraph (a lock listing a text more often than the document
+        // now has it, ADR 0017), so a repeat on a line gets an occurrence suffix to keep its
+        // UniqueId unique.
+        Map<Integer, Integer> perLine = new HashMap<>();
         for (Drift.Drifted drift : drifts) {
-            UniqueId uniqueId =
-                    fileDescriptor.getUniqueId().append(DriftDescriptor.SEGMENT_TYPE, "drift-" + drift.line());
+            int occurrence = perLine.merge(drift.line(), 1, Integer::sum);
+            String segment = "drift-" + drift.line() + (occurrence == 1 ? "" : "-" + occurrence);
+            UniqueId uniqueId = fileDescriptor.getUniqueId().append(DriftDescriptor.SEGMENT_TYPE, segment);
             fileDescriptor.addChild(new DriftDescriptor(
                     uniqueId, "drift: " + drift.name(), withLine(fileSource, drift.line()), Drift.message(drift)));
         }

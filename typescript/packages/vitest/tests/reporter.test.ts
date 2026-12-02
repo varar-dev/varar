@@ -79,8 +79,8 @@ describe('path helpers', () => {
   })
 })
 
-const baselineA: OathBaseline = { sourceHash: 'ha', examples: [{ name: 'A', line: 3 }] }
-const baselineB: OathBaseline = { sourceHash: 'hb', examples: [{ name: 'B', line: 5 }] }
+const baselineA: OathBaseline = { paragraphs: ['A'] }
+const baselineB: OathBaseline = { paragraphs: ['B'] }
 
 describe('collectBaselines', () => {
   test('reads the derived baseline off each module’s own meta', () => {
@@ -99,7 +99,7 @@ describe('collectBaselines', () => {
 describe('mergeLockFile', () => {
   test('a filtered run rewrites only what ran and keeps the rest', () => {
     const current = {
-      version: 2 as const,
+      version: 3 as const,
       oaths: { 'docs/a.md': baselineA, 'docs/b.md': baselineB },
     }
     const merged = mergeLockFile(current, new Map([['docs/a.md', baselineB]]))
@@ -108,7 +108,7 @@ describe('mergeLockFile', () => {
 
   test('records into an absent lock', () => {
     expect(mergeLockFile(null, new Map([['docs/a.md', baselineA]]))).toEqual({
-      version: 2,
+      version: 3,
       oaths: { 'docs/a.md': baselineA },
     })
   })

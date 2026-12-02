@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I echo the following:",
+      "key": "I echo the following:",
+      "name": "A wrong echo is caught",
       "scopeStack": [
         "Echo mismatch",
         "A wrong echo is caught"

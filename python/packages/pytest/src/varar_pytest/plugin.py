@@ -28,7 +28,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--varar-update",
         action="store_true",
         default=False,
-        help="Accept drift and re-record varar.lock.json (also via VARAR_UPDATE=1).",
+        help="Accept drift and re-record varar.lock (also via VARAR_UPDATE=1).",
     )
 
 
@@ -112,7 +112,7 @@ def _referenced_sources(execution_plan, workspace) -> dict[str, str]:
 
 def _oath_path(path: Path, root: Path) -> str:
     """The oath's POSIX path relative to the workspace root — its identity in
-    varar.lock.json and in .varar/<oath_path>.json alike."""
+    varar.lock and in .varar/<oath_path>.json alike."""
     try:
         return path.relative_to(root).as_posix()
     except ValueError:
@@ -138,10 +138,11 @@ class OathFile(pytest.File):
         pairs = examples_with_runs(execution_plan, loaded.create_context, RecordingReporter())
         seen: dict[str, int] = {}
         for example, run in pairs:
-            # Use the innermost heading (scope_stack[-1]) as the item name so
-            # pytest displays "## adds two" as "adds two"; fall back to the
-            # body-derived name when there is no scope.
-            base = example.scope_stack[-1] if example.scope_stack else example.name
+            # The example's name is the item name (ADR 0017): its innermost
+            # heading, or `heading › first sentence` when examples share it.
+            # Names are unique per oath, except header-bound rows that repeat
+            # across tables — the [n] suffix keeps those node IDs apart.
+            base = example.name
             idx = seen.get(base, 0)
             seen[base] = idx + 1
             name = base if idx == 0 else f"{base}[{idx}]"
@@ -156,14 +157,13 @@ class OathFile(pytest.File):
                 referenced_sources=_referenced_sources(execution_plan, workspace),
             )
 
-        # Reconcile drift against varar.lock.json: a clean run records/updates the
+        # Reconcile drift against varar.lock: a clean run records/updates the
         # baseline; a paragraph that was an example and no longer matches any
         # step yields a failing item (unless --varar-update / VARAR_UPDATE accepts).
         oath_path = _oath_path(self.path, root)
         drifts = reconcile_drift(
             store,
             oath_path,
-            source,
             execution_plan.doc,
             execution_plan,
             update=_update_mode(self.config),

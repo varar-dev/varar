@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I always boom",
+      "name": "A non-matching expected message still fails",
       "outcome": "fail",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I always boom",
+            "exampleName": "A non-matching expected message still fails",
             "stepFile": "boom.steps"
           },
-          "exampleName": "I always boom",
+          "exampleName": "A non-matching expected message still fails",
           "failure": {
             "anchor": {
               "endCol": 14,

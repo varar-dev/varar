@@ -1,6 +1,6 @@
 # ADR 0017 — An example's name is its heading; its identity is its text; the lock is lines of text
 
-- **Status:** Accepted (not yet implemented)
+- **Status:** Accepted (implemented)
 - **Date:** 2026-12-02
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, drift, run-result, reporting, cross-language, breaking
@@ -183,12 +183,20 @@ the JSON file. After that the JSON reader goes.
 ## Consequences
 
 - **Every port and adapter changes:** naming in the core, `key` in the plan, the
-  lock reader and writer, and `conformance/adapter/smoke.sh`, which reads the lock
-  with `jq`. The plan goldens gain `key` and change `name`. The run-results corpus
-  changes `name` values. `parity.json`'s `drift` entry follows.
-- **Test names change everywhere on upgrade.** CI histories keyed by test name
+  lock reader and writer, and `conformance/adapter/smoke.sh`, which now reads the
+  lock as lines of text. The plan goldens gain `key` and change `name`, and
+  bundle 14's oath was extended to pin every naming rule. `parity.json`'s
+  `drift` entry follows.
+- **Test names change everywhere on upgrade.** Several adapters (Go, Rust, .NET,
+  pytest, unittest, Minitest) used to build their own display names from the
+  innermost heading, with `[n]` or `_n` suffixes for repeats. They now show the
+  planned name, keeping a suffix only as a last resort for names that still
+  collide (header-bound rows with equal cells in different tables). So
+  `go test -run` patterns, pytest node ids and CI histories keyed by test name
   (flaky-test trackers, JUnit XML trend reports) start fresh. This is the
   breaking part, and it needs a `BREAKING CHANGE:` note.
+- **Drift reconciliation loses its `source` argument** in every port: with no
+  `sourceHash` to compute, nothing reads it.
 - **Lock churn drops** to "an example was added, removed or rewritten". Prose
   edits, typo fixes and line shifts no longer touch the file.
 - **The run result loses nothing.** It keeps its own per-document `sourceHash`

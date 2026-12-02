@@ -44,7 +44,7 @@ sentences are documentation and Varar stays quiet about them. There is no
 The regression that *would* worry you — a sentence that used to be an example
 and silently stopped matching — is caught by
 [drift detection](/reference/examples/#drift-detection) against
-`varar.lock.json`, which knows what used to run. Lint has no such memory.
+`varar.lock`, which knows what used to run. Lint has no such memory.
 
 ## Exit code
 

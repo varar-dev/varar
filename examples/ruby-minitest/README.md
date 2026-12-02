@@ -20,4 +20,4 @@ bundle exec rake test
 one `Minitest::Test` subclass per oath with one test method per Markdown example
 (header-bound table rows are separate methods). A paragraph that used to match a
 step and no longer does fails as **drift**; re-run with `VARAR_UPDATE=1` to accept
-it. The committed `varar.lock.json` is that drift baseline.
+it. The committed `varar.lock` is that drift baseline.

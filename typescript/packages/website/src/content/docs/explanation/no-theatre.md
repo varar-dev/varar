@@ -45,7 +45,7 @@ anything. The suite stays green while covering less than it claims.
 
 Varar treats that transition as [**drift**](/reference/examples/#drift-detection)
 and fails the run until you explicitly acknowledge it. The acknowledgment
-rewrites a committed baseline (`varar.lock.json`), so the decision "this
+rewrites a committed baseline (`varar.lock`), so the decision "this
 paragraph is intentionally no longer a test" is visible in review instead of
 swallowed. An oath can stop being executable — but never silently.
 

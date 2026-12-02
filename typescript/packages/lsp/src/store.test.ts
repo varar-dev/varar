@@ -1,3 +1,4 @@
+import { LOCK_HEADER, parseLockFile } from '@varar/core'
 import { DEFAULT_SNIPPET_TEMPLATE } from '@varar/language'
 import { describe, expect, it } from 'vitest'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
@@ -71,16 +72,10 @@ describe('createStore over a FileSystem', () => {
   it('surfaces a drift warning for a baseline example that no longer matches', async () => {
     // The baseline says "The vault is sealed" was an example; no step matches
     // it now → drift.
-    const lock = {
-      version: 2,
-      oaths: {
-        'vault.md': { sourceHash: 'fnv1a:0', examples: [{ name: 'The vault is sealed', line: 1 }] },
-      },
-    }
     const fs = fakeFs({
       '/s.steps.ts': `stimulus('I open the vault', () => {})\n`,
       '/vault.md': 'The vault is sealed.\n',
-      '/varar.lock.json': JSON.stringify(lock),
+      '/varar.lock': `${LOCK_HEADER}\nvault.md\tThe vault is sealed\n`,
     })
     const store = createStore({ fs, config, grammarLoader })
     await store.reindex()
@@ -91,6 +86,8 @@ describe('createStore over a FileSystem', () => {
     expect(drift[0]?.message).toContain('The vault is sealed')
   })
 
+  // Starts from a version 2 varar.lock.json, so this also covers the migration:
+  // accepting writes varar.lock, which every reader then prefers (ADR 0017).
   it('acceptDrift re-records the baseline so the drift clears on reindex', async () => {
     const lock = {
       version: 2,
@@ -110,21 +107,16 @@ describe('createStore over a FileSystem', () => {
     await store.reindex()
     expect(store.index().diagnostics.filter((d) => d.code === 'drift')).toHaveLength(0)
     // The now-prose paragraph is gone from the persisted baseline.
-    const written = JSON.parse(await fs.read('/varar.lock.json'))
-    expect(written.oaths['vault.md'].examples).toEqual([])
+    expect(parseLockFile(await fs.read('/varar.lock'))?.oaths['vault.md']).toEqual({
+      paragraphs: [],
+    })
   })
 
   it('no drift warning when the baseline example still matches', async () => {
-    const lock = {
-      version: 2,
-      oaths: {
-        'vault.md': { sourceHash: 'fnv1a:0', examples: [{ name: 'I open the vault', line: 1 }] },
-      },
-    }
     const fs = fakeFs({
       '/s.steps.ts': `stimulus('I open the vault', () => {})\n`,
       '/vault.md': 'I open the vault.\n',
-      '/varar.lock.json': JSON.stringify(lock),
+      '/varar.lock': `${LOCK_HEADER}\nvault.md\tI open the vault\n`,
     })
     const store = createStore({ fs, config, grammarLoader })
     await store.reindex()

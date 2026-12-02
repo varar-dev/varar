@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I echo the following:",
+      "name": "It echoes the doc string",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I echo the following:",
+            "exampleName": "It echoes the doc string",
             "stepFile": "echo.steps"
           },
-          "exampleName": "I echo the following:",
+          "exampleName": "It echoes the doc string",
           "matchedExpression": "I echo the following:",
           "ordinal": 1,
           "outcome": "pass",

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -66,18 +67,15 @@ class DriftTest {
     @Test
     void liveExamplesRecordsOneEntryPerExampleProducingParagraph() {
         Ast.Doc doc = Parse.parse("w.md", "I withdraw 40.");
-        assertEquals(
-                List.of(new Drift.BaselineExample("I withdraw 40", 1)),
-                Drift.liveExamples(doc, planOf("I withdraw 40.", reg(true))));
+        assertEquals(List.of("I withdraw 40"), Drift.liveExamples(doc, planOf("I withdraw 40.", reg(true))));
     }
 
     @Test
-    void deriveOathBaselineCarriesTheFingerprint() {
+    void deriveOathBaselineRecordsTheLiveParagraphTextsAndNothingElse() {
         String source = "I withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
-        Drift.OathBaseline baseline = Drift.deriveOathBaseline(source, doc, planOf(source, reg(true)));
-        assertEquals(Hash.hashSource(source), baseline.sourceHash());
-        assertEquals(List.of(new Drift.BaselineExample("I withdraw 40", 1)), baseline.examples());
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(doc, planOf(source, reg(true)));
+        assertEquals(new Drift.OathBaseline(List.of("I withdraw 40")), baseline);
     }
 
     @Test
@@ -91,15 +89,14 @@ class DriftTest {
     void aRenamedStepDrifts() {
         String source = "I withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
-        Drift.OathBaseline baseline = Drift.deriveOathBaseline(source, doc, planOf(source, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(doc, planOf(source, reg(true)));
         assertEquals(List.of("I withdraw 40@1"), bare(Drift.detectDrift(baseline, doc, planOf(source, reg(false)))));
     }
 
     @Test
     void anInPlaceTypoDrifts() {
         String before = "I withdraw 40.";
-        Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(before, Parse.parse("w.md", before), planOf(before, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(Parse.parse("w.md", before), planOf(before, reg(true)));
         String after = "I withdrraw 40.";
         Ast.Doc afterDoc = Parse.parse("w.md", after);
         assertEquals(List.of("I withdraw 40@1"), bare(Drift.detectDrift(baseline, afterDoc, planOf(after, reg(true)))));
@@ -108,8 +105,7 @@ class DriftTest {
     @Test
     void aDeletedParagraphIsNotDrift() {
         String before = "I withdraw 40.";
-        Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(before, Parse.parse("w.md", before), planOf(before, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(Parse.parse("w.md", before), planOf(before, reg(true)));
         Ast.Doc afterDoc = Parse.parse("w.md", "");
         assertTrue(Drift.detectDrift(baseline, afterDoc, planOf("", reg(true))).isEmpty());
     }
@@ -117,8 +113,7 @@ class DriftTest {
     @Test
     void movingAndRewordingAStillMatchingExampleDoesNotDrift() {
         String before = "I withdraw 40.\n\nI withdraw 10.";
-        Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(before, Parse.parse("w.md", before), planOf(before, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(Parse.parse("w.md", before), planOf(before, reg(true)));
         String after = "I withdraw 11.\n\nI withdraw 40.";
         assertTrue(Drift.detectDrift(baseline, Parse.parse("w.md", after), planOf(after, reg(true)))
                 .isEmpty());
@@ -127,8 +122,7 @@ class DriftTest {
     @Test
     void moveRewordProseOnOldLineDoesNotFalsePositive() {
         String before = "I withdraw 40.";
-        Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(before, Parse.parse("w.md", before), planOf(before, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(Parse.parse("w.md", before), planOf(before, reg(true)));
         String after = "Just some notes.\n\nI withdraw 41.";
         assertTrue(Drift.detectDrift(baseline, Parse.parse("w.md", after), planOf(after, reg(true)))
                 .isEmpty());
@@ -137,8 +131,7 @@ class DriftTest {
     @Test
     void aParagraphRewrittenPastRecognitionIsNotDrift() {
         String before = "I withdraw 40.";
-        Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(before, Parse.parse("w.md", before), planOf(before, reg(true)));
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(Parse.parse("w.md", before), planOf(before, reg(true)));
         String after = "The branch closed years ago.";
         assertTrue(Drift.detectDrift(baseline, Parse.parse("w.md", after), planOf(after, reg(true)))
                 .isEmpty());
@@ -151,7 +144,7 @@ class DriftTest {
     void headerBoundTableRecordsItsBindingParagraphOnce() {
         Ast.Doc doc = Parse.parse("r.md", ROMAN);
         assertEquals(
-                List.of(new Drift.BaselineExample("Each row gives a decimal and a roman number:", 1)),
+                List.of("Each row gives a decimal and a roman number:"),
                 Drift.liveExamples(doc, Plan.plan(doc, romanReg(true), Reference.emptyWorkspace())));
     }
 
@@ -159,7 +152,7 @@ class DriftTest {
     void aHeaderBoundBindingParagraphThatStopsMatchingDrifts() {
         Ast.Doc doc = Parse.parse("r.md", ROMAN);
         Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(ROMAN, doc, Plan.plan(doc, romanReg(true), Reference.emptyWorkspace()));
+                Drift.deriveOathBaseline(doc, Plan.plan(doc, romanReg(true), Reference.emptyWorkspace()));
         assertEquals(
                 List.of("Each row gives a decimal and a roman number:@1"),
                 bare(Drift.detectDrift(baseline, doc, Plan.plan(doc, romanReg(false), Reference.emptyWorkspace()))));
@@ -170,11 +163,10 @@ class DriftTest {
         String source = "I withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
         MemoryStore store = new MemoryStore();
-        assertTrue(Drift.reconcileDrift(store, "w.md", source, doc, planOf(source, reg(true)), false)
+        assertTrue(Drift.reconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false)
                 .isEmpty());
         String beforeLock = store.contents;
-        List<Drift.Drifted> drifts =
-                Drift.reconcileDrift(store, "w.md", source, doc, planOf(source, reg(false)), false);
+        List<Drift.Drifted> drifts = Drift.reconcileDrift(store, "w.md", doc, planOf(source, reg(false)), false);
         assertEquals(List.of("I withdraw 40@1"), bare(drifts));
         assertEquals(beforeLock, store.contents); // preserved while unacknowledged
     }
@@ -184,60 +176,101 @@ class DriftTest {
         String source = "I withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
         MemoryStore store = new MemoryStore();
-        Drift.reconcileDrift(store, "w.md", source, doc, planOf(source, reg(true)), false);
-        assertTrue(Drift.reconcileDrift(store, "w.md", source, doc, planOf(source, reg(false)), true)
+        Drift.reconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false);
+        assertTrue(Drift.reconcileDrift(store, "w.md", doc, planOf(source, reg(false)), true)
                 .isEmpty());
         Drift.LockFile lock = Drift.parseLockFile(store.contents);
-        assertEquals(List.of(), lock.oaths().get("w.md").examples());
+        assertEquals(List.of(), lock.oaths().get("w.md").paragraphs());
     }
 
-    private static final String EXPECTED_LOCK = "{\n"
-            + "  \"version\": 2,\n"
-            + "  \"oaths\": {\n"
-            + "    \"library.md\": {\n"
-            + "      \"sourceHash\": \"fnv1a:1a2b3c4d\",\n"
-            + "      \"examples\": [\n"
-            + "        {\n"
-            + "          \"name\": \"I check out\",\n"
-            + "          \"line\": 7\n"
-            + "        }\n"
-            + "      ]\n"
-            + "    }\n"
-            + "  }\n"
-            + "}\n";
-
     @Test
-    void stringifyMatchesTheTypescriptSerializerByteForByte() {
-        Drift.LockFile lock = new Drift.LockFile(
-                2,
-                Map.of(
-                        "library.md",
-                        new Drift.OathBaseline(
-                                "fnv1a:1a2b3c4d", List.of(new Drift.BaselineExample("I check out", 7)))));
-        assertEquals(EXPECTED_LOCK, Drift.stringifyLockFile(lock));
+    void reconcileRecordsABaselineOnTheFirstRun() {
+        String source = "I withdraw 40.";
+        Ast.Doc doc = Parse.parse("w.md", source);
+        MemoryStore store = new MemoryStore();
+        assertTrue(Drift.reconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false)
+                .isEmpty());
+        assertEquals(
+                List.of("I withdraw 40"),
+                Drift.parseLockFile(store.contents).oaths().get("w.md").paragraphs());
     }
 
     @Test
     void parseRoundTripsAValidLock() {
-        Drift.LockFile lock = new Drift.LockFile(
-                2,
-                Map.of(
-                        "library.md",
-                        new Drift.OathBaseline(
-                                "fnv1a:1a2b3c4d", List.of(new Drift.BaselineExample("I check out", 7)))));
-        Drift.LockFile parsed = Drift.parseLockFile(Drift.stringifyLockFile(lock));
-        assertEquals("fnv1a:1a2b3c4d", parsed.oaths().get("library.md").sourceHash());
+        Map<String, Drift.OathBaseline> oaths = new LinkedHashMap<>();
+        oaths.put("library.md", new Drift.OathBaseline(List.of("I check out", "I return it", "I check out")));
+        oaths.put("consumed.md", new Drift.OathBaseline(List.of()));
+        Drift.LockFile lock = new Drift.LockFile(3, oaths);
+        assertEquals(lock, Drift.parseLockFile(Drift.stringifyLockFile(lock)));
+    }
+
+    @Test
+    void stringifyWritesOneParagraphPerLinePathsSortedABarePathForNone() {
+        Map<String, Drift.OathBaseline> oaths = new LinkedHashMap<>();
+        oaths.put("zebra.md", new Drift.OathBaseline(List.of("I stripe", "I gallop")));
+        oaths.put("alpha.md", new Drift.OathBaseline(List.of()));
         assertEquals(
-                List.of(new Drift.BaselineExample("I check out", 7)),
-                parsed.oaths().get("library.md").examples());
+                Drift.LOCK_HEADER + "\nalpha.md\nzebra.md\tI stripe\nzebra.md\tI gallop\n",
+                Drift.stringifyLockFile(new Drift.LockFile(3, oaths)));
+    }
+
+    @Test
+    void theLockHeaderIsExact() {
+        assertEquals(
+                "# varar.lock v3 \u2014 generated by Varar; commit it. See https://varar.dev/reference/examples/#drift-detection",
+                Drift.LOCK_HEADER);
+    }
+
+    @Test
+    void parseIgnoresBlankAndCommentLinesAndCrlf() {
+        String text = Drift.LOCK_HEADER + "\r\n\r\n# a note\r\nw.md\tI withdraw 40\r\n";
+        assertEquals(
+                new Drift.LockFile(3, Map.of("w.md", new Drift.OathBaseline(List.of("I withdraw 40")))),
+                Drift.parseLockFile(text));
     }
 
     @Test
     void parseRejectsMalformedInput() {
-        assertNull(Drift.parseLockFile("not json"));
-        assertNull(Drift.parseLockFile("{}"));
-        assertNull(Drift.parseLockFile("{\"version\":1,\"oaths\":{}}"));
-        assertNull(Drift.parseLockFile("{\"version\":2,\"oaths\":{\"a.md\":{\"examples\":[]}}}"));
+        assertNull(Drift.parseLockFile("not a lock"));
+        assertNull(Drift.parseLockFile("w.md\tI withdraw 40\n")); // no header
+        assertNull(Drift.parseLockFile(Drift.LOCK_HEADER + "\n\tI withdraw 40\n")); // no path
+        assertNull(Drift.parseLockFile("{}")); // JSON, but not a version 2 lock
+        assertNull(Drift.parseLockFile("{\"version\":1,\"specs\":{}}")); // old version-1 format
+    }
+
+    // ADR 0017: a version 2 varar.lock.json still reads while a project migrates. Only the names
+    // survive; sourceHash was never read and line only broke ties.
+    @Test
+    void parseReadsAVersion2LockAsParagraphTexts() {
+        String legacy = "{\"version\":2,\"oaths\":{\"w.md\":{\"sourceHash\":\"fnv1a:1a2b3c4d\","
+                + "\"examples\":[{\"name\":\"I withdraw 40\",\"line\":1},{\"name\":\"I withdraw 10\",\"line\":3}]}}}";
+        assertEquals(
+                new Drift.LockFile(
+                        3, Map.of("w.md", new Drift.OathBaseline(List.of("I withdraw 40", "I withdraw 10")))),
+                Drift.parseLockFile(legacy));
+    }
+
+    // Without `line`, repeated paragraphs pair up by occurrence: the k-th repeat in the lock is the
+    // k-th equally similar paragraph in the document, so each one drifts at its own place.
+    @Test
+    void repeatedParagraphsThatStopMatchingEachDriftAtTheirOwnOccurrence() {
+        String source = "I withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40.";
+        Ast.Doc doc = Parse.parse("w.md", source);
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(doc, planOf(source, reg(true)));
+        assertEquals(List.of("I withdraw 40", "I withdraw 40", "I withdraw 40"), baseline.paragraphs());
+        assertEquals(
+                List.of("I withdraw 40@1", "I withdraw 40@5", "I withdraw 40@9"),
+                bare(Drift.detectDrift(baseline, doc, planOf(source, reg(false)))));
+    }
+
+    @Test
+    void aLockListingAParagraphMoreOftenThanTheDocumentReusesTheLastCopy() {
+        String source = "I withdraw 40.";
+        Ast.Doc doc = Parse.parse("w.md", source);
+        Drift.OathBaseline baseline = new Drift.OathBaseline(List.of("I withdraw 40", "I withdraw 40"));
+        assertEquals(
+                List.of("I withdraw 40@1", "I withdraw 40@1"),
+                bare(Drift.detectDrift(baseline, doc, planOf(source, reg(false)))));
     }
 
     @Test
@@ -265,17 +298,15 @@ class DriftTest {
         Plan.ExecutionPlan plan = Plan.plan(doc, depositWithdrawReg(true), Reference.emptyWorkspace());
         // One planned example (the two paragraphs merged), but two live entries.
         assertEquals(1, plan.examples().size());
-        assertEquals(
-                List.of(new Drift.BaselineExample("I deposit 100", 1), new Drift.BaselineExample("I withdraw 40", 3)),
-                Drift.liveExamples(doc, plan));
+        assertEquals(List.of("I deposit 100", "I withdraw 40"), Drift.liveExamples(doc, plan));
     }
 
     @Test
     void deletingOneStepDefOfAMergedExampleDriftsOnlyTheNowProseParagraph() {
         String source = "I deposit 100.\n\nI withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
-        Drift.OathBaseline baseline = Drift.deriveOathBaseline(
-                source, doc, Plan.plan(doc, depositWithdrawReg(true), Reference.emptyWorkspace()));
+        Drift.OathBaseline baseline =
+                Drift.deriveOathBaseline(doc, Plan.plan(doc, depositWithdrawReg(true), Reference.emptyWorkspace()));
         // The deposit step is gone: its paragraph becomes prose, splitting the example. The
         // withdraw paragraph is still live; the deposit one drifts.
         List<Drift.Drifted> drift =
@@ -293,8 +324,8 @@ class DriftTest {
         String source = "I withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
         Drift.OathBaseline baseline =
-                Drift.deriveOathBaseline(source, doc, Plan.plan(doc, reg(true), Reference.emptyWorkspace()));
-        return Drift.stringifyLockFile(new Drift.LockFile(2, Map.of("varar/w.md", baseline, "w.md", baseline)));
+                Drift.deriveOathBaseline(doc, Plan.plan(doc, reg(true), Reference.emptyWorkspace()));
+        return Drift.stringifyLockFile(new Drift.LockFile(3, Map.of("varar/w.md", baseline, "w.md", baseline)));
     }
 
     @Test

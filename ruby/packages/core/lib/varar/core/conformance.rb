@@ -151,6 +151,7 @@ module Varar
       def planned_example_hash(example, source)
         result = {
           'name' => example.name,
+          'key' => example.key,
           'scopeStack' => example.scope_stack,
           'span' => span_hash(example.span),
           'expectedOutcome' => example.expected_outcome || 'pass'

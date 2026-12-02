@@ -4,6 +4,7 @@ import {
   deriveOathBaseline,
   detectDrift,
   driftDiagnostics,
+  LOCK_HEADER,
   type LockFile,
   liveExamples,
   parseLockFile,
@@ -12,7 +13,6 @@ import {
   reconcileDrift,
   stringifyLockFile,
 } from '../src/drift.ts'
-import { hashSource } from '../src/hash.ts'
 import { parse } from '../src/parse.ts'
 import { plan } from '../src/plan.ts'
 import type { BaselineStore } from '../src/ports.ts'
@@ -73,7 +73,7 @@ test('liveExamples records one entry per example-producing paragraph', () => {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
   const examples = liveExamples(doc, plan(doc, reg(), emptyWorkspace()))
-  expect(examples).toEqual([{ name: 'I withdraw 40', line: 1 }])
+  expect(examples).toEqual(['I withdraw 40'])
 })
 
 test('a never-matched paragraph is not recorded as a live example', () => {
@@ -82,12 +82,11 @@ test('a never-matched paragraph is not recorded as a live example', () => {
   expect(liveExamples(doc, plan(doc, reg(), emptyWorkspace()))).toEqual([])
 })
 
-test('deriveOathBaseline carries the source fingerprint', () => {
+test('deriveOathBaseline records the live paragraph texts, and nothing else', () => {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, reg(), emptyWorkspace()))
-  expect(baseline.sourceHash).toBe(hashSource(source))
-  expect(baseline.examples).toEqual([{ name: 'I withdraw 40', line: 1 }])
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(), emptyWorkspace()))
+  expect(baseline).toEqual({ paragraphs: ['I withdraw 40'] })
 })
 
 test('no baseline (first run) means no drift', () => {
@@ -99,14 +98,14 @@ test('no baseline (first run) means no drift', () => {
 test('an unchanged oath run against unchanged steps has no drift', () => {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(), emptyWorkspace()))
   expect(detectDrift(baseline, doc, plan(doc, reg(), emptyWorkspace()))).toEqual([])
 })
 
 test('a renamed/deleted step definition drifts (Markdown unchanged, matched by name)', () => {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, reg(true), emptyWorkspace()))
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(true), emptyWorkspace()))
   // Same source, but the step is gone now.
   const drift = detectDrift(baseline, doc, plan(doc, reg(false), emptyWorkspace()))
   expect(bare(drift)).toEqual([{ name: 'I withdraw 40', line: 1 }])
@@ -115,7 +114,7 @@ test('a renamed/deleted step definition drifts (Markdown unchanged, matched by n
 test('an in-place typo drifts (text changed, matched by line)', () => {
   const before = 'I withdraw 40.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // Typo on the same line: no longer matches "I withdraw {int}".
   const after = 'I withdrraw 40.'
   const afterDoc = parse('w.md', after)
@@ -127,7 +126,7 @@ test('an in-place typo drifts (text changed, matched by line)', () => {
 test('a deleted paragraph is not drift', () => {
   const before = 'I withdraw 40.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // The paragraph is gone entirely.
   const afterDoc = parse('w.md', '')
   expect(detectDrift(baseline, afterDoc, plan(afterDoc, reg(), emptyWorkspace()))).toEqual([])
@@ -136,7 +135,7 @@ test('a deleted paragraph is not drift', () => {
 test('a newly added prose paragraph is not drift', () => {
   const before = 'I withdraw 40.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // Same example still matches; a fresh prose paragraph is added below it.
   const after = 'I withdraw 40.\n\nSome new narration.'
   const afterDoc = parse('w.md', after)
@@ -146,7 +145,7 @@ test('a newly added prose paragraph is not drift', () => {
 test('moving an example (unchanged text) never drifts, wherever it lands', () => {
   const before = 'I withdraw 40.\n\nI withdraw 10.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // Same two examples, order swapped.
   const after = 'I withdraw 10.\n\nI withdraw 40.'
   const afterDoc = parse('w.md', after)
@@ -156,7 +155,7 @@ test('moving an example (unchanged text) never drifts, wherever it lands', () =>
 test('moving AND rewording an example that still matches does not drift', () => {
   const before = 'I withdraw 40.\n\nI withdraw 10.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // Second example reworded (10 → 11, still matches {int}) and moved to the top.
   const after = 'I withdraw 11.\n\nI withdraw 40.'
   const afterDoc = parse('w.md', after)
@@ -168,7 +167,7 @@ test('move + reword + prose landing on the old line does not false-positive', ()
   // is reworded (still matches), and unrelated prose now sits at its old line.
   const before = 'I withdraw 40.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   const after = 'Just some notes.\n\nI withdraw 41.'
   const afterDoc = parse('w.md', after)
   expect(detectDrift(baseline, afterDoc, plan(afterDoc, reg(), emptyWorkspace()))).toEqual([])
@@ -177,7 +176,7 @@ test('move + reword + prose landing on the old line does not false-positive', ()
 test('a paragraph rewritten past recognition is a remove+add, not drift', () => {
   const before = 'I withdraw 40.'
   const beforeDoc = parse('w.md', before)
-  const baseline = deriveOathBaseline(before, beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
+  const baseline = deriveOathBaseline(beforeDoc, plan(beforeDoc, reg(), emptyWorkspace()))
   // Wholly different prose (no word overlap) → below the similarity threshold.
   const after = 'The branch closed years ago.'
   const afterDoc = parse('w.md', after)
@@ -190,14 +189,14 @@ test('a header-bound table records its binding paragraph once', () => {
   const doc = parse('r.md', source)
   const examples = liveExamples(doc, plan(doc, romanReg(), emptyWorkspace()))
   // Two rows run, but the baseline records the single binding paragraph.
-  expect(examples).toEqual([{ name: 'Each row gives a decimal and a roman number:', line: 1 }])
+  expect(examples).toEqual(['Each row gives a decimal and a roman number:'])
 })
 
 test('a header-bound binding paragraph that stops matching drifts', () => {
   const source =
     'Each row gives a decimal and a roman number:\n\n| decimal | roman |\n| ------: | :---- |\n| 3 | III |\n| 9 | IX |\n'
   const doc = parse('r.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, romanReg(true), emptyWorkspace()))
+  const baseline = deriveOathBaseline(doc, plan(doc, romanReg(true), emptyWorkspace()))
   const drift = detectDrift(baseline, doc, plan(doc, romanReg(false), emptyWorkspace()))
   expect(bare(drift)).toEqual([{ name: 'Each row gives a decimal and a roman number:', line: 1 }])
 })
@@ -205,7 +204,7 @@ test('a header-bound binding paragraph that stops matching drifts', () => {
 test('a drift carries the drifted paragraph span', () => {
   const source = 'Some prose first.\n\nI withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, reg(true), emptyWorkspace()))
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(true), emptyWorkspace()))
   const [drift] = detectDrift(baseline, doc, plan(doc, reg(false), emptyWorkspace()))
   if (!drift) throw new Error('expected a drift')
   // The example is on line 3; the span covers that paragraph, not line 1's prose.
@@ -217,7 +216,7 @@ test('a drift carries the drifted paragraph span', () => {
 test('driftDiagnostics projects drift onto error-severity diagnostics', () => {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(source, doc, plan(doc, reg(true), emptyWorkspace()))
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(true), emptyWorkspace()))
   const drifts = detectDrift(baseline, doc, plan(doc, reg(false), emptyWorkspace()))
   const diags = driftDiagnostics(drifts)
   expect(diags).toHaveLength(1)
@@ -234,13 +233,12 @@ test('reconcileDrift records a baseline on the first run and reports no drift', 
   const drifts = await reconcileDrift({
     store,
     oathPath: 'w.md',
-    source,
     doc,
     plan: plan(doc, reg(), emptyWorkspace()),
   })
   expect(drifts).toEqual([])
   const lock = parseLockFile(store.contents ?? '')
-  expect(lock?.oaths['w.md']?.examples).toEqual([{ name: 'I withdraw 40', line: 1 }])
+  expect(lock?.oaths['w.md']?.paragraphs).toEqual(['I withdraw 40'])
 })
 
 test('reconcileDrift reports drift and preserves the baseline (stays red)', async () => {
@@ -250,7 +248,6 @@ test('reconcileDrift reports drift and preserves the baseline (stays red)', asyn
   await reconcileDrift({
     store,
     oathPath: 'w.md',
-    source,
     doc,
     plan: plan(doc, reg(true), emptyWorkspace()),
   })
@@ -259,7 +256,6 @@ test('reconcileDrift reports drift and preserves the baseline (stays red)', asyn
   const drifts = await reconcileDrift({
     store,
     oathPath: 'w.md',
-    source,
     doc,
     plan: plan(doc, reg(false), emptyWorkspace()),
   })
@@ -274,7 +270,6 @@ test('reconcileDrift in update mode accepts drift and re-records the baseline', 
   await reconcileDrift({
     store,
     oathPath: 'w.md',
-    source,
     doc,
     plan: plan(doc, reg(true), emptyWorkspace()),
   })
@@ -282,44 +277,101 @@ test('reconcileDrift in update mode accepts drift and re-records the baseline', 
   const drifts = await reconcileDrift({
     store,
     oathPath: 'w.md',
-    source,
     doc,
     plan: plan(doc, reg(false), emptyWorkspace()),
     update: true,
   })
   expect(drifts).toEqual([])
   // Baseline no longer lists the accepted example.
-  expect(parseLockFile(store.contents ?? '')?.oaths['w.md']?.examples).toEqual([])
+  expect(parseLockFile(store.contents ?? '')?.oaths['w.md']?.paragraphs).toEqual([])
 })
 
 test('parseLockFile round-trips a valid lock', () => {
   const lock: LockFile = {
-    version: 2,
+    version: 3,
     oaths: {
-      'library.md': { sourceHash: 'fnv1a:1a2b3c4d', examples: [{ name: 'I check out', line: 7 }] },
+      'library.md': { paragraphs: ['I check out', 'I return it', 'I check out'] },
+      'consumed.md': { paragraphs: [] },
     },
   }
   expect(parseLockFile(stringifyLockFile(lock))).toEqual(lock)
 })
 
-test('stringifyLockFile sorts oath paths for a stable diff', () => {
+test('stringifyLockFile writes one paragraph per line, paths sorted, a bare path for none', () => {
   const lock: LockFile = {
-    version: 2,
+    version: 3,
     oaths: {
-      'zebra.md': { sourceHash: 'fnv1a:00000001', examples: [] },
-      'alpha.md': { sourceHash: 'fnv1a:00000002', examples: [] },
+      'zebra.md': { paragraphs: ['I stripe', 'I gallop'] },
+      'alpha.md': { paragraphs: [] },
     },
   }
-  const text = stringifyLockFile(lock)
-  expect(text.indexOf('alpha.md')).toBeLessThan(text.indexOf('zebra.md'))
-  expect(text.endsWith('}\n')).toBe(true)
+  expect(stringifyLockFile(lock)).toBe(
+    `${LOCK_HEADER}\nalpha.md\nzebra.md\tI stripe\nzebra.md\tI gallop\n`,
+  )
+})
+
+test('parseLockFile ignores blank and comment lines, and CRLF line endings', () => {
+  const text = `${LOCK_HEADER}\r\n\r\n# a note\r\nw.md\tI withdraw 40\r\n`
+  expect(parseLockFile(text)).toEqual({
+    version: 3,
+    oaths: { 'w.md': { paragraphs: ['I withdraw 40'] } },
+  })
 })
 
 test('parseLockFile rejects malformed input', () => {
-  expect(parseLockFile('not json')).toBeNull()
-  expect(parseLockFile('{}')).toBeNull() // missing version/oaths
+  expect(parseLockFile('not a lock')).toBeNull()
+  expect(parseLockFile('w.md\tI withdraw 40\n')).toBeNull() // no header
+  expect(parseLockFile(`${LOCK_HEADER}\n\tI withdraw 40\n`)).toBeNull() // no path
+  expect(parseLockFile('{}')).toBeNull() // JSON, but not a version 2 lock
   expect(parseLockFile('{"version":1,"specs":{}}')).toBeNull() // old version-1 format
-  expect(parseLockFile('{"version":2,"oaths":{"a.md":{"examples":[]}}}')).toBeNull() // no sourceHash
+})
+
+// ADR 0017: a version 2 varar.lock.json still reads while a project migrates.
+// Only the names survive; sourceHash was never read and line only broke ties.
+test('parseLockFile reads a version 2 varar.lock.json as paragraph texts', () => {
+  const legacy = JSON.stringify({
+    version: 2,
+    oaths: {
+      'w.md': {
+        sourceHash: 'fnv1a:1a2b3c4d',
+        examples: [
+          { name: 'I withdraw 40', line: 1 },
+          { name: 'I withdraw 10', line: 3 },
+        ],
+      },
+    },
+  })
+  expect(parseLockFile(legacy)).toEqual({
+    version: 3,
+    oaths: { 'w.md': { paragraphs: ['I withdraw 40', 'I withdraw 10'] } },
+  })
+})
+
+// Without `line`, repeated paragraphs pair up by occurrence: the k-th repeat in
+// the lock is the k-th equally similar paragraph in the document, so each one
+// drifts at its own place instead of all of them at the first copy.
+test('repeated paragraphs that stop matching each drift at their own occurrence', () => {
+  const source = 'I withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40.'
+  const doc = parse('w.md', source)
+  const baseline = deriveOathBaseline(doc, plan(doc, reg(true), emptyWorkspace()))
+  expect(baseline.paragraphs).toEqual(['I withdraw 40', 'I withdraw 40', 'I withdraw 40'])
+  const drift = detectDrift(baseline, doc, plan(doc, reg(false), emptyWorkspace()))
+  expect(bare(drift)).toEqual([
+    { name: 'I withdraw 40', line: 1 },
+    { name: 'I withdraw 40', line: 5 },
+    { name: 'I withdraw 40', line: 9 },
+  ])
+})
+
+test('a lock listing a paragraph more often than the document has it reuses the last copy', () => {
+  const source = 'I withdraw 40.'
+  const doc = parse('w.md', source)
+  const baseline = { paragraphs: ['I withdraw 40', 'I withdraw 40'] }
+  const drift = detectDrift(baseline, doc, plan(doc, reg(false), emptyWorkspace()))
+  expect(bare(drift)).toEqual([
+    { name: 'I withdraw 40', line: 1 },
+    { name: 'I withdraw 40', line: 1 },
+  ])
 })
 
 // ---- Merged examples keep per-paragraph drift granularity (ADR 0012) -------
@@ -351,20 +403,13 @@ test('two paragraphs that merge into one example are each recorded as a live bas
   const plan1 = plan(doc, depositWithdrawReg(), emptyWorkspace())
   // One planned example (the two paragraphs merged), but two live entries.
   expect(plan1.examples).toHaveLength(1)
-  expect(liveExamples(doc, plan1)).toEqual([
-    { name: 'I deposit 100', line: 1 },
-    { name: 'I withdraw 40', line: 3 },
-  ])
+  expect(liveExamples(doc, plan1)).toEqual(['I deposit 100', 'I withdraw 40'])
 })
 
 test('deleting one step def of a merged example drifts only the now-prose paragraph', () => {
   const source = 'I deposit 100.\n\nI withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(
-    source,
-    doc,
-    plan(doc, depositWithdrawReg(true), emptyWorkspace()),
-  )
+  const baseline = deriveOathBaseline(doc, plan(doc, depositWithdrawReg(true), emptyWorkspace()))
   // The deposit step is gone: its paragraph becomes prose, splitting the
   // example. The withdraw paragraph is still live; the deposit one drifts.
   const drift = detectDrift(baseline, doc, plan(doc, depositWithdrawReg(false), emptyWorkspace()))
@@ -376,13 +421,9 @@ test('deleting one step def of a merged example drifts only the now-prose paragr
 function lockWithStalePath(): string {
   const source = 'I withdraw 40.'
   const doc = parse('w.md', source)
-  const baseline = deriveOathBaseline(
-    source,
-    doc,
-    plan(doc, depositWithdrawReg(), emptyWorkspace()),
-  )
+  const baseline = deriveOathBaseline(doc, plan(doc, depositWithdrawReg(), emptyWorkspace()))
   return stringifyLockFile({
-    version: 2,
+    version: 3,
     oaths: { 'varar/w.md': baseline, 'w.md': baseline },
   })
 }

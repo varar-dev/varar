@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I mention *Emma*",
+      "key": "I mention *Emma*",
+      "name": "It captures an emphasized value",
       "scopeStack": [
         "Emphasis",
         "It captures an emphasized value"

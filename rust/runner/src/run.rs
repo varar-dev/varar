@@ -23,20 +23,16 @@ pub fn plan_oath(
     plan(&parse(name, source), registry, workspace)
 }
 
-/// The per-example display names: the innermost heading (or the body-derived
-/// name when there is no heading), de-duplicated with a `[n]` suffix — the rule
-/// the pytest/unittest adapters use, so header-bound rows share their binding
-/// sentence's name.
+/// The per-example display names. libtest is a flat reporter, so each is the
+/// example's name alone (ADR 0017) — already unique within an oath, except for
+/// header-bound rows of different tables with equal cells, which still get a
+/// `[n]` suffix so every trial name stays distinct.
 pub fn example_names(plan: &ExecutionPlan) -> Vec<String> {
     let mut seen: HashMap<String, usize> = HashMap::new();
     plan.examples
         .iter()
         .map(|ex| {
-            let base = ex
-                .scope_stack
-                .last()
-                .cloned()
-                .unwrap_or_else(|| ex.name.clone());
+            let base = ex.name.clone();
             let idx = *seen.get(&base).unwrap_or(&0);
             seen.insert(base.clone(), idx + 1);
             if idx == 0 {

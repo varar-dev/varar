@@ -87,7 +87,6 @@ export async function runRegisteredOath(
       ? await reconcileDrift({
           store: options.baselineStore,
           oathPath: oathPath,
-          source: varSource,
           doc,
           plan: full,
           update: options.update,

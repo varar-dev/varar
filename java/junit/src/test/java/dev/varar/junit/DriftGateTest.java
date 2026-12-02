@@ -1,13 +1,14 @@
 package dev.varar.junit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectFile;
 import static org.junit.platform.testkit.engine.EventConditions.event;
 import static org.junit.platform.testkit.engine.EventConditions.finishedWithFailure;
 import static org.junit.platform.testkit.engine.EventConditions.test;
 import static org.junit.platform.testkit.engine.TestExecutionResultConditions.message;
 
+import dev.varar.core.Drift;
 import dev.varar.junit.fixtures.WidgetSteps;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,7 +21,7 @@ import org.junit.platform.testkit.engine.EngineTestKit;
 /** The JUnit surface of the drift gate: a drifted paragraph fails; -Dvarar.update accepts it. */
 class DriftGateTest {
 
-    private static void writeProject(Path workspace, String baselineExamples) throws Exception {
+    private static void writeProject(Path workspace) throws Exception {
         Files.writeString(
                 workspace.resolve("varar.config.json"),
                 "{ \"docs\": { \"include\": [\"*.md\"], \"exclude\": [] }, \"steps\": [\""
@@ -29,11 +30,22 @@ class DriftGateTest {
                 StandardCharsets.UTF_8);
         // Prose now — matches no WidgetSteps expression.
         Files.writeString(workspace.resolve("vault.md"), "The vault is sealed.\n", StandardCharsets.UTF_8);
+    }
+
+    private static void writeLock(Path workspace) throws Exception {
+        writeProject(workspace);
+        Files.writeString(
+                workspace.resolve("varar.lock"),
+                Drift.LOCK_HEADER + "\nvault.md\tThe vault is sealed\n",
+                StandardCharsets.UTF_8);
+    }
+
+    private static void writeLegacyLock(Path workspace) throws Exception {
+        writeProject(workspace);
         Files.writeString(
                 workspace.resolve("varar.lock.json"),
                 "{\"version\":2,\"oaths\":{\"vault.md\":{\"sourceHash\":\"fnv1a:0\",\"examples\":["
-                        + baselineExamples
-                        + "]}}}",
+                        + "{\"name\":\"The vault is sealed\",\"line\":1}]}}}",
                 StandardCharsets.UTF_8);
     }
 
@@ -44,33 +56,54 @@ class DriftGateTest {
                 .execute();
     }
 
-    @Test
-    void aParagraphThatStoppedMatchingFailsAsDrift(@TempDir Path workspace) throws Exception {
-        writeProject(workspace, "{\"name\":\"The vault is sealed\",\"line\":1}");
-        String before = Files.readString(workspace.resolve("varar.lock.json"));
+    private static EngineExecutionResults executeInUpdateMode(Path workspace) {
+        System.setProperty("varar.update", "true");
+        try {
+            return execute(workspace);
+        } finally {
+            System.clearProperty("varar.update");
+        }
+    }
 
-        EngineExecutionResults results = execute(workspace);
-
+    private static void assertDrifted(EngineExecutionResults results) {
         assertEquals(1, results.testEvents().failed().count(), "the drifted paragraph fails");
         results.testEvents()
                 .assertThatEvents()
                 .haveExactly(1, event(test(), finishedWithFailure(message(m -> m.contains("The vault is sealed")))));
+    }
+
+    @Test
+    void aParagraphThatStoppedMatchingFailsAsDrift(@TempDir Path workspace) throws Exception {
+        writeLock(workspace);
+        String before = Files.readString(workspace.resolve("varar.lock"));
+
+        assertDrifted(execute(workspace));
         // Unacknowledged drift leaves the baseline untouched.
-        assertEquals(before, Files.readString(workspace.resolve("varar.lock.json")));
+        assertEquals(before, Files.readString(workspace.resolve("varar.lock")));
     }
 
     @Test
     void varUpdateAcceptsDrift(@TempDir Path workspace) throws Exception {
-        writeProject(workspace, "{\"name\":\"The vault is sealed\",\"line\":1}");
-        System.setProperty("varar.update", "true");
-        try {
-            EngineExecutionResults results = execute(workspace);
-            assertEquals(0, results.testEvents().failed().count(), "update mode accepts the drift");
-        } finally {
-            System.clearProperty("varar.update");
-        }
-        // The now-prose paragraph is gone from the re-recorded baseline.
-        String lock = Files.readString(workspace.resolve("varar.lock.json"));
-        assertTrue(lock.contains("\"examples\": []"), "baseline re-recorded with no examples:\n" + lock);
+        writeLock(workspace);
+        EngineExecutionResults results = executeInUpdateMode(workspace);
+        assertEquals(0, results.testEvents().failed().count(), "update mode accepts the drift");
+        // The now-prose paragraph is gone from the re-recorded baseline: a bare path line.
+        assertEquals(Drift.LOCK_HEADER + "\nvault.md\n", Files.readString(workspace.resolve("varar.lock")));
+    }
+
+    // ADR 0017: a version 2 varar.lock.json is still read while it is the only baseline.
+    @Test
+    void aLegacyLockStillGatesDrift(@TempDir Path workspace) throws Exception {
+        writeLegacyLock(workspace);
+        assertDrifted(execute(workspace));
+        assertFalse(Files.exists(workspace.resolve("varar.lock")), "drift writes nothing");
+    }
+
+    @Test
+    void writingTheLockRetiresTheLegacyFile(@TempDir Path workspace) throws Exception {
+        writeLegacyLock(workspace);
+        executeInUpdateMode(workspace);
+        assertEquals(Drift.LOCK_HEADER + "\nvault.md\n", Files.readString(workspace.resolve("varar.lock")));
+        assertFalse(Files.exists(workspace.resolve("varar.lock.json")), "the legacy lock is deleted");
     }
 }

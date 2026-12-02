@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "Given the following users have been imported:",
+      "key": "Given the following users have been imported:",
+      "name": "A basket imports users and assets › Given the following users have been imported:",
       "scopeStack": [
         "A basket imports users and assets"
       ],
@@ -224,7 +225,8 @@
     },
     {
       "expectedOutcome": "pass",
-      "name": "Then the basket contains 0 users and 0 assets",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "A basket imports users and assets › Then the basket contains 0 users and 0 assets",
       "scopeStack": [
         "A basket imports users and assets"
       ],

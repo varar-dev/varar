@@ -36,7 +36,7 @@ type Item = {
  * What lint deliberately does NOT report is a sentence that matches nothing.
  * That is prose, by design — the whole point of a Varar oath is that most of the
  * document is documentation. A sentence that USED to be an example is caught by
- * drift detection against varar.lock.json (the runner adapter), not here.
+ * drift detection against varar.lock (the runner adapter), not here.
  */
 export async function runLint(opts: LintOptions): Promise<LintResult> {
   const cfg = await loadConfig(opts.cwd)

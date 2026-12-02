@@ -2,6 +2,7 @@ package dev.varar.core;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,9 +50,15 @@ public final class Plan {
      * canonical {@link CellDiff.RowCheck} from {@code CellDiff.java} (this field predates that
      * type; see {@code CellDiff.java}'s javadoc for the {@code column}/{@code value}/{@code span}
      * shape).
+     *
+     * <p>{@code name} is what a report shows (ADR 0017): the innermost heading, {@code heading ›
+     * first sentence} when several examples share it, numbered when still equal — presentation
+     * only, never an identity. {@code key} is the example's identity: its first paragraph's
+     * normalised text ({@link #deriveExampleKey}), stable under heading edits and renumbering.
      */
     public record PlannedExample(
             String name,
+            String key,
             List<String> scopeStack,
             Span span,
             List<PlannedStep> steps,
@@ -164,10 +171,10 @@ public final class Plan {
                     } else {
                         if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
                         current = startMerged(spliced);
-                        // An example that OPENS with a reference is named by its own first matching
+                        // An example that OPENS with a reference is keyed by its own first matching
                         // paragraph, not by the section it pulls in — and it sits under THIS
                         // document's headings, not the section's.
-                        current.nameFromReference = true;
+                        current.keyFromReference = true;
                         current.scopeStack = ru.scopeStack();
                         current.startOffset = ru.span().startOffset();
                         open = current;
@@ -200,7 +207,61 @@ public final class Plan {
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
-        return new ExecutionPlan(doc, examples, diagnostics);
+        return new ExecutionPlan(doc, nameExamples(examples), diagnostics);
+    }
+
+    /**
+     * ADR 0017 §1. Names every example of one oath, in document order. A header-bound row keeps
+     * its cell name. Any other example is named by its innermost heading when it is the only
+     * example under that heading chain, by {@code heading › first sentence} when it shares the
+     * chain, and by its first sentence when no heading encloses it. Names still equal after that
+     * get {@code " (2)"}, {@code " (3)"} … in document order.
+     */
+    private static List<PlannedExample> nameExamples(List<PlannedExample> examples) {
+        Map<List<String>, Integer> sharing = new HashMap<>();
+        for (PlannedExample ex : examples) {
+            if (ex.headerBinding() == null) sharing.merge(ex.scopeStack(), 1, Integer::sum);
+        }
+        Map<String, Integer> seen = new HashMap<>();
+        List<PlannedExample> named = new ArrayList<>(examples.size());
+        for (PlannedExample ex : examples) {
+            String base =
+                    ex.headerBinding() != null ? ex.name() : baseName(ex, sharing.getOrDefault(ex.scopeStack(), 0));
+            int n = seen.merge(base, 1, Integer::sum);
+            named.add(new PlannedExample(
+                    n == 1 ? base : base + " (" + n + ")",
+                    ex.key(),
+                    ex.scopeStack(),
+                    ex.span(),
+                    ex.steps(),
+                    ex.headerBinding(),
+                    ex.rowChecks(),
+                    ex.expectedOutcome(),
+                    ex.expectedErrorMessage()));
+        }
+        return List.copyOf(named);
+    }
+
+    private static String baseName(PlannedExample ex, int sharingChain) {
+        List<String> scope = ex.scopeStack();
+        if (scope.isEmpty()) return firstSentence(ex.key());
+        String heading = scope.get(scope.size() - 1);
+        return sharingChain > 1 ? heading + " \u203a " + firstSentence(ex.key()) : heading;
+    }
+
+    /** The first sentence of an example's key, split as steps are, without its terminator. */
+    private static String firstSentence(String key) {
+        List<Sentences.Sentence> sentences = Sentences.splitSentences(key);
+        String first = sentences.isEmpty() ? key : sentences.get(0).text();
+        return stripTerminator(first);
+    }
+
+    private static String stripTerminator(String text) {
+        if (!text.isEmpty()) {
+            char last = text.charAt(text.length() - 1);
+            if (last == '.' || last == '!' || last == '?') return text.substring(0, text.length() - 1);
+        }
+        return text;
     }
 
     /**
@@ -259,7 +320,7 @@ public final class Plan {
     private record StepsUnit(
             boolean matched,
             boolean precededByDelimiter,
-            String name,
+            String key,
             List<String> scopeStack,
             Span span,
             List<PlannedStep> steps,
@@ -273,7 +334,7 @@ public final class Plan {
      * place; {@link #finishMerged} freezes it into an immutable {@link PlannedExample}.
      */
     private static final class MergedExample {
-        String name;
+        String key;
         List<String> scopeStack;
         int startOffset;
         int endOffset;
@@ -282,15 +343,15 @@ public final class Plan {
         String expectedErrorMessage; // null when absent
 
         /**
-         * True while the name came from a spliced (referenced) paragraph and is waiting to be
+         * True while the key came from a spliced (referenced) paragraph and is waiting to be
          * replaced by the example's own first matching paragraph.
          */
-        boolean nameFromReference;
+        boolean keyFromReference;
     }
 
     private static MergedExample startMerged(StepsUnit unit) {
         MergedExample m = new MergedExample();
-        m.name = unit.name();
+        m.key = unit.key();
         m.scopeStack = unit.scopeStack();
         m.startOffset = unit.span().startOffset();
         m.endOffset = unit.span().endOffset();
@@ -301,10 +362,10 @@ public final class Plan {
     }
 
     private static void mergeInto(MergedExample open, StepsUnit unit, boolean fromReference) {
-        if (open.nameFromReference && !fromReference) {
-            open.name = unit.name();
+        if (open.keyFromReference && !fromReference) {
+            open.key = unit.key();
             open.scopeStack = unit.scopeStack();
-            open.nameFromReference = false;
+            open.keyFromReference = false;
         }
         open.endOffset = unit.span().endOffset();
         open.steps.addAll(unit.steps());
@@ -321,7 +382,8 @@ public final class Plan {
     private static PlannedExample finishMerged(MergedExample open, Span.LineIndex lines) {
         Span span = Span.spanAt(lines, open.startOffset, open.endOffset);
         return new PlannedExample(
-                open.name,
+                open.key, // named once the whole oath is planned (nameExamples)
+                open.key,
                 open.scopeStack,
                 span,
                 open.steps,
@@ -415,7 +477,7 @@ public final class Plan {
         return new StepsUnit(
                 unit.matched(),
                 unit.precededByDelimiter(),
-                unit.name(),
+                unit.key(),
                 unit.scopeStack(),
                 unit.span(),
                 tagged,
@@ -514,15 +576,9 @@ public final class Plan {
                 }
                 List<String> nestedScope = new ArrayList<>(ex.scopeStack());
                 nestedScope.add(bound.step().text());
+                String cells = String.join(" / ", row.cells());
                 rows.add(new PlannedExample(
-                        String.join(" / ", row.cells()),
-                        nestedScope,
-                        row.span(),
-                        List.of(rowStep),
-                        headerBinding,
-                        rowChecks,
-                        null,
-                        null));
+                        cells, cells, nestedScope, row.span(), List.of(rowStep), headerBinding, rowChecks, null, null));
             }
             return new HeaderBoundUnit(rows);
         }
@@ -597,7 +653,7 @@ public final class Plan {
         return new StepsUnit(
                 !runnableSteps.isEmpty(),
                 ex.precededByDelimiter(),
-                deriveExampleName(body),
+                deriveExampleKey(body),
                 ex.scopeStack(),
                 ex.span(),
                 runnableSteps,
@@ -717,10 +773,10 @@ public final class Plan {
     private record Attachment(Ast.Table dataTable, Ast.Fence docString) {}
 
     // -----------------------------------------------------------------------------------------
-    // Internal: example naming
+    // Internal: example keys
     // -----------------------------------------------------------------------------------------
 
-    static String deriveExampleName(List<Ast.Block> body) {
+    static String deriveExampleKey(List<Ast.Block> body) {
         Ast.Block primary = null;
         for (Ast.Block b : body) {
             if (isTextBearing(b)) {
@@ -729,19 +785,12 @@ public final class Plan {
             }
         }
         if (primary == null) return "";
-        // The entire paragraph is the test name — an example is often a paragraph where only
-        // some sentences match steps, and the narration around them is part of what the test
-        // asserts about. Hard line breaks inside the paragraph collapse to single spaces (test
-        // names must be one line), and a single trailing . ! ? is stripped; embedded
+        // The entire paragraph is the key — an example is often a paragraph where only some
+        // sentences match steps, and the narration around them is part of what identifies it.
+        // Hard line breaks inside the paragraph collapse to single spaces (a key must be one line:
+        // varar.lock stores one per line), and a single trailing . ! ? is stripped; embedded
         // terminators (e.g. inside `i.e.` or a quoted string) are left alone.
-        String name = textOf(primary).replaceAll("\\s+", " ").trim();
-        if (!name.isEmpty()) {
-            char last = name.charAt(name.length() - 1);
-            if (last == '.' || last == '!' || last == '?') {
-                name = name.substring(0, name.length() - 1);
-            }
-        }
-        return name;
+        return stripTerminator(textOf(primary).replaceAll("\\s+", " ").trim());
     }
 
     // -----------------------------------------------------------------------------------------

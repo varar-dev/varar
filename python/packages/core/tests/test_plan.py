@@ -26,7 +26,9 @@ def test_plan_produces_a_planned_example_with_steps_in_document_order() -> None:
     assert result.diagnostics == ()
     assert len(result.examples) == 1
     ex = result.examples[0]
-    assert ex.name == "Given I have 100 in my account. When I withdraw 40. Then I should have 60 left"
+    # The whole paragraph is the key; its only heading names it (ADR 0017).
+    assert ex.key == "Given I have 100 in my account. When I withdraw 40. Then I should have 60 left"
+    assert ex.name == "Withdrawing"
     assert ex.scope_stack == ("Withdrawing",)
     assert [s.text for s in ex.steps] == [
         "I have 100 in my account",
@@ -34,6 +36,60 @@ def test_plan_produces_a_planned_example_with_steps_in_document_order() -> None:
         "I should have 60 left",
     ]
     assert ex.steps[0].args == (100,)
+
+
+def test_the_example_key_is_the_entire_paragraph_even_when_only_part_of_it_matches() -> None:
+    source = "It was a dark night. I withdraw 40. Nobody was watching."
+    result = plan(parse("w.md", source), _reg(), empty_workspace())
+    assert len(result.examples) == 1
+    assert result.examples[0].key == "It was a dark night. I withdraw 40. Nobody was watching"
+    # With no heading, the name is the key's first sentence.
+    assert result.examples[0].name == "It was a dark night"
+    assert [s.text for s in result.examples[0].steps] == ["I withdraw 40"]
+
+
+def test_hard_line_breaks_inside_the_paragraph_collapse_to_single_spaces_in_the_key() -> None:
+    result = plan(parse("w.md", "I withdraw 40.\nI should have 60 left."), _reg(), empty_workspace())
+    assert result.examples[0].key == "I withdraw 40. I should have 60 left"
+
+
+# ---- Names (ADR 0017) -------------------------------------------------------
+
+
+def _names(source: str) -> list[str]:
+    return [ex.name for ex in plan(parse("w.md", source), _reg(), empty_workspace()).examples]
+
+
+def test_an_example_alone_under_its_heading_is_named_by_the_heading() -> None:
+    assert _names("# Bank\n\n## Withdrawing\n\nI withdraw 40.") == ["Withdrawing"]
+
+
+def test_examples_sharing_a_heading_are_named_heading_and_first_sentence() -> None:
+    assert _names(
+        "## Withdrawing\n\nI withdraw 40. I should have 60 left.\n\n---\n\nI withdraw 10."
+    ) == ["Withdrawing › I withdraw 40", "Withdrawing › I withdraw 10"]
+
+
+def test_names_that_are_still_equal_are_numbered_in_document_order() -> None:
+    assert _names(
+        "## Twice\n\nI withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40."
+    ) == [
+        "Twice › I withdraw 40",
+        "Twice › I withdraw 40 (2)",
+        "Twice › I withdraw 40 (3)",
+    ]
+    assert _names("I withdraw 40.\n\n---\n\nI withdraw 40.") == [
+        "I withdraw 40",
+        "I withdraw 40 (2)",
+    ]
+
+
+def test_the_same_heading_text_under_different_parents_shares_no_group() -> None:
+    # `Withdrawing` appears twice, under different parents: each is alone under
+    # its own chain, so each is named by the heading, then numbered.
+    assert _names(
+        "# Cash\n\n## Withdrawing\n\nI withdraw 40.\n\n# Card\n\n## Withdrawing\n\nI withdraw 10."
+    ) == ["Withdrawing", "Withdrawing (2)"]
 
 
 def test_plan_emits_ambiguous_match_diagnostic_and_produces_no_example() -> None:
@@ -330,7 +386,9 @@ def test_consecutive_matching_paragraphs_with_no_delimiter_merge_into_one_exampl
         "I withdraw 40",
         "I should have 60 left",
     ]
-    # The name is the first matching paragraph's text.
+    # The key is the first matching paragraph's text; with no heading, the
+    # name is its first sentence.
+    assert result.examples[0].key == "I have 100 in my account"
     assert result.examples[0].name == "I have 100 in my account"
 
 
@@ -485,7 +543,8 @@ def test_reference_whose_anchor_names_two_headings_is_ambiguous() -> None:
         "Rename the headings so each has an anchor of its own."
     )
     # The reference contributes nothing; the host's own step still plans.
-    assert [ex.name for ex in result.examples] == ["I borrow a book"]
+    assert [ex.key for ex in result.examples] == ["I borrow a book"]
+    assert [ex.name for ex in result.examples] == ["Late fees"]
 
 
 def test_whole_file_reference_is_never_ambiguous() -> None:

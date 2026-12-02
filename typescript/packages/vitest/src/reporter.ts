@@ -104,12 +104,12 @@ export function mergeLockFile(
   current: LockFile | null,
   baselines: ReadonlyMap<string, OathBaseline>,
 ): LockFile {
-  return { version: 2, oaths: { ...(current?.oaths ?? {}), ...Object.fromEntries(baselines) } }
+  return { version: 3, oaths: { ...(current?.oaths ?? {}), ...Object.fromEntries(baselines) } }
 }
 
 export type VararResultsReporterOptions = {
   readonly cwd?: string
-  // Record varar.lock.json at the end of the run (default true). Turn it off
+  // Record varar.lock at the end of the run (default true). Turn it off
   // when this cwd is not the project that OWNS the oaths — a workspace root
   // whose `docs` globs reach down into a nested project would otherwise write a
   // second lock, keyed by a longer path, that nothing ever reads.
@@ -118,7 +118,7 @@ export type VararResultsReporterOptions = {
 }
 
 // Vitest reporter (the only side-effecting piece). Writes both artifacts of a
-// run: .varar/<oath>.json run records (ADR 0014) and the varar.lock.json drift
+// run: .varar/<oath>.json run records (ADR 0014) and the varar.lock drift
 // baseline (ADR 0002). Registry-free — every ExampleResult and every derived
 // baseline arrives prebuilt on task meta from the worker.
 //
@@ -179,8 +179,8 @@ export class VararResultsReporter implements Reporter {
     for (const path of await pruneBaselines({ store, keepPaths: configured, update })) {
       this.writeStderr(
         update
-          ? `varar: pruned ${path} from varar.lock.json (no longer matched by docs globs)\n`
-          : `varar: varar.lock.json still lists ${path}, which the docs globs no longer match — re-run with VARAR_UPDATE=1 to prune it\n`,
+          ? `varar: pruned ${path} from varar.lock (no longer matched by docs globs)\n`
+          : `varar: varar.lock still lists ${path}, which the docs globs no longer match — re-run with VARAR_UPDATE=1 to prune it\n`,
       )
     }
   }

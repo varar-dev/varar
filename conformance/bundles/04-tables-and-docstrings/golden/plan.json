@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I echo the following:",
+      "key": "I echo the following:",
+      "name": "It echoes the doc string",
       "scopeStack": [
         "Echo",
         "It echoes the doc string"

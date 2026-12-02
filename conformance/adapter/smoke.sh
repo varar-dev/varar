@@ -72,7 +72,7 @@ oaths_on_disk() {
 run_contract() {
   local dir="$1"
   local abs="$REPO_ROOT/$dir"
-  local lock="$abs/varar.lock.json"
+  local lock="$abs/varar.lock"
   local project command adapter
   project="$(jq -r --arg d "$dir" '.projects[] | select(.dir == $d)' "$MANIFEST")"
   [ -n "$project" ] || fail "$dir is not registered in conformance/adapter/projects.json"
@@ -82,15 +82,15 @@ run_contract() {
   printf '\n%s (%s)\n' "$dir" "$adapter"
 
   # Precondition: a lock that is already dirty makes every later diff meaningless.
-  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock.json" 2>/dev/null; then
-    fail "$dir: varar.lock.json is already modified in the working tree" \
+  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock" 2>/dev/null; then
+    fail "$dir: varar.lock is already modified in the working tree" \
       "Commit or restore it before running the smoke contract."
   fi
 
   # 1. baseline-committed — the drift gate is armed by DATA. An adapter that reconciles
   #    perfectly still gates nothing if the project ships no baseline to reconcile against.
-  if ! git -C "$REPO_ROOT" ls-files --error-unmatch "$dir/varar.lock.json" >/dev/null 2>&1; then
-    fail "$dir: varar.lock.json is not committed" \
+  if ! git -C "$REPO_ROOT" ls-files --error-unmatch "$dir/varar.lock" >/dev/null 2>&1; then
+    fail "$dir: varar.lock is not committed" \
       "Run the suite once to record it, then commit it — without it the drift gate never fires."
   fi
   pass "baseline-committed"
@@ -99,9 +99,9 @@ run_contract() {
   #    covers a subset (or nothing at all).
   local on_disk in_lock
   on_disk="$(oaths_on_disk "$dir")"
-  in_lock="$(jq -r '.oaths | keys[]' "$lock" | sort)"
+  in_lock="$(lock_paths "$lock")"
   if [ "$on_disk" != "$in_lock" ]; then
-    fail "$dir: varar.lock.json does not cover every oath" \
+    fail "$dir: varar.lock does not cover every oath" \
       "on disk: $(tr '\n' ' ' <<<"$on_disk")" \
       "in lock: $(tr '\n' ' ' <<<"$in_lock")"
   fi
@@ -115,14 +115,14 @@ run_contract() {
   # 3. drift-detected — record a prose paragraph in the baseline as though it had once been an
   #    example (what a renamed or deleted step definition leaves behind) and require the suite
   #    to go red. THIS is the check issue #69 would have failed.
-  DIRTIED_LOCK="$dir/varar.lock.json"
+  DIRTIED_LOCK="$dir/varar.lock"
   inject_probe "$lock"
   local output status
   output="$(cd "$abs" && eval "$command" 2>&1)" && status=0 || status=$?
   if [ "$status" -eq 0 ]; then
     fail "$dir: the suite PASSED with a drifted baseline — the drift gate is not wired" \
       "Command: $command" \
-      "The adapter must reconcile every oath against varar.lock.json (ADR 0002)." \
+      "The adapter must reconcile every oath against varar.lock (ADR 0002, ADR 0017)." \
       "See dotnet/Varar.TestAdapter/VararAdapter.cs for the most recent port to wire this."
   fi
   # The failure must be ATTRIBUTABLE to the probe, not just any red. Frameworks differ in what
@@ -149,10 +149,10 @@ run_contract() {
   fi
   # The adapter must have re-recorded the baseline — byte-identically to the committed one,
   # since accepting the probe just removes it again. This is what pins every port to the same
-  # canonical varar.lock.json serializer.
-  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock.json"; then
+  # canonical varar.lock serializer.
+  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock"; then
     fail "$dir: VARAR_UPDATE=1 accepted the drift but did not re-record the baseline" \
-      "$(git -C "$REPO_ROOT" diff -- "$dir/varar.lock.json" | head -n 30)"
+      "$(git -C "$REPO_ROOT" diff -- "$dir/varar.lock" | head -n 30)"
   fi
   pass "drift-accepted (baseline re-recorded)"
 
@@ -161,7 +161,7 @@ run_contract() {
   #    oaths into varar/ left every port's lock carrying both the old root-level keys and the
   #    new ones, and the only cure was deleting the file (#70). Removal is still not *gated*
   #    (a deleted oath is not drift, per ADR 0002) — dead state is just no longer preserved.
-  DIRTIED_LOCK="$dir/varar.lock.json"
+  DIRTIED_LOCK="$dir/varar.lock"
   inject_stale_oath "$lock"
   output="$(cd "$abs" && VARAR_UPDATE=1 eval "$command" 2>&1)" && status=0 || status=$?
   if [ "$status" -ne 0 ]; then
@@ -169,10 +169,10 @@ run_contract() {
       "A path the config no longer discovers must not break the run." \
       "Got:" "$(tail -n 20 <<<"$output")"
   fi
-  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock.json"; then
+  if ! git -C "$REPO_ROOT" diff --quiet -- "$dir/varar.lock"; then
     fail "$dir: VARAR_UPDATE=1 did not prune the entry for a deleted oath" \
       "The lock still lists a path that varar.config.json no longer matches." \
-      "$(git -C "$REPO_ROOT" diff -- "$dir/varar.lock.json" | head -n 20)"
+      "$(git -C "$REPO_ROOT" diff -- "$dir/varar.lock" | head -n 20)"
   fi
   pass "baseline-pruned"
   restore_lock
@@ -206,32 +206,34 @@ assert_run_results() {
   pass "run-results-written ($(oaths_on_disk "$dir" | wc -l | tr -d ' ') records)"
 }
 
+# The oath paths a varar.lock lists (ADR 0017): the first tab-separated field of every line
+# after the header, skipping comments and blank lines. An oath with nothing to baseline is a
+# bare path, which this counts too.
+lock_paths() {
+  tail -n +2 "$1" | grep -v -e '^#' -e '^$' | cut -f1 | sort -u
+}
+
 # Add the probe to the lock: a baseline entry for a paragraph that is prose, not an example.
+# Inserted straight after the header — a reader groups lines by path, so position is free.
 inject_probe() {
-  local lock="$1" oath name line tmp
+  local lock="$1" oath name tmp
   oath="$(jq -r '.probe.oath' "$MANIFEST")"
   name="$(jq -r '.probe.name' "$MANIFEST")"
-  line="$(jq -r '.probe.line' "$MANIFEST")"
-  jq -e --arg o "$oath" '.oaths[$o]' "$lock" >/dev/null ||
-    fail "$lock has no entry for the probe oath $oath"
+  grep -q "^${oath}"$'\t' "$lock" || fail "$lock has no entry for the probe oath $oath"
   tmp="$(mktemp)"
-  jq --indent 2 --arg o "$oath" --arg n "$name" --argjson l "$line" \
-    '.oaths[$o].examples = ([{name: $n, line: $l}] + .oaths[$o].examples)' "$lock" >"$tmp"
+  { head -n 1 "$lock"; printf '%s\t%s\n' "$oath" "$name"; tail -n +2 "$lock"; } >"$tmp"
   mv "$tmp" "$lock"
 }
 
 # Add an entry for an oath that does not exist — what a deleted or moved .md leaves behind.
-# Keyed off the probe oath's own baseline so the entry is otherwise well-formed: what makes it
-# stale is only that varar.config.json no longer matches the path.
+# A copy of the probe oath's own lines under the stale path, so the entry is otherwise
+# well-formed: what makes it stale is only that varar.config.json no longer matches the path.
 inject_stale_oath() {
-  local lock="$1" oath stale tmp
+  local lock="$1" oath stale
   oath="$(jq -r '.probe.oath' "$MANIFEST")"
   stale="$(jq -r '.probe.stalePath' "$MANIFEST")"
-  tmp="$(mktemp)"
-  jq --indent 2 --arg o "$oath" --arg s "$stale" \
-    '.oaths[$s] = .oaths[$o] | .oaths |= (to_entries | sort_by(.key) | from_entries)' \
-    "$lock" >"$tmp"
-  mv "$tmp" "$lock"
+  awk -F '\t' -v o="$oath" -v s="$stale" 'BEGIN { OFS = "\t" } $1 == o { $1 = s; print }' \
+    "$lock" >>"$lock"
 }
 
 main() {

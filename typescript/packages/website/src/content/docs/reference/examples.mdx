@@ -201,8 +201,9 @@ Six rules follow:
 
 - **A referenced section stops being a standalone example.** It runs where it is
   referenced, once per referencing example.
-- **The referring example keeps its own name and headings** — its first
-  matching paragraph, and its own place in the document outline. The referenced
+- **The referring example keeps its own name and headings** — named from its
+  own heading and first matching paragraph, and in its own place in the
+  document outline. The referenced
   section's heading serves only as the anchor and the link text; its own
   heading chain is not carried into the report.
 - **Spliced steps read as if written in place.** A report lists them in the
@@ -375,8 +376,8 @@ is the data-driven shape covered in
 
 ## Headings
 
-Headings never delimit an example and never name one. They are **scope
-markers**. The chain of headings above an example — outer to inner — becomes a
+Headings never delimit an example, but they do [name](#naming) one. They are
+**scope markers**. The chain of headings above an example — outer to inner — becomes a
 stack of `describe(...)` groups around the test at runtime:
 
 ```markdown
@@ -393,19 +394,29 @@ open example, so an example never spans a heading.
 
 ## Naming
 
-An example's name is its **first matching paragraph** in full, not a heading and
-not just the matched sentence:
+An example's name is what a test report shows. It comes from the heading
+above the example:
 
-```markdown
-I deposit 100. I withdraw 30. The balance is 70.
-```
+| Where the example sits | Its name |
+| --- | --- |
+| Alone under its heading | The heading: `Withdrawals` |
+| Under a heading it shares with other examples | The heading and the example's first sentence: `Withdrawals › I deposit 100` |
+| Under no heading at all | Its first sentence: `I deposit 100` |
+| A row of a [header-bound table](#header-bound-tables) | Its cells: `3 / III` |
 
-is named `I deposit 100. I withdraw 30. The balance is 70` — the whole
-paragraph, because the narration around the matched sentences is part of what
-the example is *about*. When an example spans several merged paragraphs, the
-first matching one names it. Hard line breaks inside the paragraph collapse to single
-spaces (a name is one line), and a single trailing `.`, `!`, or `?` is stripped;
-terminators inside the sentence (a quoted string, `i.e.`) are left alone.
+"Shares a heading" means the same chain of headings, outer to inner, so two
+`## Withdrawals` sections under different parents don't share. The first
+sentence is taken from the example's first matching paragraph, split the way
+steps are split, without its trailing `.`, `!` or `?`.
+
+If two examples in one oath still end up with the same name, the second is
+numbered ` (2)`, the third ` (3)`, and so on, in document order.
+
+A name is for reading, not for identity. What identifies an example — in the
+[drift baseline](#drift-detection), for instance — is its first matching
+paragraph's text in full: hard line breaks collapsed to single spaces, and a
+single trailing `.`, `!` or `?` stripped. So renaming a heading renames tests,
+but it is never drift.
 
 ## Sentences, emphasis, and formatting
 
@@ -456,14 +467,13 @@ failing test.
 Varar treats this transition — **was an example, now matches nothing** — as
 **drift**, and refuses to let it pass unnoticed.
 
-To recognise it, Varar records a fingerprint of each oath's source in a baseline
-file, **`varar.lock.json`**, at the root of your project: an
-[FNV-1a](https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function)
-hash written as `fnv1a:…`. It is a tiny, dependency-free change-detector,
-computed identically in every Varar runtime, so drift is recognised the same way
-whatever language you run in. When an oath changes such that a previously matching
-paragraph no longer matches any step, Varar compares the new source against the
-recorded baseline and reports the drifted example by name and line.
+To recognise it, Varar records every paragraph that produced an example in a
+baseline file, **`varar.lock`**, at the root of your project. When a recorded
+paragraph no longer matches any step, Varar finds it again in the current source
+by its words — so moving it, or rewording up to about half of it, keeps its
+identity — and reports it as drifted, by its text and line. Every Varar runtime
+reads and writes the same file the same way, so drift is recognised identically
+whatever language you run in.
 
 Drift is never resolved silently. Varar will not drop the example for you (losing
 coverage), and it will not let the run pass as if nothing happened. The run
@@ -489,10 +499,27 @@ restored.
 
 ### The baseline file
 
-`varar.lock.json` is written and updated by your test runner, in the directory
-it runs in. **Commit it.** Drift detection needs history to tell intentional prose from a
-regression, and having the baseline in version control is what makes an
+`varar.lock` is written and updated by your test runner, in the directory it
+runs in. **Commit it.** Drift detection needs history to tell intentional prose
+from a regression, and having the baseline in version control is what makes an
 acknowledgment visible in review instead of swallowed.
+
+It lists one paragraph per line, so git merges two branches' changes line by
+line. Let git merge it by keeping both sides' lines:
+
+```text title=".gitattributes"
+varar.lock merge=union
+```
+
+`varar init` adds this line for you. A line kept from the losing side is
+harmless: a recorded paragraph that is no longer in the oath counts as removed,
+not drifted, and the next run drops it. The one exception is deliberate: if one
+branch turned an example into prose and the other branch still lists it, the
+merged result reports that drift once, for you to accept.
+
+A project still on `varar.lock.json` (the format before Varar 0.9) is migrated
+by its next run: the runner reads the old file, writes `varar.lock`, and deletes
+`varar.lock.json`. Commit both changes.
 
 ### Accepting drift
 

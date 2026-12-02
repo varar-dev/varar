@@ -4,7 +4,8 @@
     {
       "expectedErrorMessage": "boom",
       "expectedOutcome": "fail",
-      "name": "I do nothing at all",
+      "key": "I do nothing at all",
+      "name": "An example expected to fail, that passes, is a failure",
       "scopeStack": [
         "Unexpected pass",
         "An example expected to fail, that passes, is a failure"

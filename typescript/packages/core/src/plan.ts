@@ -30,7 +30,13 @@ export type ExecutionPlan = {
 }
 
 export type PlannedExample = {
+  // What a report shows (ADR 0017): the innermost heading, `heading › first
+  // sentence` when several examples share it, numbered when still equal.
+  // Presentation only — never an identity.
   readonly name: string
+  // The example's identity: its first paragraph's normalised text (see
+  // deriveExampleKey). Stable under heading edits and renumbering.
+  readonly key: string
   // Heading texts above this example, outer→inner. The runtime renders this
   // as a stack of `describe(...)` calls around the test.
   readonly scopeStack: ReadonlyArray<string>
@@ -152,11 +158,11 @@ export function plan(
         } else {
           flush()
           current = startMerged(spliced)
-          // An example that OPENS with a reference is named by its own first
+          // An example that OPENS with a reference is keyed by its own first
           // matching paragraph, not by the section it pulls in — otherwise
           // every example under a shared setup carries the same name — and it
           // sits under THIS document's headings, not the section's.
-          current.nameFromReference = true
+          current.keyFromReference = true
           current.scopeStack = unit.scopeStack
           current.startOffset = unit.span.startOffset
           open = current
@@ -185,7 +191,42 @@ export function plan(
   // A table or fence that doesn't attach to a step is just Markdown content,
   // not a mistake — it produces no diagnostic.
 
-  return { doc, examples, diagnostics }
+  return { doc, examples: nameExamples(examples), diagnostics }
+}
+
+// ADR 0017 §1. Name every example of one oath, in document order. A
+// header-bound row keeps its cell name. Any other example is named by its
+// innermost heading when it is the only example under that heading chain, by
+// `heading › first sentence` when it shares the chain, and by its first
+// sentence when no heading encloses it. Names still equal after that get
+// ` (2)`, ` (3)` … in document order.
+function nameExamples(examples: ReadonlyArray<PlannedExample>): ReadonlyArray<PlannedExample> {
+  const chainOf = (ex: PlannedExample): string => ex.scopeStack.join('\u0000')
+  const sharing = new Map<string, number>()
+  for (const ex of examples) {
+    if (ex.headerBinding) continue
+    sharing.set(chainOf(ex), (sharing.get(chainOf(ex)) ?? 0) + 1)
+  }
+  const seen = new Map<string, number>()
+  return examples.map((ex) => {
+    const base = ex.headerBinding ? ex.name : baseName(ex, sharing.get(chainOf(ex)) ?? 0)
+    const n = (seen.get(base) ?? 0) + 1
+    seen.set(base, n)
+    return { ...ex, name: n === 1 ? base : `${base} (${n})` }
+  })
+}
+
+function baseName(ex: PlannedExample, sharingChain: number): string {
+  const heading = ex.scopeStack[ex.scopeStack.length - 1]
+  if (heading === undefined) return firstSentence(ex.key)
+  return sharingChain > 1 ? `${heading} › ${firstSentence(ex.key)}` : heading
+}
+
+// The first sentence of an example's key, split as steps are, without its
+// terminator.
+function firstSentence(key: string): string {
+  const first = splitSentences(key)[0]?.text ?? key
+  return first.replace(/[.!?]$/, '')
 }
 
 // What one `plan` call derives once and every candidate then shares: the index
@@ -304,10 +345,10 @@ function tagWithDoc(
 // A step-bearing candidate accumulating into one example while adjacent matching
 // candidates keep merging in.
 type MergedExample = {
-  name: string
-  // True while the name came from a spliced (referenced) paragraph and is
+  key: string
+  // True while the key came from a spliced (referenced) paragraph and is
   // waiting to be replaced by the example's own first matching paragraph.
-  nameFromReference?: boolean
+  keyFromReference?: boolean
   scopeStack: ReadonlyArray<string>
   startOffset: number
   endOffset: number
@@ -335,7 +376,7 @@ type CandidateUnit =
       readonly kind: 'steps'
       readonly matched: boolean
       readonly precededByDelimiter: boolean
-      readonly name: string
+      readonly key: string
       readonly scopeStack: ReadonlyArray<string>
       readonly span: Span
       readonly steps: ReadonlyArray<PlannedStep>
@@ -345,7 +386,7 @@ type CandidateUnit =
 
 function startMerged(unit: Extract<CandidateUnit, { kind: 'steps' }>): MergedExample {
   return {
-    name: unit.name,
+    key: unit.key,
     scopeStack: unit.scopeStack,
     startOffset: unit.span.startOffset,
     endOffset: unit.span.endOffset,
@@ -360,10 +401,10 @@ function mergeInto(
   unit: Extract<CandidateUnit, { kind: 'steps' }>,
   fromReference = false,
 ): void {
-  if (open.nameFromReference && !fromReference) {
-    open.name = unit.name
+  if (open.keyFromReference && !fromReference) {
+    open.key = unit.key
     open.scopeStack = unit.scopeStack
-    open.nameFromReference = false
+    open.keyFromReference = false
   }
   open.endOffset = unit.span.endOffset
   open.steps.push(...unit.steps)
@@ -380,7 +421,9 @@ function mergeInto(
 function finishMerged(open: MergedExample, lines: LineIndex): PlannedExample {
   const span = spanAt(lines, open.startOffset, open.endOffset)
   return {
-    name: open.name,
+    // Named once the whole oath is planned (nameExamples).
+    name: open.key,
+    key: open.key,
     scopeStack: open.scopeStack,
     span,
     steps: open.steps,
@@ -478,8 +521,10 @@ function planCandidate(
         value: row.cells[i] ?? '',
         span: row.cellSpans[i] ?? row.span,
       }))
+      const cells = row.cells.join(' / ')
       return {
-        name: row.cells.join(' / '),
+        name: cells,
+        key: cells,
         // Nest the rows under the binding paragraph as an extra describe scope.
         scopeStack: [...ex.scopeStack, bound.step.text],
         span: row.span,
@@ -546,7 +591,7 @@ function planCandidate(
     kind: 'steps',
     matched: runnableSteps.length > 0,
     precededByDelimiter: ex.precededByDelimiter,
-    name: deriveExampleName(ex.body),
+    key: deriveExampleKey(ex.body),
     scopeStack: ex.scopeStack,
     span: ex.span,
     steps: runnableSteps,
@@ -641,7 +686,7 @@ function planBlock(text: string, ctx: PlanContext): BlockPlan {
   return { steps: allSteps, ambiguities: allAmbiguities }
 }
 
-export function deriveExampleName(body: ReadonlyArray<Block>): string {
+export function deriveExampleKey(body: ReadonlyArray<Block>): string {
   const primary = body.find(
     (b) => b.kind === 'paragraph' || b.kind === 'list_item' || b.kind === 'blockquote',
   )
@@ -651,11 +696,11 @@ export function deriveExampleName(body: ReadonlyArray<Block>): string {
   ) {
     return ''
   }
-  // The entire paragraph is the test name — an example is often a paragraph
-  // where only some sentences match steps, and the narration around them is
-  // part of what the test asserts about. Hard line breaks inside the
-  // paragraph collapse to single spaces (test names must be one line), and a
-  // single trailing . ! ? is stripped; embedded terminators (e.g. inside
+  // The entire paragraph is the key — an example is often a paragraph where
+  // only some sentences match steps, and the narration around them is part of
+  // what identifies it. Hard line breaks inside the paragraph collapse to
+  // single spaces (a key must be one line: varar.lock stores one per line),
+  // and a single trailing . ! ? is stripped; embedded terminators (e.g. inside
   // `i.e.` or a quoted string) are left alone.
   return primary.text
     .replace(/\s+/g, ' ')

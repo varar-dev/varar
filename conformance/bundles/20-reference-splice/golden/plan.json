@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "I borrow a book. The shelf holds 2 books",
+      "key": "I borrow a book. The shelf holds 2 books",
+      "name": "Late fees",
       "scopeStack": [
         "Late fees"
       ],

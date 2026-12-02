@@ -5,6 +5,8 @@ import {
   detectDrift,
   driftDetected,
   emptyWorkspace,
+  LEGACY_LOCK_FILE_NAME,
+  LOCK_FILE_NAME,
   type LockFile,
   parse,
   parseLockFile,
@@ -48,17 +50,31 @@ export type Store = {
   // Whether a file is an oath — i.e. it was discovered by the `docs` globs.
   // There is no `.md` extension to key off of; the config defines oaths.
   isDoc(path: string): boolean
-  // Accept drift for one oath: re-record its varar.lock.json baseline to the
+  // Accept drift for one oath: re-record its varar.lock baseline to the
   // current live examples, so a now-prose paragraph is no longer flagged. The
   // caller reindexes afterwards to clear the squiggle.
   acceptDrift(absPath: string): Promise<void>
   fs(): FileSystem
 }
 
-// Drift diagnostics for the workspace: for each oath with a varar.lock.json
+// The workspace's drift baseline: varar.lock, else a version 2 varar.lock.json
+// not yet migrated (ADR 0017), with the root directory it sits in. The root is
+// cut from the path string, so this stays free of node:path for the browser
+// build.
+async function locateLock(
+  fs: FileSystem,
+): Promise<{ readonly abs: string; readonly root: string } | undefined> {
+  for (const name of [LOCK_FILE_NAME, LEGACY_LOCK_FILE_NAME]) {
+    const [abs] = await fs.list({ include: [name], exclude: [] })
+    if (abs) return { abs, root: abs.slice(0, abs.length - name.length).replace(/[/\\]+$/, '') }
+  }
+  return undefined
+}
+
+// Drift diagnostics for the workspace: for each oath with a varar.lock
 // baseline entry, a paragraph that was an example and now matches no step.
 // Returns [] when there is no baseline (e.g. the browser, whose memory FS has
-// no varar.lock.json — drift there is shown via the run pipeline, not the LSP).
+// no varar.lock — drift there is shown via the run pipeline, not the LSP).
 async function driftDiagnosticRefs(
   fs: FileSystem,
   oathFiles: ReadonlyArray<{ readonly path: string; readonly source: string }>,
@@ -67,19 +83,17 @@ async function driftDiagnosticRefs(
   // them from the index instead.
   planned: ReadonlyMap<string, PlannedOath>,
 ): Promise<DiagnosticRef[]> {
-  const [lockAbs] = await fs.list({ include: ['varar.lock.json'], exclude: [] })
-  if (!lockAbs) return []
+  const located = await locateLock(fs)
+  if (!located) return []
   let lockText: string
   try {
-    lockText = await fs.read(lockAbs)
+    lockText = await fs.read(located.abs)
   } catch {
     return []
   }
   const lock = parseLockFile(lockText)
   if (!lock) return []
-  // varar.lock.json sits at the workspace root; trim it to get the root prefix
-  // (string-only, so this stays free of node:path for the browser build).
-  const root = lockAbs.slice(0, lockAbs.length - 'varar.lock.json'.length).replace(/[/\\]+$/, '')
+  const { root } = located
   const refs: DiagnosticRef[] = []
   for (const vf of oathFiles) {
     const oathPath = toOathPath(root, vf.path)
@@ -172,7 +186,7 @@ export function createStore(deps: StoreDeps): Store {
         indexCache,
       )
       // Drift is a run-result concern, but the LSP surfaces it live: a
-      // paragraph the committed varar.lock.json recorded as an example that now
+      // paragraph the committed varar.lock recorded as an example that now
       // matches no step gets a warning squiggle. Additive to the index's own
       // parse/plan diagnostics.
       const drift = await driftDiagnosticRefs(fs, oathFiles, current.oaths)
@@ -188,26 +202,25 @@ export function createStore(deps: StoreDeps): Store {
     // disk-backed index can't see) are still recognised as oath docs.
     isDoc: (path) => fs.matches(path, config.docs),
     async acceptDrift(absPath) {
-      const [lockAbs] = await fs.list({ include: ['varar.lock.json'], exclude: [] })
+      const located = await locateLock(fs)
       // No baseline file yet → nothing has been recorded, so nothing to accept.
-      if (!lockAbs) return
-      const existing = parseLockFile(await fs.read(lockAbs).catch(() => ''))
-      const root = lockAbs
-        .slice(0, lockAbs.length - 'varar.lock.json'.length)
-        .replace(/[/\\]+$/, '')
-      const oathPath = toOathPath(root, absPath)
+      if (!located) return
+      const existing = parseLockFile(await fs.read(located.abs).catch(() => ''))
+      const oathPath = toOathPath(located.root, absPath)
       const source = await fs.read(absPath)
       const doc = parse(absPath, source)
-      const baseline = deriveOathBaseline(
-        source,
-        doc,
-        plan(doc, current.registry, current.workspace),
-      )
+      const baseline = deriveOathBaseline(doc, plan(doc, current.registry, current.workspace))
       const next: LockFile = {
-        version: 2,
+        version: 3,
         oaths: { ...(existing?.oaths ?? {}), [oathPath]: baseline },
       }
-      await fs.write(lockAbs, stringifyLockFile(next))
+      // Always varar.lock, even when migrating: the file system here has no
+      // delete, so a legacy varar.lock.json is left for the next test run to
+      // retire. Every reader prefers varar.lock, so the two can't disagree.
+      const target = located.abs.endsWith(LOCK_FILE_NAME)
+        ? located.abs
+        : `${located.abs.slice(0, located.abs.length - LEGACY_LOCK_FILE_NAME.length)}${LOCK_FILE_NAME}`
+      await fs.write(target, stringifyLockFile(next))
     },
     fs: () => fs,
   }

@@ -3,7 +3,8 @@
   "examples": [
     {
       "expectedOutcome": "pass",
-      "name": "The late fee is £2.55",
+      "key": "The late fee is £2.55",
+      "name": "A wrong fee renders in document notation",
       "scopeStack": [
         "Custom parameter format",
         "A wrong fee renders in document notation"

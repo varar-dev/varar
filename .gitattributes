@@ -1,0 +1,4 @@
+# Every sample project's drift baseline is one paragraph per line, so git can merge
+# two branches' changes by keeping both sides' lines (ADR 0017). The pattern has no
+# slash, so it matches varar.lock in every directory.
+varar.lock merge=union

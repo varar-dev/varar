@@ -72,18 +72,7 @@ complete the file.
 
 ## What is *not* in this file
 
-The drift baseline is a separate, generated file: `varar.lock.json`, written by
+The drift baseline is a separate, generated file: `varar.lock`, written by
 the runner and committed alongside your oaths. See
-[Drift detection](/reference/examples/#drift-detection).
-
-`varar.lock.json` is **rewritten on every run**, with a canonical two-space
-indentation chosen so that a clean re-run produces no git diff. A formatter that
-also claims the file will fight the runner over it indefinitely — each `vitest
-run` rewriting it one way, each `prettier --write .` the other, on a file nobody
-reads. Add it to your formatter's ignore list:
-
-```text title=".prettierignore"
-varar.lock.json
-```
-
-`varar init` does this for you when it finds a `.prettierignore` in the project.
+[Drift detection](/reference/examples/#drift-detection), which also gives the
+`.gitattributes` line that lets git merge it.

@@ -20,4 +20,4 @@ bundle exec rspec
 matched spec into one RSpec example group with one `it` per Markdown example
 (header-bound table rows are separate examples). A paragraph that used to match
 a step and no longer does fails as **drift**; re-run with `VARAR_UPDATE=1` to
-accept it. The committed `varar.lock.json` is that drift baseline.
+accept it. The committed `varar.lock` is that drift baseline.

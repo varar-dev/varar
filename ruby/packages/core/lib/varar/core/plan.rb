@@ -27,9 +27,14 @@ module Varar
 
     HeaderBinding = Data.define(:match_span, :param_spans, :step_def)
 
-    PlannedExample = Data.define(:name, :scope_stack, :span, :steps, :header_binding, :row_checks,
+    # name: what a report shows (ADR 0017) — the innermost heading, `heading ›
+    # first sentence` when several examples share it, numbered when still
+    # equal. Presentation only, never an identity.
+    # key: the example's identity — its first paragraph's normalised text (see
+    # Plan.derive_example_key). Stable under heading edits and renumbering.
+    PlannedExample = Data.define(:name, :key, :scope_stack, :span, :steps, :header_binding, :row_checks,
                                  :expected_outcome, :expected_error_message) do
-      def initialize(name:, scope_stack:, span:, steps:, header_binding: nil, row_checks: nil,
+      def initialize(name:, key:, scope_stack:, span:, steps:, header_binding: nil, row_checks: nil,
                      expected_outcome: nil, expected_error_message: nil)
         super
       end
@@ -70,16 +75,16 @@ module Varar
       # the open example. Its span and scope stack are the referring
       # document's: the example it opens lives here, not in the section.
       ReferenceUnit = Data.define(:reference, :preceded_by_delimiter, :span, :scope_stack)
-      StepsUnit = Data.define(:matched, :preceded_by_delimiter, :name, :scope_stack, :span, :steps,
+      StepsUnit = Data.define(:matched, :preceded_by_delimiter, :key, :scope_stack, :span, :steps,
                               :expected_outcome, :expected_error_message)
 
       # An open, merging example being built up across adjacent matching
       # candidates in Phase 2.
-      # name_from_reference: true while the name came from a spliced
+      # key_from_reference: true while the key came from a spliced
       # (referenced) paragraph and is waiting to be replaced by the example's
       # own first matching paragraph.
-      MergedExample = Struct.new(:name, :scope_stack, :start_offset, :end_offset, :steps,
-                                 :expected_outcome, :expected_error_message, :name_from_reference)
+      MergedExample = Struct.new(:key, :scope_stack, :start_offset, :end_offset, :steps,
+                                 :expected_outcome, :expected_error_message, :key_from_reference)
 
       module_function
 
@@ -129,10 +134,10 @@ module Varar
               else
                 flush.call
                 open = start_merged(spliced)
-                # An example that OPENS with a reference is named by its own
+                # An example that OPENS with a reference is keyed by its own
                 # first matching paragraph, not by the section it pulls in, and
                 # it sits under THIS document's headings, not the section's.
-                open.name_from_reference = true
+                open.key_from_reference = true
                 open.scope_stack = unit.scope_stack
                 open.start_offset = unit.span.start_offset
               end
@@ -157,7 +162,38 @@ module Varar
         end
         flush.call
 
-        ExecutionPlan.new(doc: doc, examples: examples, diagnostics: diagnostics)
+        ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics)
+      end
+
+      # ADR 0017 §1. Name every example of one oath, in document order. A
+      # header-bound row keeps its cell name. Any other example is named by its
+      # innermost heading when it is the only example under that heading chain,
+      # by `heading › first sentence` when it shares the chain, and by its first
+      # sentence when no heading encloses it. Names still equal after that get
+      # ` (2)`, ` (3)` … in document order.
+      def name_examples(examples)
+        sharing = examples.reject(&:header_binding).map(&:scope_stack).tally
+        seen = Hash.new(0)
+        examples.map do |ex|
+          base = ex.header_binding ? ex.name : base_name(ex, sharing.fetch(ex.scope_stack, 0))
+          seen[base] += 1
+          n = seen[base]
+          ex.with(name: n == 1 ? base : "#{base} (#{n})")
+        end
+      end
+
+      def base_name(example, sharing_chain)
+        heading = example.scope_stack.last
+        return first_sentence(example.key) if heading.nil?
+
+        sharing_chain > 1 ? "#{heading} › #{first_sentence(example.key)}" : heading
+      end
+
+      # The first sentence of an example's key, split as steps are, without its
+      # terminator.
+      def first_sentence(key)
+        first = Sentences.split_sentences(key).first
+        (first ? first.text : key).sub(/[.!?]\z/, '')
       end
 
       # Resolve one reference block into the step-bearing units of the section
@@ -218,15 +254,15 @@ module Varar
       end
 
       def start_merged(unit)
-        MergedExample.new(unit.name, unit.scope_stack, unit.span.start_offset, unit.span.end_offset,
+        MergedExample.new(unit.key, unit.scope_stack, unit.span.start_offset, unit.span.end_offset,
                           unit.steps.dup, unit.expected_outcome, unit.expected_error_message, false)
       end
 
       def merge_into(open, unit, from_reference: false)
-        if open.name_from_reference && !from_reference
-          open.name = unit.name
+        if open.key_from_reference && !from_reference
+          open.key = unit.key
           open.scope_stack = unit.scope_stack
-          open.name_from_reference = false
+          open.key_from_reference = false
         end
         open.end_offset = unit.span.end_offset
         open.steps.concat(unit.steps)
@@ -243,7 +279,9 @@ module Varar
       def finish_merged(open, idx)
         span = Offsets.span_at(idx, open.start_offset, open.end_offset)
         PlannedExample.new(
-          name: open.name,
+          # Named once the whole oath is planned (name_examples).
+          name: open.key,
+          key: open.key,
           scope_stack: open.scope_stack,
           span: span,
           steps: open.steps,
@@ -333,8 +371,10 @@ module Varar
                 span: i < row.cell_spans.length ? row.cell_spans[i] : row.span
               )
             end
+            cells = row.cells.join(' / ')
             PlannedExample.new(
-              name: row.cells.join(' / '),
+              name: cells,
+              key: cells,
               scope_stack: ex.scope_stack + [binding_step.text],
               span: row.span,
               steps: [row_step],
@@ -394,7 +434,7 @@ module Varar
         StepsUnit.new(
           matched: !runnable_steps.empty?,
           preceded_by_delimiter: ex.preceded_by_delimiter,
-          name: derive_example_name(ex.body),
+          key: derive_example_key(ex.body),
           scope_stack: ex.scope_stack,
           span: ex.span,
           steps: runnable_steps,
@@ -467,12 +507,17 @@ module Varar
         nil
       end
 
-      def derive_example_name(body)
+      # The entire paragraph is the key — an example is often a paragraph where
+      # only some sentences match steps, and the narration around them is part
+      # of what identifies it. Whitespace runs collapse to single spaces (a key
+      # must be one line: varar.lock stores one per line), and a single
+      # trailing . ! ? is stripped.
+      def derive_example_key(body)
         primary = body.find { |b| %w[paragraph list_item blockquote].include?(b.kind) }
         return '' if primary.nil?
 
-        name = primary.text.gsub(/\s+/, ' ').strip
-        name.sub(/[.!?]$/, '')
+        key = primary.text.gsub(/\s+/, ' ').strip
+        key.sub(/[.!?]$/, '')
       end
 
       def lift_segment_offset(segment_map, text_offset)

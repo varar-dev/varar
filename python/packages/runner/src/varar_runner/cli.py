@@ -12,6 +12,7 @@ in every language. The `deep-thought.md` oath is language-neutral.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from typing import Callable
@@ -54,6 +55,10 @@ Usage:
 """
 
 
+_GITATTRIBUTES_ENTRY = "varar.lock merge=union"
+_GITATTRIBUTES_PRESENT = re.compile(r"^varar\.lock\s+merge=union\s*$", re.MULTILINE)
+
+
 def run_init(cwd: Path, write: Callable[[str], None]) -> int:
     """Write the scaffold into *cwd*, skipping any file that already exists."""
     for rel, content in _FILES:
@@ -64,7 +69,28 @@ def run_init(cwd: Path, write: Callable[[str], None]) -> int:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         write(f"created {rel}\n")
+    _ensure_gitattributes(cwd, write)
     return 0
+
+
+def _ensure_gitattributes(cwd: Path, write: Callable[[str], None]) -> None:
+    """varar.lock holds one example-producing paragraph per line, so git can
+    merge it by keeping both sides' lines; a line left over from the losing
+    side reads as a removed paragraph, not drift, and the next run drops it
+    (ADR 0017). Creates .gitattributes when there is none, appends the entry
+    otherwise, and leaves a file that already has it alone."""
+    target = cwd / ".gitattributes"
+    if not target.exists():
+        target.write_text(f"{_GITATTRIBUTES_ENTRY}\n", encoding="utf-8", newline="")
+        write(f"created .gitattributes ({_GITATTRIBUTES_ENTRY})\n")
+        return
+    source = target.read_text(encoding="utf-8")
+    if _GITATTRIBUTES_PRESENT.search(source):
+        write("skipped .gitattributes (already merges varar.lock by union)\n")
+        return
+    sep = "" if source == "" or source.endswith("\n") else "\n"
+    target.write_text(f"{source}{sep}{_GITATTRIBUTES_ENTRY}\n", encoding="utf-8", newline="")
+    write(f"updated .gitattributes (added {_GITATTRIBUTES_ENTRY})\n")
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -1,7 +1,7 @@
 namespace Varar.Core;
 
 /// <summary>
-/// The drift baseline store port (<c>varar.lock.json</c>). The filesystem implementation lives in
+/// The drift baseline store port (<c>varar.lock</c>). The filesystem implementation lives in
 /// the runner; the core only depends on this interface. Port of <c>ports.ts</c>' <c>BaselineStore</c>.
 /// </summary>
 public interface IBaselineStore

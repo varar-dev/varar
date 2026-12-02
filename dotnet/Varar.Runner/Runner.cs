@@ -16,9 +16,9 @@ public static class Runner
         Plan.Run(Parse.Run(name, source), registry, workspace);
 
     /// <summary>
-    /// Per-example display names: the innermost heading (or the body-derived name when there is no
-    /// heading), de-duplicated with a <c>[n]</c> suffix — so header-bound rows share their binding
-    /// sentence's name.
+    /// Per-example display names: each example's planned name (ADR 0017 — flat reporters show the
+    /// name alone). Planned names are unique per oath except header-bound rows repeated across
+    /// tables; those still get a <c>[n]</c> suffix as a last-resort fallback.
     /// </summary>
     public static ImmutableArray<string> ExampleNames(ExecutionPlan plan)
     {
@@ -26,7 +26,7 @@ public static class Runner
         var names = ImmutableArray.CreateBuilder<string>();
         foreach (var ex in plan.Examples)
         {
-            var baseName = ex.ScopeStack.Length > 0 ? ex.ScopeStack[^1] : ex.Name;
+            var baseName = ex.Name;
             int idx = seen.GetValueOrDefault(baseName);
             seen[baseName] = idx + 1;
             names.Add(idx == 0 ? baseName : $"{baseName}[{idx}]");

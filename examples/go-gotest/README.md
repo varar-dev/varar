@@ -12,7 +12,7 @@ The `.md` files in the `varar/` directory are the oaths — they run as tests.
 go test                          # one subtest per example, all green
 go test -v                       # lists every example (30 total)
 go test -run 'TestVarar/yahtzee' # run a single oath
-VARAR_UPDATE=1 go test             # accept drift (rewrites varar.lock.json)
+VARAR_UPDATE=1 go test             # accept drift (rewrites varar.lock)
 ```
 
 Each Markdown example becomes one Go subtest, named `oath.md::name`, reported by
@@ -38,6 +38,6 @@ Each Markdown example becomes one Go subtest, named `oath.md::name`, reported by
   per Markdown example. Discovery, planning, running, rendering, and drift all
   live in the shared `varar-go` packages, so the sample carries no runner of its
   own.
-- **`varar.lock.json`** is the committed drift baseline: if a paragraph that was
+- **`varar.lock`** is the committed drift baseline: if a paragraph that was
   an example stops matching any step, the run fails until you fix the step or
   accept the drift with `VARAR_UPDATE=1`.

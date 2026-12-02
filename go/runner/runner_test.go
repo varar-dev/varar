@@ -81,14 +81,50 @@ func TestBaselineStoreRoundTripsAndReconcileWritesLock(t *testing.T) {
 	doc := core.Parse("hi.md", source)
 	execution := core.Plan(doc, registry, core.EmptyWorkspace())
 
-	drifts := core.ReconcileDrift(store, "hi.md", source, doc, execution, false)
+	drifts := core.ReconcileDrift(store, "hi.md", doc, execution, false)
 	if len(drifts) != 0 {
 		t.Errorf("expected no drift, got %v", drifts)
 	}
 	if _, ok := store.Read(); !ok {
-		t.Error("varar.lock.json should be written")
+		t.Error("varar.lock should be written")
 	}
-	if _, err := os.Stat(filepath.Join(root, "varar.lock.json")); err != nil {
-		t.Error("varar.lock.json should exist")
+	if _, err := os.Stat(filepath.Join(root, "varar.lock")); err != nil {
+		t.Error("varar.lock should exist")
+	}
+}
+
+// ADR 0017: a version 2 varar.lock.json is read while it is all there is, and
+// the first write replaces it with varar.lock.
+func TestBaselineStoreReadsTheLegacyLockAndRetiresItOnWrite(t *testing.T) {
+	root := t.TempDir()
+	legacy := filepath.Join(root, "varar.lock.json")
+	legacyText := `{"version":2,"oaths":{"hi.md":{"sourceHash":"fnv1a:00000000","examples":[{"name":"I greet","line":3}]}}}`
+	if err := os.WriteFile(legacy, []byte(legacyText), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	store := runner.NewFileBaselineStore(root)
+	if got, ok := store.Read(); !ok || got != legacyText {
+		t.Errorf("expected the legacy lock, got %q (%v)", got, ok)
+	}
+
+	store.Write("new\n")
+	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
+		t.Error("varar.lock.json should be deleted on write")
+	}
+	if got, ok := store.Read(); !ok || got != "new\n" {
+		t.Errorf("expected varar.lock, got %q (%v)", got, ok)
+	}
+}
+
+func TestBaselineStorePrefersVararLockOverTheLegacyFile(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "varar.lock.json"), []byte("legacy"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "varar.lock"), []byte("current"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := runner.NewFileBaselineStore(root).Read(); got != "current" {
+		t.Errorf("got %q", got)
 	}
 }

@@ -62,30 +62,35 @@ func (m *memoryStore) Read() (string, bool) {
 func (m *memoryStore) Write(c string) { s := c; m.contents = &s }
 
 func libraryLock() LockFile {
-	return LockFile{Version: 2, Oaths: map[string]OathBaseline{
-		"library.md": {SourceHash: "fnv1a:1a2b3c4d", Examples: []BaselineExample{{Name: "I check out", Line: 7}}},
+	return LockFile{Version: 3, Oaths: map[string]OathBaseline{
+		"library.md":  {Paragraphs: []string{"I check out", "I return it", "I check out"}},
+		"consumed.md": {Paragraphs: []string{}},
 	}}
 }
 
 func TestLiveExamplesRecordsOnePerParagraph(t *testing.T) {
 	doc := Parse("w.md", "I withdraw 40.")
 	got := LiveExamples(doc, planOf("I withdraw 40.", reg(true)))
-	want := []BaselineExample{{Name: "I withdraw 40", Line: 1}}
+	want := []string{"I withdraw 40"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
-func TestDeriveOathBaselineCarriesFingerprint(t *testing.T) {
+func TestANeverMatchedParagraphIsNotRecorded(t *testing.T) {
+	doc := Parse("w.md", "Just some prose.")
+	if got := LiveExamples(doc, planOf("Just some prose.", reg(true))); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestDeriveOathBaselineRecordsTheLiveParagraphTextsAndNothingElse(t *testing.T) {
 	source := "I withdraw 40."
 	doc := Parse("w.md", source)
-	baseline := DeriveOathBaseline(source, doc, planOf(source, reg(true)))
-	if baseline.SourceHash != HashSource(source) {
-		t.Errorf("hash mismatch")
-	}
-	want := []BaselineExample{{Name: "I withdraw 40", Line: 1}}
-	if !reflect.DeepEqual(baseline.Examples, want) {
-		t.Errorf("got %v, want %v", baseline.Examples, want)
+	baseline := DeriveOathBaseline(doc, planOf(source, reg(true)))
+	want := OathBaseline{Paragraphs: []string{"I withdraw 40"}}
+	if !reflect.DeepEqual(baseline, want) {
+		t.Errorf("got %v, want %v", baseline, want)
 	}
 }
 
@@ -99,7 +104,7 @@ func TestNoBaselineMeansNoDrift(t *testing.T) {
 func TestRenamedStepDrifts(t *testing.T) {
 	source := "I withdraw 40."
 	doc := Parse("w.md", source)
-	baseline := DeriveOathBaseline(source, doc, planOf(source, reg(true)))
+	baseline := DeriveOathBaseline(doc, planOf(source, reg(true)))
 	got := bare(DetectDrift(&baseline, doc, planOf(source, reg(false))))
 	if !reflect.DeepEqual(got, []string{"I withdraw 40@1"}) {
 		t.Errorf("got %v", got)
@@ -108,7 +113,7 @@ func TestRenamedStepDrifts(t *testing.T) {
 
 func TestInPlaceTypoDrifts(t *testing.T) {
 	before := "I withdraw 40."
-	baseline := DeriveOathBaseline(before, Parse("w.md", before), planOf(before, reg(true)))
+	baseline := DeriveOathBaseline(Parse("w.md", before), planOf(before, reg(true)))
 	after := "I withdrraw 40."
 	afterDoc := Parse("w.md", after)
 	got := bare(DetectDrift(&baseline, afterDoc, planOf(after, reg(true))))
@@ -119,7 +124,7 @@ func TestInPlaceTypoDrifts(t *testing.T) {
 
 func TestDeletedParagraphIsNotDrift(t *testing.T) {
 	before := "I withdraw 40."
-	baseline := DeriveOathBaseline(before, Parse("w.md", before), planOf(before, reg(true)))
+	baseline := DeriveOathBaseline(Parse("w.md", before), planOf(before, reg(true)))
 	afterDoc := Parse("w.md", "")
 	if d := DetectDrift(&baseline, afterDoc, planOf("", reg(true))); len(d) != 0 {
 		t.Errorf("expected no drift, got %v", bare(d))
@@ -128,7 +133,7 @@ func TestDeletedParagraphIsNotDrift(t *testing.T) {
 
 func TestMovingAndRewordingStillMatchingDoesNotDrift(t *testing.T) {
 	before := "I withdraw 40.\n\nI withdraw 10."
-	baseline := DeriveOathBaseline(before, Parse("w.md", before), planOf(before, reg(true)))
+	baseline := DeriveOathBaseline(Parse("w.md", before), planOf(before, reg(true)))
 	after := "I withdraw 11.\n\nI withdraw 40."
 	if d := DetectDrift(&baseline, Parse("w.md", after), planOf(after, reg(true))); len(d) != 0 {
 		t.Errorf("expected no drift, got %v", bare(d))
@@ -137,7 +142,7 @@ func TestMovingAndRewordingStillMatchingDoesNotDrift(t *testing.T) {
 
 func TestMoveRewordProseOnOldLineNoFalsePositive(t *testing.T) {
 	before := "I withdraw 40."
-	baseline := DeriveOathBaseline(before, Parse("w.md", before), planOf(before, reg(true)))
+	baseline := DeriveOathBaseline(Parse("w.md", before), planOf(before, reg(true)))
 	after := "Just some notes.\n\nI withdraw 41."
 	if d := DetectDrift(&baseline, Parse("w.md", after), planOf(after, reg(true))); len(d) != 0 {
 		t.Errorf("expected no drift, got %v", bare(d))
@@ -146,7 +151,7 @@ func TestMoveRewordProseOnOldLineNoFalsePositive(t *testing.T) {
 
 func TestRewrittenPastRecognitionIsNotDrift(t *testing.T) {
 	before := "I withdraw 40."
-	baseline := DeriveOathBaseline(before, Parse("w.md", before), planOf(before, reg(true)))
+	baseline := DeriveOathBaseline(Parse("w.md", before), planOf(before, reg(true)))
 	after := "The branch closed years ago."
 	if d := DetectDrift(&baseline, Parse("w.md", after), planOf(after, reg(true))); len(d) != 0 {
 		t.Errorf("expected no drift, got %v", bare(d))
@@ -182,7 +187,7 @@ func TestMergedExampleParagraphsAreEachLive(t *testing.T) {
 		t.Fatalf("expected 1 planned example, got %d", len(plan.Examples))
 	}
 	got := LiveExamples(doc, plan)
-	want := []BaselineExample{{Name: "I deposit 100", Line: 1}, {Name: "I withdraw 40", Line: 3}}
+	want := []string{"I deposit 100", "I withdraw 40"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("live got %v, want %v", got, want)
 	}
@@ -191,7 +196,7 @@ func TestMergedExampleParagraphsAreEachLive(t *testing.T) {
 func TestDeletingOneStepOfMergedExampleDriftsOnlyNowProseParagraph(t *testing.T) {
 	source := "I deposit 100.\n\nI withdraw 40."
 	doc := Parse("w.md", source)
-	baseline := DeriveOathBaseline(source, doc, Plan(doc, depositWithdrawReg(t, true), EmptyWorkspace()))
+	baseline := DeriveOathBaseline(doc, Plan(doc, depositWithdrawReg(t, true), EmptyWorkspace()))
 	// The deposit step is gone: its paragraph becomes prose, splitting the
 	// example. The withdraw paragraph is still live; the deposit one drifts.
 	got := bare(DetectDrift(&baseline, doc, Plan(doc, depositWithdrawReg(t, false), EmptyWorkspace())))
@@ -205,7 +210,7 @@ const roman = "Each row gives a decimal and a roman number:\n\n| decimal | roman
 func TestHeaderBoundRecordsBindingOnce(t *testing.T) {
 	doc := Parse("r.md", roman)
 	got := LiveExamples(doc, Plan(doc, romanReg(true), EmptyWorkspace()))
-	want := []BaselineExample{{Name: "Each row gives a decimal and a roman number:", Line: 1}}
+	want := []string{"Each row gives a decimal and a roman number:"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
@@ -213,7 +218,7 @@ func TestHeaderBoundRecordsBindingOnce(t *testing.T) {
 
 func TestHeaderBoundBindingThatStopsMatchingDrifts(t *testing.T) {
 	doc := Parse("r.md", roman)
-	baseline := DeriveOathBaseline(roman, doc, Plan(doc, romanReg(true), EmptyWorkspace()))
+	baseline := DeriveOathBaseline(doc, Plan(doc, romanReg(true), EmptyWorkspace()))
 	got := bare(DetectDrift(&baseline, doc, Plan(doc, romanReg(false), EmptyWorkspace())))
 	if !reflect.DeepEqual(got, []string{"Each row gives a decimal and a roman number:@1"}) {
 		t.Errorf("got %v", got)
@@ -224,11 +229,11 @@ func TestReconcileRecordsThenReportsAndPreservesOnDrift(t *testing.T) {
 	source := "I withdraw 40."
 	doc := Parse("w.md", source)
 	store := &memoryStore{}
-	if d := ReconcileDrift(store, "w.md", source, doc, planOf(source, reg(true)), false); len(d) != 0 {
+	if d := ReconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false); len(d) != 0 {
 		t.Fatalf("expected clean first run, got %v", bare(d))
 	}
 	beforeLock := *store.contents
-	drifts := ReconcileDrift(store, "w.md", source, doc, planOf(source, reg(false)), false)
+	drifts := ReconcileDrift(store, "w.md", doc, planOf(source, reg(false)), false)
 	if !reflect.DeepEqual(bare(drifts), []string{"I withdraw 40@1"}) {
 		t.Errorf("got %v", bare(drifts))
 	}
@@ -241,49 +246,112 @@ func TestReconcileUpdateModeAcceptsDrift(t *testing.T) {
 	source := "I withdraw 40."
 	doc := Parse("w.md", source)
 	store := &memoryStore{}
-	ReconcileDrift(store, "w.md", source, doc, planOf(source, reg(true)), false)
-	if d := ReconcileDrift(store, "w.md", source, doc, planOf(source, reg(false)), true); len(d) != 0 {
+	ReconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false)
+	if d := ReconcileDrift(store, "w.md", doc, planOf(source, reg(false)), true); len(d) != 0 {
 		t.Errorf("update mode should accept drift, got %v", bare(d))
 	}
 	lock := ParseLockFile(*store.contents)
-	if lock == nil || len(lock.Oaths["w.md"].Examples) != 0 {
-		t.Errorf("expected empty examples after update-mode reconcile")
+	if lock == nil || len(lock.Oaths["w.md"].Paragraphs) != 0 {
+		t.Errorf("expected no paragraphs after update-mode reconcile")
 	}
 }
 
-const expectedLock = "{\n  \"version\": 2,\n  \"oaths\": {\n    \"library.md\": {\n      \"sourceHash\": \"fnv1a:1a2b3c4d\",\n      \"examples\": [\n        {\n          \"name\": \"I check out\",\n          \"line\": 7\n        }\n      ]\n    }\n  }\n}\n"
-
-func TestStringifyMatchesSerializerByteForByte(t *testing.T) {
-	if got := StringifyLockFile(libraryLock()); got != expectedLock {
-		t.Errorf("got:\n%s\nwant:\n%s", got, expectedLock)
+func TestReconcileRecordsTheLiveParagraphsOnTheFirstRun(t *testing.T) {
+	source := "I withdraw 40."
+	doc := Parse("w.md", source)
+	store := &memoryStore{}
+	if d := ReconcileDrift(store, "w.md", doc, planOf(source, reg(true)), false); len(d) != 0 {
+		t.Fatalf("expected clean first run, got %v", bare(d))
+	}
+	lock := ParseLockFile(*store.contents)
+	if lock == nil || !reflect.DeepEqual(lock.Oaths["w.md"].Paragraphs, []string{"I withdraw 40"}) {
+		t.Errorf("got %v", lock)
 	}
 }
 
 func TestParseRoundTripsValidLock(t *testing.T) {
-	parsed := ParseLockFile(StringifyLockFile(libraryLock()))
-	if parsed == nil {
-		t.Fatal("nil parse")
+	lock := libraryLock()
+	parsed := ParseLockFile(StringifyLockFile(lock))
+	if parsed == nil || !reflect.DeepEqual(*parsed, lock) {
+		t.Errorf("got %v, want %v", parsed, lock)
 	}
-	oath := parsed.Oaths["library.md"]
-	if oath.SourceHash != "fnv1a:1a2b3c4d" {
-		t.Errorf("hash %q", oath.SourceHash)
+}
+
+func TestStringifyWritesOneParagraphPerLinePathsSortedABarePathForNone(t *testing.T) {
+	lock := LockFile{Version: 3, Oaths: map[string]OathBaseline{
+		"zebra.md": {Paragraphs: []string{"I stripe", "I gallop"}},
+		"alpha.md": {Paragraphs: []string{}},
+	}}
+	want := LockHeader + "\nalpha.md\nzebra.md\tI stripe\nzebra.md\tI gallop\n"
+	if got := StringifyLockFile(lock); got != want {
+		t.Errorf("got:\n%q\nwant:\n%q", got, want)
 	}
-	if !reflect.DeepEqual(oath.Examples, []BaselineExample{{Name: "I check out", Line: 7}}) {
-		t.Errorf("examples %v", oath.Examples)
+}
+
+func TestLockHeaderIsExact(t *testing.T) {
+	want := "# varar.lock v3 \u2014 generated by Varar; commit it. See https://varar.dev/reference/examples/#drift-detection"
+	if LockHeader != want {
+		t.Errorf("got %q", LockHeader)
+	}
+}
+
+func TestParseIgnoresBlankAndCommentLinesAndCRLF(t *testing.T) {
+	text := LockHeader + "\r\n\r\n# a note\r\nw.md\tI withdraw 40\r\n"
+	want := LockFile{Version: 3, Oaths: map[string]OathBaseline{"w.md": {Paragraphs: []string{"I withdraw 40"}}}}
+	if got := ParseLockFile(text); got == nil || !reflect.DeepEqual(*got, want) {
+		t.Errorf("got %v", got)
 	}
 }
 
 func TestParseRejectsMalformedInput(t *testing.T) {
 	bad := []string{
-		"not json",
-		"{}",
-		`{"version":1,"oaths":{}}`,
-		`{"version":2,"oaths":{"a.md":{"examples":[]}}}`,
+		"not a lock",
+		"w.md\tI withdraw 40\n",             // no header
+		LockHeader + "\n\tI withdraw 40\n",  // no path
+		"{}",                                // JSON, but not a version 2 lock
+		`{"version":1,"specs":{}}`,          // old version-1 format
+		`{"version":2,"oaths":{"a.md":{}}}`, // no examples
 	}
 	for _, s := range bad {
 		if ParseLockFile(s) != nil {
 			t.Errorf("expected nil for %q", s)
 		}
+	}
+}
+
+// ADR 0017: a version 2 varar.lock.json still reads while a project migrates.
+// Only the names survive; sourceHash was never read and line only broke ties.
+func TestParseReadsAVersion2LockAsParagraphTexts(t *testing.T) {
+	legacy := `{"version":2,"oaths":{"w.md":{"sourceHash":"fnv1a:1a2b3c4d","examples":[{"name":"I withdraw 40","line":1},{"name":"I withdraw 10","line":3}]}}}`
+	want := LockFile{Version: 3, Oaths: map[string]OathBaseline{"w.md": {Paragraphs: []string{"I withdraw 40", "I withdraw 10"}}}}
+	if got := ParseLockFile(legacy); got == nil || !reflect.DeepEqual(*got, want) {
+		t.Errorf("got %v", got)
+	}
+}
+
+// Without a line, repeated paragraphs pair up by occurrence: the k-th repeat in
+// the lock is the k-th equally similar paragraph in the document, so each one
+// drifts at its own place instead of all of them at the first copy.
+func TestRepeatedParagraphsThatStopMatchingEachDriftAtTheirOwnOccurrence(t *testing.T) {
+	source := "I withdraw 40.\n\n---\n\nI withdraw 40.\n\n---\n\nI withdraw 40."
+	doc := Parse("w.md", source)
+	baseline := DeriveOathBaseline(doc, planOf(source, reg(true)))
+	if !reflect.DeepEqual(baseline.Paragraphs, []string{"I withdraw 40", "I withdraw 40", "I withdraw 40"}) {
+		t.Fatalf("baseline %v", baseline.Paragraphs)
+	}
+	got := bare(DetectDrift(&baseline, doc, planOf(source, reg(false))))
+	if !reflect.DeepEqual(got, []string{"I withdraw 40@1", "I withdraw 40@5", "I withdraw 40@9"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestALockListingAParagraphMoreOftenThanTheDocumentReusesTheLastCopy(t *testing.T) {
+	source := "I withdraw 40."
+	doc := Parse("w.md", source)
+	baseline := OathBaseline{Paragraphs: []string{"I withdraw 40", "I withdraw 40"}}
+	got := bare(DetectDrift(&baseline, doc, planOf(source, reg(false))))
+	if !reflect.DeepEqual(got, []string{"I withdraw 40@1", "I withdraw 40@1"}) {
+		t.Errorf("got %v", got)
 	}
 }
 
@@ -305,9 +373,9 @@ func TestDriftMessageNamesTheParagraph(t *testing.T) {
 func lockWithStalePath() string {
 	source := "I withdraw 40."
 	doc := Parse("w.md", source)
-	baseline := DeriveOathBaseline(source, doc, Plan(doc, reg(true), EmptyWorkspace()))
+	baseline := DeriveOathBaseline(doc, Plan(doc, reg(true), EmptyWorkspace()))
 	return StringifyLockFile(LockFile{
-		Version: 2,
+		Version: 3,
 		Oaths:   map[string]OathBaseline{"varar/w.md": baseline, "w.md": baseline},
 	})
 }

@@ -86,9 +86,9 @@ abstract class OathSpec(root: Path = Path.of(".")) : FunSpec() {
                     .mapNotNull { path -> workspace.docs()[path]?.let { path to it.source() } }
                     .toMap()
             val runs = Run.examplesWithRuns(plan, loaded.createContext(), Run.RecordingReporter())
-            // Reconcile drift: a clean run records/updates varar.lock.json; a paragraph that was
+            // Reconcile drift: a clean run records/updates varar.lock; a paragraph that was
             // an example and no longer matches becomes a failing test (accept with -Dvarar.update).
-            val drifts = Drift.reconcileDrift(baselineStore, rel, source, plan.doc(), plan, update)
+            val drifts = Drift.reconcileDrift(baselineStore, rel, plan.doc(), plan, update)
             context(rel) {
                 for (exampleRun in runs) {
                     val example = exampleRun.example()

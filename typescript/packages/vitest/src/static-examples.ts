@@ -34,6 +34,7 @@ export async function stepRegistry(stepFiles: StepFiles): Promise<Registry> {
 
 export type StaticExample = {
   readonly name: string
+  readonly key: string
   // 1-based start line/column of the example in the markdown source. The
   // generated virtual module places the example's `test(...)` call at exactly
   // this position so runtime stack traces and editor AST discovery both land
@@ -44,7 +45,7 @@ export type StaticExample = {
 
 export type DiscoverInput = {
   // The oath's workspace-relative POSIX path — its identity everywhere
-  // (varar.lock.json, .varar/<oathPath>.json, doc.path). Planning must see the
+  // (varar.lock, .varar/<oathPath>.json, doc.path). Planning must see the
   // same string the runtime does, so a relative reference resolves alike in
   // both (ADR 0016).
   readonly oathPath: string
@@ -70,6 +71,7 @@ export async function discoverStaticExamples(
   const p = planOath(input.oathPath, input.source, registry, input.workspace ?? emptyWorkspace())
   return p.examples.map((ex) => ({
     name: ex.name,
+    key: ex.key,
     line: ex.span.startLine,
     col: ex.span.startCol,
   }))

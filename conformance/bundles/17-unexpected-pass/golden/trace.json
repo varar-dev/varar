@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I do nothing at all",
+      "name": "An example expected to fail, that passes, is a failure",
       "outcome": "fail",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I do nothing at all",
+            "exampleName": "An example expected to fail, that passes, is a failure",
             "stepFile": "quiet.steps"
           },
-          "exampleName": "I do nothing at all",
+          "exampleName": "An example expected to fail, that passes, is a failure",
           "matchedExpression": "I do nothing at all",
           "ordinal": 1,
           "outcome": "pass",

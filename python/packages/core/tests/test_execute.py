@@ -86,7 +86,7 @@ def test_execute_plan_calls_sink_example_for_each_planned_example() -> None:
     p = plan(parse("e.md", "# A\n\nGiven I have 5 cukes\n\n# B\n\nGiven I have 9 cukes"), r, empty_workspace())
     names: list[str] = []
     execute_plan(p, ExecutePorts(sink=_make_name_sink(names), reporter=_noop_reporter()))
-    assert names == ["Given I have 5 cukes", "Given I have 9 cukes"]
+    assert names == ["A", "B"]
 
 
 def test_execute_plan_reports_all_diagnostics_through_reporter() -> None:
@@ -656,7 +656,7 @@ def test_observer_receives_pass_observation_per_executed_step() -> None:
     run()
     assert len(obs) == 1
     assert obs[0] == StepObservation(
-        example_name="I add 5",
+        example_name="A",
         example_index=0,
         ordinal=1,
         step_file="s.ts",

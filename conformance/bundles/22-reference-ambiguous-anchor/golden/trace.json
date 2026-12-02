@@ -1,15 +1,15 @@
 {
   "examples": [
     {
-      "name": "I borrow a book",
+      "name": "Late fees",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "I borrow a book",
+            "exampleName": "Late fees",
             "stepFile": "library.steps"
           },
-          "exampleName": "I borrow a book",
+          "exampleName": "Late fees",
           "matchedExpression": "I borrow a book",
           "ordinal": 1,
           "outcome": "pass",

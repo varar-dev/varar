@@ -176,15 +176,15 @@ test('runConformance: passing example yields pass steps with structural contextK
   })
   const out = await runConformance(parse('e.md', '# A\n\nI have 5 cukes.'), r, () => ({}))
   expect(out.trace.examples[0]).toEqual({
-    name: 'I have 5 cukes',
+    name: 'A',
     outcome: 'pass',
     steps: [
       {
-        exampleName: 'I have 5 cukes',
+        exampleName: 'A',
         ordinal: 1,
         stepText: 'I have 5 cukes',
         matchedExpression: 'I have {int} cukes',
-        contextKey: { exampleName: 'I have 5 cukes', stepFile: 's' },
+        contextKey: { exampleName: 'A', stepFile: 's' },
         outcome: 'pass',
       },
     ],
