@@ -107,6 +107,15 @@ with sensors.
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({int total});
+
+    final calculator = steps<Ctx>(() => (total: 0))
+      ..stimulus('I add {int}', (Ctx state, int n) => (total: state.total + n))
+      ..sensor('the total is {int}', (Ctx state) => state.total);
+    ```
+  </TabItem>
 </Tabs>
 
 In your prose the stimulus covers both the *context* (arrange) and the *action*
@@ -229,6 +238,22 @@ Returning nothing leaves state unchanged. Convention is new value out, always.
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({String greeting, int count});
+
+    final greeter = steps<Ctx>(() => (greeting: '', count: 0))
+      // Full replacement: a record names every field, so carry the others over.
+      ..stimulus(
+        'I greet {string}',
+        (Ctx state, String name) => (greeting: 'Hello, $name!', count: state.count),
+      )
+      ..stimulus(
+        'I add {int}',
+        (Ctx state, int n) => (greeting: state.greeting, count: state.count + n),
+      );
+    ```
+  </TabItem>
 </Tabs>
 
 - **Returning nothing** leaves state unchanged — right for a stimulus whose
@@ -325,6 +350,12 @@ empty state they can ignore:
     	n := args[0].MustInt()
     	return varar.Ptr(varar.ListValue(varar.IntValue(n), varar.IntValue(n*n))), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    final squares = steps()
+      ..sensor('the square of {int} is {int}', (Object? state, int n) => [n, n * n]);
     ```
   </TabItem>
 </Tabs>
@@ -430,6 +461,19 @@ first), a doc string as its exact text:
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..stimulus(
+      'these books exist:',
+      (Ctx state, List<List<String>> rows) => (
+        books: [
+          // skip the header row
+          for (final [title, author] in rows.skip(1)) (title: title, author: author),
+        ],
+      ),
+    )
+    ```
+  </TabItem>
 </Tabs>
 
 A stimulus *consumes* these as input. To *check* a table or doc string against
@@ -439,8 +483,8 @@ what the software produced, use a sensor — see
 ## Async
 
 A stimulus handler may be async (`async` function in TypeScript, `async def`
-in Python, `suspend` in Kotlin); the runtime awaits it before the next step
-runs.
+in Python, `suspend` in Kotlin, an `async` closure in Dart); the runtime awaits
+it before the next step runs.
 
 ## Errors
 

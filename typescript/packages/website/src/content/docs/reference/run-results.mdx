@@ -28,9 +28,9 @@ varar/library.md
 - Written at the **end of every run**, for every oath that ran — passing runs
   included, so the LSP can clear diagnostics that no longer apply.
 - Written by whatever ran the oaths — the test-framework adapter (`pytest`,
-  RSpec, JUnit, `cargo test`, `dotnet test`, `go test`, the vitest reporter).
-  Every producer in a port shares one writer, so which runner you used is not
-  visible in the file.
+  RSpec, JUnit, `cargo test`, `dotnet test`, `go test`, `dart test`, the vitest
+  reporter). Every producer in a port shares one writer, so which runner you
+  used is not visible in the file.
 - `.varar/` is **git-ignored**. It is a run artifact keyed by a source
   fingerprint, worthless the moment the source moves.
 
@@ -253,6 +253,7 @@ compares the **parsed** result.
 | Rust | ✅ |
 | .NET | ✅ |
 | Go | ✅ |
+| Dart | ✅ |
 
 What the corpus pins:
 
@@ -292,7 +293,7 @@ Today:
 - **The language server** reads `.varar/<oathPath>.json`, checks `sourceHash`
   against the open buffer, and publishes offset-anchored diagnostics — in every
   editor, for every language, because one TypeScript language server serves all
-  seven ports.
+  eight ports.
 - **The website editor** renders red cells and hover-actual straight off the
   in-memory `OathResults` its browser runner produces.
 

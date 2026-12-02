@@ -4,6 +4,8 @@ import File from '$components/File.astro'
 import Version from '$components/Version.astro'
 import libraryLogicCsharp from '$examples/csharp-vstest/src/Library.cs?raw'
 import libraryStepsCsharp from '$examples/csharp-vstest/steps/library.steps.cs?raw'
+import libraryLogicDart from '$examples/dart-test/lib/library.dart?raw'
+import libraryStepsDart from '$examples/dart-test/test/varar/library.steps.dart?raw'
 import libraryLogicGo from '$examples/go-gotest/library.go?raw'
 import libraryStepsGo from '$examples/go-gotest/library.steps.go?raw'
 import libraryLogicJava from '$examples/java-junit-maven/src/main/java/examples/Library.java?raw'
@@ -30,6 +32,8 @@ import librarySource from '$examples/typescript-vitest/varar/library.md?raw'
   <File uri="file:///src/library.ts">{libraryLogicTypeScript}</File>
   <File uri="file:///library.steps.cs">{libraryStepsCsharp}</File>
   <File uri="file:///Library.cs">{libraryLogicCsharp}</File>
+  <File uri="file:///library.steps.dart">{libraryStepsDart}</File>
+  <File uri="file:///library.dart">{libraryLogicDart}</File>
   <File uri="file:///library.steps.go">{libraryStepsGo}</File>
   <File uri="file:///library_domain.go">{libraryLogicGo}</File>
   <File uri="file:///LibrarySteps.java">{libraryStepsJava}</File>

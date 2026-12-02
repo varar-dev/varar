@@ -9,13 +9,16 @@
  * `languages.json` manifest (`stepsPath`) so they never drift from what the
  * port ships. Ports without a CLI show the files to create by hand:
  * `varar.config.json` (the JVM ports list step classes by package wildcard,
- * plus a one-line JUnit suite), with a link to the runnable sample project to
- * copy the rest from.
+ * plus a one-line JUnit suite; Dart adds the one test file that lists its step
+ * files), with a link to the runnable sample project to copy the rest from.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
 import { LANGUAGES, type SiteLang } from '../lib/site-lang'
 
 const EXAMPLES_REPO = 'https://github.com/varar-dev/varar-examples/tree/main'
+// A port whose registry publishing is parked is not synced to varar-examples
+// yet; its sample is only in the monorepo.
+const MONOREPO_EXAMPLES = 'https://github.com/varar-dev/varar/tree/main/examples'
 
 // What `varar init` scaffolds, mirrored from each port's CLI. The oath always
 // lands in `varar/` ("varar means oaths"); the steps file lands at the port's
@@ -89,6 +92,9 @@ const MANUAL: Partial<
   go: {
     samples: [{ label: 'Go', slug: 'go-gotest' }],
   },
+  dart: {
+    samples: [{ label: 'Dart', slug: 'dart-test' }],
+  },
 }
 
 // The harness that feeds the oaths to the port's test framework, for ports
@@ -97,6 +103,18 @@ const MANUAL: Partial<
 const HARNESS_NOTE: Partial<Record<SiteLang, { file: string; runner: string }>> = {
   rust: { file: 'tests/varar.rs', runner: 'cargo test' },
   go: { file: 'varar_test.go', runner: 'go test' },
+}
+
+// Dart has no import for side effects, so its harness lists every step file's
+// `steps` value by name — too project-specific to copy from the sample, so the
+// tutorial shows the one that fits the oath it is about to write.
+const DART_HARNESS = {
+  title: 'test/varar_test.dart',
+  code: `import 'package:varar_test/varar_test.dart';
+
+import 'varar/deep_thought.steps.dart';
+
+void main() => runVarar([deepThought]);`,
 }
 ---
 
@@ -150,6 +168,28 @@ const HARNESS_NOTE: Partial<Record<SiteLang, { file: string; runner: string }>> 
                   ? ' sample projects are complete, runnable copies'
                   : ' sample project is a complete, runnable copy'}{' '}
                 you can start from.
+              </p>
+            </>
+          ) : lang.id === 'dart' && manual ? (
+            <>
+              <p>
+                There is no <code>varar init</code> for {lang.label} yet. Create two small files by
+                hand, starting with the <code>varar.config.json</code> that says which Markdown
+                files are oaths and where their steps are:
+              </p>
+              <Code title="varar.config.json" lang="json" code={configFor(lang.stepsGlob)} />
+              <p>
+                One test file hands the oaths to <code>dart test</code>. Dart has no import for
+                side effects, so it lists each step file's <code>steps</code> value by name — here
+                the <code>deepThought</code> you define in the next step:
+              </p>
+              <Code code={DART_HARNESS.code} lang="dart" title={DART_HARNESS.title} />
+              <p>
+                The{' '}
+                <a href={`${MONOREPO_EXAMPLES}/${manual.samples[0].slug}`}>
+                  {manual.samples[0].label} sample project
+                </a>{' '}
+                is a complete, runnable copy you can start from.
               </p>
             </>
           ) : (

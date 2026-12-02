@@ -115,6 +115,15 @@ sensors, rather than reaching inside it.
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({int total});
+
+    final calculator = steps<Ctx>(() => (total: 0))
+      ..stimulus('I add {int}', (Ctx state, int n) => (total: state.total + n))
+      ..sensor('the total is {int}', (Ctx state) => state.total);
+    ```
+  </TabItem>
 </Tabs>
 
 In your prose the sensor is the *outcome* you expect; see
@@ -231,6 +240,13 @@ a return value against. Throw to fail, return nothing to pass:
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('the alarm fired', (Ctx state) {
+      if (!state.alarm) throw StateError('no alarm');
+    })
+    ```
+  </TabItem>
 </Tabs>
 
 Returning any other value is a `ReturnShapeError`. This is deliberate: a
@@ -287,6 +303,11 @@ certainly believed it was being checked.
     s.Sensor("the total is {int}", func(state varar.Value, args []varar.Value) (*varar.Value, error) {
     	return varar.Ptr(state.CloneMap()["total"]), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('the total is {int}', (Ctx state) => state.total)
     ```
   </TabItem>
 </Tabs>
@@ -402,6 +423,20 @@ types whose `parse` produces an array:
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({List<int> dice});
+
+    final dice = steps<Ctx>(() => (dice: [5, 6]))
+      ..param(
+        'numbers',
+        RegExp(r'\d+(?:, \d+)*'),
+        (String raw) => [for (final n in raw.split(', ')) int.parse(n)],
+      )
+      // "The dice show 5, 6" — {numbers} transforms to [5, 6]
+      ..sensor('The dice show {numbers}', (Ctx state) => state.dice);
+    ```
+  </TabItem>
 </Tabs>
 
 Because a single-slot return is always the bare value, `[5, 6]` here is
@@ -476,6 +511,14 @@ never mistaken for a two-slot positional array.
     })
     ```
   </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor(
+      'I should have {int} cukes in my {word} belly',
+      (Ctx state) => [state.count, state.bellyName],
+    )
+    ```
+  </TabItem>
 </Tabs>
 
 The array must have exactly one element per slot; a different length or a
@@ -547,6 +590,11 @@ last element:
     		varar.StrValue("Hello, "+name+"!\n"),
     	)), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('Greet {word}:', (Object? state, String name) => [name, 'Hello, $name!\n'])
     ```
   </TabItem>
 </Tabs>
@@ -642,6 +690,17 @@ returns a **row object** keyed by the header — cells, not slots:
     		"roman":   varar.StrValue(toRoman(n)),
     	})), nil
     })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor(
+      'a decimal and a roman number',
+      (Object? state, Map<String, String> row) => {
+        'decimal': row['decimal'],
+        'roman': toRoman(int.parse(row['decimal']!)),
+      },
+    )
     ```
   </TabItem>
 </Tabs>

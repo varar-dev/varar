@@ -71,7 +71,7 @@ export default defineConfig({
             'keywords. A sensor returns a value and the pure core compares it ' +
             'against what the Markdown says, failing with span-anchored diffs. ' +
             'One language-neutral oath corpus runs across every port (TypeScript, ' +
-            'Python, Java, Kotlin, Ruby, Rust, .NET, Go) via test-framework adapters.',
+            'Python, Java, Kotlin, Ruby, Rust, .NET, Go, Dart) via test-framework adapters.',
         }),
       ],
       customCss: [

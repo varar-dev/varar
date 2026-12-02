@@ -4,6 +4,8 @@ import File from '$components/File.astro'
 import Version from '$components/Version.astro'
 import romanNumeralsLogicCsharp from '$examples/csharp-vstest/src/RomanNumerals.cs?raw'
 import romanNumeralsStepsCsharp from '$examples/csharp-vstest/steps/roman-numerals.steps.cs?raw'
+import romanNumeralsLogicDart from '$examples/dart-test/lib/roman_numerals.dart?raw'
+import romanNumeralsStepsDart from '$examples/dart-test/test/varar/roman_numerals.steps.dart?raw'
 import romanNumeralsLogicGo from '$examples/go-gotest/roman.go?raw'
 import romanNumeralsStepsGo from '$examples/go-gotest/roman_numerals.steps.go?raw'
 import romanNumeralsLogicJava from '$examples/java-junit-maven/src/main/java/examples/RomanNumerals.java?raw'
@@ -32,6 +34,8 @@ import romanNumeralsSource from '$examples/typescript-vitest/varar/roman-numeral
   </File>
   <File uri="file:///roman-numerals.steps.cs">{romanNumeralsStepsCsharp}</File>
   <File uri="file:///RomanNumerals.cs">{romanNumeralsLogicCsharp}</File>
+  <File uri="file:///roman_numerals.steps.dart">{romanNumeralsStepsDart}</File>
+  <File uri="file:///roman_numerals.dart">{romanNumeralsLogicDart}</File>
   <File uri="file:///roman.steps.go">{romanNumeralsStepsGo}</File>
   <File uri="file:///roman.go">{romanNumeralsLogicGo}</File>
   <File uri="file:///RomanNumeralsSteps.java">{romanNumeralsStepsJava}</File>
