@@ -1,7 +1,9 @@
 import {
+  addStep,
   type Doc,
   diffExpressions,
   expressionSegments,
+  findSites,
   inferStepRole,
   type PlannedStep,
   plan,
@@ -321,6 +323,7 @@ export function buildHandlers(store: Store): Handlers {
           paramValues: m.paramValues,
           text: m.text,
         })),
+        captured: capturedBy(store, newExpression, stepAt.matches),
         handlerSync,
       }
     },
@@ -538,6 +541,49 @@ function sectionHeadings(target: Doc, slug: string) {
 // `[text](target)` → `target`, as written.
 function linkTarget(written: string): string {
   return /\]\(\s*([^\s)]+)\s*\)$/.exec(written)?.[1] ?? written
+}
+
+// The sentences a rename's new expression would match that the rename does
+// not rewrite (#120): explanation that, after the rename, runs as an example
+// nobody wrote. The client asks before applying a rename that has any.
+function capturedBy(
+  store: Store,
+  newExpression: string,
+  sites: ReadonlyArray<{ readonly uri: string; readonly range: Range }>,
+): ReadonlyArray<{ readonly uri: string; readonly range: Range; readonly text: string }> {
+  const index = store.index()
+  let only: ReturnType<typeof addStep>
+  try {
+    only = addStep(
+      { ...index.registry, steps: [] },
+      {
+        expression: newExpression,
+        expressionSourceFile: '',
+        expressionSourceLine: 0,
+        kind: 'stimulus',
+        handler: () => {},
+      },
+    )
+  } catch {
+    return []
+  }
+  const captured: { uri: string; range: Range; text: string }[] = []
+  for (const [path, oath] of index.oaths) {
+    const uri = `file://${path}`
+    for (const site of findSites(oath.doc, only)) {
+      const range = toLspRange(spanRange(site.span))
+      if (sites.some((s) => s.uri === uri && rangesOverlap(s.range, range))) continue
+      const text = oath.doc.source.slice(site.span.startOffset, site.span.endOffset)
+      captured.push({ uri, range, text })
+    }
+  }
+  return captured
+}
+
+function rangesOverlap(a: Range, b: Range): boolean {
+  const before = (x: Position, y: Position) =>
+    x.line < y.line || (x.line === y.line && x.character < y.character)
+  return before(a.start, b.end) && before(b.start, a.end)
 }
 
 function spanRange(span: Span): { start: Position; end: Position } {

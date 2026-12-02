@@ -1,9 +1,8 @@
 import type { Doc } from './ast.ts'
 import { findHits } from './matcher.ts'
-import { liftSpan } from './plan.ts'
 import { addStep, type Registry, type StepRegistration } from './registry.ts'
-import { splitSentences } from './sentences.ts'
-import { lineIndex, type Span } from './span.ts'
+import { docSentences } from './sites.ts'
+import type { Span } from './span.ts'
 
 // A sentence that would match a step if it didn't start with a capital letter
 // (#118). Matching is case-sensitive, step expressions are conventionally
@@ -33,37 +32,28 @@ export type NearMissFix = {
 // Pure. Only authoring tools report these (`varar lint`, the language server):
 // the matcher itself never relaxes case.
 export function findNearMisses(doc: Doc, registry: Registry): ReadonlyArray<NearMiss> {
-  const lines = lineIndex(doc.source)
   const out: NearMiss[] = []
-  for (const example of doc.examples) {
-    for (const block of example.body) {
-      if (block.kind !== 'paragraph' && block.kind !== 'list_item' && block.kind !== 'blockquote') {
-        continue
-      }
-      for (const sentence of splitSentences(block.text)) {
-        // The sentence's first letter, past any leading markup (`**The …`):
-        // the markup is part of what the matcher sees, so a step can open
-        // right after it.
-        const at = sentence.text.search(/\p{L}/u)
-        if (at === -1) continue
-        const [first] = sentence.text.slice(at)
-        if (first === undefined) continue
-        const lowered = first.toLowerCase()
-        if (lowered === first) continue
-        const startsHere = (h: { readonly matchStart: number }) => h.matchStart === at
-        const asWritten = findHits(sentence.text, registry).filter(startsHere)
-        const relaxed = `${sentence.text.slice(0, at)}${lowered}${sentence.text.slice(at + first.length)}`
-        for (const hit of findHits(relaxed, registry).filter(startsHere)) {
-          if (asWritten.some((h) => h.stepDef === hit.stepDef)) continue
-          const start = sentence.startOffset
-          const suggestion = alternationFix(hit.stepDef.expression, sentence.text, at, registry)
-          out.push({
-            span: liftSpan(lines, block, start + at, start + hit.matchEnd),
-            stepDef: hit.stepDef,
-            ...(suggestion ? { suggestion } : {}),
-          })
-        }
-      }
+  for (const { sentence, spanOf } of docSentences(doc)) {
+    // The sentence's first letter, past any leading markup (`**The …`): the
+    // markup is part of what the matcher sees, so a step can open right after
+    // it.
+    const at = sentence.text.search(/\p{L}/u)
+    if (at === -1) continue
+    const [first] = sentence.text.slice(at)
+    if (first === undefined) continue
+    const lowered = first.toLowerCase()
+    if (lowered === first) continue
+    const startsHere = (h: { readonly matchStart: number }) => h.matchStart === at
+    const asWritten = findHits(sentence.text, registry).filter(startsHere)
+    const relaxed = `${sentence.text.slice(0, at)}${lowered}${sentence.text.slice(at + first.length)}`
+    for (const hit of findHits(relaxed, registry).filter(startsHere)) {
+      if (asWritten.some((h) => h.stepDef === hit.stepDef)) continue
+      const suggestion = alternationFix(hit.stepDef.expression, sentence.text, at, registry)
+      out.push({
+        span: spanOf(at, hit.matchEnd),
+        stepDef: hit.stepDef,
+        ...(suggestion ? { suggestion } : {}),
+      })
     }
   }
   return out

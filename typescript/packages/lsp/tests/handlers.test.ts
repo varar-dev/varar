@@ -290,6 +290,68 @@ test('planRename returns added/removed fates so the client can prompt', async ()
   }
 })
 
+// #120: renaming `the payment should be captured` to `the payment is captured`
+// turned an intro paragraph nobody edited into an example. The plan says so, so
+// the client can ask before applying.
+test('planRename lists the sentences the new expression would capture', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(join(dir, 'a.steps.ts'), `sensor('the payment should be captured', () => {})\n`)
+    writeFileSync(
+      join(dir, 'transfer.md'),
+      '# Transfer\n\nA buyer pays once. When the payment is captured, each owner is due.\n\n' +
+        '## Paying\n\nMaya pays, and the payment should be captured.\n',
+    )
+  })
+  try {
+    const store = await makeStore(dir)
+    const h = buildHandlers(store)
+    const plan = h.planRename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: { line: 0, character: 10 },
+      newName: 'the payment is captured',
+    })
+    expect(plan.ok).toBe(true)
+    if (!plan.ok) return
+    // The renamed site itself is a match, not a capture.
+    expect(plan.matches).toHaveLength(1)
+    expect(plan.captured).toEqual([
+      {
+        uri: `file://${join(dir, 'transfer.md')}`,
+        range: { start: { line: 2, character: 24 }, end: { line: 2, character: 47 } },
+        text: 'the payment is captured',
+      },
+    ])
+  } finally {
+    cleanup()
+  }
+})
+
+test('planRename captures nothing when the new expression matches only its own sites', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(join(dir, 'a.steps.ts'), `stimulus('I greet {string}', () => {})\n`)
+    writeFileSync(join(dir, 'a.md'), '# A\n\nGiven I greet "world"\n')
+  })
+  try {
+    const store = await makeStore(dir)
+    const plan = buildHandlers(store).planRename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: { line: 0, character: 12 },
+      newName: 'I welcome {string}',
+    })
+    expect(plan.ok && plan.captured).toEqual([])
+  } finally {
+    cleanup()
+  }
+})
+
 test('planRename surfaces a type change as kept + nameUnchanged:false (the client prompts for the new value)', async () => {
   const { dir, cleanup } = tempWorkspace((dir) => {
     writeFileSync(
