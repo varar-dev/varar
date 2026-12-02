@@ -55,6 +55,7 @@ module Varar
       def compare_row(returned, checks)
         return [] unless returned.is_a?(Hash)
 
+        check_record_columns(returned, checks.map(&:column), '')
         checks.filter_map do |check|
           next unless returned.key?(check.column)
 
@@ -64,9 +65,25 @@ module Varar
         end
       end
 
-      # Compare a whole-table step's returned table against the input table.
-      # +returned+: nil (no checks), Array of Arrays (positional), or Array of
-      # Hashes (keyed by header). Cells compare as exact strings.
+      # A returned record checks only the columns it has (#114), so its keys must
+      # be columns of the table — a misspelt key would otherwise check nothing —
+      # and it must have at least one, or it checks nothing at all.
+      def check_record_columns(record, columns, where)
+        unknown = record.keys.find { |key| !columns.include?(key) }
+        raise ReturnShapeError, "#{where}unknown column \"#{unknown}\"" unless unknown.nil?
+        return if columns.any? { |column| record.key?(column) }
+
+        raise ReturnShapeError, "#{where}returned no column of the table"
+      end
+
+      # Compare a whole-table step's returned table against the input table (the
+      # header row is labels, never compared). +returned+: nil (no checks), Array
+      # of Arrays (positional), which reproduces every column of every row, or
+      # Array of Hashes (keyed by header), which checks only the columns each
+      # record has — so a table can carry columns for people alone, such as a
+      # "why" column, that no step echoes back (#114). Cells compare as exact
+      # strings. A record key that is no column, or a record with no column at
+      # all, is a ReturnShapeError.
       def compare_table(returned, input_table)
         return [] if returned.nil?
         raise ReturnShapeError, "expected a table (array of rows), got #{returned.class}" unless returned.is_a?(Array)
@@ -84,18 +101,15 @@ module Varar
         diffs = []
         data_rows.each_with_index do |row, i|
           ret = returned[i]
+          check_record_columns(ret, columns, "row #{i}: ") if all_records
           if all_arrays && ret.length != columns.length
             raise ReturnShapeError, "row #{i}: expected #{columns.length} column(s), got #{ret.length}"
           end
 
           columns.each_with_index do |column, j|
-            if all_arrays
-              actual_value = ret[j]
-            else
-              raise ReturnShapeError, "row #{i}: missing column \"#{column}\"" unless ret.key?(column)
+            next if all_records && !ret.key?(column)
 
-              actual_value = ret[column]
-            end
+            actual_value = all_arrays ? ret[j] : ret[column]
             expected = j < row.cells.length ? row.cells[j] : ''
             actual = render_cell_value(actual_value)
             span = j < row.cell_spans.length ? row.cell_spans[j] : row.span

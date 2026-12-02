@@ -38,9 +38,21 @@ class CellDiffTest {
                         .toList());
     }
 
+    // #114: only the returned columns are checked, so a key must name a column —
+    // a misspelt one would otherwise check nothing.
     @Test
-    void aReturnedKeyThatIsNotAColumnIsIgnored() {
-        assertEquals(List.of(), CellDiff.compareRow(Map.of("nope", 1), CHECKS));
+    void aReturnedKeyThatIsNotAColumnIsAShapeError() {
+        CellDiff.ReturnShapeException e = assertThrows(
+                CellDiff.ReturnShapeException.class,
+                () -> CellDiff.compareRow(Map.of("score", "9", "nope", 1), CHECKS));
+        assertEquals("unknown column \"nope\"", e.getMessage());
+    }
+
+    @Test
+    void aReturnedRowWithNoColumnOfTheTableIsAShapeError() {
+        CellDiff.ReturnShapeException e =
+                assertThrows(CellDiff.ReturnShapeException.class, () -> CellDiff.compareRow(Map.of(), CHECKS));
+        assertEquals("returned no column of the table", e.getMessage());
     }
 
     @Test
@@ -135,18 +147,36 @@ class CellDiffTest {
         assertEquals(List.of(), CellDiff.compareTable(null, table));
     }
 
+    // #114: a record checks only the columns it has, so a table can carry columns
+    // for people alone (a "why") that the step never echoes back.
     @Test
-    void compareTableExtraKeysOnAReturnedRecordAreIgnored() {
+    void compareTableARecordChecksOnlyTheColumnsItReturns() {
         Ast.Table table = tableOf(TABLE_SRC).table();
-        List<CellDiff> diffs = CellDiff.compareTable(
-                List.of(
-                        Map.of("before", "var", "after", "VAR", "extra", "ignored"),
-                        Map.of("before", "bdd", "after", "BDD", "note", 123)),
-                table);
-        assertTrue(diffs.stream().allMatch(CellDiff::ok));
+        List<CellDiff> diffs = CellDiff.compareTable(List.of(Map.of("after", "VAR"), Map.of("after", "BDX")), table);
         assertEquals(
-                List.of("before", "after", "before", "after"),
-                diffs.stream().map(CellDiff::column).toList());
+                List.of(List.of("after", "VAR", "VAR", true), List.of("after", "BDD", "BDX", false)),
+                diffs.stream()
+                        .map(d -> List.<Object>of(d.column(), d.expected(), d.actual(), d.ok()))
+                        .toList());
+    }
+
+    @Test
+    void compareTableARecordKeyThatIsNotAColumnIsAShapeError() {
+        Ast.Table table = tableOf(TABLE_SRC).table();
+        CellDiff.ReturnShapeException e = assertThrows(
+                CellDiff.ReturnShapeException.class,
+                () -> CellDiff.compareTable(
+                        List.of(Map.of("after", "VAR"), Map.of("before", "bdd", "aftr", "BDD")), table));
+        assertEquals("row 1: unknown column \"aftr\"", e.getMessage());
+    }
+
+    @Test
+    void compareTableARecordWithNoColumnOfTheTableIsAShapeError() {
+        Ast.Table table = tableOf(TABLE_SRC).table();
+        CellDiff.ReturnShapeException e = assertThrows(
+                CellDiff.ReturnShapeException.class,
+                () -> CellDiff.compareTable(List.of(Map.of("after", "VAR"), Map.of()), table));
+        assertEquals("row 1: returned no column of the table", e.getMessage());
     }
 
     @Test
@@ -159,10 +189,6 @@ class CellDiffTest {
         assertThrows(
                 CellDiff.ReturnShapeException.class,
                 () -> CellDiff.compareTable(List.of(List.of("var"), List.of("bdd")), table)); // wrong width
-        assertThrows(
-                CellDiff.ReturnShapeException.class,
-                () -> CellDiff.compareTable(
-                        List.of(Map.of("before", "var"), Map.of("before", "bdd")), table)); // missing key
         assertThrows(
                 CellDiff.ReturnShapeException.class,
                 () -> CellDiff.compareTable(

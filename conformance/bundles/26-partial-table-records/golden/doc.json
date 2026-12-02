@@ -1,0 +1,496 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 71,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 45,
+            "endLine": 5,
+            "endOffset": 115,
+            "startCol": 1,
+            "startLine": 5,
+            "startOffset": 71
+          },
+          "text": "Each pair below is judged on its days alone:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 7,
+                "endLine": 7,
+                "endOffset": 123,
+                "startCol": 3,
+                "startLine": 7,
+                "startOffset": 119
+              },
+              {
+                "endCol": 16,
+                "endLine": 7,
+                "endOffset": 132,
+                "startCol": 10,
+                "startLine": 7,
+                "startOffset": 126
+              },
+              {
+                "endCol": 26,
+                "endLine": 7,
+                "endOffset": 142,
+                "startCol": 19,
+                "startLine": 7,
+                "startOffset": 135
+              },
+              {
+                "endCol": 33,
+                "endLine": 7,
+                "endOffset": 149,
+                "startCol": 30,
+                "startLine": 7,
+                "startOffset": 146
+              }
+            ],
+            "cells": [
+              "paid",
+              "posted",
+              "verdict",
+              "why"
+            ],
+            "span": {
+              "endCol": 58,
+              "endLine": 7,
+              "endOffset": 174,
+              "startCol": 1,
+              "startLine": 7,
+              "startOffset": 117
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 9,
+                  "endOffset": 237,
+                  "startCol": 3,
+                  "startLine": 9,
+                  "startOffset": 235
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 9,
+                  "endOffset": 244,
+                  "startCol": 10,
+                  "startLine": 9,
+                  "startOffset": 242
+                },
+                {
+                  "endCol": 23,
+                  "endLine": 9,
+                  "endOffset": 255,
+                  "startCol": 19,
+                  "startLine": 9,
+                  "startOffset": 251
+                },
+                {
+                  "endCol": 56,
+                  "endLine": 9,
+                  "endOffset": 288,
+                  "startCol": 30,
+                  "startLine": 9,
+                  "startOffset": 262
+                }
+              ],
+              "cells": [
+                "15",
+                "15",
+                "high",
+                "posted the day it was paid"
+              ],
+              "span": {
+                "endCol": 58,
+                "endLine": 9,
+                "endOffset": 290,
+                "startCol": 1,
+                "startLine": 9,
+                "startOffset": 233
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 10,
+                  "endOffset": 295,
+                  "startCol": 3,
+                  "startLine": 10,
+                  "startOffset": 293
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 10,
+                  "endOffset": 302,
+                  "startCol": 10,
+                  "startLine": 10,
+                  "startOffset": 300
+                },
+                {
+                  "endCol": 25,
+                  "endLine": 10,
+                  "endOffset": 315,
+                  "startCol": 19,
+                  "startLine": 10,
+                  "startOffset": 309
+                },
+                {
+                  "endCol": 47,
+                  "endLine": 10,
+                  "endOffset": 337,
+                  "startCol": 30,
+                  "startLine": 10,
+                  "startOffset": 320
+                }
+              ],
+              "cells": [
+                "15",
+                "16",
+                "medium",
+                "posted a day late"
+              ],
+              "span": {
+                "endCol": 58,
+                "endLine": 10,
+                "endOffset": 348,
+                "startCol": 1,
+                "startLine": 10,
+                "startOffset": 291
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 11,
+                  "endOffset": 353,
+                  "startCol": 3,
+                  "startLine": 11,
+                  "startOffset": 351
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 11,
+                  "endOffset": 360,
+                  "startCol": 10,
+                  "startLine": 11,
+                  "startOffset": 358
+                },
+                {
+                  "endCol": 22,
+                  "endLine": 11,
+                  "endOffset": 370,
+                  "startCol": 19,
+                  "startLine": 11,
+                  "startOffset": 367
+                },
+                {
+                  "endCol": 55,
+                  "endLine": 11,
+                  "endOffset": 403,
+                  "startCol": 30,
+                  "startLine": 11,
+                  "startOffset": 378
+                }
+              ],
+              "cells": [
+                "15",
+                "18",
+                "low",
+                "three days late, the edge"
+              ],
+              "span": {
+                "endCol": 58,
+                "endLine": 11,
+                "endOffset": 406,
+                "startCol": 1,
+                "startLine": 11,
+                "startOffset": 349
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 12,
+                  "endOffset": 411,
+                  "startCol": 3,
+                  "startLine": 12,
+                  "startOffset": 409
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 12,
+                  "endOffset": 418,
+                  "startCol": 10,
+                  "startLine": 12,
+                  "startOffset": 416
+                },
+                {
+                  "endCol": 27,
+                  "endLine": 12,
+                  "endOffset": 433,
+                  "startCol": 19,
+                  "startLine": 12,
+                  "startOffset": 425
+                },
+                {
+                  "endCol": 51,
+                  "endLine": 12,
+                  "endOffset": 457,
+                  "startCol": 30,
+                  "startLine": 12,
+                  "startOffset": 436
+                }
+              ],
+              "cells": [
+                "15",
+                "19",
+                "no match",
+                "a day past the window"
+              ],
+              "span": {
+                "endCol": 58,
+                "endLine": 12,
+                "endOffset": 464,
+                "startCol": 1,
+                "startLine": 12,
+                "startOffset": 407
+              }
+            }
+          ],
+          "span": {
+            "endCol": 58,
+            "endLine": 12,
+            "endOffset": 464,
+            "startCol": 1,
+            "startLine": 7,
+            "startOffset": 117
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching a card payment to the bank",
+        "Only the verdict is checked"
+      ],
+      "span": {
+        "endCol": 58,
+        "endLine": 12,
+        "endOffset": 464,
+        "startCol": 1,
+        "startLine": 5,
+        "startOffset": 71
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 512,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 39,
+            "endLine": 16,
+            "endOffset": 550,
+            "startCol": 1,
+            "startLine": 16,
+            "startOffset": 512
+          },
+          "text": "Each pair below is judged with a typo:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 7,
+                "endLine": 18,
+                "endOffset": 558,
+                "startCol": 3,
+                "startLine": 18,
+                "startOffset": 554
+              },
+              {
+                "endCol": 16,
+                "endLine": 18,
+                "endOffset": 567,
+                "startCol": 10,
+                "startLine": 18,
+                "startOffset": 561
+              },
+              {
+                "endCol": 26,
+                "endLine": 18,
+                "endOffset": 577,
+                "startCol": 19,
+                "startLine": 18,
+                "startOffset": 570
+              }
+            ],
+            "cells": [
+              "paid",
+              "posted",
+              "verdict"
+            ],
+            "span": {
+              "endCol": 28,
+              "endLine": 18,
+              "endOffset": 579,
+              "startCol": 1,
+              "startLine": 18,
+              "startOffset": 552
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 20,
+                  "endOffset": 612,
+                  "startCol": 3,
+                  "startLine": 20,
+                  "startOffset": 610
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 20,
+                  "endOffset": 619,
+                  "startCol": 10,
+                  "startLine": 20,
+                  "startOffset": 617
+                },
+                {
+                  "endCol": 23,
+                  "endLine": 20,
+                  "endOffset": 630,
+                  "startCol": 19,
+                  "startLine": 20,
+                  "startOffset": 626
+                }
+              ],
+              "cells": [
+                "15",
+                "15",
+                "high"
+              ],
+              "span": {
+                "endCol": 28,
+                "endLine": 20,
+                "endOffset": 635,
+                "startCol": 1,
+                "startLine": 20,
+                "startOffset": 608
+              }
+            }
+          ],
+          "span": {
+            "endCol": 28,
+            "endLine": 20,
+            "endOffset": 635,
+            "startCol": 1,
+            "startLine": 18,
+            "startOffset": 552
+          }
+        },
+        {
+          "body": "unknown column \"verdcit\"\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 24,
+            "endOffset": 671,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 646
+          },
+          "info": "error",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 24,
+            "endOffset": 674,
+            "startCol": 1,
+            "startLine": 22,
+            "startOffset": 637
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Matching a card payment to the bank",
+        "A misspelt column is an error, not a pass"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 24,
+        "endOffset": 674,
+        "startCol": 1,
+        "startLine": 16,
+        "startOffset": 512
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 38,
+        "endLine": 1,
+        "endOffset": 37,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Matching a card payment to the bank"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 31,
+        "endLine": 3,
+        "endOffset": 69,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 39
+      },
+      "text": "Only the verdict is checked"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 45,
+        "endLine": 14,
+        "endOffset": 510,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 466
+      },
+      "text": "A misspelt column is an error, not a pass"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

@@ -556,7 +556,7 @@ last element:
 | Slot holds | Cells compared | How |
 | ---------- | -------------- | --- |
 | an inline parameter | one | deep equality against the transformed captured value, so `{int}` compares numbers and a custom type compares whatever its parse function produced |
-| a whole table | one per table cell | exact string comparison, cell by cell — see [Check tables and doc strings](/how-to/tables-and-doc-strings/) |
+| a whole table | one per returned cell: every cell of a row returned as a list, only the columns of a row returned as a record | exact string comparison, cell by cell — see [Check tables and doc strings](/how-to/tables-and-doc-strings/#check-a-whole-table-at-once) |
 | a doc string | one | exact string equality of the whole block, trailing newline included; expected/actual are quoted so a whitespace-only difference stays visible |
 
 Every mismatch is a `CellMismatchError` carrying one diff per failing cell,
@@ -646,9 +646,13 @@ returns a **row object** keyed by the header — cells, not slots:
   </TabItem>
 </Tabs>
 
-Each returned column is compared cell by cell against that row. This is the one
-sensor shape that bypasses the slot contract — a row is not a slot, it is a set
-of cells, one per bound column.
+Each returned column is compared cell by cell against that row; a column the
+row object leaves out is not compared, so return only what the sensor computes.
+Every key must name a column (`unknown column "romn"` otherwise), and the object
+must have at least one — a typo or an empty object would otherwise check
+nothing. A whole-table sensor that returns its rows as records follows the same
+rule. This is the one sensor shape that bypasses the slot contract — a row is
+not a slot, it is a set of cells, one per bound column.
 
 ## Returning nothing
 
@@ -681,7 +685,7 @@ trailing period, say), match the punctuation in the expression itself —
 | Error                    | Raised when                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------- |
 | `CellMismatchError`      | one or more cells differ — an inline capture, a table cell, a header-bound row's cell, or a doc string; carries one span-anchored diff per failing cell |
-| `ReturnShapeError`       | the return doesn't fit the slots: a value from a zero-slot sensor, **nothing from a sensor with slots** (or from a header-bound row step), a non-array or wrong-length array for 2+ slots, or a malformed table |
+| `ReturnShapeError`       | the return doesn't fit the slots: a value from a zero-slot sensor, **nothing from a sensor with slots** (or from a header-bound row step), a non-array or wrong-length array for 2+ slots, a malformed table, or a returned row record with a key that is no column or with no column at all |
 
 Because every diff is anchored to a source span, editors highlight exactly the
 failing characters in the Markdown and show the actual value in place.

@@ -55,6 +55,11 @@ export function compareRow(
 ): ReadonlyArray<CellDiff> {
   if (returned === null || typeof returned !== 'object') return []
   const obj = returned as Record<string, unknown>
+  checkRecordColumns(
+    obj,
+    checks.map((c) => c.column),
+    '',
+  )
   const diffs: CellDiff[] = []
   for (const check of checks) {
     if (!(check.column in obj)) continue
@@ -68,6 +73,23 @@ export function compareRow(
     })
   }
   return diffs
+}
+
+// A returned record checks only the columns it has (#114), so its keys must be
+// columns of the table — a misspelt key would otherwise check nothing — and it
+// must have at least one, or it checks nothing at all.
+function checkRecordColumns(
+  record: Record<string, unknown>,
+  columns: ReadonlyArray<string>,
+  where: string,
+): void {
+  const unknown = Object.keys(record).find((key) => !columns.includes(key))
+  if (unknown !== undefined) {
+    throw new ReturnShapeError(`${where}unknown column "${unknown}"`)
+  }
+  if (!columns.some((column) => column in record)) {
+    throw new ReturnShapeError(`${where}returned no column of the table`)
+  }
 }
 
 // Thrown by the executor when one or more compared CELLS differ — an inline
@@ -96,12 +118,16 @@ export class ReturnShapeError extends Error {
   }
 }
 
-// Compare a whole-table step's returned table against the input table, full
-// reproduction: every column of every data row is checked (the header row is
-// labels, never compared). `returned` may be an array-of-arrays (data rows,
-// positional) or an array-of-records (keyed by header cell). Cells compare as
-// exact strings (`String(value) === cellText`). `undefined` → no checks.
-// Type/shape problems throw `ReturnShapeError`.
+// Compare a whole-table step's returned table against the input table (the
+// header row is labels, never compared). `returned` may be an array-of-arrays
+// (data rows, positional), which reproduces every column of every row, or an
+// array-of-records (keyed by header cell), which checks only the columns each
+// record has — so a table can carry columns for people alone, such as a "why"
+// column, that no step echoes back (#114). That is the rule a header-bound row
+// already follows. Cells compare as exact strings (`String(value) ===
+// cellText`). `undefined` → no checks. Type/shape problems throw
+// `ReturnShapeError`, including a record key that is no column (a typo would
+// otherwise check nothing) and a record with no column at all.
 export function compareTable(returned: unknown, input: Table): ReadonlyArray<CellDiff> {
   if (returned === undefined) return []
   if (!Array.isArray(returned)) {
@@ -123,6 +149,7 @@ export function compareTable(returned: unknown, input: Table): ReadonlyArray<Cel
   for (let i = 0; i < dataRows.length; i++) {
     const row = dataRows[i] as Row
     const ret = returned[i]
+    if (allRecords) checkRecordColumns(ret as Record<string, unknown>, columns, `row ${i}: `)
     if (allArrays) {
       const cells = ret as ReadonlyArray<unknown>
       if (cells.length !== columns.length) {
@@ -138,9 +165,7 @@ export function compareTable(returned: unknown, input: Table): ReadonlyArray<Cel
         actualValue = (ret as ReadonlyArray<unknown>)[j]
       } else {
         const rec = ret as Record<string, unknown>
-        if (!(column in rec)) {
-          throw new ReturnShapeError(`row ${i}: missing column "${column}"`)
-        }
+        if (!(column in rec)) continue
         actualValue = rec[column]
       }
       const expected = row.cells[j] ?? ''

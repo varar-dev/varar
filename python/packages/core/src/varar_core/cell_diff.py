@@ -69,10 +69,12 @@ def compare_row(
     """Compare a row step's returned dict against the row's cells.
 
     Only columns present on *returned* are checked; the rest are inputs.
-    A non-dict return (including None) checks nothing.
+    A non-dict return (including None) checks nothing. A key that is no column,
+    or a dict with no column at all, raises ``ReturnShapeError``.
     """
     if returned is None or not isinstance(returned, dict):
         return ()
+    _check_record_columns(returned, [c.column for c in checks], "")
     diffs: list[CellDiff] = []
     for check in checks:
         if check.column not in returned:
@@ -88,6 +90,22 @@ def compare_row(
             )
         )
     return tuple(diffs)
+
+
+def _check_record_columns(
+    record: dict[Any, Any],
+    columns: Sequence[str],
+    where: str,
+) -> None:
+    """A returned record checks only the columns it has (#114), so its keys must
+    be columns of the table — a misspelt key would otherwise check nothing — and
+    it must have at least one, or it checks nothing at all.
+    """
+    unknown = next((key for key in record if key not in columns), None)
+    if unknown is not None:
+        raise ReturnShapeError(f'{where}unknown column "{unknown}"')
+    if not any(column in record for column in columns):
+        raise ReturnShapeError(f"{where}returned no column of the table")
 
 
 class CellMismatchError(Exception):
@@ -122,15 +140,20 @@ def compare_table(
     returned: Any,
     input_table: Table,
 ) -> tuple[CellDiff, ...]:
-    """Compare a whole-table step's returned table against the input table.
+    """Compare a whole-table step's returned table against the input table
+    (the header row is labels, never compared).
 
     *returned* may be:
     - None           → no checks (returns empty tuple)
-    - list[list]     → positional (array-of-arrays)
-    - list[dict]     → keyed by header cell (array-of-records)
+    - list[list]     → positional (array-of-arrays); reproduces every column
+    - list[dict]     → keyed by header cell (array-of-records); checks only the
+                       columns each record has, so a table can carry columns for
+                       people alone (a "why") that no step echoes back (#114)
 
     Cells compare as exact strings (``str(value) == cell_text``).
-    Type/shape problems raise ``ReturnShapeError``.
+    Type/shape problems raise ``ReturnShapeError``, including a record key that
+    is no column (a typo would otherwise check nothing) and a record with no
+    column at all.
     """
     if returned is None:
         return ()
@@ -159,6 +182,8 @@ def compare_table(
     diffs: list[CellDiff] = []
     for i, row in enumerate(data_rows):
         ret = returned[i]
+        if all_records:
+            _check_record_columns(ret, columns, f"row {i}: ")
         if all_arrays:
             cells_ret: list[Any] = ret
             if len(cells_ret) != len(columns):
@@ -171,7 +196,7 @@ def compare_table(
             else:
                 rec: dict[str, Any] = ret
                 if column not in rec:
-                    raise ReturnShapeError(f'row {i}: missing column "{column}"')
+                    continue
                 actual_value = rec[column]
 
             expected = row.cells[j] if j < len(row.cells) else ""

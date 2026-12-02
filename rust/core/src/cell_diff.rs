@@ -1,6 +1,8 @@
 //! Table row/cell comparison — port of `cell-diff.ts` / `CellDiff.java`.
 //! `Object` + `instanceof Map`/`List` duck-typing becomes matching on [`Value`].
 
+use std::collections::BTreeMap;
+
 use crate::ast::Table;
 use crate::error::StepError;
 use crate::span::Span;
@@ -79,10 +81,17 @@ pub fn render_cell_value(value: &Value) -> String {
 
 /// Compares a row step's returned map against the row's cells. Only columns
 /// present on `returned` are checked; a non-map/`None` return checks nothing.
-pub fn compare_row(returned: Option<&Value>, checks: &[RowCheck]) -> Vec<CellDiff> {
+/// A key that is no column, or a map with no column at all, is a
+/// [`StepError::ReturnShape`] (#114).
+pub fn compare_row(
+    returned: Option<&Value>,
+    checks: &[RowCheck],
+) -> Result<Vec<CellDiff>, StepError> {
     let Some(Value::Map(obj)) = returned else {
-        return Vec::new();
+        return Ok(Vec::new());
     };
+    let columns: Vec<&str> = checks.iter().map(|c| c.column.as_str()).collect();
+    check_record_columns(obj, &columns, "")?;
     let mut diffs = Vec::new();
     for check in checks {
         let Some(value) = obj.get(&check.column) else {
@@ -98,11 +107,32 @@ pub fn compare_row(returned: Option<&Value>, checks: &[RowCheck]) -> Vec<CellDif
             ok,
         ));
     }
-    diffs
+    Ok(diffs)
 }
 
-/// Compares a whole-table step's returned table against the input table. `None`
-/// checks nothing; type/shape problems return [`StepError::ReturnShape`].
+/// A returned record checks only the columns it has (#114), so its keys must be
+/// columns of the table — a misspelt key would otherwise check nothing — and it
+/// must have at least one, or it checks nothing at all.
+fn check_record_columns(
+    record: &BTreeMap<String, Value>,
+    columns: &[&str],
+    location: &str,
+) -> Result<(), StepError> {
+    if let Some(unknown) = record.keys().find(|k| !columns.contains(&k.as_str())) {
+        return Err(StepError::ReturnShape(format!("{location}unknown column \"{unknown}\"")));
+    }
+    if !columns.iter().any(|c| record.contains_key(*c)) {
+        return Err(StepError::ReturnShape(format!("{location}returned no column of the table")));
+    }
+    Ok(())
+}
+
+/// Compares a whole-table step's returned table against the input table (the
+/// header row is labels, never compared). Rows given as arrays reproduce every
+/// column; rows given as records check only the columns each record has, so a
+/// table can carry columns for people alone (#114). `None` checks nothing;
+/// type/shape problems return [`StepError::ReturnShape`], including a record
+/// key that is no column and a record with no column at all.
 pub fn compare_table(returned: Option<&Value>, input: &Table) -> Result<Vec<CellDiff>, StepError> {
     let rows = match returned {
         None => return Ok(Vec::new()),
@@ -131,8 +161,12 @@ pub fn compare_table(returned: Option<&Value>, input: &Table) -> Result<Vec<Cell
         ));
     }
 
+    let column_names: Vec<&str> = columns.iter().map(String::as_str).collect();
     let mut diffs = Vec::new();
     for (i, (data_row, ret)) in data_rows.iter().zip(rows).enumerate() {
+        if let Value::Map(rec) = ret {
+            check_record_columns(rec, &column_names, &format!("row {i}: "))?;
+        }
         if all_arrays {
             if let Value::List(cells) = ret {
                 if cells.len() != columns.len() {
@@ -155,11 +189,7 @@ pub fn compare_table(returned: Option<&Value>, input: &Table) -> Result<Vec<Cell
                 let Value::Map(rec) = ret else { unreachable!() };
                 match rec.get(column) {
                     Some(v) => v,
-                    None => {
-                        return Err(StepError::ReturnShape(format!(
-                            "row {i}: missing column \"{column}\""
-                        )));
-                    }
+                    None => continue,
                 }
             };
             let expected = data_row.cells.get(j).map_or("", |c| c.as_str());

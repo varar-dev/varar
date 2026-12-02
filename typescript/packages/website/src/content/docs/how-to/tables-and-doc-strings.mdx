@@ -234,7 +234,36 @@ Uppercase each one:
 </Tabs>
 
 The table fills this sensor's only slot, so it is returned bare. Varar
-compares every cell of the returned table against the source, as exact strings.
+compares the returned cells against the source, as exact strings.
+
+How much of each row is checked depends on how you return it:
+
+- **A row as a list of cells** reproduces the whole row, every column in
+  order.
+- **A row as a record**, keyed by column name, checks only the columns it has.
+
+So a table can carry columns that are there for people, such as the inputs or a
+column explaining why each row matters, and the sensor returns only what it
+computes:
+
+```markdown
+Each pair below is judged on its days alone:
+
+| paid | posted | verdict  | why                        |
+| ---- | ------ | -------- | -------------------------- |
+| 15   | 15     | high     | posted the day it was paid |
+| 15   | 16     | medium   | posted a day late          |
+```
+
+```ts
+sensor('Each pair below is judged on its days alone:', (_state, rows: string[][]) =>
+  rows.slice(1).map(([paid, posted]) => ({ verdict: judge(paid, posted) })),
+)
+```
+
+Only `verdict` is checked; `paid`, `posted` and `why` are never compared. A record
+key that isn't a column name fails the step (`unknown column "verdcit"`), so a
+typo can't quietly check nothing, and so does a record with no column at all.
 
 ## Check a doc string
 
