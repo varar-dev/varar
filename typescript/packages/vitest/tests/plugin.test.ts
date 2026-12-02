@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { describe, expect, test } from 'vitest'
 import { generateVirtualModule, isVararOathId, vararVitestPlugin } from '../src/plugin.ts'
 
@@ -112,5 +113,22 @@ describe('vararVitestPlugin', () => {
     const plugin = vararVitestPlugin()
     expect(plugin.name).toBe('@varar/vitest')
     expect(typeof plugin.load).toBe('function')
+  })
+
+  // An oath's transform depends on files other than the oath (step files, the
+  // lock, the config, other oaths), which vitest's on-disk module cache does
+  // not know about. Cached, a step-file edit kept failing as a stale transform
+  // until the cache was cleared by hand (#124).
+  test('keeps oath modules out of vitest’s on-disk module cache', async () => {
+    const cwd = resolve(import.meta.dirname, '../../../../examples/typescript-vitest')
+    const plugin = vararVitestPlugin({ cwd })
+    await (plugin.configResolved as () => Promise<void>)()
+    let generator: ((ctx: { id: string }) => unknown) | undefined
+    const configure = plugin.configureVitest as (ctx: {
+      defineCacheKeyGenerator: (g: (ctx: { id: string }) => unknown) => void
+    }) => void
+    configure({ defineCacheKeyGenerator: (g) => (generator = g) })
+    expect(generator?.({ id: resolve(cwd, 'varar/airport.md') })).toBe(false)
+    expect(generator?.({ id: resolve(cwd, 'src/varar/airport.steps.ts') })).toBeUndefined()
   })
 })

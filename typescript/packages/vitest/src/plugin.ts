@@ -40,6 +40,16 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
   const lockPath = resolve(cwd, 'varar.lock.json')
   return {
     name: '@varar/vitest',
+    // Keep oath modules out of vitest's on-disk module cache (fsModuleCache).
+    // It keys a module by its own source, but an oath's transform also depends
+    // on the step files, varar.lock.json, varar.config.json and every other
+    // oath. Cached, a step-file edit left the old transform in place on every
+    // later run, failing the stale-transform guard until the cache was cleared
+    // by hand (#124). Re-planning is cheap: the scanned registry is reused
+    // across oaths in memory (static-examples.ts).
+    configureVitest({ defineCacheKeyGenerator }) {
+      defineCacheKeyGenerator(({ id }) => (isVararOathId(id, oathFiles) ? false : undefined))
+    },
     async config() {
       // varar.config.json is the single source of truth for which files are oaths.
       // Drive vitest's collection from it so an excluded `.md` is never handed
