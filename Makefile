@@ -34,9 +34,9 @@
 check: commits parity typescript python java ruby rust dotnet go
 
 # One-shot local toolchain bootstrap: add any missing asdf plugin, then install
-# every version pinned in the root .tool-versions (including the JDK 21 / Ruby
-# 3.2 the examples build against). Rust (rustup) and Node (corepack) are not
-# asdf-managed — see the script's footer.
+# every version pinned in the root .tool-versions (Node and pnpm included, and
+# the JDK 21 / Ruby 3.2 the examples build against). Rust (rustup) is not
+# asdf-managed — see the script's header.
 install-tools:
 	scripts/install-toolchains.sh
 

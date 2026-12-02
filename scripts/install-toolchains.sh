@@ -10,7 +10,7 @@
 #
 # Not handled here (not asdf-managed): Rust — rustup, via rust/rust-toolchain.toml
 # (`rustup show` installs the pinned toolchain; `cargo install cargo-llvm-cov` is
-# needed for `make coverage`); Node — corepack, via typescript/package.json.
+# needed for `make coverage`).
 
 set -euo pipefail
 
@@ -39,6 +39,23 @@ while read -r tool versions; do
     echo "==> installing $tool $version"
     asdf install "$tool" "$version"
   done
+
+  # asdf gives each .NET SDK its own directory, but `dotnet test` looks for the
+  # runtime a project targets only beside the SDK that runs it. The default SDK
+  # can be newer than the LTS the projects target (net10.0 in
+  # dotnet/Directory.Build.props), so put each extra version's runtime into the
+  # default SDK's directory. CI gets the same by handing setup-dotnet the whole
+  # line, which installs everything into one root.
+  if [ "$tool" = dotnet ]; then
+    read -ra sdks <<<"$versions"
+    default_root="$(asdf where dotnet "${sdks[0]}")"
+    for version in "${sdks[@]:1}"; do
+      channel="${version%.*}"
+      echo "==> adding the .NET $channel runtime to dotnet ${sdks[0]}"
+      curl -fsSL https://dot.net/v1/dotnet-install.sh |
+        bash -s -- --runtime dotnet --channel "$channel" --install-dir "$default_root" --no-path
+    done
+  fi
 done < "$ROOT/.tool-versions"
 
 echo "All asdf toolchains from .tool-versions are installed."

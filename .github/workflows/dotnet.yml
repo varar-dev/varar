@@ -22,12 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # The SDK version is never written here — it comes from the repo-root
+      # The SDK versions are never written here — they come from the repo-root
       # .tool-versions, the same pin `make install-tools` installs locally, so
-      # CI and a developer machine cannot drift apart.
+      # CI and a developer machine cannot drift apart. The whole line: the
+      # first SDK builds (dotnet/global.json), the extra brings the LTS runtime
+      # the projects target (net10.0) when the first SDK is newer.
       - name: Toolchain pin
         id: pin
-        run: echo "dotnet=$(awk '/^dotnet /{print $2; exit}' .tool-versions)" >> "$GITHUB_OUTPUT"
+        run: |
+          {
+            echo "dotnet<<EOF"
+            awk '/^dotnet /{for (i = 2; i <= NF; i++) print $i; exit}' .tool-versions
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-dotnet@v6
         with:

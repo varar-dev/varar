@@ -187,6 +187,14 @@
       groupName: "dotnet sdk pin",
       commitMessagePrefix: "chore(dotnet):",
     },
+    {
+      // Same story for pnpm: "packageManager" in typescript/package.json (npm
+      // manager, read by CI) and .tool-versions (asdf, what puts pnpm on a
+      // developer's PATH) must move together.
+      matchPackageNames: ["pnpm"],
+      groupName: "pnpm pin",
+      commitMessagePrefix: "chore(ts):",
+    },
   ],
   // Security fixes still surface promptly and are labelled, but — like
   // everything else — they wait for your dashboard approval before a PR opens.
