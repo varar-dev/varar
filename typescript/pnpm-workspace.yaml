@@ -47,7 +47,7 @@ allowBuilds:
   esbuild: true
   workerd: false
   sharp: false
-  '@tree-sitter-grammars/tree-sitter-kotlin': false
+  "@tree-sitter-grammars/tree-sitter-kotlin": false
   tree-sitter-c-sharp: false
   tree-sitter-go: false
   tree-sitter-java: false
