@@ -141,7 +141,7 @@ fn baseline_store_round_trips_and_reconcile_writes_lock() {
     let execution = plan(&doc, &registry, &empty_workspace());
 
     // Clean run: no drift, and the baseline is written.
-    let drifts = reconcile_drift(&mut store, "hi.md", &doc, &execution, false);
+    let drifts = reconcile_drift(&mut store, "hi.md", &doc, &execution, false).drifts;
     assert!(drifts.is_empty());
     assert!(store.read().is_some(), "varar.lock should be written");
     assert!(root.join("varar.lock").is_file());

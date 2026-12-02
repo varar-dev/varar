@@ -4,6 +4,8 @@ import { findFiles, loadConfig } from '@varar/config'
 import {
   type ExampleResult,
   type LockFile,
+  type NewExample,
+  newExampleNotice,
   type OathBaseline,
   parseLockFile,
   pruneBaselines,
@@ -16,7 +18,12 @@ import {
   writeOathResults,
 } from '@varar/runner'
 import type { Reporter, TestModule } from 'vitest/node'
-import { VARAR_BASELINE_META, VARAR_CONSUMED_META, VARAR_DOCUMENTS_META } from './runtime.ts'
+import {
+  VARAR_BASELINE_META,
+  VARAR_CONSUMED_META,
+  VARAR_DOCUMENTS_META,
+  VARAR_NEW_EXAMPLES_META,
+} from './runtime.ts'
 import { updateRequested } from './update-mode.ts'
 
 // Structural shape of the slice of vitest's TestModule API the collector reads.
@@ -70,14 +77,7 @@ export function collectFromModules(
 export function collectBaselines(
   testModules: ReadonlyArray<BaselineModuleNode>,
 ): ReadonlyMap<string, OathBaseline> {
-  const byFile = new Map<string, OathBaseline>()
-  for (const m of testModules) {
-    const baseline = (m.meta() as Record<string, unknown> | null | undefined)?.[
-      VARAR_BASELINE_META
-    ] as OathBaseline | undefined
-    if (baseline) byFile.set(m.moduleId, baseline)
-  }
-  return byFile
+  return collectFileMeta<OathBaseline>(testModules, VARAR_BASELINE_META)
 }
 
 // The referenced documents each oath's steps were spliced in from (ADR 0016),
@@ -86,12 +86,28 @@ export function collectBaselines(
 export function collectDocuments(
   testModules: ReadonlyArray<BaselineModuleNode>,
 ): ReadonlyMap<string, ReadonlyMap<string, string>> {
-  const byFile = new Map<string, ReadonlyMap<string, string>>()
+  const raw = collectFileMeta<Record<string, string>>(testModules, VARAR_DOCUMENTS_META)
+  return new Map([...raw].map(([file, docs]) => [file, new Map(Object.entries(docs))]))
+}
+
+// The paragraphs each oath's derived baseline adds over the committed one
+// (#120), parked beside the baseline. Printed when the lock is written.
+export function collectNewExamples(
+  testModules: ReadonlyArray<BaselineModuleNode>,
+): ReadonlyMap<string, ReadonlyArray<NewExample>> {
+  return collectFileMeta<ReadonlyArray<NewExample>>(testModules, VARAR_NEW_EXAMPLES_META)
+}
+
+// One value per oath module from its file-level task meta, keyed by module id;
+// a module without the key contributes nothing.
+function collectFileMeta<T>(
+  testModules: ReadonlyArray<BaselineModuleNode>,
+  key: string,
+): ReadonlyMap<string, T> {
+  const byFile = new Map<string, T>()
   for (const m of testModules) {
-    const documents = (m.meta() as Record<string, unknown> | null | undefined)?.[
-      VARAR_DOCUMENTS_META
-    ] as Record<string, string> | undefined
-    if (documents) byFile.set(m.moduleId, new Map(Object.entries(documents)))
+    const value = (m.meta() as Record<string, unknown> | null | undefined)?.[key] as T | undefined
+    if (value) byFile.set(m.moduleId, value)
   }
   return byFile
 }
@@ -153,6 +169,7 @@ export class VararResultsReporter implements Reporter {
 
   private async writeBaselines(
     baselines: ReadonlyMap<string, OathBaseline>,
+    newExamples: ReadonlyMap<string, ReadonlyArray<NewExample>>,
     ranAnyOath: boolean,
   ): Promise<void> {
     // A run that collected no oath at all (a plain unit-test run in a mixed
@@ -167,6 +184,15 @@ export class VararResultsReporter implements Reporter {
       await store.write(
         stringifyLockFile(mergeLockFile(text ? parseLockFile(text) : null, byOathPath)),
       )
+      // Say which paragraphs the rewritten lock newly records as examples
+      // (#120): the moment one appears is when an accidental one is cheap to
+      // undo. Only for oaths whose baseline was written this run.
+      for (const [filepath, examples] of newExamples) {
+        if (!baselines.has(filepath)) continue
+        for (const ex of examples) {
+          this.writeStderr(`${newExampleNotice(toOathPath(filepath, this.cwd), ex)}\n`)
+        }
+      }
     }
     // Prune entries for oaths the config no longer discovers (#70). Keyed off
     // `docs`, NOT the oaths that ran: a filtered run is a partial view, and
@@ -192,6 +218,10 @@ export class VararResultsReporter implements Reporter {
   async onTestRunEnd(testModules: ReadonlyArray<TestModule> = []): Promise<void> {
     const byFile = collectFromModules(testModules)
     this.writeResults(byFile, collectDocuments(testModules))
-    await this.writeBaselines(collectBaselines(testModules), byFile.size > 0)
+    await this.writeBaselines(
+      collectBaselines(testModules),
+      collectNewExamples(testModules),
+      byFile.size > 0,
+    )
   }
 }

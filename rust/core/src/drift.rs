@@ -191,6 +191,55 @@ pub fn detect_drift(
     drifts
 }
 
+/// A paragraph that became an example since the baseline was recorded (#120).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewExample {
+    pub text: String,
+    pub line: usize,
+}
+
+/// The inverse of drift (#120): paragraphs that are examples now but that the
+/// baseline does not recognise — no baseline paragraph is at least
+/// [`SIMILARITY_THRESHOLD`] similar. Usually a new example someone wrote; but it
+/// is also how a step rename or a new step definition turns a sentence of
+/// explanation into an example nobody meant. Never gated, only reported when the
+/// baseline is rewritten, so it is seen when it is introduced. Empty when there
+/// is no baseline yet: on a first run everything is new, and saying so is noise.
+pub fn new_examples(
+    baseline: Option<&OathBaseline>,
+    doc: &Doc,
+    plan: &ExecutionPlan,
+) -> Vec<NewExample> {
+    let Some(baseline) = baseline else {
+        return Vec::new();
+    };
+    let known: Vec<HashSet<String>> = baseline.paragraphs.iter().map(|p| tokenize(p)).collect();
+    doc.examples
+        .iter()
+        .filter(|c| is_live(c.span, plan))
+        .filter_map(|c| {
+            let text = derive_example_key(&c.body);
+            let tokens = tokenize(&text);
+            let recognised = known
+                .iter()
+                .any(|k| similarity(k, &tokens) >= SIMILARITY_THRESHOLD);
+            (!recognised).then_some(NewExample {
+                text,
+                line: c.span.start_line,
+            })
+        })
+        .collect()
+}
+
+/// The one-line notice every adapter prints for a new example when it rewrites
+/// the baseline. Shared so the wording is the same in every port.
+pub fn new_example_notice(oath_path: &str, example: &NewExample) -> String {
+    format!(
+        "varar: {oath_path}:{} became an example: \"{}\" \u{2014} if that sentence is explanation, reword it so it matches no step",
+        example.line, example.text
+    )
+}
+
 /// The human-readable message for a drift.
 pub fn message(drifted: &Drifted) -> String {
     format!(
@@ -199,29 +248,48 @@ pub fn message(drifted: &Drifted) -> String {
     )
 }
 
+/// What reconciling one oath found: the drift that gates the run, and the
+/// paragraphs that became examples since the previous baseline — reported, never
+/// gated, and only when the baseline was actually rewritten (#120).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Reconciliation {
+    pub drifts: Vec<Drifted>,
+    pub new_examples: Vec<NewExample>,
+}
+
 /// One oath's baseline reconciliation against a [`BaselineStore`]. `update`
 /// accepts all drift; otherwise detect drift and rewrite the baseline only on a
-/// clean run.
+/// clean run. Whenever it rewrites the baseline it also reports the
+/// [`new_examples`] relative to the baseline it replaced.
 pub fn reconcile_drift(
     store: &mut dyn BaselineStore,
     oath_path: &str,
     doc: &Doc,
     plan: &ExecutionPlan,
     update: bool,
-) -> Vec<Drifted> {
+) -> Reconciliation {
     let lock = store.read().as_deref().and_then(parse_lock_file);
+    let previous = lock.as_ref().and_then(|l| l.oaths.get(oath_path));
     let drifts = if update {
         Vec::new()
     } else {
-        detect_drift(lock.as_ref().and_then(|l| l.oaths.get(oath_path)), doc, plan)
+        detect_drift(previous, doc, plan)
     };
-    if update || drifts.is_empty() {
-        let next = derive_oath_baseline(doc, plan);
-        let mut oaths = lock.map_or_else(BTreeMap::new, |l| l.oaths);
-        oaths.insert(oath_path.to_string(), next);
-        store.write(&stringify_lock_file(&LockFile { version: 3, oaths }));
+    if !(update || drifts.is_empty()) {
+        return Reconciliation {
+            drifts,
+            new_examples: Vec::new(),
+        };
     }
-    drifts
+    let new = new_examples(previous, doc, plan);
+    let next = derive_oath_baseline(doc, plan);
+    let mut oaths = lock.map_or_else(BTreeMap::new, |l| l.oaths);
+    oaths.insert(oath_path.to_string(), next);
+    store.write(&stringify_lock_file(&LockFile { version: 3, oaths }));
+    Reconciliation {
+        drifts,
+        new_examples: new,
+    }
 }
 
 /// Drops every baseline whose oath path is not in `keep_paths` — the entries left

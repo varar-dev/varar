@@ -7,6 +7,8 @@ import {
   LOCK_HEADER,
   type LockFile,
   liveExamples,
+  newExampleNotice,
+  newExamples,
   parseLockFile,
   pruneBaselines,
   pruneLockFile,
@@ -526,4 +528,53 @@ test('a paragraph outside the consumed section still drifts', () => {
   const baseline = deriveOathBaseline(doc, plan(doc, marketReg(true), buildWorkspace([doc])))
   const drift = detectDrift(baseline, doc, plan(doc, marketReg(false), buildWorkspace([doc])))
   expect(bare(drift)).toEqual([{ name: 'I buy 3 shares', line: 9 }])
+})
+
+// ---- New examples: the inverse of drift (#120) ------------------------------
+
+function sensorReg(expression: string): Registry {
+  return addStep(createRegistry(), {
+    expression,
+    expressionSourceFile: 'steps.ts',
+    expressionSourceLine: 1,
+    kind: 'sensor',
+    handler: () => {},
+  })
+}
+
+const CAPTURE =
+  'A buyer pays once. When the payment is captured, each owner is due their share.\n\n' +
+  'Maya pays, and the payment should be captured.\n'
+
+test('a rename that turns explanation into an example reports it as new', () => {
+  const doc = parse('t.md', CAPTURE)
+  const before = sensorReg('the payment should be captured')
+  const baseline = deriveOathBaseline(doc, plan(doc, before, emptyWorkspace()))
+  expect(baseline.paragraphs).toEqual(['Maya pays, and the payment should be captured'])
+  // Renamed to read as a claim. The example itself no longer matches (that is
+  // drift), and the intro paragraph now does — nobody edited it.
+  const after = sensorReg('the payment is captured')
+  expect(newExamples(baseline, doc, plan(doc, after, emptyWorkspace()))).toEqual([
+    {
+      text: 'A buyer pays once. When the payment is captured, each owner is due their share',
+      line: 1,
+    },
+  ])
+})
+
+test('an example the baseline already knows, even reworded, is not new', () => {
+  const doc = parse('w.md', 'I withdraw 40.')
+  const baseline = { paragraphs: ['I withdraw 41'] }
+  expect(newExamples(baseline, doc, plan(doc, reg(), emptyWorkspace()))).toEqual([])
+})
+
+test('nothing is new on a first run, when there is no baseline', () => {
+  const doc = parse('w.md', 'I withdraw 40.')
+  expect(newExamples(undefined, doc, plan(doc, reg(), emptyWorkspace()))).toEqual([])
+})
+
+test('the new-example notice names the oath, line and paragraph', () => {
+  expect(newExampleNotice('varar/t.md', { text: 'When the payment is captured', line: 1 })).toBe(
+    'varar: varar/t.md:1 became an example: "When the payment is captured" — if that sentence is explanation, reword it so it matches no step',
+  )
 })

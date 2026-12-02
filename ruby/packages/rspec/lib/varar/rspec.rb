@@ -74,7 +74,10 @@ module Varar
       plan = Runner.plan_oath(rel, source, loaded.registry, workspace)
       referenced = referenced_sources(plan, workspace)
       pairs = Runner.examples_with_runs(plan, loaded.create_context, Runner::RecordingReporter.new)
-      drifts = Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update)
+      # A paragraph that became an example (#120) is named on stderr when the
+      # baseline is rewritten — a notice, never a failure.
+      notify = ->(line) { $stderr.write("#{line}\n") }
+      drifts = Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update, notify: notify)
 
       ::RSpec.describe(rel) do
         pairs.each do |example, run|

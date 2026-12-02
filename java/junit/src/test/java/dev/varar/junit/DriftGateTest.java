@@ -2,6 +2,7 @@ package dev.varar.junit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectFile;
 import static org.junit.platform.testkit.engine.EventConditions.event;
 import static org.junit.platform.testkit.engine.EventConditions.finishedWithFailure;
@@ -10,6 +11,8 @@ import static org.junit.platform.testkit.engine.TestExecutionResultConditions.me
 
 import dev.varar.core.Drift;
 import dev.varar.junit.fixtures.WidgetSteps;
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -105,5 +108,30 @@ class DriftGateTest {
         executeInUpdateMode(workspace);
         assertEquals(Drift.LOCK_HEADER + "\nvault.md\n", Files.readString(workspace.resolve("varar.lock")));
         assertFalse(Files.exists(workspace.resolve("varar.lock.json")), "the legacy lock is deleted");
+    }
+
+    // #120: a clean run that rewrites the baseline names each paragraph that became an example.
+    @Test
+    void aParagraphThatBecameAnExampleIsReportedWhenTheBaselineIsRewritten(@TempDir Path workspace) throws Exception {
+        writeProject(workspace);
+        Files.writeString(workspace.resolve("vault.md"), "I have 3 widgets.\n", StandardCharsets.UTF_8);
+        Files.writeString(workspace.resolve("varar.lock"), Drift.LOCK_HEADER + "\nvault.md\n", StandardCharsets.UTF_8);
+        PrintStream originalErr = System.err;
+        ByteArrayOutputStream err = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(err, true, StandardCharsets.UTF_8));
+        EngineExecutionResults results;
+        try {
+            results = execute(workspace);
+        } finally {
+            System.setErr(originalErr);
+        }
+        assertEquals(0, results.testEvents().failed().count(), "a new example is reported, never gated");
+        assertTrue(
+                err.toString(StandardCharsets.UTF_8)
+                        .contains("varar: vault.md:1 became an example: \"I have 3 widgets\" \u2014 if that sentence"),
+                err.toString(StandardCharsets.UTF_8));
+        assertEquals(
+                Drift.LOCK_HEADER + "\nvault.md\tI have 3 widgets\n",
+                Files.readString(workspace.resolve("varar.lock")));
     }
 }

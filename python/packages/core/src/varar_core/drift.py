@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -190,6 +190,51 @@ def detect_drift(
     return tuple(drifts)
 
 
+@dataclass(frozen=True, slots=True)
+class NewExample:
+    """A paragraph that became an example since the baseline was recorded."""
+
+    text: str
+    line: int
+
+
+def new_examples(
+    baseline: OathBaseline | None,
+    doc: Doc,
+    plan: ExecutionPlan,
+) -> tuple[NewExample, ...]:
+    """The inverse of drift (#120): paragraphs that are examples now but that
+    the baseline does not recognise — no baseline paragraph is at least
+    DRIFT_SIMILARITY_THRESHOLD similar. Usually a new example someone wrote;
+    but it is also how a step rename or a new step definition turns a sentence
+    of explanation into an example nobody meant. Never gated, only reported
+    when the baseline is rewritten, so it is seen when it is introduced. Empty
+    when there is no baseline yet: on a first run everything is new, and
+    saying so is noise."""
+    if baseline is None:
+        return ()
+    known = [_tokenize(p) for p in baseline.paragraphs]
+    found: list[NewExample] = []
+    for candidate in doc.examples:
+        if not _is_live(candidate.span, plan):
+            continue
+        text = derive_example_key(candidate.body)
+        tokens = _tokenize(text)
+        if any(_similarity(k, tokens) >= DRIFT_SIMILARITY_THRESHOLD for k in known):
+            continue
+        found.append(NewExample(text=text, line=candidate.span.start_line))
+    return tuple(found)
+
+
+def new_example_notice(oath_path: str, example: NewExample) -> str:
+    """The one-line notice every adapter prints for a new example when it
+    rewrites the baseline. Shared so the wording is the same in every port."""
+    return (
+        f'varar: {oath_path}:{example.line} became an example: "{example.text}"'
+        " — if that sentence is explanation, reword it so it matches no step"
+    )
+
+
 def drift_diagnostics(drifts: tuple[Drift, ...]) -> tuple[Diagnostic, ...]:
     """Project drifts onto the shared Diagnostic rail."""
     return tuple(drift_detected(d.name, d.span) for d in drifts)
@@ -201,12 +246,17 @@ def reconcile_drift(
     doc: Doc,
     plan: ExecutionPlan,
     update: bool = False,
+    on_new_example: Callable[[NewExample], None] | None = None,
 ) -> tuple[Drift, ...]:
     """One oath's baseline reconciliation against a BaselineStore.
 
     ``update`` accepts all drift (re-record, report nothing). Otherwise detect
     drift; rewrite the baseline only on a clean run so an unacknowledged drift
     keeps its old entry (and stays red).
+
+    When the baseline is rewritten, ``on_new_example`` is called once per
+    paragraph that became an example since the previous baseline (#120) — the
+    adapter prints ``new_example_notice`` for it. Never gates anything.
     """
     text = store.read()
     lock = parse_lock_file(text) if text else None
@@ -217,6 +267,9 @@ def reconcile_drift(
         oaths = dict(lock.oaths) if lock else {}
         oaths[oath_path] = next_oath
         store.write(stringify_lock_file(LockFile(version=3, oaths=oaths)))
+        if on_new_example is not None:
+            for example in new_examples(baseline, doc, plan):
+                on_new_example(example)
     return drifts
 
 

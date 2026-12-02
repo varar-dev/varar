@@ -10,7 +10,10 @@ from varar_core.drift import (
     derive_oath_baseline,
     detect_drift,
     drift_diagnostics,
+    NewExample,
     live_examples,
+    new_example_notice,
+    new_examples,
     parse_lock_file,
     prune_baselines,
     prune_lock_file,
@@ -443,3 +446,77 @@ def test_a_paragraph_outside_the_consumed_section_still_drifts() -> None:
     baseline = derive_oath_baseline(doc, plan(doc, _market_reg(True), build_workspace([doc])))
     drift = detect_drift(baseline, doc, plan(doc, _market_reg(False), build_workspace([doc])))
     assert _bare(drift) == [("I buy 3 shares", 9)]
+
+
+# ---- New examples: the inverse of drift (#120) ------------------------------
+
+
+def _sensor_reg(expression: str):
+    return add_step(
+        create_registry(),
+        expression=expression,
+        expression_source_file="steps.ts",
+        expression_source_line=1,
+        handler=_noop,
+        kind="sensor",
+    )
+
+
+CAPTURE = (
+    "A buyer pays once. When the payment is captured, each owner is due their share.\n\n"
+    "Maya pays, and the payment should be captured.\n"
+)
+
+
+def test_a_rename_that_turns_explanation_into_an_example_reports_it_as_new() -> None:
+    doc = parse("t.md", CAPTURE)
+    before = _sensor_reg("the payment should be captured")
+    baseline = derive_oath_baseline(doc, plan(doc, before, empty_workspace()))
+    assert baseline.paragraphs == ("Maya pays, and the payment should be captured",)
+    # Renamed to read as a claim. The example itself no longer matches (that is
+    # drift), and the intro paragraph now does — nobody edited it.
+    after = _sensor_reg("the payment is captured")
+    assert new_examples(baseline, doc, plan(doc, after, empty_workspace())) == (
+        NewExample(
+            text="A buyer pays once. When the payment is captured, each owner is due their share",
+            line=1,
+        ),
+    )
+
+
+def test_an_example_the_baseline_already_knows_even_reworded_is_not_new() -> None:
+    doc = parse("w.md", "I withdraw 40.")
+    baseline = OathBaseline(paragraphs=("I withdraw 41",))
+    assert new_examples(baseline, doc, plan(doc, _reg(), empty_workspace())) == ()
+
+
+def test_nothing_is_new_on_a_first_run_when_there_is_no_baseline() -> None:
+    doc = parse("w.md", "I withdraw 40.")
+    assert new_examples(None, doc, plan(doc, _reg(), empty_workspace())) == ()
+
+
+def test_the_new_example_notice_names_the_oath_line_and_paragraph() -> None:
+    assert (
+        new_example_notice("varar/t.md", NewExample(text="When the payment is captured", line=1))
+        == 'varar: varar/t.md:1 became an example: "When the payment is captured"'
+        " \u2014 if that sentence is explanation, reword it so it matches no step"
+    )
+
+
+def test_reconcile_drift_reports_new_examples_only_when_it_rewrites_the_baseline() -> None:
+    store = MemoryStore()
+    doc = parse("t.md", CAPTURE)
+    seen: list[NewExample] = []
+    # First run: no baseline, nothing is new.
+    reconcile_drift(
+        store, "t.md", doc, plan(doc, _sensor_reg("the payment should be captured"), empty_workspace()),
+        on_new_example=seen.append,
+    )
+    assert seen == []
+    # The rename drifts the example, so the baseline is not rewritten: no notice.
+    after = plan(doc, _sensor_reg("the payment is captured"), empty_workspace())
+    reconcile_drift(store, "t.md", doc, after, on_new_example=seen.append)
+    assert seen == []
+    # Accepting it rewrites the baseline, and the intro is reported.
+    reconcile_drift(store, "t.md", doc, after, update=True, on_new_example=seen.append)
+    assert [e.line for e in seen] == [1]

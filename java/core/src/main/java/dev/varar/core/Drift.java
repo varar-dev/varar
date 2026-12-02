@@ -192,6 +192,53 @@ public final class Drift {
         return drifts;
     }
 
+    /** A paragraph that became an example since the baseline was recorded (#120). */
+    public record NewExample(String text, int line) {}
+
+    /**
+     * The inverse of drift (#120): paragraphs that are examples now but that the baseline does not
+     * recognise — no baseline paragraph is at least {@link #SIMILARITY_THRESHOLD} similar. Usually a
+     * new example someone wrote; but it is also how a step rename or a new step definition turns a
+     * sentence of explanation into an example nobody meant. Never gated, only reported when the
+     * baseline is rewritten, so it is seen when it is introduced. Empty when there is no baseline
+     * yet: on a first run everything is new, and saying so is noise.
+     */
+    public static List<NewExample> newExamples(OathBaseline baseline, Ast.Doc doc, Plan.ExecutionPlan plan) {
+        List<NewExample> out = new ArrayList<>();
+        if (baseline == null) return out;
+        List<Set<String>> known = new ArrayList<>();
+        for (String p : baseline.paragraphs()) known.add(tokenize(p));
+        for (Ast.Example c : doc.examples()) {
+            if (!isLive(c.span(), plan)) continue;
+            String text = Plan.deriveExampleKey(c.body());
+            Set<String> tokens = tokenize(text);
+            boolean recognised = known.stream().anyMatch(k -> similarity(k, tokens) >= SIMILARITY_THRESHOLD);
+            if (!recognised) out.add(new NewExample(text, c.span().startLine()));
+        }
+        return out;
+    }
+
+    /**
+     * The one-line notice every adapter prints for a new example when it rewrites the baseline.
+     * Shared so the wording is the same in every port.
+     */
+    public static String newExampleNotice(String oathPath, NewExample example) {
+        return "varar: " + oathPath + ":" + example.line() + " became an example: \"" + example.text()
+                + "\" \u2014 if that sentence is explanation, reword it so it matches no step";
+    }
+
+    /**
+     * The outcome of reconciling one oath against its baseline: the drifts to fail on, and — only
+     * when the baseline was rewritten — the paragraphs that became examples since (to report, never
+     * to gate).
+     */
+    public record Reconciliation(List<Drifted> drifts, List<NewExample> newExamples) {
+        public Reconciliation {
+            drifts = List.copyOf(drifts);
+            newExamples = List.copyOf(newExamples);
+        }
+    }
+
     /** The human-readable message for a drift — same wording as the TS/Python drift diagnostic. */
     public static String message(Drifted d) {
         return "This paragraph was an example and no longer matches any step (drift): \""
@@ -206,6 +253,16 @@ public final class Drift {
      */
     public static List<Drifted> reconcileDrift(
             BaselineStore store, String oathPath, Ast.Doc doc, Plan.ExecutionPlan plan, boolean update) {
+        return reconcile(store, oathPath, doc, plan, update).drifts();
+    }
+
+    /**
+     * {@link #reconcileDrift}, also returning the paragraphs that became examples since the previous
+     * baseline (#120) — non-empty only when the baseline was rewritten, for the adapter to print one
+     * {@link #newExampleNotice} each.
+     */
+    public static Reconciliation reconcile(
+            BaselineStore store, String oathPath, Ast.Doc doc, Plan.ExecutionPlan plan, boolean update) {
         String text = store.read();
         LockFile lock = text != null ? parseLockFile(text) : null;
         OathBaseline baseline = lock != null ? lock.oaths().get(oathPath) : null;
@@ -216,8 +273,9 @@ public final class Drift {
             if (lock != null) oaths.putAll(lock.oaths());
             oaths.put(oathPath, next);
             store.write(stringifyLockFile(new LockFile(3, oaths)));
+            return new Reconciliation(drifts, newExamples(baseline, doc, plan));
         }
-        return drifts;
+        return new Reconciliation(drifts, List.of());
     }
 
     /**

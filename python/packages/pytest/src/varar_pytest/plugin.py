@@ -8,7 +8,7 @@ import pytest
 
 from varar_config import read_config
 from varar_core.diagnostics import drift_detected
-from varar_core.drift import prune_baselines, reconcile_drift
+from varar_core.drift import new_example_notice, prune_baselines, reconcile_drift
 from varar_core.failure import to_failure
 from varar_core.result import ExampleResult
 from varar_runner.baseline_store import create_file_baseline_store
@@ -21,6 +21,10 @@ from varar_runner.steps import load_steps
 from varar_pytest.fixtures import _active_request, get_active_request, wrap_registry_for_fixtures
 
 _STASH: dict = {}  # keyed by config id → (Config, LoadedSteps, root, store, results)
+# keyed by config id → notices for paragraphs that became examples (#120),
+# gathered at collection and printed in the terminal summary: output written
+# during collection is captured and shown only when collection fails.
+_NOTICES: dict[int, list[str]] = {}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -93,8 +97,16 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
     results.write_all(root)
 
 
+def pytest_terminal_summary(terminalreporter, exitstatus, config: pytest.Config) -> None:
+    """Print one line per paragraph that became an example when its oath's
+    baseline was rewritten (#120). Informational only — never gates."""
+    for notice in _NOTICES.get(id(config), ()):
+        terminalreporter.write_line(notice)
+
+
 def pytest_unconfigure(config: pytest.Config) -> None:
     _STASH.pop(id(config), None)
+    _NOTICES.pop(id(config), None)
 
 
 def _referenced_sources(execution_plan, workspace) -> dict[str, str]:
@@ -167,6 +179,9 @@ class OathFile(pytest.File):
             execution_plan.doc,
             execution_plan,
             update=_update_mode(self.config),
+            on_new_example=lambda example: _NOTICES.setdefault(id(self.config), []).append(
+                new_example_notice(oath_path, example)
+            ),
         )
         for d in drifts:
             yield DriftItem.from_parent(

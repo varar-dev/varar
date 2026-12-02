@@ -19,6 +19,7 @@ from __future__ import annotations
 import atexit
 import os
 import re
+import sys
 import unittest
 from pathlib import Path
 from typing import Any, Callable
@@ -26,7 +27,7 @@ from typing import Any, Callable
 from varar_config import read_config
 from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
 from varar_core.diagnostics import drift_detected
-from varar_core.drift import prune_baselines, reconcile_drift
+from varar_core.drift import new_example_notice, prune_baselines, reconcile_drift
 from varar_core.execute import is_unexpected_pass_error
 from varar_core.failure import to_failure
 from varar_core.parse import parse
@@ -163,8 +164,17 @@ def _oath_test_case(
     # that was an example and no longer matches becomes a failing test method
     # (VARAR_UPDATE=1 accepts and re-records instead).
     update = os.environ.get("VARAR_UPDATE") in ("1", "true")
+    # A paragraph that became an example since the previous baseline (#120) is
+    # reported on stderr when the baseline is rewritten — never gated.
     drifts = reconcile_drift(
-        store, rel, execution_plan.doc, execution_plan, update=update
+        store,
+        rel,
+        execution_plan.doc,
+        execution_plan,
+        update=update,
+        on_new_example=lambda example: print(
+            new_example_notice(rel, example), file=sys.stderr
+        ),
     )
     for d in drifts:
         methods[f"test_var_drift_{d.line}"] = _make_drift_method(

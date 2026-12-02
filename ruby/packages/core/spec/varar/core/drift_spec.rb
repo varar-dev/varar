@@ -379,6 +379,62 @@ module Varar
         drift = described_class.detect_drift(baseline, doc, plan_in_own_workspace(doc, market_reg(with_buy: false)))
         expect(bare(drift)).to eq([['I buy 3 shares', 9]])
       end
+
+      # ---- New examples: the inverse of drift (#120) ----------------------------
+
+      def sensor_reg(expression)
+        Registries.add_step(Registries.create_registry, expression: expression, expression_source_file: 'steps.rb',
+                                                        expression_source_line: 1, handler: noop, kind: 'sensor')
+      end
+
+      capture = "A buyer pays once. When the payment is captured, each owner is due their share.\n\n" \
+                "Maya pays, and the payment should be captured.\n"
+      intro = 'A buyer pays once. When the payment is captured, each owner is due their share'
+
+      it 'a rename that turns explanation into an example reports it as new' do
+        doc = Parse.parse('t.md', capture)
+        before = Plan.plan(doc, sensor_reg('the payment should be captured'), Reference.empty_workspace)
+        baseline = described_class.derive_oath_baseline(doc, before)
+        expect(baseline.paragraphs).to eq(['Maya pays, and the payment should be captured'])
+        # Renamed to read as a claim. The example itself no longer matches (that
+        # is drift), and the intro paragraph now does — nobody edited it.
+        after = Plan.plan(doc, sensor_reg('the payment is captured'), Reference.empty_workspace)
+        expect(described_class.new_examples(baseline, doc, after)).to eq([NewExample.new(text: intro, line: 1)])
+      end
+
+      it 'an example the baseline already knows, even reworded, is not new' do
+        doc, plan = plan_for('I withdraw 40.', reg)
+        baseline = OathBaseline.new(paragraphs: ['I withdraw 41'])
+        expect(described_class.new_examples(baseline, doc, plan)).to eq([])
+      end
+
+      it 'nothing is new on a first run, when there is no baseline' do
+        doc, plan = plan_for('I withdraw 40.', reg)
+        expect(described_class.new_examples(nil, doc, plan)).to eq([])
+      end
+
+      it 'the new-example notice names the oath, line and paragraph' do
+        example = NewExample.new(text: 'When the payment is captured', line: 1)
+        expect(described_class.new_example_notice('varar/t.md', example)).to eq(
+          'varar: varar/t.md:1 became an example: "When the payment is captured" — ' \
+          'if that sentence is explanation, reword it so it matches no step'
+        )
+      end
+
+      it 'reconcile notifies each new example when it rewrites the baseline, and only then' do
+        doc = Parse.parse('t.md', capture)
+        store = MemoryStore.new
+        notices = []
+        notify = ->(line) { notices << line }
+        before = Plan.plan(doc, sensor_reg('the payment should be captured'), Reference.empty_workspace)
+        described_class.reconcile_drift(store, 't.md', doc, before, notify: notify)
+        expect(notices).to eq([]) # first run: no baseline, nothing is "new"
+        after = Plan.plan(doc, sensor_reg('the payment is captured'), Reference.empty_workspace)
+        described_class.reconcile_drift(store, 't.md', doc, after, notify: notify)
+        expect(notices).to eq([]) # drift stands, the baseline is kept: no notice
+        described_class.reconcile_drift(store, 't.md', doc, after, update: true, notify: notify)
+        expect(notices).to eq([described_class.new_example_notice('t.md', NewExample.new(text: intro, line: 1))])
+      end
     end
   end
 end

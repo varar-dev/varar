@@ -468,4 +468,68 @@ public class DriftTests
         var drift = DriftDetection.DetectDrift(baseline, doc, Plan.Run(doc, MarketReg(false), Reference_.BuildWorkspace([doc])));
         Assert.Equal(new[] { ("I buy 3 shares", 9) }, Bare(drift));
     }
+
+    // ---- New examples: the inverse of drift (#120) ------------------------------
+
+    private static Registry SensorReg(string expression) =>
+        Registry.AddStep(Registry.Create(), new StepInput(expression, "steps.cs", 1, (_, _) => null, StepKind.Sensor));
+
+    private const string Capture =
+        "A buyer pays once. When the payment is captured, each owner is due their share.\n\n" +
+        "Maya pays, and the payment should be captured.\n";
+
+    [Fact]
+    public void ARenameThatTurnsExplanationIntoAnExampleReportsItAsNew()
+    {
+        var doc = Parse.Run("t.md", Capture);
+        var before = SensorReg("the payment should be captured");
+        var baseline = DriftDetection.DeriveOathBaseline(doc, Plan.Run(doc, before, Reference_.EmptyWorkspace()));
+        Assert.Equal(["Maya pays, and the payment should be captured"], baseline.Paragraphs);
+        // Renamed to read as a claim. The example itself no longer matches (that is drift), and the
+        // intro paragraph now does — nobody edited it.
+        var after = SensorReg("the payment is captured");
+        Assert.Equal(
+            [new NewExample("A buyer pays once. When the payment is captured, each owner is due their share", 1)],
+            DriftDetection.NewExamples(baseline, doc, Plan.Run(doc, after, Reference_.EmptyWorkspace())));
+    }
+
+    [Fact]
+    public void AnExampleTheBaselineAlreadyKnowsEvenRewordedIsNotNew()
+    {
+        var doc = Parse.Run("w.md", "I withdraw 40.");
+        var baseline = new OathBaseline(["I withdraw 41"]);
+        Assert.Empty(DriftDetection.NewExamples(baseline, doc, Plan.Run(doc, Reg(), Reference_.EmptyWorkspace())));
+    }
+
+    [Fact]
+    public void NothingIsNewOnAFirstRunWhenThereIsNoBaseline()
+    {
+        var doc = Parse.Run("w.md", "I withdraw 40.");
+        Assert.Empty(DriftDetection.NewExamples(null, doc, Plan.Run(doc, Reg(), Reference_.EmptyWorkspace())));
+    }
+
+    [Fact]
+    public void TheNewExampleNoticeNamesTheOathLineAndParagraph() =>
+        Assert.Equal(
+            "varar: varar/t.md:1 became an example: \"When the payment is captured\" — if that sentence is explanation, reword it so it matches no step",
+            DriftDetection.NewExampleNotice("varar/t.md", new NewExample("When the payment is captured", 1)));
+
+    [Fact]
+    public void ReconcileDriftReportsNewExamplesOnlyWhenItRewritesTheBaseline()
+    {
+        var doc = Parse.Run("t.md", Capture);
+        var store = new MemoryStore();
+        var seen = new System.Collections.Generic.List<NewExample>();
+        DriftDetection.ReconcileDrift(store, "t.md", doc, Plan.Run(doc, SensorReg("the payment should be captured"), Reference_.EmptyWorkspace()), onNewExample: seen.Add);
+        Assert.Empty(seen); // first run: no baseline, nothing is new
+
+        // Drift stands, so the baseline is not rewritten and nothing is reported.
+        var renamed = Plan.Run(doc, SensorReg("the payment is captured"), Reference_.EmptyWorkspace());
+        DriftDetection.ReconcileDrift(store, "t.md", doc, renamed, onNewExample: seen.Add);
+        Assert.Empty(seen);
+
+        // Accepted with update: the baseline is rewritten and the intro is reported.
+        DriftDetection.ReconcileDrift(store, "t.md", doc, renamed, update: true, onNewExample: seen.Add);
+        Assert.Equal([1], seen.Select(e => e.Line));
+    }
 }

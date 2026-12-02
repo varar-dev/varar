@@ -145,3 +145,23 @@ def test_a_filtered_run_does_not_prune_the_oaths_it_filtered_out(pytester, monke
     pytester.runpytest("-v", "features/calc.md").assert_outcomes(passed=1)
 
     assert sorted(_lock(pytester).oaths) == ["features/calc.md", "features/other.md"]
+
+
+# #120: a paragraph that starts matching a step is reported when the baseline
+# is rewritten — never gated.
+def test_a_paragraph_that_became_an_example_is_reported_when_the_baseline_is_rewritten(
+    pytester,
+):
+    _project(pytester)
+    (pytester.path / "features/calc.md").write_text(
+        "I add 2\n\nTotals grow. I add 7.\n", encoding="utf-8"
+    )
+    _write_lock(pytester, "features/calc.md\tI add 2")
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(passed=1)
+    result.stdout.fnmatch_lines(
+        [
+            'varar: features/calc.md:3 became an example: "Totals grow. I add 7"'
+            " — if that sentence is explanation, reword it so it matches no step"
+        ]
+    )

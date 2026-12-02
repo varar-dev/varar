@@ -19,6 +19,9 @@ public sealed record LockFile(int Version, ImmutableDictionary<string, OathBasel
 /// <summary>A paragraph the baseline says was an example and now matches zero steps.</summary>
 public sealed record Drift(string Name, int Line, Span Span);
 
+/// <summary>A paragraph that became an example since the baseline was recorded (#120).</summary>
+public sealed record NewExample(string Text, int Line);
+
 /// <summary>Drift detection + baseline reconciliation. Port of <c>drift.ts</c> (unit-gated, no golden).</summary>
 public static class DriftDetection
 {
@@ -128,17 +131,56 @@ public static class DriftDetection
         return drifts.ToImmutable();
     }
 
+    /// <summary>
+    /// The inverse of drift (#120): paragraphs that are examples now but that the baseline does not
+    /// recognise — no baseline paragraph is at least <see cref="DriftSimilarityThreshold"/> similar.
+    /// Usually a new example someone wrote; but it is also how a step rename or a new step definition
+    /// turns a sentence of explanation into an example nobody meant. Never gated, only reported when
+    /// the baseline is rewritten, so it is seen when it is introduced. Empty when there is no
+    /// baseline yet: on a first run everything is new, and saying so is noise.
+    /// </summary>
+    public static ImmutableArray<NewExample> NewExamples(OathBaseline? baseline, Doc doc, ExecutionPlan plan)
+    {
+        if (baseline is null)
+        {
+            return [];
+        }
+
+        var known = baseline.Paragraphs.Select(Tokenize).ToArray();
+        return [.. doc.Examples
+            .Where(candidate => IsLive(candidate.Span, plan))
+            .Select(candidate => (Candidate: candidate, Text: Plan.DeriveExampleKey(candidate.Body)))
+            .Where(x =>
+            {
+                var tokens = Tokenize(x.Text);
+                return !known.Any(k => Similarity(k, tokens) >= DriftSimilarityThreshold);
+            })
+            .Select(x => new NewExample(x.Text, x.Candidate.Span.StartLine))];
+    }
+
+    /// <summary>
+    /// The one-line notice every adapter prints for a new example when it rewrites the baseline.
+    /// Shared so the wording is the same in every port.
+    /// </summary>
+    public static string NewExampleNotice(string oathPath, NewExample example) =>
+        $"varar: {oathPath}:{example.Line} became an example: \"{example.Text}\" — if that sentence is explanation, reword it so it matches no step";
+
     /// <summary>Project drifts onto the shared Diagnostic rail.</summary>
     public static ImmutableArray<Diagnostic> DriftDiagnostics(ImmutableArray<Drift> drifts) =>
         [.. drifts.Select(d => Diagnostics.DriftDetected(d.Name, d.Span))];
 
-    /// <summary>One oath's read → detect → write reconciliation against a <see cref="IBaselineStore"/>.</summary>
+    /// <summary>
+    /// One oath's read → detect → write reconciliation against a <see cref="IBaselineStore"/>.
+    /// When the baseline is rewritten, each <see cref="NewExamples"/> finding against the previous
+    /// baseline is handed to <paramref name="onNewExample"/> — reported, never gated (#120).
+    /// </summary>
     public static ImmutableArray<Drift> ReconcileDrift(
         IBaselineStore store,
         string oathPath,
         Doc doc,
         ExecutionPlan plan,
-        bool update = false)
+        bool update = false,
+        Action<NewExample>? onNewExample = null)
     {
         var text = store.Read();
         var lockFile = text is not null ? ParseLockFile(text) : null;
@@ -150,6 +192,13 @@ public static class DriftDetection
             var nextOath = DeriveOathBaseline(doc, plan);
             var existing = lockFile?.Oaths ?? ImmutableDictionary<string, OathBaseline>.Empty;
             store.Write(StringifyLockFile(new LockFile(3, existing.SetItem(oathPath, nextOath))));
+            if (onNewExample is not null)
+            {
+                foreach (var example in NewExamples(baseline, doc, plan))
+                {
+                    onNewExample(example);
+                }
+            }
         }
 
         return drifts;

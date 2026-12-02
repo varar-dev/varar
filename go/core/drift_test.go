@@ -508,3 +508,59 @@ func TestAParagraphOutsideTheConsumedSectionStillDrifts(t *testing.T) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
+
+// ---- New examples: the inverse of drift (#120) ------------------------------
+
+func sensorReg(expression string) Registry {
+	next, err := AddStep(CreateRegistry(), expression, "steps.ts", 1, NoopHandler(), sensorKind())
+	if err != nil {
+		panic(err)
+	}
+	return next
+}
+
+const capture = "A buyer pays once. When the payment is captured, each owner is due their share.\n\n" +
+	"Maya pays, and the payment should be captured.\n"
+
+func TestARenameThatTurnsExplanationIntoAnExampleReportsItAsNew(t *testing.T) {
+	doc := Parse("t.md", capture)
+	before := sensorReg("the payment should be captured")
+	baseline := DeriveOathBaseline(doc, Plan(doc, before, EmptyWorkspace()))
+	if want := []string{"Maya pays, and the payment should be captured"}; !reflect.DeepEqual(baseline.Paragraphs, want) {
+		t.Fatalf("baseline: got %v, want %v", baseline.Paragraphs, want)
+	}
+	// Renamed to read as a claim. The example itself no longer matches (that is
+	// drift), and the intro paragraph now does — nobody edited it.
+	after := sensorReg("the payment is captured")
+	got := NewExamples(&baseline, doc, Plan(doc, after, EmptyWorkspace()))
+	want := []NewExample{{
+		Text: "A buyer pays once. When the payment is captured, each owner is due their share",
+		Line: 1,
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestAnExampleTheBaselineAlreadyKnowsEvenRewordedIsNotNew(t *testing.T) {
+	doc := Parse("w.md", "I withdraw 40.")
+	baseline := OathBaseline{Paragraphs: []string{"I withdraw 41"}}
+	if got := NewExamples(&baseline, doc, planOf("I withdraw 40.", reg(true))); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestNothingIsNewOnAFirstRunWhenThereIsNoBaseline(t *testing.T) {
+	doc := Parse("w.md", "I withdraw 40.")
+	if got := NewExamples(nil, doc, planOf("I withdraw 40.", reg(true))); len(got) != 0 {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestTheNewExampleNoticeNamesTheOathLineAndParagraph(t *testing.T) {
+	got := NewExampleNotice("varar/t.md", NewExample{Text: "When the payment is captured", Line: 1})
+	want := "varar: varar/t.md:1 became an example: \"When the payment is captured\" — if that sentence is explanation, reword it so it matches no step"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

@@ -90,3 +90,42 @@ func TestUpdateModeAcceptsDrift(t *testing.T) {
 		}
 	}
 }
+
+func sensorReg(expression string) func() core.Registry {
+	return func() core.Registry {
+		k := core.Sensor
+		r, err := core.AddStep(core.CreateRegistry(), expression, "s.go", 1,
+			core.NewHandler(func(state any, args []core.Value) (any, error) { return nil, nil }), &k)
+		if err != nil {
+			panic(err)
+		}
+		return r
+	}
+}
+
+// #120: when a run rewrites the baseline and a paragraph became an example, the
+// adapter says so — without failing anything.
+func TestANoticeIsPrintedWhenAParagraphBecameAnExample(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "varar.config.json"), []byte(`{"docs":{"include":["*.md"]}}`), 0o644)
+	os.WriteFile(filepath.Join(root, "oath.md"), []byte("A buyer pays once. When the payment is captured, each owner is due their share.\n\nMaya pays, and the payment should be captured.\n"), 0o644)
+
+	var first strings.Builder
+	if _, err := gotest.CollectTo(root, sensorReg("the payment should be captured"), nullContext, false, &first); err != nil {
+		t.Fatal(err)
+	}
+	if first.Len() != 0 {
+		t.Errorf("a first run reports nothing as new, got %q", first.String())
+	}
+
+	// The rename drifts the example, so only update mode rewrites the baseline —
+	// and reports the intro paragraph that now matches.
+	var second strings.Builder
+	if _, err := gotest.CollectTo(root, sensorReg("the payment is captured"), nullContext, true, &second); err != nil {
+		t.Fatal(err)
+	}
+	want := "varar: oath.md:1 became an example: \"A buyer pays once. When the payment is captured, each owner is due their share\" — if that sentence is explanation, reword it so it matches no step\n"
+	if second.String() != want {
+		t.Errorf("got %q, want %q", second.String(), want)
+	}
+}
