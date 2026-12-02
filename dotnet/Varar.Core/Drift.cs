@@ -56,6 +56,12 @@ public static class DriftDetection
     /// steps. Each baseline paragraph is re-identified by the most word-similar current paragraph at
     /// or above the threshold. Among equally similar paragraphs, the k-th occurrence of a text in the
     /// baseline takes the k-th of them in document order (the last, if fewer).
+    /// <para>
+    /// A paragraph in a section a reference block consumes (ADR 0016) is neither live nor drifted:
+    /// it is not live here, but it still runs where it is referenced, and a broken step there fails
+    /// as <c>reference-empty</c>. So a baseline paragraph that now lands in a consumed section —
+    /// setup hoisted into a section the example links to — is not drift (#117).
+    /// </para>
     /// </summary>
     public static ImmutableArray<Drift> DetectDrift(OathBaseline? baseline, Doc doc, ExecutionPlan plan)
     {
@@ -67,6 +73,9 @@ public static class DriftDetection
         var candidates = doc.Examples;
         var tokens = candidates.Select(c => Tokenize(Plan.DeriveExampleKey(c.Body))).ToArray();
         var live = candidates.Select(c => IsLive(c.Span, plan)).ToArray();
+        var consumed = candidates
+            .Select(c => plan.Consumed.Any(s => s.StartOffset == c.Span.StartOffset && s.EndOffset == c.Span.EndOffset))
+            .ToArray();
 
         var drifts = ImmutableArray.CreateBuilder<Drift>();
         var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -105,6 +114,11 @@ public static class DriftDetection
             if (live[bestIdx])
             {
                 continue; // still an example — not drift
+            }
+
+            if (consumed[bestIdx])
+            {
+                continue; // runs where it is referenced — not drift (#117)
             }
 
             var candidate = candidates[bestIdx];

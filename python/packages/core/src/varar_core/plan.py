@@ -119,6 +119,11 @@ class ExecutionPlan:
     doc: Doc
     examples: tuple[PlannedExample, ...]
     diagnostics: tuple[Diagnostic, ...]
+    # The spans of the candidate paragraphs left out because a reference block
+    # consumes the section they sit in (ADR 0016) — from this document or
+    # another. They run where they are referenced, not here, so drift treats
+    # them as neither live nor drifted (#117).
+    consumed: tuple[Span, ...]
 
 
 # ---------------------------------------------------------------------------
@@ -587,6 +592,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
         doc=doc,
         examples=_name_examples(tuple(examples)),
         diagnostics=tuple(diagnostics),
+        consumed=tuple(ex.span for ex in doc.examples if consumed(ex)),
     )
 
 

@@ -30,6 +30,11 @@ pub struct ExecutionPlan {
     pub doc: Doc,
     pub examples: Vec<PlannedExample>,
     pub diagnostics: Vec<Diagnostic>,
+    /// The spans of the candidate paragraphs left out because a reference
+    /// block consumes the section they sit in (ADR 0016) — from this document
+    /// or another. They run where they are referenced, not here, so drift
+    /// treats them as neither live nor drifted (#117).
+    pub consumed: Vec<Span>,
 }
 
 /// One matched-and-runnable example.
@@ -188,6 +193,12 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         doc: doc.clone(),
         examples: name_examples(examples),
         diagnostics,
+        consumed: doc
+            .examples
+            .iter()
+            .filter(|ex| consumed(ex))
+            .map(|ex| ex.span)
+            .collect(),
     }
 }
 

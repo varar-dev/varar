@@ -452,3 +452,59 @@ func TestPruneIsANoOpWhenThereIsNoBaselineYet(t *testing.T) {
 		t.Errorf("store was written")
 	}
 }
+
+// ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -------
+
+func marketReg(withBuy bool) Registry {
+	r, err := AddStep(CreateRegistry(), "the market is open", "steps.ts", 1, NoopHandler(), stimulusKind())
+	if err != nil {
+		panic(err)
+	}
+	if withBuy {
+		r, err = AddStep(r, "I buy {int} shares", "steps.ts", 2, NoopHandler(), stimulusKind())
+		if err != nil {
+			panic(err)
+		}
+	}
+	return r
+}
+
+const hoisted = "## The market\n\nNow the market is open.\n\n## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n"
+
+func TestHoistingSetupIntoASameFileReferencedSectionIsNotDrift(t *testing.T) {
+	before := "## Buying\n\nNow the market is open. I buy 3 shares.\n"
+	beforeDoc := Parse("m.md", before)
+	baseline := DeriveOathBaseline(beforeDoc, Plan(beforeDoc, marketReg(true), BuildWorkspace([]Doc{beforeDoc})))
+	doc := Parse("m.md", hoisted)
+	// The old paragraph's closest match is now the consumed setup sentence: it
+	// still runs, spliced in at the reference, so nothing drifted.
+	got := bare(DetectDrift(&baseline, doc, Plan(doc, marketReg(true), BuildWorkspace([]Doc{doc}))))
+	if len(got) != 0 {
+		t.Errorf("got %v, want no drift", got)
+	}
+}
+
+func TestAConsumedSectionIsNotRecordedAsWhenTheWholeFileIsReferenced(t *testing.T) {
+	doc := Parse("m.md", hoisted)
+	p := Plan(doc, marketReg(true), BuildWorkspace([]Doc{doc}))
+	slices := []string{}
+	for _, s := range p.Consumed {
+		slices = append(slices, hoisted[s.StartOffset:s.EndOffset])
+	}
+	if want := []string{"Now the market is open."}; !reflect.DeepEqual(slices, want) {
+		t.Errorf("consumed: got %v, want %v", slices, want)
+	}
+	got := LiveExamples(doc, p)
+	if want := []string{"[The market](#the-market)", "I buy 3 shares"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("live: got %v, want %v", got, want)
+	}
+}
+
+func TestAParagraphOutsideTheConsumedSectionStillDrifts(t *testing.T) {
+	doc := Parse("m.md", hoisted)
+	baseline := DeriveOathBaseline(doc, Plan(doc, marketReg(true), BuildWorkspace([]Doc{doc})))
+	got := bare(DetectDrift(&baseline, doc, Plan(doc, marketReg(false), BuildWorkspace([]Doc{doc}))))
+	if want := []string{"I buy 3 shares@9"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

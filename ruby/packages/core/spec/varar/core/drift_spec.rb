@@ -338,6 +338,47 @@ module Varar
         expect(described_class.prune_baselines(store, ['varar/w.md'], update: true)).to eq([])
         expect(store.contents).to be_nil
       end
+
+      # ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) ----
+
+      def market_reg(with_buy: true)
+        r = Registries.add_step(Registries.create_registry, expression: 'the market is open',
+                                                            expression_source_file: 'steps.rb',
+                                                            expression_source_line: 1, handler: noop, kind: 'stimulus')
+        if with_buy
+          r = Registries.add_step(r, expression: 'I buy {int} shares', expression_source_file: 'steps.rb',
+                                     expression_source_line: 2, handler: noop, kind: 'stimulus')
+        end
+        r
+      end
+
+      hoisted = "## The market\n\nNow the market is open.\n\n## Buying\n\n" \
+                "[The market](#the-market)\n\nI buy 3 shares.\n"
+
+      def plan_in_own_workspace(doc, registry) = Plan.plan(doc, registry, Reference.build_workspace([doc]))
+
+      it 'hoisting setup into a same-file referenced section is not drift' do
+        before_doc = Parse.parse('m.md', "## Buying\n\nNow the market is open. I buy 3 shares.\n")
+        baseline = described_class.derive_oath_baseline(before_doc, plan_in_own_workspace(before_doc, market_reg))
+        doc = Parse.parse('m.md', hoisted)
+        # The old paragraph's closest match is now the consumed setup sentence:
+        # it still runs, spliced in at the reference, so nothing drifted.
+        expect(described_class.detect_drift(baseline, doc, plan_in_own_workspace(doc, market_reg))).to eq([])
+      end
+
+      it 'a consumed section is not recorded, as when the whole file is referenced' do
+        doc = Parse.parse('m.md', hoisted)
+        plan = plan_in_own_workspace(doc, market_reg)
+        expect(plan.consumed.map { |s| hoisted[s.start_offset...s.end_offset] }).to eq(['Now the market is open.'])
+        expect(described_class.live_examples(doc, plan)).to eq(['[The market](#the-market)', 'I buy 3 shares'])
+      end
+
+      it 'a paragraph outside the consumed section still drifts' do
+        doc = Parse.parse('m.md', hoisted)
+        baseline = described_class.derive_oath_baseline(doc, plan_in_own_workspace(doc, market_reg))
+        drift = described_class.detect_drift(baseline, doc, plan_in_own_workspace(doc, market_reg(with_buy: false)))
+        expect(bare(drift)).to eq([['I buy 3 shares', 9]])
+      end
     end
   end
 end

@@ -16,7 +16,7 @@ import {
 import { parse } from '../src/parse.ts'
 import { plan } from '../src/plan.ts'
 import type { BaselineStore } from '../src/ports.ts'
-import { emptyWorkspace } from '../src/reference.ts'
+import { buildWorkspace, emptyWorkspace } from '../src/reference.ts'
 import { addStep, createRegistry, type Registry } from '../src/registry.ts'
 
 // A minimal in-memory BaselineStore, like the browser's.
@@ -472,4 +472,58 @@ test('pruneBaselines is a no-op when there is no baseline yet', async () => {
   const store = memoryStore()
   expect(await pruneBaselines({ store, keepPaths: ['varar/w.md'], update: true })).toEqual([])
   expect(store.contents).toBeNull()
+})
+
+// ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -------
+
+function marketReg(withBuy = true): Registry {
+  let r = addStep(createRegistry(), {
+    expression: 'the market is open',
+    expressionSourceFile: 'steps.ts',
+    expressionSourceLine: 1,
+    kind: 'stimulus',
+    handler: () => {},
+  })
+  if (withBuy) {
+    r = addStep(r, {
+      expression: 'I buy {int} shares',
+      expressionSourceFile: 'steps.ts',
+      expressionSourceLine: 2,
+      kind: 'stimulus',
+      handler: () => {},
+    })
+  }
+  return r
+}
+
+const HOISTED =
+  '## The market\n\nNow the market is open.\n\n## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n'
+
+test('hoisting setup into a same-file referenced section is not drift', () => {
+  const before = '## Buying\n\nNow the market is open. I buy 3 shares.\n'
+  const beforeDoc = parse('m.md', before)
+  const baseline = deriveOathBaseline(
+    beforeDoc,
+    plan(beforeDoc, marketReg(), buildWorkspace([beforeDoc])),
+  )
+  const doc = parse('m.md', HOISTED)
+  // The old paragraph's closest match is now the consumed setup sentence: it
+  // still runs, spliced in at the reference, so nothing drifted.
+  expect(detectDrift(baseline, doc, plan(doc, marketReg(), buildWorkspace([doc])))).toEqual([])
+})
+
+test('a consumed section is not recorded, as when the whole file is referenced', () => {
+  const doc = parse('m.md', HOISTED)
+  const p = plan(doc, marketReg(), buildWorkspace([doc]))
+  expect(p.consumed.map((s) => HOISTED.slice(s.startOffset, s.endOffset))).toEqual([
+    'Now the market is open.',
+  ])
+  expect(liveExamples(doc, p)).toEqual(['[The market](#the-market)', 'I buy 3 shares'])
+})
+
+test('a paragraph outside the consumed section still drifts', () => {
+  const doc = parse('m.md', HOISTED)
+  const baseline = deriveOathBaseline(doc, plan(doc, marketReg(true), buildWorkspace([doc])))
+  const drift = detectDrift(baseline, doc, plan(doc, marketReg(false), buildWorkspace([doc])))
+  expect(bare(drift)).toEqual([{ name: 'I buy 3 shares', line: 9 }])
 })

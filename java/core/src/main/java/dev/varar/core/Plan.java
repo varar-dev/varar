@@ -30,11 +30,20 @@ public final class Plan {
     // Public types
     // -----------------------------------------------------------------------------------------
 
-    /** The result of planning a whole {@link Ast.Doc}. */
-    public record ExecutionPlan(Ast.Doc doc, List<PlannedExample> examples, List<Diagnostics.Diagnostic> diagnostics) {
+    /**
+     * The result of planning a whole {@link Ast.Doc}.
+     *
+     * @param consumed the spans of the candidate paragraphs left out because a reference block
+     *     consumes the section they sit in (ADR 0016) — from this document or another. They run
+     *     where they are referenced, not here, so drift treats them as neither live nor drifted
+     *     (#117).
+     */
+    public record ExecutionPlan(
+            Ast.Doc doc, List<PlannedExample> examples, List<Diagnostics.Diagnostic> diagnostics, List<Span> consumed) {
         public ExecutionPlan {
             examples = List.copyOf(examples);
             diagnostics = List.copyOf(diagnostics);
+            consumed = List.copyOf(consumed);
         }
     }
 
@@ -136,8 +145,12 @@ public final class Plan {
         // oath references stops being a standalone example: it runs where it is referenced, not
         // here (ADR 0016).
         List<CandidateUnit> units = new ArrayList<>(doc.examples().size());
+        List<Span> consumedSpans = new ArrayList<>();
         for (Ast.Example ex : doc.examples()) {
-            if (consumed(ex, doc, workspace)) continue;
+            if (consumed(ex, doc, workspace)) {
+                consumedSpans.add(ex.span());
+                continue;
+            }
             units.add(planCandidate(ex, doc, ctx, diagnostics));
         }
 
@@ -207,7 +220,7 @@ public final class Plan {
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
-        return new ExecutionPlan(doc, nameExamples(examples), diagnostics);
+        return new ExecutionPlan(doc, nameExamples(examples), diagnostics, consumedSpans);
     }
 
     /**

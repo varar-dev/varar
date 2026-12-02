@@ -9,7 +9,7 @@ use varar_core::drift::{
 use varar_core::handler::Handler;
 use varar_core::parse::parse;
 use varar_core::plan::{ExecutionPlan, plan};
-use varar_core::reference::empty_workspace;
+use varar_core::reference::{build_workspace, empty_workspace};
 use varar_core::registry::{Registry, add_step, create_registry};
 use varar_core::span::Span;
 use varar_core::step_kind::StepKind;
@@ -446,4 +446,68 @@ fn prune_is_a_no_op_when_there_is_no_baseline_yet() {
     let mut store = MemoryStore::default();
     assert!(prune_baselines(&mut store, &keep(&["varar/w.md"]), true).is_empty());
     assert_eq!(store.contents, None);
+}
+
+// ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -------
+
+fn market_reg(with_buy: bool) -> Registry {
+    let r = add_step(
+        &create_registry(),
+        "the market is open",
+        "steps.ts",
+        1,
+        Handler::noop(),
+        Some(StepKind::Stimulus),
+    )
+    .unwrap();
+    if with_buy {
+        add_step(&r, "I buy {int} shares", "steps.ts", 2, Handler::noop(), Some(StepKind::Stimulus))
+            .unwrap()
+    } else {
+        r
+    }
+}
+
+const HOISTED: &str = "## The market\n\nNow the market is open.\n\n## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n";
+
+// Plans `source` against a workspace of just itself, so a same-file reference
+// consumes its section.
+fn plan_in_own_workspace(source: &str, r: &Registry) -> ExecutionPlan {
+    let doc = parse("m.md", source);
+    plan(&doc, r, &build_workspace(std::slice::from_ref(&doc)))
+}
+
+#[test]
+fn hoisting_setup_into_a_same_file_referenced_section_is_not_drift() {
+    let before = "## Buying\n\nNow the market is open. I buy 3 shares.\n";
+    let before_doc = parse("m.md", before);
+    let baseline =
+        derive_oath_baseline(&before_doc, &plan_in_own_workspace(before, &market_reg(true)));
+    let doc = parse("m.md", HOISTED);
+    // The old paragraph's closest match is now the consumed setup sentence: it
+    // still runs, spliced in at the reference, so nothing drifted.
+    let p = plan_in_own_workspace(HOISTED, &market_reg(true));
+    assert!(detect_drift(Some(&baseline), &doc, &p).is_empty());
+}
+
+#[test]
+fn a_consumed_section_is_not_recorded_as_when_the_whole_file_is_referenced() {
+    let doc = parse("m.md", HOISTED);
+    let p = plan_in_own_workspace(HOISTED, &market_reg(true));
+    let sliced: Vec<&str> = p
+        .consumed
+        .iter()
+        .map(|s| &HOISTED[s.start_offset..s.end_offset])
+        .collect();
+    assert_eq!(sliced, vec!["Now the market is open."]);
+    assert_eq!(live_examples(&doc, &p), strings(&["[The market](#the-market)", "I buy 3 shares"]));
+}
+
+#[test]
+fn a_paragraph_outside_the_consumed_section_still_drifts() {
+    let doc = parse("m.md", HOISTED);
+    let baseline = derive_oath_baseline(&doc, &plan_in_own_workspace(HOISTED, &market_reg(true)));
+    let p = plan_in_own_workspace(HOISTED, &market_reg(false));
+    let drift = detect_drift(Some(&baseline), &doc, &p);
+    assert_eq!(bare(&drift), vec!["I buy 3 shares@9".to_string()]);
 }

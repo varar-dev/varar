@@ -376,4 +376,50 @@ class DriftTest {
         assertTrue(Drift.pruneBaselines(store, List.of("varar/w.md"), true).isEmpty());
         assertNull(store.contents);
     }
+
+    // ---- Consumed sections (ADR 0016) are neither live nor drifted (#117) -----------------
+
+    private static Registry marketReg(boolean withBuy) {
+        Registry r = Registry.addStep(
+                Registry.createRegistry(), "the market is open", "steps.ts", 1, NOOP_HANDLER, StepKind.STIMULUS);
+        if (withBuy) {
+            r = Registry.addStep(r, "I buy {int} shares", "steps.ts", 2, NOOP_HANDLER, StepKind.STIMULUS);
+        }
+        return r;
+    }
+
+    private static final String HOISTED =
+            "## The market\n\nNow the market is open.\n\n## Buying\n\n[The market](#the-market)\n\nI buy 3 shares.\n";
+
+    private static Plan.ExecutionPlan planWithSelf(Ast.Doc doc, Registry r) {
+        return Plan.plan(doc, r, Reference.buildWorkspace(List.of(doc)));
+    }
+
+    @Test
+    void hoistingSetupIntoASameFileReferencedSectionIsNotDrift() {
+        Ast.Doc beforeDoc = Parse.parse("m.md", "## Buying\n\nNow the market is open. I buy 3 shares.\n");
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(beforeDoc, planWithSelf(beforeDoc, marketReg(true)));
+        Ast.Doc doc = Parse.parse("m.md", HOISTED);
+        // The old paragraph's closest match is now the consumed setup sentence: it still runs,
+        // spliced in at the reference, so nothing drifted.
+        assertEquals(List.of(), Drift.detectDrift(baseline, doc, planWithSelf(doc, marketReg(true))));
+    }
+
+    @Test
+    void aConsumedSectionIsNotRecordedAsWhenTheWholeFileIsReferenced() {
+        Ast.Doc doc = Parse.parse("m.md", HOISTED);
+        Plan.ExecutionPlan p = planWithSelf(doc, marketReg(true));
+        List<String> consumed = new ArrayList<>();
+        for (Span s : p.consumed()) consumed.add(HOISTED.substring(s.startOffset(), s.endOffset()));
+        assertEquals(List.of("Now the market is open."), consumed);
+        assertEquals(List.of("[The market](#the-market)", "I buy 3 shares"), Drift.liveExamples(doc, p));
+    }
+
+    @Test
+    void aParagraphOutsideTheConsumedSectionStillDrifts() {
+        Ast.Doc doc = Parse.parse("m.md", HOISTED);
+        Drift.OathBaseline baseline = Drift.deriveOathBaseline(doc, planWithSelf(doc, marketReg(true)));
+        List<Drift.Drifted> drift = Drift.detectDrift(baseline, doc, planWithSelf(doc, marketReg(false)));
+        assertEquals(List.of("I buy 3 shares@9"), bare(drift));
+    }
 }

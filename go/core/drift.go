@@ -139,6 +139,12 @@ func DeriveOathBaseline(doc Doc, plan ExecutionPlan) OathBaseline {
 // text scores 1). Among equally similar paragraphs, the k-th occurrence of a
 // text in the baseline takes the k-th of them in document order (the last, if
 // fewer), so repeated paragraphs pair up in order.
+//
+// A paragraph in a section a reference block consumes (ADR 0016) is neither:
+// it is not live here, but it still runs where it is referenced, and a broken
+// step there fails as `reference-empty`. So a baseline paragraph that now lands
+// in a consumed section — setup hoisted into a section the example links to —
+// is not drift (#117), the same as when the whole file is referenced.
 func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted {
 	if baseline == nil {
 		return nil
@@ -147,9 +153,16 @@ func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted 
 	n := len(candidates)
 	tokens := make([]map[string]struct{}, n)
 	live := make([]bool, n)
+	consumed := make([]bool, n)
 	for i, c := range candidates {
 		tokens[i] = tokenize(deriveExampleKey(c.Body))
 		live[i] = isLive(c.Span, plan)
+		for _, s := range plan.Consumed {
+			if s.StartOffset == c.Span.StartOffset && s.EndOffset == c.Span.EndOffset {
+				consumed[i] = true
+				break
+			}
+		}
 	}
 
 	var drifts []Drifted
@@ -178,6 +191,9 @@ func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted 
 		bestIdx := best[min(occurrence, len(best))-1]
 		if live[bestIdx] {
 			continue // still an example — not drift
+		}
+		if consumed[bestIdx] {
+			continue // runs where it is referenced — not drift (#117)
 		}
 		cand := candidates[bestIdx]
 		drifts = append(drifts, Drifted{Name: text, Line: cand.Span.StartLine, Span: cand.Span})

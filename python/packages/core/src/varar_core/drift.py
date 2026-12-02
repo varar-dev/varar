@@ -139,12 +139,27 @@ def detect_drift(
     them in document order (the last, if fewer), so repeated paragraphs pair up
     in order. No hash short-circuit — a step rename leaves the Markdown
     untouched.
+
+    A paragraph in a section a reference block consumes (ADR 0016) is neither
+    live nor drifted: it is not live here, but it still runs where it is
+    referenced, and a broken step there fails as `reference-empty`. So a
+    baseline paragraph that now lands in a consumed section — setup hoisted
+    into a section the example links to — is not drift (#117).
+      matched & live → not drift · matched & consumed → not drift
+      matched & dead → DRIFT · no match → remove+add
     """
     if baseline is None:
         return ()
     candidates = doc.examples
     tokens = [_tokenize(derive_example_key(c.body)) for c in candidates]
     live = [_is_live(c.span, plan) for c in candidates]
+    consumed = [
+        any(
+            s.start_offset == c.span.start_offset and s.end_offset == c.span.end_offset
+            for s in plan.consumed
+        )
+        for c in candidates
+    ]
 
     drifts: list[Drift] = []
     occurrences: dict[str, int] = {}
@@ -168,6 +183,8 @@ def detect_drift(
         best_idx = best[min(occurrence, len(best)) - 1]
         if live[best_idx]:
             continue  # still an example — not drift
+        if consumed[best_idx]:
+            continue  # runs where it is referenced — not drift (#117)
         candidate = candidates[best_idx]
         drifts.append(Drift(name=text, line=candidate.span.start_line, span=candidate.span))
     return tuple(drifts)

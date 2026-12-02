@@ -27,6 +27,11 @@ export type ExecutionPlan = {
   readonly doc: Doc
   readonly examples: ReadonlyArray<PlannedExample>
   readonly diagnostics: ReadonlyArray<Diagnostic>
+  // The spans of the candidate paragraphs left out because a reference block
+  // consumes the section they sit in (ADR 0016) — from this document or
+  // another. They run where they are referenced, not here, so drift treats them
+  // as neither live nor drifted (#117).
+  readonly consumed: ReadonlyArray<Span>
 }
 
 export type PlannedExample = {
@@ -191,7 +196,12 @@ export function plan(
   // A table or fence that doesn't attach to a step is just Markdown content,
   // not a mistake — it produces no diagnostic.
 
-  return { doc, examples: nameExamples(examples), diagnostics }
+  return {
+    doc,
+    examples: nameExamples(examples),
+    diagnostics,
+    consumed: doc.examples.filter(consumed).map((ex) => ex.span),
+  }
 }
 
 // ADR 0017 §1. Name every example of one oath, in document order. A
