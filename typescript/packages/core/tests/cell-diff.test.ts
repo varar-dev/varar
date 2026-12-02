@@ -31,8 +31,14 @@ test('columns that are not returned are inputs — not checked', () => {
   expect(compareRow({ score: 9 }, checks).map((d) => d.column)).toEqual(['score'])
 })
 
-test('a returned key that is not a column is ignored', () => {
-  expect(compareRow({ nope: 1 }, checks)).toEqual([])
+// #114: only the returned columns are checked, so a key must name a column —
+// a misspelt one would otherwise check nothing.
+test('a returned key that is not a column is a shape error', () => {
+  expect(() => compareRow({ score: '9', nope: 1 }, checks)).toThrow('unknown column "nope"')
+})
+
+test('a returned row with no column of the table is a shape error', () => {
+  expect(() => compareRow({}, checks)).toThrow('returned no column of the table')
 })
 
 test('undefined / non-object return checks nothing', () => {
@@ -126,17 +132,29 @@ test('compareTable: undefined return checks nothing', () => {
   expect(compareTable(undefined, table)).toEqual([])
 })
 
-test('compareTable: extra keys on a returned record are ignored', () => {
+// #114: a record checks only the columns it has, so a table can carry columns
+// for people alone (a "why") that the step never echoes back.
+test('compareTable: a record checks only the columns it returns', () => {
   const { table } = tableOf(TABLE_SRC)
-  const diffs = compareTable(
-    [
-      { before: 'var', after: 'VAR', extra: 'ignored' },
-      { before: 'bdd', after: 'BDD', note: 123 },
-    ],
-    table,
+  const diffs = compareTable([{ after: 'VAR' }, { after: 'BDX' }], table)
+  expect(diffs.map((d) => [d.column, d.expected, d.actual, d.ok])).toEqual([
+    ['after', 'VAR', 'VAR', true],
+    ['after', 'BDD', 'BDX', false],
+  ])
+})
+
+test('compareTable: a record key that is not a column is a shape error', () => {
+  const { table } = tableOf(TABLE_SRC)
+  expect(() => compareTable([{ after: 'VAR' }, { before: 'bdd', aftr: 'BDD' }], table)).toThrow(
+    'row 1: unknown column "aftr"',
   )
-  expect(diffs.every((d) => d.ok)).toBe(true)
-  expect(diffs.map((d) => d.column)).toEqual(['before', 'after', 'before', 'after'])
+})
+
+test('compareTable: a record with no column of the table is a shape error', () => {
+  const { table } = tableOf(TABLE_SRC)
+  expect(() => compareTable([{ after: 'VAR' }, {}], table)).toThrow(
+    'row 1: returned no column of the table',
+  )
 })
 
 test('compareTable: shape/type errors throw ReturnShapeError', () => {
@@ -144,9 +162,6 @@ test('compareTable: shape/type errors throw ReturnShapeError', () => {
   expect(() => compareTable('nope', table)).toThrow(ReturnShapeError) // not an array
   expect(() => compareTable([['var', 'VAR']], table)).toThrow(ReturnShapeError) // wrong row count
   expect(() => compareTable([['var'], ['bdd']], table)).toThrow(ReturnShapeError) // wrong width
-  expect(() => compareTable([{ before: 'var' }, { before: 'bdd' }], table)).toThrow(
-    ReturnShapeError,
-  ) // missing key
   expect(() => compareTable([['var', 'VAR'], { before: 'bdd', after: 'BDD' }], table)).toThrow(
     ReturnShapeError,
   ) // mixed forms

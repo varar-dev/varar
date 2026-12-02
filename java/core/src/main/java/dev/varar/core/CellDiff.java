@@ -11,8 +11,8 @@ import java.util.Map;
  * sensor checks against the document. A cell is a table cell, a header-bound row's cell, or a
  * value captured from a paragraph by an expression parameter; all three land here. {@link
  * #compareRow} produces these for a header-bound row (only the cells the step actually returns
- * are checked), {@link #compareTable} for a whole reproduced table (every cell of every data row
- * is checked), and {@code ParamDiff} for inline captures.
+ * are checked), {@link #compareTable} for a whole table (every cell of a positional row, only the
+ * returned columns of a record row), and {@code ParamDiff} for inline captures.
  *
  * <p>A step's returned value has no static shape in this hexagonal core (it crosses from
  * user-authored step handlers), so {@code returned} is {@code Object} here and is narrowed via
@@ -68,10 +68,12 @@ public record CellDiff(
     /**
      * Compares a row step's returned value against the row's cells. Only columns present on
      * {@code returned} (expected to be a {@link Map}) are checked; the rest are inputs. A
-     * non-map return (including {@code null}) checks nothing.
+     * non-map return (including {@code null}) checks nothing. A key that is no column, or a
+     * map with no column at all, is a {@link ReturnShapeException}.
      */
     public static List<CellDiff> compareRow(Object returned, List<RowCheck> checks) {
         if (!(returned instanceof Map<?, ?> obj)) return List.of();
+        checkRecordColumns(obj, checks.stream().map(RowCheck::column).toList(), "");
         List<CellDiff> diffs = new ArrayList<>();
         for (RowCheck check : checks) {
             if (!obj.containsKey(check.column())) continue;
@@ -79,6 +81,22 @@ public record CellDiff(
             diffs.add(new CellDiff(check.column(), check.span(), check.value(), actual, actual.equals(check.value())));
         }
         return List.copyOf(diffs);
+    }
+
+    /**
+     * A returned record checks only the columns it has (#114), so its keys must be columns of
+     * the table — a misspelt key would otherwise check nothing — and it must have at least one,
+     * or it checks nothing at all.
+     */
+    private static void checkRecordColumns(Map<?, ?> record, List<String> columns, String where) {
+        for (Object key : record.keySet()) {
+            if (!columns.contains(key)) {
+                throw new ReturnShapeException(where + "unknown column \"" + key + "\"");
+            }
+        }
+        if (columns.stream().noneMatch(record::containsKey)) {
+            throw new ReturnShapeException(where + "returned no column of the table");
+        }
     }
 
     /**
@@ -120,8 +138,8 @@ public record CellDiff(
 
     /**
      * The step returned the wrong TYPE (a non-list where a table was input, a non-string where a
-     * doc string was input) or wrong SHAPE (row/column count, missing record key, mixed row
-     * forms). An author mistake, not a value diff.
+     * doc string was input) or wrong SHAPE (row/column count, a record key that is no
+     * column, a record with no column, mixed row forms). An author mistake, not a value diff.
      */
     public static final class ReturnShapeException extends RuntimeException {
         public ReturnShapeException(String message) {
@@ -130,12 +148,14 @@ public record CellDiff(
     }
 
     /**
-     * Compares a whole-table step's returned table against the input table, full reproduction:
-     * every column of every data row is checked (the header row is labels, never compared).
-     * {@code returned} may be a {@code List} of {@code List} (data rows, positional) or a {@code
-     * List} of {@code Map} (keyed by header cell). Cells compare as exact strings ({@code
-     * renderCellValue(value).equals(cellText)}). {@code null} → no checks. Type/shape problems
-     * throw {@link ReturnShapeException}.
+     * Compares a whole-table step's returned table against the input table (the header row is
+     * labels, never compared). {@code returned} may be a {@code List} of {@code List} (data rows,
+     * positional), which reproduces every column of every row, or a {@code List} of {@code Map}
+     * (keyed by header cell), which checks only the columns each record has — so a table can
+     * carry columns for people alone, such as a "why" column, that no step echoes back (#114).
+     * Cells compare as exact strings ({@code renderCellValue(value).equals(cellText)}). {@code
+     * null} → no checks. Type/shape problems throw {@link ReturnShapeException}, including a
+     * record key that is no column and a record with no column at all.
      */
     public static List<CellDiff> compareTable(Object returned, Ast.Table input) {
         if (returned == null) return List.of();
@@ -156,6 +176,7 @@ public record CellDiff(
         for (int i = 0; i < dataRows.size(); i++) {
             Ast.Row row = dataRows.get(i);
             Object ret = rows.get(i);
+            if (allRecords) checkRecordColumns((Map<?, ?>) ret, columns, "row " + i + ": ");
             if (allArrays) {
                 List<?> cells = (List<?>) ret;
                 if (cells.size() != columns.size()) {
@@ -170,9 +191,7 @@ public record CellDiff(
                     actualValue = ((List<?>) ret).get(j);
                 } else {
                     Map<?, ?> rec = (Map<?, ?>) ret;
-                    if (!rec.containsKey(column)) {
-                        throw new ReturnShapeException("row " + i + ": missing column \"" + column + "\"");
-                    }
+                    if (!rec.containsKey(column)) continue;
                     actualValue = rec.get(column);
                 }
                 String expected = j < row.cells().size() ? row.cells().get(j) : "";

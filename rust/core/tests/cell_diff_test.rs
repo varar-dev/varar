@@ -46,35 +46,50 @@ fn table_of(source: &str) -> Table {
 
 #[test]
 fn a_returned_column_that_matches_its_cell_is_ok() {
-    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks());
+    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks()).unwrap();
     assert_eq!(vec![CellDiff::new("score", SPAN, "9", "9", true)], diffs);
 }
 
 #[test]
 fn a_returned_column_that_differs_is_not_ok_with_expected_and_actual() {
-    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(6))])), &checks());
+    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(6))])), &checks()).unwrap();
     assert_eq!(vec![CellDiff::new("score", SPAN, "9", "6", false)], diffs);
 }
 
 #[test]
 fn columns_that_are_not_returned_are_inputs_not_checked() {
-    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks());
+    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks()).unwrap();
     let cols: Vec<String> = diffs.iter().map(|d| d.column.clone()).collect();
     assert_eq!(vec!["score".to_string()], cols);
 }
 
+fn shape_message<T: std::fmt::Debug>(r: Result<T, StepError>) -> String {
+    match r.unwrap_err() {
+        StepError::ReturnShape(m) => m,
+        other => panic!("expected ReturnShape, got {other:?}"),
+    }
+}
+
+// #114: only the returned columns are checked, so a key must name a column —
+// a misspelt one would otherwise check nothing.
 #[test]
-fn a_returned_key_that_is_not_a_column_is_ignored() {
+fn a_returned_key_that_is_not_a_column_is_a_shape_error() {
+    let returned = vmap(vec![("score", Value::from("9")), ("nope", Value::Int(1))]);
+    assert_eq!("unknown column \"nope\"", shape_message(compare_row(Some(&returned), &checks())));
+}
+
+#[test]
+fn a_returned_row_with_no_column_of_the_table_is_a_shape_error() {
     assert_eq!(
-        Vec::<CellDiff>::new(),
-        compare_row(Some(&vmap(vec![("nope", Value::Int(1))])), &checks())
+        "returned no column of the table",
+        shape_message(compare_row(Some(&vmap(vec![])), &checks()))
     );
 }
 
 #[test]
 fn null_non_map_return_checks_nothing() {
-    assert_eq!(Vec::<CellDiff>::new(), compare_row(None, &checks()));
-    assert_eq!(Vec::<CellDiff>::new(), compare_row(Some(&Value::Int(42)), &checks()));
+    assert_eq!(Vec::<CellDiff>::new(), compare_row(None, &checks()).unwrap());
+    assert_eq!(Vec::<CellDiff>::new(), compare_row(Some(&Value::Int(42)), &checks()).unwrap());
 }
 
 #[test]
@@ -157,28 +172,53 @@ fn compare_table_null_return_checks_nothing() {
     assert_eq!(Vec::<CellDiff>::new(), compare_table(None, &table).unwrap());
 }
 
+// #114: a record checks only the columns it has, so a table can carry columns
+// for people alone (a "why") that the step never echoes back.
 #[test]
-fn compare_table_extra_keys_on_a_returned_record_are_ignored() {
+fn compare_table_a_record_checks_only_the_columns_it_returns() {
     let table = table_of(TABLE_SRC);
     let diffs = compare_table(
         Some(&vlist(vec![
-            vmap(vec![
-                ("before", Value::from("var")),
-                ("after", Value::from("VAR")),
-                ("extra", Value::from("ignored")),
-            ]),
-            vmap(vec![
-                ("before", Value::from("bdd")),
-                ("after", Value::from("BDD")),
-                ("note", Value::Int(123)),
-            ]),
+            vmap(vec![("after", Value::from("VAR"))]),
+            vmap(vec![("after", Value::from("BDX"))]),
         ])),
         &table,
     )
     .unwrap();
-    assert!(diffs.iter().all(|d| d.ok));
-    let cols: Vec<String> = diffs.iter().map(|d| d.column.clone()).collect();
-    assert_eq!(vec!["before", "after", "before", "after"], cols);
+    let got: Vec<(&str, &str, &str, bool)> = diffs
+        .iter()
+        .map(|d| (d.column.as_str(), d.expected.as_str(), d.actual.as_str(), d.ok))
+        .collect();
+    assert_eq!(
+        vec![
+            ("after", "VAR", "VAR", true),
+            ("after", "BDD", "BDX", false)
+        ],
+        got
+    );
+}
+
+#[test]
+fn compare_table_a_record_key_that_is_not_a_column_is_a_shape_error() {
+    let table = table_of(TABLE_SRC);
+    let returned = vlist(vec![
+        vmap(vec![("after", Value::from("VAR"))]),
+        vmap(vec![("before", Value::from("bdd")), ("aftr", Value::from("BDD"))]),
+    ]);
+    assert_eq!(
+        "row 1: unknown column \"aftr\"",
+        shape_message(compare_table(Some(&returned), &table))
+    );
+}
+
+#[test]
+fn compare_table_a_record_with_no_column_of_the_table_is_a_shape_error() {
+    let table = table_of(TABLE_SRC);
+    let returned = vlist(vec![vmap(vec![("after", Value::from("VAR"))]), vmap(vec![])]);
+    assert_eq!(
+        "row 1: returned no column of the table",
+        shape_message(compare_table(Some(&returned), &table))
+    );
 }
 
 #[test]
@@ -198,13 +238,6 @@ fn compare_table_shape_type_errors_throw_return_shape() {
         ])),
         &table
     ))); // wrong width
-    assert!(is_shape(compare_table(
-        Some(&vlist(vec![
-            vmap(vec![("before", Value::from("var"))]),
-            vmap(vec![("before", Value::from("bdd"))]),
-        ])),
-        &table
-    ))); // missing key
     assert!(is_shape(compare_table(
         Some(&vlist(vec![
             vlist(vec![Value::from("var"), Value::from("VAR")]),

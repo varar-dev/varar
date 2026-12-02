@@ -38,8 +38,16 @@ def test_columns_not_returned_are_inputs_not_checked() -> None:
     assert [d.column for d in diffs] == ["score"]
 
 
-def test_returned_key_not_a_column_is_ignored() -> None:
-    assert compare_row({"nope": 1}, _checks) == ()
+# #114: only the returned columns are checked, so a key must name a column —
+# a misspelt one would otherwise check nothing.
+def test_returned_key_not_a_column_is_a_shape_error() -> None:
+    with pytest.raises(ReturnShapeError, match='unknown column "nope"'):
+        compare_row({"score": "9", "nope": 1}, _checks)
+
+
+def test_returned_row_with_no_column_of_the_table_is_a_shape_error() -> None:
+    with pytest.raises(ReturnShapeError, match="returned no column of the table"):
+        compare_row({}, _checks)
 
 
 def test_none_and_non_dict_return_checks_nothing() -> None:
@@ -126,17 +134,27 @@ def test_compare_table_none_return_checks_nothing() -> None:
     assert compare_table(None, table) == ()
 
 
-def test_compare_table_extra_keys_on_record_are_ignored() -> None:
+# #114: a record checks only the columns it has, so a table can carry columns
+# for people alone (a "why") that the step never echoes back.
+def test_compare_table_record_checks_only_the_columns_it_returns() -> None:
     table, _ = _table_of(TABLE_SRC)
-    diffs = compare_table(
-        [
-            {"before": "var", "after": "VAR", "extra": "ignored"},
-            {"before": "bdd", "after": "BDD", "note": 123},
-        ],
-        table,
-    )
-    assert all(d.ok for d in diffs)
-    assert [d.column for d in diffs] == ["before", "after", "before", "after"]
+    diffs = compare_table([{"after": "VAR"}, {"after": "BDX"}], table)
+    assert [(d.column, d.expected, d.actual, d.ok) for d in diffs] == [
+        ("after", "VAR", "VAR", True),
+        ("after", "BDD", "BDX", False),
+    ]
+
+
+def test_compare_table_record_key_not_a_column_is_a_shape_error() -> None:
+    table, _ = _table_of(TABLE_SRC)
+    with pytest.raises(ReturnShapeError, match='row 1: unknown column "aftr"'):
+        compare_table([{"after": "VAR"}, {"before": "bdd", "aftr": "BDD"}], table)
+
+
+def test_compare_table_record_with_no_column_of_the_table_is_a_shape_error() -> None:
+    table, _ = _table_of(TABLE_SRC)
+    with pytest.raises(ReturnShapeError, match="row 1: returned no column of the table"):
+        compare_table([{"after": "VAR"}, {}], table)
 
 
 def test_compare_table_shape_type_errors_raise_return_shape_error() -> None:
@@ -147,8 +165,6 @@ def test_compare_table_shape_type_errors_raise_return_shape_error() -> None:
         compare_table([["var", "VAR"]], table)  # wrong row count
     with pytest.raises(ReturnShapeError):
         compare_table([["var"], ["bdd"]], table)  # wrong width
-    with pytest.raises(ReturnShapeError):
-        compare_table([{"before": "var"}, {"before": "bdd"}], table)  # missing key
     with pytest.raises(ReturnShapeError):
         compare_table(
             [["var", "VAR"], {"before": "bdd", "after": "BDD"}], table

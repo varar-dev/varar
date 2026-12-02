@@ -235,21 +235,23 @@ fn run_example(
     if thrown.is_none() {
         if let Some(checks) = &ex.row_checks {
             if !checks.is_empty() {
-                let bad: Vec<CellDiff> = compare_row(last_return.as_ref(), checks)
-                    .into_iter()
-                    .filter(|d| !d.ok)
-                    .collect();
+                // A returned key that is no column, or a row object with no
+                // column at all, is a shape error (#114).
+                let compared: Result<Vec<CellDiff>, StepError> =
+                    compare_row(last_return.as_ref(), checks)
+                        .map(|diffs| diffs.into_iter().filter(|d| !d.ok).collect());
                 // Like a slotted sensor, a header-bound row step must answer the
                 // row it is bound to: no return means nothing was compared.
-                if last_return.is_none() || !bad.is_empty() {
+                let error = match compared {
+                    _ if last_return.is_none() => Some(StepError::ReturnShape(
+                        "a header-bound row step must return a row object with one value per bound cell, got nothing".to_string(),
+                    )),
+                    Err(e) => Some(e),
+                    Ok(bad) if !bad.is_empty() => Some(StepError::CellMismatch(bad)),
+                    Ok(_) => None,
+                };
+                if let Some(err) = error {
                     let last_step = steps.last().unwrap();
-                    let err = if last_return.is_none() {
-                        StepError::ReturnShape(
-                            "a header-bound row step must return a row object with one value per bound cell, got nothing".to_string(),
-                        )
-                    } else {
-                        StepError::CellMismatch(bad)
-                    };
                     let failure = attach_location(err, last_step, path);
                     observe(
                         ports,

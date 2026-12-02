@@ -2,6 +2,8 @@ package core
 
 import (
 	"fmt"
+	"slices"
+	"sort"
 	"strconv"
 )
 
@@ -75,11 +77,20 @@ func formatFloat(d float64) string {
 
 // compareRow compares a row step's returned map against the row's cells. Only
 // columns present on returned are checked; a non-map/nil return checks nothing.
-func compareRow(returned *Value, checks []RowCheck) []CellDiff {
+// A key that is no column, or a map with no column at all, is a SEReturnShape
+// error (#114).
+func compareRow(returned *Value, checks []RowCheck) ([]CellDiff, *StepError) {
 	if returned == nil || returned.Kind != KindMap {
-		return nil
+		return nil, nil
 	}
 	obj := returned.Map
+	columns := make([]string, len(checks))
+	for i, check := range checks {
+		columns[i] = check.Column
+	}
+	if err := checkRecordColumns(obj, columns, ""); err != nil {
+		return nil, err
+	}
 	var diffs []CellDiff
 	for _, check := range checks {
 		value, ok := obj[check.Column]
@@ -89,11 +100,41 @@ func compareRow(returned *Value, checks []RowCheck) []CellDiff {
 		actual := renderCellValue(value)
 		diffs = append(diffs, newCellDiff(check.Column, check.Span, check.Value, actual, actual == check.Value))
 	}
-	return diffs
+	return diffs, nil
+}
+
+// checkRecordColumns: a returned record checks only the columns it has (#114),
+// so its keys must be columns of the table — a misspelt key would otherwise
+// check nothing — and it must have at least one, or it checks nothing at all.
+// Go maps are unordered, so the first unknown key is the first in sorted order.
+func checkRecordColumns(record map[string]Value, columns []string, where string) *StepError {
+	keys := make([]string, 0, len(record))
+	for key := range record {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if !slices.Contains(columns, key) {
+			err := returnShapeError(fmt.Sprintf("%sunknown column \"%s\"", where, key))
+			return &err
+		}
+	}
+	for _, column := range columns {
+		if _, ok := record[column]; ok {
+			return nil
+		}
+	}
+	err := returnShapeError(where + "returned no column of the table")
+	return &err
 }
 
 // compareTable compares a whole-table step's returned table against the input
-// table. nil checks nothing; type/shape problems return a SEReturnShape error.
+// table (the header row is labels, never compared). Rows given as lists
+// reproduce every column; rows given as maps (keyed by header cell) check only
+// the columns each map has — so a table can carry columns for people alone,
+// such as a "why" column, that no step echoes back (#114). nil checks nothing;
+// type/shape problems return a SEReturnShape error, including a map key that is
+// no column and a map with no column at all.
 func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
 	if returned == nil {
 		return nil, nil
@@ -128,6 +169,11 @@ func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
 	for i := range dataRows {
 		dataRow := dataRows[i]
 		ret := rows[i]
+		if allRecords {
+			if err := checkRecordColumns(ret.Map, columns, fmt.Sprintf("row %d: ", i)); err != nil {
+				return nil, err
+			}
+		}
 		if allArrays {
 			if len(ret.List) != len(columns) {
 				err := returnShapeError(fmt.Sprintf("row %d: expected %d column(s), got %d", i, len(columns), len(ret.List)))
@@ -141,8 +187,7 @@ func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
 			} else {
 				v, ok := ret.Map[column]
 				if !ok {
-					err := returnShapeError(fmt.Sprintf("row %d: missing column %q", i, column))
-					return nil, &err
+					continue
 				}
 				actualValue = v
 			}

@@ -1,0 +1,13 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "Each pair below is judged on its days alone:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "Each pair below is judged with a typo:",
+      "parameterTypeNames": []
+    }
+  ]
+}

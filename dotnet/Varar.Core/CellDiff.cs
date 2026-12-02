@@ -49,6 +49,7 @@ public static class CellDiffs
             return [];
         }
 
+        CheckRecordColumns(map, [.. checks.Select(c => c.Column)], string.Empty);
         var diffs = ImmutableArray.CreateBuilder<CellDiff>();
         foreach (var check in checks)
         {
@@ -64,7 +65,33 @@ public static class CellDiffs
         return diffs.ToImmutable();
     }
 
-    /// <summary>Compare a whole-table step's return against the input table. Port of <c>compareTable</c>.</summary>
+    // A returned record checks only the columns it has (#114), so its keys must be columns of the
+    // table — a misspelt key would otherwise check nothing — and it must have at least one, or it
+    // checks nothing at all. VMap keys are unordered, so the first unknown key is taken in ordinal
+    // order to keep the message deterministic.
+    private static void CheckRecordColumns(VMap record, ImmutableArray<string> columns, string where)
+    {
+        var unknown = record.Entries.Keys
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault(key => !columns.Contains(key));
+        if (unknown is not null)
+        {
+            throw new ReturnShapeError($"{where}unknown column \"{unknown}\"");
+        }
+
+        if (!columns.Any(record.Entries.ContainsKey))
+        {
+            throw new ReturnShapeError($"{where}returned no column of the table");
+        }
+    }
+
+    /// <summary>
+    /// Compare a whole-table step's return against the input table (the header row is labels, never
+    /// compared). Port of <c>compareTable</c>. A list of lists reproduces every column of every row; a
+    /// list of records checks only the columns each record has (#114), so a table can carry columns
+    /// for people alone. A record key that is no column, or a record with no column, is a
+    /// <see cref="ReturnShapeError"/>.
+    /// </summary>
     public static ImmutableArray<CellDiff> CompareTable(Value? returned, Table input)
     {
         if (returned is null)
@@ -96,6 +123,11 @@ public static class CellDiffs
         {
             var row = dataRows[i];
             var ret = list.Items[i];
+            if (allRecords)
+            {
+                CheckRecordColumns((VMap)ret, columns, $"row {i}: ");
+            }
+
             if (allArrays && ((VList)ret).Items.Length != columns.Length)
             {
                 throw new ReturnShapeError($"row {i}: expected {columns.Length} column(s), got {((VList)ret).Items.Length}");
@@ -114,7 +146,7 @@ public static class CellDiffs
                     var rec = (VMap)ret;
                     if (!rec.Entries.TryGetValue(column, out var v))
                     {
-                        throw new ReturnShapeError($"row {i}: missing column \"{column}\"");
+                        continue;
                     }
 
                     actualValue = v;

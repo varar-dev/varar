@@ -1,0 +1,51 @@
+{
+  "examples": [
+    {
+      "name": "Only the verdict is checked",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Only the verdict is checked",
+            "stepFile": "matching.steps"
+          },
+          "exampleName": "Only the verdict is checked",
+          "matchedExpression": "Each pair below is judged on its days alone:",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "Each pair below is judged on its days alone:"
+        }
+      ]
+    },
+    {
+      "name": "A misspelt column is an error, not a pass",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A misspelt column is an error, not a pass",
+            "stepFile": "matching.steps"
+          },
+          "exampleName": "A misspelt column is an error, not a pass",
+          "failure": {
+            "anchor": {
+              "endCol": 39,
+              "endLine": 16,
+              "endOffset": 550,
+              "startCol": 1,
+              "startLine": 16,
+              "startOffset": 512
+            },
+            "kind": "return-shape",
+            "line": 16,
+            "message": "row 0: unknown column \"verdcit\""
+          },
+          "matchedExpression": "Each pair below is judged with a typo:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "Each pair below is judged with a typo:"
+        }
+      ]
+    }
+  ]
+}
