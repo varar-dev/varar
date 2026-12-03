@@ -14,4 +14,5 @@ export const STEP_FILES: ReadonlyArray<{ readonly glob: string; readonly languag
   { glob: '**/*.steps.rs', language: 'rust' },
   { glob: '**/*.steps.cs', language: 'csharp' },
   { glob: '**/*.steps.go', language: 'go' },
+  { glob: '**/*.steps.dart', language: 'dart' },
 ]

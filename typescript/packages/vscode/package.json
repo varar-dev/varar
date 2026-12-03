@@ -25,6 +25,7 @@
     "onLanguage:rust",
     "onLanguage:csharp",
     "onLanguage:go",
+    "onLanguage:dart",
     "workspaceContains:**/varar.config.json"
   ],
   "contributes": {
