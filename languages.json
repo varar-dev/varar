@@ -192,7 +192,7 @@
     "hasCli": false,
     "prerequisite": {
       "toolchain": "The Dart SDK 3.7 or newer",
-      "note": "The adapter runs under package:test. If your project has no tests yet, add it too: dart pub add dev:test."
+      "note": "The adapter runs under package:test, and also under flutter test (use flutter pub add in a Flutter project). In a Dart project with no tests yet, add package:test too: dart pub add dev:test."
     },
     "install": {
       "lang": "bash",
