@@ -258,13 +258,15 @@ Returning nothing leaves state unchanged. Convention is new value out, always.
 
 - **Returning nothing** leaves state unchanged — right for a stimulus whose
   side effects live entirely in the system under test. That holds in
-  TypeScript, Python, Ruby and C# (`null`). In Java, Kotlin, Rust and Go a
+  TypeScript, Python, Ruby, C# and Dart (`null`). In Java, Kotlin, Rust and Go a
   stimulus returns your state type, so return the state it received.
 - **Returning the wrong shape** is a `ReturnShapeError`: in TypeScript, Python
   and Ruby anything that isn't an object (or nothing), and in C# — or in Go
-  with `varar.Value` state — anything that isn't a map `Value` (or nothing). In
-  Java, Kotlin, Rust and Go with a typed state, the compiler rejects it. A
-  stimulus never returns values for comparison — that's the sensor's job.
+  with `varar.Value` state — anything that isn't a map `Value` (or nothing).
+  In Dart, whose handlers are untyped closures, it is anything that isn't your
+  state type (or nothing). In Java, Kotlin, Rust and Go with a typed state, the
+  compiler rejects it. A stimulus never returns values for comparison — that's
+  the sensor's job.
 - **Mutating `state` is your call, not Varar's.** Varar hands you the value your
   factory (or your last stimulus) produced, untouched — it is not frozen, copied
   or retyped. Declare your state `readonly` if you want the compiler to stop you;

@@ -272,18 +272,38 @@ describe('language coverage (drift gate)', () => {
   test('every example project has a card linking to varar-examples', () => {
     // The example projects are published to varar-dev/varar-examples, one
     // directory each; a card linking into the monorepo instead is a port the
-    // page still treats as unreleased (#164).
+    // page still treats as unreleased (#164). The exception is a sample whose
+    // registry is parked (its flag in release/lib.sh defaults to 0):
+    // release/targets/72-varar-examples.sh leaves it out of the sync, so its
+    // card must link into the monorepo — until the flag flips, and this fails
+    // to say the card is stale.
+    const PARKED_BY: Record<string, ReadonlyArray<string>> = {
+      GO_MODULES_ENABLED: ['go-'],
+      PUB_DEV_ENABLED: ['dart-', 'flutter-'],
+    }
+    const libSh = readFileSync(`${REPO_ROOT}release/lib.sh`, 'utf8')
+    const parkedPrefixes = Object.entries(PARKED_BY).flatMap(([flag, prefixes]) => {
+      const m = libSh.match(new RegExp(`^${flag}="\\$\\{${flag}:-(\\d)\\}"`, 'm'))
+      if (!m) throw new Error(`release/lib.sh no longer defines ${flag}`)
+      return m[1] === '1' ? [] : prefixes
+    })
     const page = readFileSync(`${DOCS_DIR}/reference/example-projects.mdx`, 'utf8')
     const projects = readdirSync(`${REPO_ROOT}examples`, { withFileTypes: true })
       .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
       .map((e) => e.name)
+    const isParked = (p: string) => parkedPrefixes.some((prefix) => p.startsWith(prefix))
     const failures = [
       ...projects
+        .filter((p) => !isParked(p))
         .filter((p) => !page.includes(`github.com/varar-dev/varar-examples/tree/main/${p})`))
         .map((p) => `no card links to varar-examples/tree/main/${p}`),
-      ...[...page.matchAll(/github\.com\/varar-dev\/varar\/tree\/main\/examples\/[\w-]+/g)].map(
-        (m) => `a card links into the monorepo: ${m[0]}`,
-      ),
+      ...projects
+        .filter(isParked)
+        .filter((p) => !page.includes(`github.com/varar-dev/varar/tree/main/examples/${p})`))
+        .map((p) => `no card links to the parked sample in the monorepo: examples/${p}`),
+      ...[...page.matchAll(/github\.com\/varar-dev\/varar\/tree\/main\/examples\/([\w-]+)/g)]
+        .filter((m) => !isParked(m[1] ?? ''))
+        .map((m) => `a card links into the monorepo: ${m[0]}`),
     ]
     expect(failures, failures.join('\n')).toEqual([])
   })

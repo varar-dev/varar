@@ -271,6 +271,8 @@ fork on the target language's idioms. Record your choice in the design doc:
   Registrar** — `StepDefinitions.defineSteps(registrar)` is replayed against a
   fresh sink each run, no global mutable state — because the JVM has no clean
   import-for-side-effect story; Rust, C# and Go inject a builder the same way.
+  Dart does neither: each step file builds a top-level `Steps` value, and the
+  test file lists those values once — no global accumulator, no injection.
   Dynamic languages can take the accumulator; stricter ones often want the
   injected Registrar.
 - **State evolution is not a fork.** Every port uses **full replacement**: a
@@ -279,7 +281,8 @@ fork on the target language's idioms. Record your choice in the design doc:
   `16-stimulus-state-replacement` and `27-stimulus-returns-nothing` pin it).
   What differs is who checks the return: TypeScript, Python, Ruby and C# (and
   Go with a `Value` state) raise `ReturnShapeError` at run time for anything
-  but an object/dict/Hash/map Value; Java, Kotlin, Rust and Go's typed states
+  but an object/dict/Hash/map Value, and Dart for anything that isn't the
+  state type; Java, Kotlin, Rust and Go's typed states
   have the compiler check it (`28-stimulus-returns-non-state`, which those
   languages declare inexpressible).
 - **Step source location (file/line).** The registry records each step's source
@@ -565,6 +568,7 @@ one function — and three ports shipped exactly that before anyone noticed
 | Python | `parse_config(text, source)` | `read_config(root)` |
 | Ruby / Rust | `parse_config(text, source)` | `read_config(root)` |
 | Go | `ParseConfig(text, source)` | `ReadConfig(root)` |
+| Dart | `parseConfig(text, source)` | `readConfig(root)` |
 
 `source` only *labels errors* — a path, a URL, `"<memory>"` — and nothing is read
 from it. Without the split, a caller holding config text (an editor buffer, the
