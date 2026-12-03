@@ -125,7 +125,15 @@ gated milestone:
    compilation → `{expression, parameterTypeNames}`). From here on every
    bundle needs a **`steps.<ext>` fixture** authored in the new language,
    co-located in `conformance/bundles/<n>/`, registering the same expressions
-   and deterministic handlers as the existing `*.steps.ts`.
+   and deterministic handlers as the existing `*.steps.ts`. Where a case
+   doesn't compile in your language (a stimulus returning a number, against a
+   typed state), the bundle's `bundle.json` says so —
+   `{ "inexpressible": { "<languages.json id>": "<why>" } }` — and your
+   harness skips it. `language-coverage.test.ts` fails every other missing
+   fixture, so the skip is never silent; add it to your harness only once a
+   bundle declares your language (precedent: the Java, Kotlin and Rust
+   conformance tests).
+   <!-- ports: partial — names only the harnesses that skip a bundle today -->
    **Cucumber-expressions is a *library dependency*, not a hand-port.** Depend
    on the official cucumber-expressions package for the target language, pinned
    to the **same version every other port uses** (currently `20.0.0` — TS
@@ -260,10 +268,12 @@ fork on the target language's idioms. Record your choice in the design doc:
 - **State evolution is not a fork.** Every port uses **full replacement**: a
   `stimulus` returns the whole next state, fields it leaves out are gone, and
   returning nothing leaves the state unchanged (bundle
-  `16-stimulus-state-replacement` pins it). What differs is who checks the
-  return: TypeScript, Python and Ruby raise `ReturnShapeError` at run time for
-  a non-object; Java, Kotlin, Rust and Go have the compiler check it against
-  the state type; C# states are `Value`s.
+  `16-stimulus-state-replacement` and `27-stimulus-returns-nothing` pin it).
+  What differs is who checks the return: TypeScript, Python, Ruby and C# (and
+  Go with a `Value` state) raise `ReturnShapeError` at run time for anything
+  but an object/dict/Hash/map Value; Java, Kotlin, Rust and Go's typed states
+  have the compiler check it (`28-stimulus-returns-non-state`, which those
+  languages declare inexpressible).
 - **Step source location (file/line).** The registry records each step's source
   `file`/`line`; the file's *stem* becomes the trace's `stepFile` (shared
   cross-language, so it must be the canonical `<name>.steps` stem, not the

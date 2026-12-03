@@ -217,6 +217,58 @@ describe('language coverage (drift gate)', () => {
     expect(failures, failures.join('\n')).toEqual([])
   })
 
+  test('every conformance bundle has a fixture in every language, or says why not', () => {
+    // A bundle is proven in a language only if that language has a step
+    // fixture for it. Some cases can't be written in some languages — a
+    // stimulus returning a number doesn't compile where the state is typed
+    // (#172) — so a bundle may declare them in its bundle.json:
+    //   { "inexpressible": { "<languages.json id>": "<why>" } }
+    // The harness of a declared language skips the bundle; any other missing
+    // fixture is a fail here, so an exemption can never be silent. TypeScript
+    // generates the goldens and is never exempt.
+    const bundlesDir = `${REPO_ROOT}conformance/bundles`
+    const failures: string[] = []
+    for (const bundle of readdirSync(bundlesDir, { withFileTypes: true })) {
+      if (!bundle.isDirectory()) continue
+      const dir = `${bundlesDir}/${bundle.name}`
+      const files = readdirSync(dir)
+      const manifest = files.includes('bundle.json')
+        ? (JSON.parse(readFileSync(`${dir}/bundle.json`, 'utf8')) as {
+            inexpressible?: Record<string, string>
+          })
+        : {}
+      const inexpressible = manifest.inexpressible ?? {}
+      for (const id of Object.keys(inexpressible)) {
+        if (!languages.some((l) => l.id === id)) {
+          failures.push(`${bundle.name}: bundle.json names "${id}", which is no languages.json id`)
+        }
+      }
+      for (const lang of languages) {
+        // Java fixtures are `<Stem>Steps.java` (javac wants the class name);
+        // every other language uses `<stem>.steps.<ext>`.
+        const hasFixture = files.some(
+          (f) =>
+            f.endsWith(`.steps${lang.ext}`) || (lang.id === 'java' && f.endsWith('Steps.java')),
+        )
+        const why = inexpressible[lang.id]
+        if (lang.id === 'ts' && why !== undefined) {
+          failures.push(
+            `${bundle.name}: TypeScript generates the goldens and cannot be inexpressible`,
+          )
+        } else if (hasFixture && why !== undefined) {
+          failures.push(
+            `${bundle.name}: has a ${lang.label} fixture but calls ${lang.label} inexpressible`,
+          )
+        } else if (!hasFixture && !why) {
+          failures.push(
+            `${bundle.name}: no ${lang.label} fixture, and bundle.json gives no reason under inexpressible.${lang.id}`,
+          )
+        }
+      }
+    }
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+
   test('every example project has a card linking to varar-examples', () => {
     // The example projects are published to varar-dev/varar-examples, one
     // directory each; a card linking into the monorepo instead is a port the

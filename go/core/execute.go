@@ -128,7 +128,20 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 				// Full replacement: the return IS the next state. Returning
 				// nothing (nil) leaves the state unchanged — it does not wipe
 				// it, as in every other port (#171).
-				if returned != nil {
+				//
+				// A typed state (a struct) is held to its type by the compiler.
+				// A Value state is not: a Null Value is nothing too (as null is
+				// in TypeScript), a map is the next state — the Value-model
+				// counterpart of Python's dict and Ruby's Hash — and anything
+				// else is a contract violation (#172).
+				v, isValue := returned.(Value)
+				switch {
+				case returned == nil, isValue && v.Kind == KindNull:
+				case isValue && v.Kind != KindMap:
+					e := returnShapeError(
+						"a stimulus must return the complete next state, or nothing to leave it unchanged")
+					stepError = &e
+				default:
 					stateByFile[file] = returned
 				}
 			case *step.StepDef.Kind == Sensor:

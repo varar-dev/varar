@@ -118,10 +118,25 @@ class ConformanceTest {
             Files.list(BUNDLES_DIR).use { entries ->
                 return entries
                     .filter(Files::isDirectory)
+                    .filter { dir -> !inexpressibleInKotlin(dir) }
                     .sorted()
                     .map { dir -> Named.of(dir.fileName.toString(), dir) }
                     .toList()
             }
+        }
+
+        /**
+         * A bundle whose case Kotlin cannot express — one that would not compile — says so in its
+         * `bundle.json` (`inexpressible.kotlin`, #172), and is skipped here. The TypeScript
+         * language-coverage gate fails any other bundle that lacks a Kotlin fixture, so this skip
+         * is never silent.
+         */
+        private fun inexpressibleInKotlin(bundle: Path): Boolean {
+            val manifest = bundle.resolve("bundle.json")
+            if (!Files.exists(manifest)) return false
+            val parsed = JsonValue.parse(Files.readString(manifest)) as? Map<*, *>
+            val inexpressible = parsed?.get("inexpressible") as? Map<*, *>
+            return inexpressible?.containsKey("kotlin") == true
         }
 
         /**

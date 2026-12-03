@@ -1,0 +1,39 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedErrorMessage": "a stimulus must return the complete next state, or nothing to leave it unchanged",
+      "expectedOutcome": "fail",
+      "key": "I return the number 42 as the state",
+      "name": "A stimulus that returns a number fails",
+      "scopeStack": [
+        "Stimulus returns something that is not a state",
+        "A stimulus that returns a number fails"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 13,
+        "endOffset": 422,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 291
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 36,
+            "endLine": 9,
+            "endOffset": 326,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 291
+          },
+          "matchedExpression": "I return the number 42 as the state",
+          "paramSpans": [],
+          "text": "I return the number 42 as the state"
+        }
+      ]
+    }
+  ]
+}
