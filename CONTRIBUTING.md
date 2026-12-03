@@ -57,7 +57,9 @@ PR passes through all of these:
   `go vet` in Go; `dart format` and `dart analyze --fatal-infos` in Dart.
 - **No cross-package re-exports** — packages expose their own API only,
   enforced by a lint in Python and Ruby.
-- **Coverage** — `make coverage` reports for all eight ports; TypeScript and
+- **Coverage** — `make coverage` reports for all eight ports (`make
+  coverage-<port>` for one), and `.github/workflows/coverage.yml` refreshes the
+  README figures weekly; TypeScript and
   Python enforce ratcheting floors (raise, never lower).
 - **Dogfooding** — the tool's own oaths (the `.md` files in `examples/`,
   run by each language's sample project) run in the test suite, so

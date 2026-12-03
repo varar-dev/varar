@@ -16,7 +16,9 @@
 #   make dart       # dart format/analyze/test (dart/ pub workspace) + examples/dart-test
 #                   # + examples/flutter-test (needs Flutter, pinned in .tool-versions)
 #   make parity     # every core capability exists in every port that needs it
-#   make coverage   # test with coverage in all eight ports (reports below)
+#   make coverage   # test with coverage in all eight ports (reports below);
+#                   # make coverage-<port> measures one. CI refreshes the
+#                   # README figures weekly (.github/workflows/coverage.yml)
 #   make install-tools # add missing asdf plugins + install every toolchain the
 #                   # root .tool-versions pins (JDK, .NET, Ruby, adr-tools)
 #   make update-deps# bump every port's deps locally (Renovate does this as
@@ -146,30 +148,51 @@ dart:
 # editor gutters and CI integrations. scripts/coverage-summary.sh then distils all eight ports into the tracked
 # coverage.json and refreshes the coverage table in README.md.
 #
-# Rust needs cargo-llvm-cov (`cargo install cargo-llvm-cov` + the
-# llvm-tools-preview component); .NET merges both test projects' Cobertura into
+# Rust needs cargo-llvm-cov (`cargo install cargo-llvm-cov`; the
+# llvm-tools-preview component comes with rust/rust-toolchain.toml); .NET merges both test projects' Cobertura into
 # one lcov with ReportGenerator, restored as a local tool (dotnet/.config).
-coverage:
+# One target per port, so CI (.github/workflows/coverage.yml) can measure the
+# ports in parallel jobs with exactly the commands a developer runs here.
+COVERAGE_PORTS = typescript python java ruby rust dotnet go dart
+.PHONY: $(addprefix coverage-,$(COVERAGE_PORTS))
+
+coverage: $(addprefix coverage-,$(COVERAGE_PORTS))
+	scripts/coverage-summary.sh
+
+coverage-typescript:
 	cd typescript && pnpm install && pnpm test:coverage
+
+coverage-python:
 	cd python && uv sync && uv run coverage run -m pytest && uv run coverage report && uv run coverage html && uv run coverage lcov
+
+coverage-java:
 	cd java && mvn --batch-mode verify
+
+coverage-ruby:
 	cd ruby && bundle install && COVERAGE=1 bundle exec rake spec
+
+coverage-rust:
 	cd rust && mkdir -p coverage && cargo llvm-cov --lcov --output-path coverage/lcov.info
+
+coverage-dotnet:
 	cd dotnet && rm -rf coverage && dotnet test --collect:"XPlat Code Coverage" --results-directory coverage/raw \
 	  && dotnet tool restore \
 	  && dotnet reportgenerator -reports:'coverage/raw/**/coverage.cobertura.xml' -targetdir:coverage -reporttypes:lcov "-filefilters:-*/obj/*"
+
+coverage-go:
 	cd go && mkdir -p coverage && go test -coverpkg=./... -coverprofile=coverage/cover.out ./... \
 	  && ../scripts/gocover-to-lcov.sh < coverage/cover.out > coverage/lcov.info
-	# Dart: every package's tests measure all five published packages (the core is
-	# mostly exercised from the conformance package), so the per-package lcov
-	# files overlap and are merged line by line rather than concatenated.
+
+# Dart: every package's tests measure all five published packages (the core is
+# mostly exercised from the conformance package), so the per-package lcov
+# files overlap and are merged line by line rather than concatenated.
+coverage-dart:
 	cd dart && dart pub get && rm -rf coverage && mkdir -p coverage/raw \
 	  && for p in $(DART_PACKAGES); do \
 	       (cd packages/$$p && dart test --coverage-path=../../coverage/raw/$$p.lcov \
 	         --coverage-package='^varar(_core|_config|_runner|_test)?$$') || exit 1; \
 	     done \
 	  && ../scripts/lcov-merge.sh coverage/raw/*.lcov > coverage/lcov.info
-	scripts/coverage-summary.sh
 
 # Preview the changelog that the next release would add (stdout only — the
 # tracked CHANGELOG.md is written only at release time, by `make prepare`).

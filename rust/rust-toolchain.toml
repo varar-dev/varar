@@ -1,7 +1,8 @@
 # Pinned like java/.tool-versions pins JDK 21: "1.97" tracks 1.97.x patch
 # releases; bump deliberately, not to whatever `stable` happens to be.
-# Components listed so rustup auto-installs fmt/clippy with the pinned
-# toolchain (CI's setup action only adds them to `stable`).
+# Components listed so rustup auto-installs them with the pinned toolchain
+# (CI's setup action only adds them to `stable`): fmt and clippy for the gate,
+# llvm-tools-preview for `make coverage-rust` (cargo-llvm-cov).
 [toolchain]
 channel = "1.100"
-components = ["rustfmt", "clippy"]
+components = ["rustfmt", "clippy", "llvm-tools-preview"]
