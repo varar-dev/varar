@@ -8,7 +8,9 @@ description: Write, edit, rename and run Varar oaths — Markdown documents whos
 An oath is a Markdown document that is also a test. A sentence that matches a
 step expression runs; a sentence that doesn't is prose. The document is the
 specification, the test and the documentation at once, so it has to read like
-something a person wants to read, not a test script wearing a hat.
+something a person wants to read, not a test script wearing a hat. Its reader,
+a person or an agent, should be able to predict what the system does from it.
+Write for that reader, not for the test runner.
 
 ## House style comes first
 
@@ -115,6 +117,15 @@ running on its own. Keep the chain shallow: one level, two at most.
 
 ## Writing an oath
 
+- **Decide whether it deserves an oath.** An oath is for behaviour a reader
+  couldn't predict without it: a decision, a rule, a limit. Exhaustive cases
+  and internal invariants belong in ordinary unit tests.
+- **Express intent.** Say *why* the system behaves as it does, and fill in what
+  reading the code can't tell you. An example that restates the code adds
+  nothing a reader needs.
+- **An oath is about the system, never about itself.** No file names, test
+  names or code symbols, and no "what this oath doesn't cover". Those belong in
+  design notes or the backlog.
 - **Write the oath first.** It is the contract. Write or change it before
   touching production code. When it disagrees with the implementation, raise the
   disagreement; never edit the oath until it passes. An oath edited to match the
@@ -130,12 +141,20 @@ running on its own. Keep the chain shallow: one level, two at most.
 - **Every table column is a claim that it matters.** A column with the same value
   in every row of every example is noise: give it a default in the step and take
   it off the page.
+- **Once the oath passes, prune unit tests it duplicates.** A unit test with the
+  same inputs and outcome as an example is now redundant. Keep the ones that
+  cover what the oath deliberately leaves out.
 
 ## Writing steps
 
 A step translates a sentence into a call on the domain code and returns what it
 saw. **Logic belongs in the code under test**, not in the step, or the oath
 verifies the test suite instead of the system.
+
+**No conditionals in stimuli or sensors.** A step maps words to calls. An `if`,
+a `? :` or a lookup that asks "which kind of example is this?" means two rules
+share one step, and its parameters mean different things in different examples.
+Split it into two steps, each with plain wording.
 
 Read the project's existing step files first and follow them. In TypeScript:
 
