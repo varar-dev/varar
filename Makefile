@@ -148,8 +148,15 @@ dart:
 # editor gutters and CI integrations. scripts/coverage-summary.sh then distils all eight ports into the tracked
 # coverage.json and refreshes the coverage table in README.md.
 #
+# Each figure must count every test that exercises the port's code, wherever
+# the test lives. Two ports need help with that: Go's conformance harness is a
+# separate module (go/conformance), so its profile is merged in; and JaCoCo
+# credits a module's classes only to that module's own tests, so -Pcoverage
+# adds java/coverage-aggregate, whose report-aggregate (its target/site/
+# jacoco-aggregate) counts every module's tests against every module's classes.
+#
 # Rust needs cargo-llvm-cov (`cargo install cargo-llvm-cov`; the
-# llvm-tools-preview component comes with rust/rust-toolchain.toml); .NET merges both test projects' Cobertura into
+# llvm-tools-preview component comes with rust/rust-toolchain.toml); .NET merges its three test projects' Cobertura into
 # one lcov with ReportGenerator, restored as a local tool (dotnet/.config).
 # One target per port, so CI (.github/workflows/coverage.yml) can measure the
 # ports in parallel jobs with exactly the commands a developer runs here.
@@ -166,7 +173,7 @@ coverage-python:
 	cd python && uv sync && uv run coverage run -m pytest && uv run coverage report && uv run coverage html && uv run coverage lcov
 
 coverage-java:
-	cd java && mvn --batch-mode verify
+	cd java && mvn --batch-mode verify -Pcoverage
 
 coverage-ruby:
 	cd ruby && bundle install && COVERAGE=1 bundle exec rake spec

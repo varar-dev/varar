@@ -70,11 +70,12 @@ jobs:
           java-version: ${{ steps.pin.outputs.java }}
           cache: maven
       - run: make coverage-java
-      # Every module's CSV; the summary sums them into one Java / Kotlin figure.
+      # The aggregate CSV (-Pcoverage): every module's tests against every
+      # module's classes, which the per-module reports undercount.
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-java
-          path: java/*/target/site/jacoco/jacoco.csv
+          path: java/coverage-aggregate/target/site/jacoco-aggregate/jacoco.csv
 
   ruby:
     runs-on: ubuntu-latest
@@ -184,7 +185,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: coverage-java
-          path: java
+          path: java/coverage-aggregate/target/site/jacoco-aggregate
         continue-on-error: true
       - uses: actions/download-artifact@v8
         with:

@@ -1,0 +1,103 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 28,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 42,
+            "endLine": 5,
+            "endOffset": 220,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 28
+          },
+          "text": "A stimulus whose effect lives entirely in the system under test returns\nnothing, and the state carries on unchanged. Nothing is not an empty state: it\ndoes not wipe what earlier stimuli built."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stimulus returns nothing"
+      ],
+      "span": {
+        "endCol": 42,
+        "endLine": 5,
+        "endOffset": 220,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 28
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 287,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 45,
+            "endLine": 9,
+            "endOffset": 331,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 287
+          },
+          "text": "I set a to 1. I change nothing. Then a is 1."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stimulus returns nothing",
+        "Returning nothing from a stimulus leaves the state unchanged"
+      ],
+      "span": {
+        "endCol": 45,
+        "endLine": 9,
+        "endOffset": 331,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 287
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 27,
+        "endLine": 1,
+        "endOffset": 26,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Stimulus returns nothing"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 64,
+        "endLine": 7,
+        "endOffset": 285,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 222
+      },
+      "text": "Returning nothing from a stimulus leaves the state unchanged"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

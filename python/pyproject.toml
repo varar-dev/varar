@@ -52,6 +52,10 @@ select = ["E4", "E7", "E9", "F"]
 # editor/CI integrations. Mirrors typescript's `pnpm test:coverage`.
 [tool.coverage.run]
 source_pkgs = ["varar", "varar_config", "varar_core", "varar_pytest", "varar_runner", "varar_unittest"]
+# Branches too, so the lcov carries BRF/BRH and the README's branch column is
+# measured rather than n/a. `coverage report`'s TOTAL then combines lines and
+# branches.
+branch = true
 
 [tool.coverage.report]
 show_missing = true

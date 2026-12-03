@@ -9,6 +9,7 @@ use crate::plan::{ExecutionPlan, derive_example_key};
 use crate::span::Span;
 use crate::value::Value;
 use regex::Regex;
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -61,22 +62,34 @@ pub trait BaselineStore {
 
 static TOKEN_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}]+").unwrap());
 
-// Do the two spans overlap at all (offset ranges intersect)? A candidate
-// paragraph relates to its planned example either way round: a header-bound row
-// sits *inside* its binding paragraph, while a merged example's span *covers*
-// each of the candidates it absorbed (ADR 0012). Overlap catches both.
-fn overlaps(a: Span, b: Span) -> bool {
-    a.start_offset < b.end_offset && b.start_offset < a.end_offset
-}
-
 // A candidate paragraph is "live" (still an example) if it overlaps at least one
-// planned example. A now-prose paragraph — one whose step def was renamed or
-// deleted — overlaps none (it became a delimiter, splitting any example it was
-// part of), so drift catches it.
-fn is_live(candidate_span: Span, plan: &ExecutionPlan) -> bool {
-    plan.examples
+// planned example (their offset ranges intersect). A now-prose paragraph — one
+// whose step def was renamed or deleted — overlaps none (it became a delimiter,
+// splitting any example it was part of), so drift catches it. Overlap, not
+// containment: a header-bound row sits *inside* its binding paragraph, while a
+// merged example's span *covers* each of the candidates it absorbed (ADR 0012).
+//
+// Computed for all candidates at once rather than by scanning every planned
+// example per candidate (#168): sort the planned spans by start and keep the
+// running maximum end. The planned spans that start before a candidate ends are
+// a prefix of that order (found by binary search), and one of them overlaps the
+// candidate iff the largest end among them lies past the candidate's start.
+fn liveness<'a>(spans: impl Iterator<Item = &'a Span>, plan: &ExecutionPlan) -> Vec<bool> {
+    let mut planned: Vec<Span> = plan.examples.iter().map(|pe| pe.span).collect();
+    planned.sort_by_key(|p| p.start_offset);
+    let max_end: Vec<usize> = planned
         .iter()
-        .any(|pe| overlaps(pe.span, candidate_span))
+        .scan(0, |max, p| {
+            *max = (*max).max(p.end_offset);
+            Some(*max)
+        })
+        .collect();
+    spans
+        .map(|span| {
+            let n = planned.partition_point(|p| p.start_offset < span.end_offset);
+            n > 0 && max_end[n - 1] > span.start_offset
+        })
+        .collect()
 }
 
 fn tokenize(text: &str) -> HashSet<String> {
@@ -99,13 +112,62 @@ fn similarity(a: &HashSet<String>, b: &HashSet<String>) -> f64 {
     }
 }
 
+// A token set as a lookup key: equal sets, equal keys (tokens hold no spaces).
+fn token_key(tokens: &HashSet<String>) -> String {
+    let mut sorted: Vec<&str> = tokens.iter().map(String::as_str).collect();
+    sorted.sort_unstable();
+    sorted.join(" ")
+}
+
+// The candidates' indices grouped by token set, each group in document order.
+// Similarity is 1 exactly when two token sets are equal, and nothing scores
+// higher, so a baseline paragraph whose set is here has this group as its
+// equally best candidates, found without scoring anything (#168). Only a
+// reworded or removed paragraph falls back to scoring every candidate.
+fn index_by_tokens(tokens: &[HashSet<String>]) -> HashMap<String, Vec<usize>> {
+    let mut index: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, t) in tokens.iter().enumerate() {
+        index.entry(token_key(t)).or_default().push(i);
+    }
+    index
+}
+
+// The most similar candidates at or above SIMILARITY_THRESHOLD, in document
+// order: the exact matches if there are any, else a full scan.
+fn best_candidates<'a>(
+    b_tokens: &HashSet<String>,
+    tokens: &[HashSet<String>],
+    exact: &'a HashMap<String, Vec<usize>>,
+) -> Cow<'a, [usize]> {
+    if let Some(hit) = exact.get(&token_key(b_tokens)) {
+        return Cow::Borrowed(hit);
+    }
+    let mut best_score = 0.0f64;
+    let mut best: Vec<usize> = Vec::new();
+    for (i, candidate_tokens) in tokens.iter().enumerate() {
+        let score = similarity(b_tokens, candidate_tokens);
+        if score < SIMILARITY_THRESHOLD {
+            continue;
+        }
+        if best.is_empty() || score > best_score {
+            best_score = score;
+            best = vec![i];
+        } else if score == best_score {
+            best.push(i);
+        }
+    }
+    Cow::Owned(best)
+}
+
 /// The current example-producing paragraphs, in document order — what a clean
 /// run records as the new baseline for an oath.
 pub fn live_examples(doc: &Doc, plan: &ExecutionPlan) -> Vec<String> {
+    let live = liveness(doc.examples.iter().map(|c| &c.span), plan);
     doc.examples
         .iter()
-        .filter(|c| is_live(c.span, plan))
-        .map(|c| derive_example_key(&c.body))
+        .zip(live)
+        .filter(|(_, live)| *live)
+        .map(|(c, _)| derive_example_key(&c.body))
         .collect()
 }
 
@@ -139,48 +201,31 @@ pub fn detect_drift(
         return Vec::new();
     };
     let candidates = &doc.examples;
-    let n = candidates.len();
     let tokens: Vec<HashSet<String>> = candidates
         .iter()
         .map(|c| tokenize(&derive_example_key(&c.body)))
         .collect();
-    let live: Vec<bool> = candidates.iter().map(|c| is_live(c.span, plan)).collect();
-    let consumed: Vec<bool> = candidates
+    let live = liveness(candidates.iter().map(|c| &c.span), plan);
+    let consumed: HashSet<(usize, usize)> = plan
+        .consumed
         .iter()
-        .map(|c| {
-            plan.consumed
-                .iter()
-                .any(|s| s.start_offset == c.span.start_offset && s.end_offset == c.span.end_offset)
-        })
+        .map(|s| (s.start_offset, s.end_offset))
         .collect();
+    let exact = index_by_tokens(&tokens);
 
     let mut drifts = Vec::new();
     let mut occurrences: HashMap<&str, usize> = HashMap::new();
     for text in &baseline.paragraphs {
         let occurrence = occurrences.entry(text.as_str()).or_insert(0);
         *occurrence += 1;
-        let b_tokens = tokenize(text);
-        let mut best_score = 0.0f64;
-        let mut best: Vec<usize> = Vec::new();
-        for (i, candidate_tokens) in tokens.iter().enumerate().take(n) {
-            let score = similarity(&b_tokens, candidate_tokens);
-            if score < SIMILARITY_THRESHOLD {
-                continue;
-            }
-            if best.is_empty() || score > best_score {
-                best_score = score;
-                best = vec![i];
-            } else if score == best_score {
-                best.push(i);
-            }
-        }
+        let best = best_candidates(&tokenize(text), &tokens, &exact);
         if best.is_empty() {
             continue; // no recognizable paragraph — a rewrite/removal, not drift
         }
         let bi = best[(*occurrence).min(best.len()) - 1];
+        let cand = &candidates[bi];
         // Still an example, or runs where it is referenced (#117) — not drift.
-        if !live[bi] && !consumed[bi] {
-            let cand = &candidates[bi];
+        if !live[bi] && !consumed.contains(&(cand.span.start_offset, cand.span.end_offset)) {
             drifts.push(Drifted {
                 name: text.clone(),
                 line: cand.span.start_line,
@@ -214,15 +259,20 @@ pub fn new_examples(
         return Vec::new();
     };
     let known: Vec<HashSet<String>> = baseline.paragraphs.iter().map(|p| tokenize(p)).collect();
+    let known_keys: HashSet<String> = known.iter().map(token_key).collect();
+    let live = liveness(doc.examples.iter().map(|c| &c.span), plan);
     doc.examples
         .iter()
-        .filter(|c| is_live(c.span, plan))
-        .filter_map(|c| {
+        .zip(live)
+        .filter(|(_, live)| *live)
+        .filter_map(|(c, _)| {
             let text = derive_example_key(&c.body);
             let tokens = tokenize(&text);
-            let recognised = known
-                .iter()
-                .any(|k| similarity(k, &tokens) >= SIMILARITY_THRESHOLD);
+            // An exact match is known without scanning (#168).
+            let recognised = known_keys.contains(&token_key(&tokens))
+                || known
+                    .iter()
+                    .any(|k| similarity(k, &tokens) >= SIMILARITY_THRESHOLD);
             (!recognised).then_some(NewExample {
                 text,
                 line: c.span.start_line,

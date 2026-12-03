@@ -15,6 +15,7 @@ varar lint --json     # machine-readable
 ```
 
 :::note
+<!-- ports: partial — names only the ports with a CLI -->
 `lint` ships with the TypeScript CLI (`@varar/cli`). The Python and Ruby CLIs
 offer `varar init` only; the other ports run their oaths through their test
 framework's own runner.

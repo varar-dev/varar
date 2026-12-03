@@ -206,6 +206,15 @@
   </build>
 
   <profiles>
+    <!-- `make coverage`: adds the aggregate report module (java/coverage-aggregate),
+         which counts every module's tests against every module's classes.
+         Never part of the release reactor. -->
+    <profile>
+      <id>coverage</id>
+      <modules>
+        <module>coverage-aggregate</module>
+      </modules>
+    </profile>
     <profile>
       <id>release</id>
       <build>

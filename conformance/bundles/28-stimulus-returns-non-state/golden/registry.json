@@ -1,0 +1,9 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "I return the number 42 as the state",
+      "parameterTypeNames": []
+    }
+  ]
+}

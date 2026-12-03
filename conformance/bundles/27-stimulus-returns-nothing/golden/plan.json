@@ -1,0 +1,80 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "I set a to 1. I change nothing. Then a is 1",
+      "name": "Returning nothing from a stimulus leaves the state unchanged",
+      "scopeStack": [
+        "Stimulus returns nothing",
+        "Returning nothing from a stimulus leaves the state unchanged"
+      ],
+      "span": {
+        "endCol": 45,
+        "endLine": 9,
+        "endOffset": 331,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 287
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 13,
+            "endLine": 9,
+            "endOffset": 299,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 287
+          },
+          "matchedExpression": "I set a to 1",
+          "paramSpans": [],
+          "text": "I set a to 1"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 31,
+            "endLine": 9,
+            "endOffset": 317,
+            "startCol": 15,
+            "startLine": 9,
+            "startOffset": 301
+          },
+          "matchedExpression": "I change nothing",
+          "paramSpans": [],
+          "text": "I change nothing"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 44,
+            "endLine": 9,
+            "endOffset": 330,
+            "startCol": 33,
+            "startLine": 9,
+            "startOffset": 319
+          },
+          "matchedExpression": "Then a is {int}",
+          "paramSpans": [
+            {
+              "endCol": 44,
+              "endLine": 9,
+              "endOffset": 330,
+              "startCol": 43,
+              "startLine": 9,
+              "startOffset": 329
+            }
+          ],
+          "text": "Then a is 1"
+        }
+      ]
+    }
+  ]
+}

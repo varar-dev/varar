@@ -1,0 +1,124 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 50,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 46,
+            "endLine": 5,
+            "endOffset": 246,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 50
+          },
+          "text": "A stimulus returns the complete next state, or nothing. Anything else — a\nnumber, say — is a mistake, and the step fails where it was made rather than\nhanding the next step a state it cannot read."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stimulus returns something that is not a state"
+      ],
+      "span": {
+        "endCol": 46,
+        "endLine": 5,
+        "endOffset": 246,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 50
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 291,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 37,
+            "endLine": 9,
+            "endOffset": 327,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 291
+          },
+          "text": "I return the number 42 as the state."
+        },
+        {
+          "body": "a stimulus must return the complete next state, or nothing to leave it unchanged\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 13,
+            "endOffset": 419,
+            "startCol": 1,
+            "startLine": 12,
+            "startOffset": 338
+          },
+          "info": "error",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 13,
+            "endOffset": 422,
+            "startCol": 1,
+            "startLine": 11,
+            "startOffset": 329
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Stimulus returns something that is not a state",
+        "A stimulus that returns a number fails"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 13,
+        "endOffset": 422,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 291
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 49,
+        "endLine": 1,
+        "endOffset": 48,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Stimulus returns something that is not a state"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 42,
+        "endLine": 7,
+        "endOffset": 289,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 248
+      },
+      "text": "A stimulus that returns a number fails"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

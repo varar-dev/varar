@@ -1,6 +1,6 @@
 ---
 name: adding-a-language-port
-description: Use when starting or reviewing a new Varar language port (Java, Kotlin, Go, ...) — porting the pure core, the runner shell, and a test-framework adapter behind the shared conformance suite. Symptoms: "add language X", "port Varar to X", deciding varar-core vs varar-runner vs adapter boundaries, or a conformance bundle not matching its goldens.
+description: Use when starting or reviewing a new Varar language port (Dart, Swift, Elixir, ...) — porting the pure core, the runner shell, and a test-framework adapter behind the shared conformance suite. Symptoms: "add language X", "port Varar to X", deciding varar-core vs varar-runner vs adapter boundaries, or a conformance bundle not matching its goldens.
 ---
 
 # Adding a language port
@@ -11,8 +11,8 @@ Varar is hexagonal + multi-language (ADR 0001). **TypeScript, Python, Java,
 Kotlin, Ruby, Rust, C#, Go, and Dart are all complete ports at full parity** — there is no
 single reference implementation, so seek inspiration from whichever existing
 ports are closest to your target rather than treating any one language as
-canonical. (Rust and C# are behaviourally complete and conformance-verified but
-their registry publishing is parked — see the release targets.) The
+canonical. Every one of them publishes to its registry (see the release
+targets). The
 shared `conformance/bundles/*/golden/*.json` corpus is what every port answers
 to. Python,
 Ruby and Go are the closest precedents for a *full pipeline* port (no runtime
@@ -106,10 +106,9 @@ port already split**, don't repeat that refactor.
 ## Process (mirrors the Python precedent)
 
 1. **ADR** only if *which* language is still an open strategic question —
-   skip if already decided. (Java and Kotlin are done; a *new* language whose
-   selection isn't obviously implied by ADR 0001 — e.g. Ruby, which ADR 0001
-   explicitly set aside as the second language — still warrants a short ADR
-   recording why it's being picked up now.)
+   skip if already decided. (A *new* language whose selection isn't obviously
+   implied by ADR 0001 still warrants a short ADR recording why it's being
+   picked up now — as Ruby, which ADR 0001 explicitly set aside, did.)
 2. **Design spec doc(s)** — a short design note per sub-project.
    Split into the same two sub-projects Python used: (a) the pure core +
    facade, (b) the runner + one test-framework adapter. Each doc names the
@@ -134,7 +133,15 @@ gated milestone:
    compilation → `{expression, parameterTypeNames}`). From here on every
    bundle needs a **`steps.<ext>` fixture** authored in the new language,
    co-located in `conformance/bundles/<n>/`, registering the same expressions
-   and deterministic handlers as the existing `*.steps.ts`.
+   and deterministic handlers as the existing `*.steps.ts`. Where a case
+   doesn't compile in your language (a stimulus returning a number, against a
+   typed state), the bundle's `bundle.json` says so —
+   `{ "inexpressible": { "<languages.json id>": "<why>" } }` — and your
+   harness skips it. `language-coverage.test.ts` fails every other missing
+   fixture, so the skip is never silent; add it to your harness only once a
+   bundle declares your language (precedent: the Java, Kotlin and Rust
+   conformance tests).
+   <!-- ports: partial — names only the harnesses that skip a bundle today -->
    **Cucumber-expressions is a *library dependency*, not a hand-port.** Depend
    on the official cucumber-expressions package for the target language, pinned
    to the **same version every other port uses** (currently `20.0.0` — TS
@@ -165,7 +172,7 @@ gated milestone:
    path, paragraphs in document order, a bare path for an oath with none. It
    still reads a version 2 `varar.lock` (JSON) while a project migrates,
    and every write deletes that legacy file. Drift
-   is already ported to TS, Python, and the JVM; follow the closest precedent
+   is ported to every existing port; follow the closest precedent
    (`python/packages/core/src/varar_core/{hash,drift}.py`, Java
    `Drift.java`/`Hash.java`).
 
@@ -187,8 +194,9 @@ They belong to whichever writer generated the file (the TypeScript reference).
 What this means concretely:
 
 - **You need a JSON reader.** A language whose stdlib has none (Java, Rust,
-  .NET, Go, per `conformance/parity.json`'s `json-reader` capability) ports a
+  C#, Go, per `conformance/parity.json`'s `json-reader` capability) ports a
   small one rather than pulling in Jackson/Gson/serde.
+  <!-- ports: partial — only the ports without a stdlib JSON reader -->
 - **You need a value model** the golden and the artifact can both be projected
   into, plus a deep-equality function over it (`ValueEqual` in Go,
   the equivalent in each port).
@@ -223,6 +231,7 @@ position encoding.
   differs from UTF-16 (byte-indexed like Go/Rust, code-point like Python),
   budget real time for a conversion layer; if it matches (Java/Kotlin/C#),
   the parse stage should be comparatively cheap.
+  <!-- ports: partial — contrasts string-indexing units -->
 
 ## Module map template
 
@@ -255,20 +264,24 @@ on the "skip for v1" list; drift promoted it to required.)
 The facade shape is **not** identical across ports — these decisions legitimately
 fork on the target language's idioms. Record your choice in the design doc:
 
-- **Registration mechanism.** TS/Python use a **module-scope mutable
-  accumulator**: importing a `*.steps` file runs `define_state(...)` for its
-  side effect, and the runner reads the accumulator (`_resetBuilder` between
-  runs). Java/Kotlin deliberately diverged to an **injected-per-run Registrar**
-  — `StepDefinitions.defineSteps(registrar)` is replayed against a fresh sink
-  each run, no global mutable state — because the JVM has no clean
-  import-for-side-effect story. Dynamic languages (Ruby, Python) can take the
-  accumulator; stricter ones often want the injected Registrar.
-- **State evolution.** TS/Python thread a **shallow partial-merge** state (a
-  `stimulus` returns a `Partial<C>`/dict that's merged over the running state).
-  Java/Kotlin use **full-replacement immutable value** state (a `stimulus`
-  returns the whole next state). This changes the executor's merge step and the
-  sensor slot contract, so decide it in Task 1 — it's the single biggest
-  author-API fork.
+- **Registration mechanism.** TypeScript, Python and Ruby use a **module-scope
+  mutable accumulator**: importing a `*.steps` file runs `define_state(...)`
+  for its side effect, and the runner reads the accumulator (`_resetBuilder`
+  between runs). Java and Kotlin deliberately diverged to an **injected-per-run
+  Registrar** — `StepDefinitions.defineSteps(registrar)` is replayed against a
+  fresh sink each run, no global mutable state — because the JVM has no clean
+  import-for-side-effect story; Rust, C# and Go inject a builder the same way.
+  Dynamic languages can take the accumulator; stricter ones often want the
+  injected Registrar.
+- **State evolution is not a fork.** Every port uses **full replacement**: a
+  `stimulus` returns the whole next state, fields it leaves out are gone, and
+  returning nothing leaves the state unchanged (bundle
+  `16-stimulus-state-replacement` and `27-stimulus-returns-nothing` pin it).
+  What differs is who checks the return: TypeScript, Python, Ruby and C# (and
+  Go with a `Value` state) raise `ReturnShapeError` at run time for anything
+  but an object/dict/Hash/map Value; Java, Kotlin, Rust and Go's typed states
+  have the compiler check it (`28-stimulus-returns-non-state`, which those
+  languages declare inexpressible).
 - **Step source location (file/line).** The registry records each step's source
   `file`/`line`; the file's *stem* becomes the trace's `stepFile` (shared
   cross-language, so it must be the canonical `<name>.steps` stem, not the
@@ -327,12 +340,13 @@ TestEngine (JUnit), a `pytest_collect_file` hook (pytest), a generated
   the `docs` globs), `steps` (a glob array), `snippets`, and `scannerPlugins`
   (plugin name strings, resolved to functions per-language via a name
   registry). The schema lives at `conformance/config/varar.config.schema.json`.
-  Each port reads the same JSON with its own small config package
-  (`@varar/config` in TypeScript, `varar_config` in Python, `varar-config`
+  Each port reads the same JSON with its own small config package (e.g.
+  `@varar/config` in TypeScript, `varar_config` in Python, `varar-config`
   in Java) — do not invent an ecosystem-idiomatic surface (no `[tool.varar]`
   table, no per-language field names); a new port's reader must reproduce
   the shared conformance corpus at `conformance/config/cases/*/golden.json`
   before it's considered done.
+  <!-- ports: partial — examples of package naming -->
 - **Fixture/DI bridge** (if the framework has one): handlers keep the core
   signature `(state, *expression_captures) -> partial|None|value`. Classify
   trailing parameters as framework fixtures/injected values **by position**,
@@ -448,12 +462,10 @@ suite:
 - **Website example-projects page**: add a `<Card title="<Language> +
   <framework>" icon="<seti icon>">` to the `<CardGrid>` in
   `typescript/packages/website/src/content/docs/reference/example-projects.mdx`,
-  one per adapter, matching the `examples/README.md` rows. **No test gates this
-  page**, so it silently drifts — it had gone four ports stale (Ruby, Rust, C#,
-  Go all missing) before anyone noticed. Point the "Browse →" link at
-  `varar-dev/varar-examples` only for ports whose registry publishing is live;
-  a **parked** port (excluded from the `72-varar-examples.sh` sync) must link to
-  `varar-dev/varar/tree/main/examples/<project>` instead, or the link 404s.
+  one per adapter, matching the `examples/README.md` rows, its "Browse →" link
+  pointing at `varar-dev/varar-examples/tree/main/<project>`. This page once
+  went four ports stale before anyone noticed; `language-coverage.test.ts` now
+  fails while any `examples/` project lacks its card.
 - **`release/targets/NN-<registry>.sh`** publishing the port's packages to its
   registry (npm / PyPI / Maven Central / RubyGems), plus adding the port to the
   release channels. The `varar-dev/varar-examples` sync (`72-varar-examples.sh`) picks
@@ -464,7 +476,8 @@ suite:
   section map with the new scope.
 - **Repo-root `languages.json`** (the single source of truth for the display /
   scaffold axis): add an entry with the language's `label`, seti `icon`, step
-  file `ext`, `stepsGlob`, `hasCli`, and install/scaffold/run command blocks.
+  file `ext`, `stepsGlob`, `hasCli`, `runners` (its test frameworks, spelled as
+  the docs' runner tables write them), and install/scaffold/run command blocks.
   The website (`site-lang.ts`), the pre-paint restore script in
   `astro.config.mjs`, and the get-started install tabs (`LangCommand.astro`) all
   derive from it. Add the id to the `SiteLang` union in `site-lang.ts` too.
@@ -518,10 +531,17 @@ suite:
   *warns* in CI, so a forgotten entry leaves CI green while every developer's
   `make typescript` fails at the install step.
 
-The **`language-coverage.test.ts` drift gate** (@varar/language) enforces the last
-three bullets: it fails until the new language's extension maps to a wired
-tree-sitter dialect, the grammar loaders/bundler agree, and every lang tab group
-lists the language. Run it (or `make typescript`) to find what you still owe.
+The **`language-coverage.test.ts` drift gate** (@varar/language) enforces much
+of this list: it fails until the new language's extension maps to a wired
+tree-sitter dialect, the grammar loaders/bundler agree, every lang tab group
+lists the language, every example project has its card, and every docs
+"Runner" table names the language's `runners`. It also reads the prose: a
+paragraph, list item or table (on the website, in the repo README or in this
+skill) that names three or more languages must name them all, unless it
+carries a `ports: partial — <reason>` comment saying the omission is the
+point. So add the new port to `languages.json` first and the gate lists the
+sentences that need it. Run it (or `make typescript`) to find what you still
+owe.
 
 ## Config conformance corpus (a distinct gate)
 
@@ -541,7 +561,7 @@ one function — and three ports shipped exactly that before anyone noticed
 | | pure | filesystem edge |
 |---|---|---|
 | TypeScript | `parseConfig(jsonText, sourcePath)` | `loadConfig(cwd)` |
-| Java / C# | `Config.parse(text, source)` | `Config.load(root)` |
+| Java / Kotlin / C# | `Config.parse(text, source)` | `Config.load(root)` |
 | Python | `parse_config(text, source)` | `read_config(root)` |
 | Ruby / Rust | `parse_config(text, source)` | `read_config(root)` |
 | Go | `ParseConfig(text, source)` | `ReadConfig(root)` |
@@ -576,7 +596,7 @@ how many languages exist; a new port does not touch them:
 |---|---|
 | Markdown example parser → AST | Shared (each language's *core* still runs its own parse — "shared" means shared *algorithm*/spec, proven via conformance, not shared code across runtimes) |
 | Cucumber-expression matching semantics | Shared **library** — depend on the official cucumber-expressions package pinned to the same version (20.0.0) every port uses; do not hand-port the grammar |
-| Step-definition **extraction** from host source for the LSP | **Per-language tree-sitter dialect** — built for TS, Python, Java, Kotlin, and Ruby; a new port adds one (see the repo-integration checklist, enforced by `language-coverage.test.ts`). The scanner core, the `LanguageSpec` seam, and the grammar loaders are shared |
+| Step-definition **extraction** from host source for the LSP | **Per-language tree-sitter dialect** — built for every port; a new port adds one (see the repo-integration checklist, enforced by `language-coverage.test.ts`). The scanner core, the `LanguageSpec` seam, and the grammar loaders are shared |
 | LSP feature functions, editor integration | Shared TS layer; the only per-language piece is the tree-sitter dialect above |
 | Snippet / step-def generation | Per-language port, but deferred unless trivially available — don't block the runtime port on it |
 
@@ -643,9 +663,9 @@ Some ports don't re-port the pipeline at all. The rule, now settled:
   compiled Java `varar-core`; both are JVM bytecode. Its conformance scope is the
   **registry stage only** (its `*.steps.kt` fixtures prove registration);
   parse/plan/trace stay proven by the Java engine's already-green corpus.
-- A language with **no runtime interop** with any existing port (TypeScript,
-  Python, and a future Ruby/Go) must do a **full pipeline port** against the TS
-  reference, gated on all four artifacts.
+- A language with **no runtime interop** with any existing port (every port but
+  Kotlin) must do a **full pipeline port** against the TS reference, gated on
+  all four artifacts.
 
 So the decision is mechanical: *does the target language share a runtime with an
 already-ported one?* If yes, consider the facade route and write it down in the

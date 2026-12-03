@@ -1,0 +1,34 @@
+{
+  "examples": [
+    {
+      "name": "A stimulus that returns a number fails",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A stimulus that returns a number fails",
+            "stepFile": "number.steps"
+          },
+          "exampleName": "A stimulus that returns a number fails",
+          "failure": {
+            "anchor": {
+              "endCol": 36,
+              "endLine": 9,
+              "endOffset": 326,
+              "startCol": 1,
+              "startLine": 9,
+              "startOffset": 291
+            },
+            "kind": "return-shape",
+            "line": 9,
+            "message": "a stimulus must return the complete next state, or nothing to leave it unchanged"
+          },
+          "matchedExpression": "I return the number 42 as the state",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "I return the number 42 as the state"
+        }
+      ]
+    }
+  ]
+}

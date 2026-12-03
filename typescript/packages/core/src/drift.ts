@@ -47,20 +47,32 @@ export type Drift = {
   readonly span: Span
 }
 
-// Do the two spans overlap at all (offset ranges intersect)? A candidate
-// paragraph relates to its planned example either way round: a header-bound row
-// sits *inside* its binding paragraph, while a merged example's span *covers*
-// each of the candidates it absorbed (ADR 0012). Overlap catches both.
-function overlaps(a: Span, b: Span): boolean {
-  return a.startOffset < b.endOffset && b.startOffset < a.endOffset
-}
-
 // A candidate paragraph is "live" (still an example) if it overlaps at least one
-// planned example. A now-prose paragraph — one whose step def was renamed or
-// deleted — overlaps none (it became a delimiter, splitting any example it was
-// part of), so drift catches it.
-function isLive(candidateSpan: Span, plan: ExecutionPlan): boolean {
-  return plan.examples.some((pe) => overlaps(pe.span, candidateSpan))
+// planned example (their offset ranges intersect). A now-prose paragraph — one
+// whose step def was renamed or deleted — overlaps none (it became a delimiter,
+// splitting any example it was part of), so drift catches it. Overlap, not
+// containment: a header-bound row sits *inside* its binding paragraph, while a
+// merged example's span *covers* each of the candidates it absorbed (ADR 0012).
+//
+// Computed for all candidates at once rather than by scanning every planned
+// example per candidate (#168): sort the planned spans by start and keep the
+// running maximum end. The planned spans that start before a candidate ends are
+// a prefix of that order (found by binary search), and one of them overlaps the
+// candidate iff the largest end among them lies past the candidate's start.
+function liveness(spans: ReadonlyArray<Span>, plan: ExecutionPlan): ReadonlyArray<boolean> {
+  const planned = plan.examples.map((pe) => pe.span).sort((a, b) => a.startOffset - b.startOffset)
+  const maxEnd: number[] = []
+  for (const p of planned) maxEnd.push(Math.max(p.endOffset, maxEnd.at(-1) ?? 0))
+  return spans.map((span) => {
+    let lo = 0
+    let hi = planned.length
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1
+      if ((planned[mid] as Span).startOffset < span.endOffset) lo = mid + 1
+      else hi = mid
+    }
+    return lo > 0 && (maxEnd[lo - 1] as number) > span.startOffset
+  })
 }
 
 // Lower-cased word tokens (Unicode letters/digits) of a paragraph name. The
@@ -82,12 +94,61 @@ function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   return union === 0 ? 0 : intersection / union
 }
 
+// A token set as a lookup key: equal sets, equal keys (tokens hold no spaces).
+function tokenKey(tokens: ReadonlySet<string>): string {
+  return [...tokens].sort().join(' ')
+}
+
+// The candidates' indices grouped by token set, each group in document order.
+// Similarity is 1 exactly when two token sets are equal, and nothing scores
+// higher, so a baseline paragraph whose set is here has this group as its
+// equally best candidates, found without scoring anything (#168). Only a
+// reworded or removed paragraph falls back to scoring every candidate.
+function indexByTokens(
+  tokens: ReadonlyArray<ReadonlySet<string>>,
+): ReadonlyMap<string, ReadonlyArray<number>> {
+  const index = new Map<string, number[]>()
+  tokens.forEach((t, i) => {
+    const key = tokenKey(t)
+    const group = index.get(key)
+    if (group) group.push(i)
+    else index.set(key, [i])
+  })
+  return index
+}
+
+// The most similar candidates at or above DRIFT_SIMILARITY_THRESHOLD, in
+// document order: the exact matches if there are any, else a full scan.
+function bestCandidates(
+  bTokens: ReadonlySet<string>,
+  tokens: ReadonlyArray<ReadonlySet<string>>,
+  exact: ReadonlyMap<string, ReadonlyArray<number>>,
+): ReadonlyArray<number> {
+  const hit = exact.get(tokenKey(bTokens))
+  if (hit) return hit
+  let bestScore = 0
+  let best: number[] = []
+  tokens.forEach((t, i) => {
+    const score = similarity(bTokens, t)
+    if (score < DRIFT_SIMILARITY_THRESHOLD) return
+    if (best.length === 0 || score > bestScore) {
+      bestScore = score
+      best = [i]
+    } else if (score === bestScore) {
+      best.push(i)
+    }
+  })
+  return best
+}
+
 // The current example-producing paragraphs, in document order — what a clean
 // run records as the new baseline for an oath.
 export function liveExamples(doc: Doc, plan: ExecutionPlan): ReadonlyArray<string> {
-  return doc.examples
-    .filter((candidate) => isLive(candidate.span, plan))
-    .map((candidate) => deriveExampleKey(candidate.body))
+  const live = liveness(
+    doc.examples.map((c) => c.span),
+    plan,
+  )
+  return doc.examples.filter((_, i) => live[i]).map((candidate) => deriveExampleKey(candidate.body))
 }
 
 // The baseline record for an oath: its live example-producing paragraphs.
@@ -122,36 +183,24 @@ export function detectDrift(
   if (!baseline) return [] // no baseline yet (first run) — nothing to compare
   const candidates = doc.examples
   const tokens = candidates.map((c) => tokenize(deriveExampleKey(c.body)))
-  const live = candidates.map((c) => isLive(c.span, plan))
-  const consumed = candidates.map((c) =>
-    plan.consumed.some(
-      (s) => s.startOffset === c.span.startOffset && s.endOffset === c.span.endOffset,
-    ),
+  const live = liveness(
+    candidates.map((c) => c.span),
+    plan,
   )
+  const consumed = new Set(plan.consumed.map((s) => `${s.startOffset}:${s.endOffset}`))
+  const exact = indexByTokens(tokens)
 
   const drifts: Drift[] = []
   const occurrences = new Map<string, number>()
   for (const text of baseline.paragraphs) {
     const occurrence = (occurrences.get(text) ?? 0) + 1
     occurrences.set(text, occurrence)
-    const bTokens = tokenize(text)
-    let bestScore = 0
-    let best: number[] = []
-    for (let i = 0; i < candidates.length; i++) {
-      const score = similarity(bTokens, tokens[i] as ReadonlySet<string>)
-      if (score < DRIFT_SIMILARITY_THRESHOLD) continue
-      if (best.length === 0 || score > bestScore) {
-        bestScore = score
-        best = [i]
-      } else if (score === bestScore) {
-        best.push(i)
-      }
-    }
+    const best = bestCandidates(tokenize(text), tokens, exact)
     const bestIdx = best[Math.min(occurrence, best.length) - 1]
     if (bestIdx === undefined) continue // no recognizable paragraph — a rewrite/removal, not drift
     const candidate = candidates[bestIdx]
     if (!candidate || live[bestIdx]) continue // still an example — not drift
-    if (consumed[bestIdx]) continue // runs where it is referenced — not drift (#117)
+    if (consumed.has(`${candidate.span.startOffset}:${candidate.span.endOffset}`)) continue // runs where it is referenced — not drift (#117)
     drifts.push({ name: text, line: candidate.span.startLine, span: candidate.span })
   }
   return drifts
@@ -171,11 +220,17 @@ export function newExamples(
 ): ReadonlyArray<NewExample> {
   if (!baseline) return []
   const known = baseline.paragraphs.map(tokenize)
+  const knownKeys = new Set(known.map(tokenKey))
+  const live = liveness(
+    doc.examples.map((c) => c.span),
+    plan,
+  )
   return doc.examples
-    .filter((candidate) => isLive(candidate.span, plan))
+    .filter((_, i) => live[i])
     .map((candidate) => ({ candidate, text: deriveExampleKey(candidate.body) }))
     .filter(({ text }) => {
       const tokens = tokenize(text)
+      if (knownKeys.has(tokenKey(tokens))) return false // exact match, no scan (#168)
       return !known.some((k) => similarity(k, tokens) >= DRIFT_SIMILARITY_THRESHOLD)
     })
     .map(({ candidate, text }) => ({ text, line: candidate.span.startLine }))

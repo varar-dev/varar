@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from bisect import bisect_left
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -78,20 +79,28 @@ class BaselineStore(Protocol):
     def write(self, contents: str) -> None: ...
 
 
-# Do the two spans overlap at all (offset ranges intersect)? A candidate
-# paragraph relates to its planned example either way round: a header-bound row
-# sits *inside* its binding paragraph, while a merged example's span *covers*
-# each of the candidates it absorbed (ADR 0012). Overlap catches both.
-def _overlaps(a: Span, b: Span) -> bool:
-    return a.start_offset < b.end_offset and b.start_offset < a.end_offset
-
-
 # A candidate paragraph is "live" (still an example) if it overlaps at least one
-# planned example. A now-prose paragraph — one whose step def was renamed or
-# deleted — overlaps none (it became a delimiter, splitting any example it was
-# part of), so drift catches it.
-def _is_live(candidate_span: Span, plan: ExecutionPlan) -> bool:
-    return any(_overlaps(pe.span, candidate_span) for pe in plan.examples)
+# planned example (their offset ranges intersect). A now-prose paragraph — one
+# whose step def was renamed or deleted — overlaps none (it became a delimiter,
+# splitting any example it was part of), so drift catches it. Overlap, not
+# containment: a header-bound row sits *inside* its binding paragraph, while a
+# merged example's span *covers* each of the candidates it absorbed (ADR 0012).
+#
+# Computed for all candidates at once rather than by scanning every planned
+# example per candidate (#168): sort the planned spans by start and keep the
+# running maximum end. The planned spans that start before a candidate ends are
+# a prefix of that order (found by binary search), and one of them overlaps the
+# candidate iff the largest end among them lies past the candidate's start.
+def _liveness(spans: Sequence[Span], plan: ExecutionPlan) -> tuple[bool, ...]:
+    planned = sorted((pe.span for pe in plan.examples), key=lambda p: p.start_offset)
+    starts = [p.start_offset for p in planned]
+    max_end: list[int] = []
+    for p in planned:
+        max_end.append(max(p.end_offset, max_end[-1] if max_end else 0))
+    return tuple(
+        (n := bisect_left(starts, span.end_offset)) > 0 and max_end[n - 1] > span.start_offset
+        for span in spans
+    )
 
 
 _TOKEN_RE = re.compile(r"[^\W_]+")
@@ -111,13 +120,57 @@ def _similarity(a: frozenset[str], b: frozenset[str]) -> float:
     return 0.0 if union == 0 else intersection / union
 
 
+def _token_key(tokens: frozenset[str]) -> str:
+    """A token set as a lookup key: equal sets, equal keys (tokens hold no spaces)."""
+    return " ".join(sorted(tokens))
+
+
+def _index_by_tokens(tokens: Sequence[frozenset[str]]) -> dict[str, tuple[int, ...]]:
+    """The candidates' indices grouped by token set, each group in document order.
+
+    Similarity is 1 exactly when two token sets are equal, and nothing scores
+    higher, so a baseline paragraph whose set is here has this group as its
+    equally best candidates, found without scoring anything (#168). Only a
+    reworded or removed paragraph falls back to scoring every candidate.
+    """
+    index: dict[str, list[int]] = {}
+    for i, t in enumerate(tokens):
+        index.setdefault(_token_key(t), []).append(i)
+    return {key: tuple(group) for key, group in index.items()}
+
+
+def _best_candidates(
+    b_tokens: frozenset[str],
+    tokens: Sequence[frozenset[str]],
+    exact: dict[str, tuple[int, ...]],
+) -> tuple[int, ...]:
+    """The most similar candidates at or above DRIFT_SIMILARITY_THRESHOLD, in
+    document order: the exact matches if there are any, else a full scan."""
+    hit = exact.get(_token_key(b_tokens))
+    if hit is not None:
+        return hit
+    best_score = 0.0
+    best: list[int] = []
+    for i, t in enumerate(tokens):
+        score = _similarity(b_tokens, t)
+        if score < DRIFT_SIMILARITY_THRESHOLD:
+            continue
+        if not best or score > best_score:
+            best_score = score
+            best = [i]
+        elif score == best_score:
+            best.append(i)
+    return tuple(best)
+
+
 def live_examples(doc: Doc, plan: ExecutionPlan) -> tuple[str, ...]:
     """The current example-producing paragraphs' texts, in document order —
     what a clean run records as the new baseline for an oath."""
+    live = _liveness([c.span for c in doc.examples], plan)
     return tuple(
         derive_example_key(candidate.body)
-        for candidate in doc.examples
-        if _is_live(candidate.span, plan)
+        for candidate, is_live in zip(doc.examples, live, strict=True)
+        if is_live
     )
 
 
@@ -152,40 +205,24 @@ def detect_drift(
         return ()
     candidates = doc.examples
     tokens = [_tokenize(derive_example_key(c.body)) for c in candidates]
-    live = [_is_live(c.span, plan) for c in candidates]
-    consumed = [
-        any(
-            s.start_offset == c.span.start_offset and s.end_offset == c.span.end_offset
-            for s in plan.consumed
-        )
-        for c in candidates
-    ]
+    live = _liveness([c.span for c in candidates], plan)
+    consumed = frozenset((s.start_offset, s.end_offset) for s in plan.consumed)
+    exact = _index_by_tokens(tokens)
 
     drifts: list[Drift] = []
     occurrences: dict[str, int] = {}
     for text in baseline.paragraphs:
         occurrence = occurrences.get(text, 0) + 1
         occurrences[text] = occurrence
-        b_tokens = _tokenize(text)
-        best_score = 0.0
-        best: list[int] = []
-        for i in range(len(candidates)):
-            score = _similarity(b_tokens, tokens[i])
-            if score < DRIFT_SIMILARITY_THRESHOLD:
-                continue
-            if not best or score > best_score:
-                best_score = score
-                best = [i]
-            elif score == best_score:
-                best.append(i)
+        best = _best_candidates(_tokenize(text), tokens, exact)
         if not best:
             continue  # no recognizable paragraph — a rewrite/removal, not drift
         best_idx = best[min(occurrence, len(best)) - 1]
         if live[best_idx]:
             continue  # still an example — not drift
-        if consumed[best_idx]:
-            continue  # runs where it is referenced — not drift (#117)
         candidate = candidates[best_idx]
+        if (candidate.span.start_offset, candidate.span.end_offset) in consumed:
+            continue  # runs where it is referenced — not drift (#117)
         drifts.append(Drift(name=text, line=candidate.span.start_line, span=candidate.span))
     return tuple(drifts)
 
@@ -214,12 +251,16 @@ def new_examples(
     if baseline is None:
         return ()
     known = [_tokenize(p) for p in baseline.paragraphs]
+    known_keys = frozenset(_token_key(k) for k in known)
+    live = _liveness([c.span for c in doc.examples], plan)
     found: list[NewExample] = []
-    for candidate in doc.examples:
-        if not _is_live(candidate.span, plan):
+    for candidate, is_live in zip(doc.examples, live, strict=True):
+        if not is_live:
             continue
         text = derive_example_key(candidate.body)
         tokens = _tokenize(text)
+        if _token_key(tokens) in known_keys:
+            continue  # exact match, no scan (#168)
         if any(_similarity(k, tokens) >= DRIFT_SIMILARITY_THRESHOLD for k in known):
             continue
         found.append(NewExample(text=text, line=candidate.span.start_line))

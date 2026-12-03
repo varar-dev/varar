@@ -10,10 +10,9 @@ programmer or coding agent that breaks the oath gets caught, every time.
 📖 **Full documentation, tutorials, and a live browser playground:
 [varar.dev](https://varar.dev)**
 
-Varar is a multi-language project with the same behaviour across five ports —
-TypeScript, Java, Kotlin, Python, and Ruby — verified by a shared,
-language-neutral [conformance](conformance/) corpus. Four further ports — Rust,
-C#, Go, and Dart — are in progress.
+Varar is a multi-language project with the same behaviour across eight ports —
+TypeScript, Java, Kotlin, Python, Ruby, Rust, C#, and Go — verified by a shared,
+language-neutral [conformance](conformance/) corpus. A ninth port, Dart, is in progress.
 
 ## Build & coverage
 
@@ -24,13 +23,13 @@ workflow on `main`; coverage is distilled from each tool's native report into
 <!-- coverage:start -->
 | Port | Build | Line coverage | Branch coverage |
 | --- | --- | --- | --- |
-| TypeScript | [![Build](https://github.com/varar-dev/varar/actions/workflows/typescript.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/typescript.yml) | ![82.5%](https://img.shields.io/badge/coverage-82.5%25-green) | ![71.4%](https://img.shields.io/badge/coverage-71.4%25-yellowgreen) |
-| Java / Kotlin | [![Build](https://github.com/varar-dev/varar/actions/workflows/java.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/java.yml) | ![86.2%](https://img.shields.io/badge/coverage-86.2%25-green) | ![77.2%](https://img.shields.io/badge/coverage-77.2%25-yellowgreen) |
-| Python | [![Build](https://github.com/varar-dev/varar/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/python.yml) | ![95.8%](https://img.shields.io/badge/coverage-95.8%25-brightgreen) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
-| Ruby | [![Build](https://github.com/varar-dev/varar/actions/workflows/ruby.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/ruby.yml) | ![90.9%](https://img.shields.io/badge/coverage-90.9%25-brightgreen) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
-| Rust | [![Build](https://github.com/varar-dev/varar/actions/workflows/rust.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/rust.yml) | ![89.8%](https://img.shields.io/badge/coverage-89.8%25-green) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
-| C# | [![Build](https://github.com/varar-dev/varar/actions/workflows/dotnet.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/dotnet.yml) | ![83.1%](https://img.shields.io/badge/coverage-83.1%25-green) | ![72.8%](https://img.shields.io/badge/coverage-72.8%25-yellowgreen) |
-| Go | [![Build](https://github.com/varar-dev/varar/actions/workflows/go.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/go.yml) | ![80.4%](https://img.shields.io/badge/coverage-80.4%25-green) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
+| TypeScript | [![Build](https://github.com/varar-dev/varar/actions/workflows/typescript.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/typescript.yml) | ![85.1%](https://img.shields.io/badge/coverage-85.1%25-green) | ![73.9%](https://img.shields.io/badge/coverage-73.9%25-yellowgreen) |
+| Java / Kotlin | [![Build](https://github.com/varar-dev/varar/actions/workflows/java.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/java.yml) | ![93.6%](https://img.shields.io/badge/coverage-93.6%25-brightgreen) | ![80.3%](https://img.shields.io/badge/coverage-80.3%25-green) |
+| Python | [![Build](https://github.com/varar-dev/varar/actions/workflows/python.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/python.yml) | ![96.6%](https://img.shields.io/badge/coverage-96.6%25-brightgreen) | ![89.7%](https://img.shields.io/badge/coverage-89.7%25-green) |
+| Ruby | [![Build](https://github.com/varar-dev/varar/actions/workflows/ruby.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/ruby.yml) | ![95.8%](https://img.shields.io/badge/coverage-95.8%25-brightgreen) | ![79.1%](https://img.shields.io/badge/coverage-79.1%25-yellowgreen) |
+| Rust | [![Build](https://github.com/varar-dev/varar/actions/workflows/rust.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/rust.yml) | ![91.3%](https://img.shields.io/badge/coverage-91.3%25-brightgreen) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
+| C# | [![Build](https://github.com/varar-dev/varar/actions/workflows/dotnet.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/dotnet.yml) | ![88.3%](https://img.shields.io/badge/coverage-88.3%25-green) | ![78.1%](https://img.shields.io/badge/coverage-78.1%25-yellowgreen) |
+| Go | [![Build](https://github.com/varar-dev/varar/actions/workflows/go.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/go.yml) | ![84.2%](https://img.shields.io/badge/coverage-84.2%25-green) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
 | Dart | [![Build](https://github.com/varar-dev/varar/actions/workflows/dart.yml/badge.svg?branch=main)](https://github.com/varar-dev/varar/actions/workflows/dart.yml) | ![91%](https://img.shields.io/badge/coverage-91%25-brightgreen) | ![n/a](https://img.shields.io/badge/coverage-n%2Fa-lightgrey) |
 <!-- coverage:end -->
 

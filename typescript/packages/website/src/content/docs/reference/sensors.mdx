@@ -131,8 +131,7 @@ In your prose the sensor is the *outcome* you expect; see
 for how context, action and outcome map onto the two step kinds.
 
 This page is the reference for what a sensor may return and how each return
-value is compared. The rules are identical in every port (TypeScript, Java,
-Kotlin, Python, Ruby).
+value is compared. The rules are identical in every port.
 
 ## Cells and slots
 
@@ -715,8 +714,9 @@ not a slot, it is a set of cells, one per bound column.
 
 ## Returning nothing
 
-Returning `undefined` (TypeScript), `None` (Python), `null` (Java, Kotlin) or
-`nil` (Ruby) is allowed **only for a zero-slot sensor**, where there is nothing
+Returning `undefined` (TypeScript), `None` (Python), `null` (Java, Kotlin, C#),
+`nil` (Ruby; a `nil` error in Go) or `Ok(())` (Rust) is allowed **only for a
+zero-slot sensor**, where there is nothing
 to compare against: throw to fail, return nothing to pass.
 
 A sensor **with** slots must answer them. Returning nothing raises a

@@ -17,6 +17,13 @@ if ENV['COVERAGE']
     SimpleCov::Formatter::LcovFormatter
   ]
   SimpleCov.start do
+    # Branches too, so the lcov carries BRF/BRH and the README's branch column
+    # is measured rather than n/a.
+    enable_coverage :branch
+    # Every shipped file is in the denominator, loaded or not: without this a
+    # lib file no spec requires would drop out of the figure instead of
+    # counting as 0%.
+    track_files 'packages/*/lib/**/*.rb'
     add_filter %r{/spec/}
     add_filter %r{/test/}
   end

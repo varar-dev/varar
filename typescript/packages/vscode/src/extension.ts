@@ -33,6 +33,7 @@ import {
   type ServerOptions,
   TransportKind,
 } from 'vscode-languageclient/node'
+import { STEP_FILES } from './step-files.ts'
 
 let client: LanguageClient | undefined
 
@@ -70,10 +71,7 @@ export function activate(context: ExtensionContext): void {
   const clientOptions: LanguageClientOptions = {
     documentSelector: [
       { scheme: 'file', pattern: '**/*.md' },
-      { scheme: 'file', pattern: '**/*.steps.ts' },
-      { scheme: 'file', pattern: '**/*.steps.py' },
-      { scheme: 'file', pattern: '**/*.steps.kt' },
-      { scheme: 'file', pattern: '**/*Steps.java' },
+      ...STEP_FILES.map((f) => ({ scheme: 'file', pattern: f.glob })),
     ],
     synchronize: {
       fileEvents: workspace.createFileSystemWatcher('**/.varar/**/*.json'),
@@ -165,13 +163,6 @@ function registerGenerateStepDefinition(
   context.subscriptions.push(cmd)
 }
 
-const FALLBACK_STEP_GLOBS: ReadonlyArray<StepGlob> = [
-  { glob: '**/*.steps.ts', language: 'typescript' },
-  { glob: '**/*.steps.py', language: 'python' },
-  { glob: '**/*.steps.kt', language: 'kotlin' },
-  { glob: '**/*Steps.java', language: 'java' },
-]
-
 async function findStepFiles(
   stepGlobs: ReadonlyArray<StepGlob>,
   language: string,
@@ -179,7 +170,7 @@ async function findStepFiles(
   // Use the workspace globs reported by the server when present (config-driven);
   // fall back to the convention if the config has no steps glob. The server
   // classifies each glob's language, so the client does no path sniffing.
-  const globs = stepGlobs.length > 0 ? stepGlobs : FALLBACK_STEP_GLOBS
+  const globs = stepGlobs.length > 0 ? stepGlobs : STEP_FILES
   const patterns = globs.filter((g) => g.language === language).map((g) => g.glob)
   const seen = new Set<string>()
   const out: Uri[] = []

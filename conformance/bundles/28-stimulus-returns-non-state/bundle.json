@@ -1,0 +1,7 @@
+{
+  "inexpressible": {
+    "java": "a stimulus returns the state type C, so returning a number does not compile",
+    "kotlin": "a stimulus is C.() -> C, so returning a number does not compile",
+    "rust": "a stimulus returns Result<C, HandlerError>, so returning a number does not compile"
+  }
+}

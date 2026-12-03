@@ -67,25 +67,87 @@ type BaselineStore interface {
 
 var tokenRE = regexp.MustCompile(`[\p{L}\p{N}]+`)
 
-// overlaps reports whether the two spans' offset ranges intersect. A candidate
-// paragraph relates to its planned example either way round: a header-bound row
-// sits inside its binding paragraph, while a merged example's span covers each
-// of the candidates it absorbed (ADR 0012). Overlap catches both.
-func overlaps(a, b Span) bool {
-	return a.StartOffset < b.EndOffset && b.StartOffset < a.EndOffset
-}
-
-// isLive reports whether a candidate paragraph is still an example: it overlaps
-// at least one planned example. A now-prose paragraph — one whose step def was
-// renamed or deleted — overlaps none (it became a delimiter, splitting any
-// example it was part of), so drift catches it.
-func isLive(candidateSpan Span, plan ExecutionPlan) bool {
-	for _, pe := range plan.Examples {
-		if overlaps(pe.Span, candidateSpan) {
-			return true
+// liveness reports, per candidate paragraph, whether it is still an example: it
+// overlaps at least one planned example (their offset ranges intersect). A
+// now-prose paragraph — one whose step def was renamed or deleted — overlaps
+// none (it became a delimiter, splitting any example it was part of), so drift
+// catches it. Overlap, not containment: a header-bound row sits inside its
+// binding paragraph, while a merged example's span covers each of the
+// candidates it absorbed (ADR 0012).
+//
+// Computed for all candidates at once rather than by scanning every planned
+// example per candidate (#168): sort the planned spans by start and keep the
+// running maximum end. The planned spans that start before a candidate ends are
+// a prefix of that order (found by binary search), and one of them overlaps the
+// candidate iff the largest end among them lies past the candidate's start.
+func liveness(candidates []Example, plan ExecutionPlan) []bool {
+	planned := make([]Span, len(plan.Examples))
+	for i, pe := range plan.Examples {
+		planned[i] = pe.Span
+	}
+	sort.SliceStable(planned, func(i, j int) bool { return planned[i].StartOffset < planned[j].StartOffset })
+	maxEnd := make([]int, len(planned))
+	for i, p := range planned {
+		maxEnd[i] = p.EndOffset
+		if i > 0 && maxEnd[i-1] > maxEnd[i] {
+			maxEnd[i] = maxEnd[i-1]
 		}
 	}
-	return false
+	live := make([]bool, len(candidates))
+	for i, c := range candidates {
+		n := sort.Search(len(planned), func(j int) bool { return planned[j].StartOffset >= c.Span.EndOffset })
+		live[i] = n > 0 && maxEnd[n-1] > c.Span.StartOffset
+	}
+	return live
+}
+
+// tokenKey is a token set as a lookup key: equal sets, equal keys (tokens hold
+// no spaces).
+func tokenKey(tokens map[string]struct{}) string {
+	sorted := make([]string, 0, len(tokens))
+	for t := range tokens {
+		sorted = append(sorted, t)
+	}
+	sort.Strings(sorted)
+	return strings.Join(sorted, " ")
+}
+
+// indexByTokens groups the candidates' indices by token set, each group in
+// document order. Similarity is 1 exactly when two token sets are equal, and
+// nothing scores higher, so a baseline paragraph whose set is here has this
+// group as its equally best candidates, found without scoring anything (#168).
+// Only a reworded or removed paragraph falls back to scoring every candidate.
+func indexByTokens(tokens []map[string]struct{}) map[string][]int {
+	index := map[string][]int{}
+	for i, t := range tokens {
+		key := tokenKey(t)
+		index[key] = append(index[key], i)
+	}
+	return index
+}
+
+// bestCandidates returns the most similar candidates at or above
+// DriftSimilarityThreshold, in document order: the exact matches if there are
+// any, else a full scan.
+func bestCandidates(bTokens map[string]struct{}, tokens []map[string]struct{}, exact map[string][]int) []int {
+	if hit, ok := exact[tokenKey(bTokens)]; ok {
+		return hit
+	}
+	bestScore := 0.0
+	var best []int
+	for i, t := range tokens {
+		score := similarity(bTokens, t)
+		if score < DriftSimilarityThreshold {
+			continue
+		}
+		if len(best) == 0 || score > bestScore {
+			bestScore = score
+			best = []int{i}
+		} else if score == bestScore {
+			best = append(best, i)
+		}
+	}
+	return best
 }
 
 func tokenize(text string) map[string]struct{} {
@@ -117,8 +179,9 @@ func similarity(a, b map[string]struct{}) float64 {
 // document order — what a clean run records as the new baseline for an oath.
 func LiveExamples(doc Doc, plan ExecutionPlan) []string {
 	out := []string{}
-	for _, c := range doc.Examples {
-		if isLive(c.Span, plan) {
+	live := liveness(doc.Examples, plan)
+	for i, c := range doc.Examples {
+		if live[i] {
 			out = append(out, deriveExampleKey(c.Body))
 		}
 	}
@@ -150,41 +213,24 @@ func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted 
 		return nil
 	}
 	candidates := doc.Examples
-	n := len(candidates)
-	tokens := make([]map[string]struct{}, n)
-	live := make([]bool, n)
-	consumed := make([]bool, n)
+	tokens := make([]map[string]struct{}, len(candidates))
 	for i, c := range candidates {
 		tokens[i] = tokenize(deriveExampleKey(c.Body))
-		live[i] = isLive(c.Span, plan)
-		for _, s := range plan.Consumed {
-			if s.StartOffset == c.Span.StartOffset && s.EndOffset == c.Span.EndOffset {
-				consumed[i] = true
-				break
-			}
-		}
 	}
+	live := liveness(candidates, plan)
+	type offsets struct{ start, end int }
+	consumed := make(map[offsets]struct{}, len(plan.Consumed))
+	for _, s := range plan.Consumed {
+		consumed[offsets{s.StartOffset, s.EndOffset}] = struct{}{}
+	}
+	exact := indexByTokens(tokens)
 
 	var drifts []Drifted
 	occurrences := map[string]int{}
 	for _, text := range baseline.Paragraphs {
 		occurrences[text]++
 		occurrence := occurrences[text]
-		bTokens := tokenize(text)
-		bestScore := 0.0
-		var best []int
-		for i := 0; i < n; i++ {
-			score := similarity(bTokens, tokens[i])
-			if score < DriftSimilarityThreshold {
-				continue
-			}
-			if len(best) == 0 || score > bestScore {
-				bestScore = score
-				best = []int{i}
-			} else if score == bestScore {
-				best = append(best, i)
-			}
-		}
+		best := bestCandidates(tokenize(text), tokens, exact)
 		if len(best) == 0 {
 			continue // no recognizable paragraph — a rewrite/removal, not drift
 		}
@@ -192,10 +238,10 @@ func DetectDrift(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []Drifted 
 		if live[bestIdx] {
 			continue // still an example — not drift
 		}
-		if consumed[bestIdx] {
+		cand := candidates[bestIdx]
+		if _, ok := consumed[offsets{cand.Span.StartOffset, cand.Span.EndOffset}]; ok {
 			continue // runs where it is referenced — not drift (#117)
 		}
-		cand := candidates[bestIdx]
 		drifts = append(drifts, Drifted{Name: text, Line: cand.Span.StartLine, Span: cand.Span})
 	}
 	return drifts
@@ -223,19 +269,21 @@ func NewExamples(baseline *OathBaseline, doc Doc, plan ExecutionPlan) []NewExamp
 	for i, p := range baseline.Paragraphs {
 		known[i] = tokenize(p)
 	}
+	knownKeys := make(map[string]struct{}, len(known))
+	for _, k := range known {
+		knownKeys[tokenKey(k)] = struct{}{}
+	}
+	live := liveness(doc.Examples, plan)
 	var out []NewExample
-	for _, c := range doc.Examples {
-		if !isLive(c.Span, plan) {
+	for i, c := range doc.Examples {
+		if !live[i] {
 			continue
 		}
 		text := deriveExampleKey(c.Body)
 		tokens := tokenize(text)
-		recognised := false
-		for _, k := range known {
-			if similarity(k, tokens) >= DriftSimilarityThreshold {
-				recognised = true
-				break
-			}
+		_, recognised := knownKeys[tokenKey(tokens)] // exact match, no scan (#168)
+		for j := 0; !recognised && j < len(known); j++ {
+			recognised = similarity(known[j], tokens) >= DriftSimilarityThreshold
 		}
 		if !recognised {
 			out = append(out, NewExample{Text: text, Line: c.Span.StartLine})

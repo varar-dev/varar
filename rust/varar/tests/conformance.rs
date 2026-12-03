@@ -22,6 +22,7 @@ use varar_core::conformance::{run_conformance, to_plan_artifact, to_registry_art
 use varar_core::json_value::parse_json_value;
 use varar_core::parse::parse;
 use varar_core::plan::plan;
+use varar_core::value::Value;
 
 // Fixtures live in the shared corpus (siblings of every `*.steps.ts`), pulled
 // in by path. Declared at the test's top level so the path base is
@@ -78,6 +79,8 @@ mod b24;
 mod b25;
 #[path = "../../../conformance/bundles/26-partial-table-records/matching.steps.rs"]
 mod b26;
+#[path = "../../../conformance/bundles/27-stimulus-returns-nothing/nothing.steps.rs"]
+mod b27;
 
 // Each bundle now has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it builds the
@@ -122,6 +125,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "22-reference-ambiguous-anchor" => bundle!(b22),
         "24-matching-boundaries" => bundle!(b24),
         "26-partial-table-records" => bundle!(b26),
+        "27-stimulus-returns-nothing" => bundle!(b27),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }
@@ -161,9 +165,27 @@ fn bundle_dirs() -> Vec<PathBuf> {
         .unwrap()
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.is_dir())
+        .filter(|p| !inexpressible_in_rust(p))
         .collect();
     dirs.sort();
     dirs
+}
+
+/// A bundle whose case Rust cannot express — one that would not compile — says
+/// so in its `bundle.json` (`inexpressible.rust`, #172), and is skipped here.
+/// The TypeScript language-coverage gate fails any other bundle that lacks a
+/// Rust fixture, so this skip is never silent.
+fn inexpressible_in_rust(bundle: &Path) -> bool {
+    let Ok(text) = fs::read_to_string(bundle.join("bundle.json")) else {
+        return false;
+    };
+    match parse_json_value(&text).expect("bundle.json is valid JSON") {
+        Value::Map(manifest) => matches!(
+            manifest.get("inexpressible"),
+            Some(Value::Map(inexpressible)) if inexpressible.contains_key("rust")
+        ),
+        _ => false,
+    }
 }
 
 fn name_of(dir: &Path) -> String {
