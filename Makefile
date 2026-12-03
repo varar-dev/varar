@@ -179,9 +179,17 @@ coverage-dotnet:
 	  && dotnet tool restore \
 	  && dotnet reportgenerator -reports:'coverage/raw/**/coverage.cobertura.xml' -targetdir:coverage -reporttypes:lcov "-filefilters:-*/obj/*"
 
+# Go: the conformance harness is a nested module (go/conformance), which
+# `go test ./...` in go/ never enters, yet it is what exercises most of the
+# core. Both modules measure the same published packages (not the conformance
+# fixtures), and the converter merges the two profiles line by line.
 coverage-go:
-	cd go && mkdir -p coverage && go test -coverpkg=./... -coverprofile=coverage/cover.out ./... \
-	  && ../scripts/gocover-to-lcov.sh < coverage/cover.out > coverage/lcov.info
+	cd go && rm -rf coverage && mkdir -p coverage \
+	  && pkgs="$$(go list ./... | paste -sd, -)" \
+	  && go test -coverpkg="$$pkgs" -coverprofile=coverage/cover.out ./... \
+	  && (cd conformance && go test -coverpkg="$$pkgs" -coverprofile=../coverage/conformance.out ./...) \
+	  && { cat coverage/cover.out; tail -n +2 coverage/conformance.out; } \
+	     | ../scripts/gocover-to-lcov.sh > coverage/lcov.info
 
 # Dart: every package's tests measure all five published packages (the core is
 # mostly exercised from the conformance package), so the per-package lcov
