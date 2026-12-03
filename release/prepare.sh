@@ -66,7 +66,8 @@ git add CHANGELOG.md \
   java/pom.xml java/*/pom.xml \
   examples/*/build.gradle.kts examples/java-junit-maven/pom.xml \
   ruby/packages ruby/Gemfile.lock \
-  rust/Cargo.toml rust/Cargo.lock
+  rust/Cargo.toml rust/Cargo.lock \
+  agents/claude/varar .claude-plugin/marketplace.json
 
 # Everything stamp.sh touched must be in this commit. When the Rust port was
 # added to stamp.sh but not to the list above, the release commit went out with

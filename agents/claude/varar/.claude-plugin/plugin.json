@@ -1,0 +1,17 @@
+{
+  "name": "varar",
+  "displayName": "Varar",
+  "version": "0.9.0",
+  "description": "Markdown oaths that run as tests. Sets Varar up in your project, runs its language server, and gives the agent tools to list steps, check oaths for drift and rename a step without losing a sentence.",
+  "author": {
+    "name": "Varar",
+    "url": "https://varar.dev"
+  },
+  "homepage": "https://varar.dev",
+  "repository": "https://github.com/varar-dev/varar",
+  "license": "MIT",
+  "keywords": ["bdd", "testing", "markdown", "living-documentation", "executable-specifications"],
+  "network": {
+    "hosts": ["registry.npmjs.org", "github.com", "api.github.com", "raw.githubusercontent.com", "varar.dev"]
+  }
+}

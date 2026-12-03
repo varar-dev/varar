@@ -38,6 +38,15 @@ This is a multi-language monorepo (ADR 0001). Top level:
   of the then seven ports for months because no golden mentioned them. Adding a
   cross-port concept means adding the corpus that holds it, not just the code.
 - `doc/` — shared design docs (ADRs, specs, plans, ARCHITECTURE).
+- `agents/` — what coding agents install. `agents/claude/varar/` is the Claude
+  Code plugin (skills, `.lsp.json`, `.mcp.json`), listed by the repo-root
+  `.claude-plugin/marketplace.json`. The marketplace installs it from the
+  release tag, so it is never ahead of npm; `release/stamp.sh` moves the tag
+  and every npm version it pins, and `make agents` fails when one lags. Test a
+  change with `claude --plugin-dir agents/claude/varar` — but the pinned npm
+  versions predate unreleased CLI features, so point a scratch copy's
+  `.mcp.json`/`.lsp.json` at `typescript/packages/{cli,lsp}/src/bin.ts` (with a
+  Node that strips types) to try those.
 - `examples/` — one standalone sample project per language/test-framework
   combo, mirroring the `varar-dev/varar-examples` repo 1:1 (synced there on every
   release by `release/targets/72-varar-examples.sh`). The `.md` oaths sit in
@@ -128,10 +137,11 @@ on everything since the last release tag):
   (they appear in the changelog and bump the version); `chore`, `docs`,
   `refactor`, `test`, `build`, `ci`, `style`, `revert` are not.
 - **Scope names the consumer.** `feat`/`fix`/`perf` (and anything breaking)
-  must be scoped `ts`, `py`, `java`, `ruby`, `vscode`, or `spec`, optionally
-  `/package`: `feat(ts/vitest): …`, `fix(py/core): …`,
+  must be scoped `ts`, `py`, `java`, `ruby`, `vscode`, `agents`, or `spec`,
+  optionally `/package`: `feat(ts/vitest): …`, `fix(py/core): …`,
   `refactor(java/junit)!: …`. The scope decides which changelog section
-  the entry lands in (npm / PyPI / Maven Central / RubyGems / VS Code / all ports).
+  the entry lands in (npm / PyPI / Maven Central / RubyGems / VS Code / coding
+  agents / all ports).
   Work that ships nothing to a consumer — website, CI, tooling — is a
   `chore(website): …` or similar, never a `feat`: it would bump the version
   while appearing in no changelog section.

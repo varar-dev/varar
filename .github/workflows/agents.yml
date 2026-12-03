@@ -1,0 +1,29 @@
+name: Agent plugin
+
+# The Claude Code plugin pins the npm versions of the language server and the
+# MCP server it runs, and the marketplace installs it from the release tag. All
+# of them must move with the release (release/stamp.sh), and the setup skill
+# must know every example project. A plugin that drifts from the release points
+# users at a server that doesn't exist.
+#
+# Cheap and dependency-free (one Node script), so it runs on every push and
+# pull request rather than inside a port's own workflow.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: agents-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  agents:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the plugin is pinned to this release
+        run: node agents/plugin-version.mjs check

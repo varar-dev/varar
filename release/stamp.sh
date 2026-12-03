@@ -61,4 +61,7 @@ stamp_rust "$VERSION"
 log "stamping Dart packages (+ pinning internal deps)"
 stamp_dart "$VERSION"
 
+log "stamping the Claude Code plugin (+ the npm versions it runs, the tag it installs from)"
+node agents/plugin-version.mjs stamp "$VERSION"
+
 log "stamped $VERSION"
