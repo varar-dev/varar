@@ -173,3 +173,35 @@ for, and says why:
 
 A rename that **removes a parameter** goes ahead, and drops that value from every
 sentence.
+
+The server needs Node.js, and `npx` fetches it on first use:
+`npx -y -p @varar/lsp varar-lsp --stdio`. Attach it to Markdown beside any
+Markdown server you already run. Attaching it to your step-definition files as
+well adds go-to-definition and rename from the step side.
+
+**Neovim** (0.11 or newer):
+
+```lua
+vim.lsp.config['varar'] = {
+  cmd = { 'npx', '-y', '-p', '@varar/lsp', 'varar-lsp', '--stdio' },
+  filetypes = { 'markdown' },
+  root_markers = { 'varar.config.json', '.git' },
+}
+vim.lsp.enable('varar')
+```
+
+**Helix** (`languages.toml`; keep `marksman` in the list to keep Helix's own
+Markdown server):
+
+```toml
+[language-server.varar]
+command = "npx"
+args = ["-y", "-p", "@varar/lsp", "varar-lsp", "--stdio"]
+
+[[language]]
+name = "markdown"
+language-servers = ["marksman", "varar"]
+```
+
+**Zed** attaches a new language server only through an extension, and there is no
+Varar extension for Zed yet.
