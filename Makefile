@@ -127,20 +127,29 @@ go:
 # integrations. scripts/coverage-summary.sh then distils all seven ports into the tracked
 # coverage.json and refreshes the coverage table in README.md.
 #
+# Each figure must count every test that exercises the port's code, wherever
+# the test lives. Two ports need help with that: Go's conformance harness is a
+# separate module (go/conformance), so its profile is merged in; and JaCoCo
+# credits a module's classes only to that module's own tests, so -Pcoverage
+# adds java/coverage-aggregate, whose report-aggregate (its target/site/
+# jacoco-aggregate) counts every module's tests against every module's classes.
+#
 # Rust needs cargo-llvm-cov (`cargo install cargo-llvm-cov` + the
-# llvm-tools-preview component); .NET merges both test projects' Cobertura into
-# one lcov with ReportGenerator, restored as a local tool (dotnet/.config).
+# llvm-tools-preview component); .NET merges its three test projects' Cobertura
+# into one lcov with ReportGenerator, restored as a local tool (dotnet/.config).
 coverage:
 	cd typescript && pnpm install && pnpm test:coverage
 	cd python && uv sync && uv run coverage run -m pytest && uv run coverage report && uv run coverage html && uv run coverage lcov
-	cd java && mvn --batch-mode verify
+	cd java && mvn --batch-mode verify -Pcoverage
 	cd ruby && bundle install && COVERAGE=1 bundle exec rake spec
 	cd rust && mkdir -p coverage && cargo llvm-cov --lcov --output-path coverage/lcov.info
 	cd dotnet && rm -rf coverage && dotnet test --collect:"XPlat Code Coverage" --results-directory coverage/raw \
 	  && dotnet tool restore \
 	  && dotnet reportgenerator -reports:'coverage/raw/**/coverage.cobertura.xml' -targetdir:coverage -reporttypes:lcov "-filefilters:-*/obj/*"
 	cd go && mkdir -p coverage && go test -coverpkg=./... -coverprofile=coverage/cover.out ./... \
-	  && ../scripts/gocover-to-lcov.sh < coverage/cover.out > coverage/lcov.info
+	  && (cd conformance && go test -coverpkg=github.com/varar-dev/varar/go/... -coverprofile=../coverage/conformance.out .) \
+	  && { cat coverage/cover.out; grep -v -e '^mode:' -e '/go/conformance/' coverage/conformance.out; } \
+	     | ../scripts/gocover-to-lcov.sh > coverage/lcov.info
 	scripts/coverage-summary.sh
 
 # Preview the changelog that the next release would add (stdout only — the

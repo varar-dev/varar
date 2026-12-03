@@ -9,12 +9,15 @@
 #   TypeScript  typescript/coverage/lcov.info      (vitest v8 → lcov)
 #   Python      python/coverage.lcov               (coverage.py → lcov)
 #   Ruby        ruby/coverage/lcov.info            (SimpleCov → lcov)
-#   Java+Kotlin java/*/target/site/jacoco/jacoco.csv  (JaCoCo, all JVM modules
-#                                                       summed into one figure)
+#   Java+Kotlin java/coverage-aggregate/target/site/jacoco-aggregate/jacoco.csv
+#                                                  (JaCoCo report-aggregate under
+#                                                   -Pcoverage: every module's tests
+#                                                   against every module's classes)
 #   Rust        rust/coverage/lcov.info            (cargo-llvm-cov → lcov)
-#   C#          dotnet/coverage/lcov.info          (coverlet Cobertura, both test
+#   C#          dotnet/coverage/lcov.info          (coverlet Cobertura, all three test
 #                                                   projects merged by ReportGenerator)
-#   Go          go/coverage/lcov.info              (go test -coverpkg → lcov via
+#   Go          go/coverage/lcov.info              (go test -coverpkg, go/ plus the
+#                                                   go/conformance module → lcov via
 #                                                   scripts/gocover-to-lcov.sh)
 #
 # lcov gives LF/LH (lines found/hit) and BRF/BRH (branches); JaCoCo's CSV gives
@@ -51,6 +54,8 @@ lcov_totals() {
 }
 
 # jacoco_totals <csv...> -> same 4-tuple, summed across every JaCoCo CSV given.
+# Fed only the aggregate CSV: the per-module CSVs credit a module's classes to
+# its own tests alone, and summing them with the aggregate would double count.
 jacoco_totals() {
   local found=0 f
   for f in "$@"; do [ -f "$f" ] && found=1; done
@@ -87,7 +92,7 @@ port_json() {
 # --- collect -----------------------------------------------------------------
 
 TS_JSON=$(port_json ts     "TypeScript"        "$(lcov_totals typescript/coverage/lcov.info)")
-JVM_JSON=$(port_json jvm   "Java / Kotlin"     "$(jacoco_totals java/*/target/site/jacoco/jacoco.csv)")
+JVM_JSON=$(port_json jvm   "Java / Kotlin"     "$(jacoco_totals java/coverage-aggregate/target/site/jacoco-aggregate/jacoco.csv)")
 PY_JSON=$(port_json python "Python"            "$(lcov_totals python/coverage.lcov)")
 RB_JSON=$(port_json ruby   "Ruby"              "$(lcov_totals ruby/coverage/lcov.info)")
 # Rust: cargo-llvm-cov writes this lcov (see the Makefile coverage target). Absent

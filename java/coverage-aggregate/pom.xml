@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Coverage for the whole JVM port, as one figure. Each module's own JaCoCo
+       report credits its classes only to its own tests, so the core got no
+       credit for being exercised by varar's ConformanceTest, junit, kotlin or
+       kotest — 88% where every test together covers 95%. report-aggregate
+       reads every dependency's jacoco.exec against every dependency's classes.
+
+       Only built under -Pcoverage (`make coverage`), so it never enters the
+       release reactor and is never published. -->
+  <parent>
+    <groupId>dev.varar</groupId>
+    <artifactId>parent</artifactId>
+    <version>0.9.1-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>coverage-aggregate</artifactId>
+  <packaging>pom</packaging>
+  <!-- No commas: JaCoCo writes this name into every row of jacoco.csv, and
+       scripts/coverage-summary.sh splits that CSV on commas. -->
+  <name>Varar JVM coverage aggregate - not published</name>
+
+  <dependencies>
+    <dependency><groupId>dev.varar</groupId><artifactId>core</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>config</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>varar</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>runner</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>junit</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>kotlin</artifactId><version>${project.version}</version></dependency>
+    <dependency><groupId>dev.varar</groupId><artifactId>kotest</artifactId><version>${project.version}</version></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>report-aggregate</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report-aggregate</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

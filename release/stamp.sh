@@ -44,7 +44,10 @@ python3 release/stamp_python.py "$VERSION"
 (cd python && uv lock --quiet)
 
 log "stamping Java modules"
-(cd java && mvn --batch-mode --quiet versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false)
+# -Pcoverage brings the coverage aggregate (java/coverage-aggregate, never published)
+# into the reactor, so its parent version is stamped with the rest; without it
+# `make coverage` breaks on the first release.
+(cd java && mvn --batch-mode --quiet -Pcoverage versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false)
 
 log "stamping Java sample projects"
 stamp_java_samples "$VERSION"
