@@ -24,6 +24,7 @@
   "dependencies": {
     "@varar/config": "workspace:*",
     "@varar/core": "workspace:*",
+    "@varar/lsp": "workspace:*",
     "@varar/runner": "workspace:*"
   },
   "devDependencies": {

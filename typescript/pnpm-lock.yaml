@@ -239,6 +239,9 @@ importers:
       '@varar/core':
         specifier: workspace:*
         version: link:../core
+      '@varar/lsp':
+        specifier: workspace:*
+        version: link:../lsp
       '@varar/runner':
         specifier: workspace:*
         version: link:../runner

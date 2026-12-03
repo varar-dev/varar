@@ -10,6 +10,10 @@
     "./protocol": {
       "types": "./src/protocol.ts",
       "import": "./src/protocol.ts"
+    },
+    "./workspace": {
+      "types": "./src/workspace.ts",
+      "import": "./src/workspace.ts"
     }
   },
   "main": "./src/server.ts",
@@ -50,6 +54,10 @@
       "./protocol": {
         "types": "./dist/protocol.d.ts",
         "import": "./dist/protocol.js"
+      },
+      "./workspace": {
+        "types": "./dist/workspace.d.ts",
+        "import": "./dist/workspace.js"
       }
     },
     "main": "./dist/server.js",
