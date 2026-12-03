@@ -1,0 +1,242 @@
+name: Coverage
+
+# Refreshes the per-port coverage figures — coverage.json and the table between
+# the coverage markers in README.md — without anyone running `make coverage`
+# locally. Each port measures itself in its own job, with the same
+# `make coverage-<port>` target a developer runs; the last job distils the
+# reports with scripts/coverage-summary.sh and commits the result to main if a
+# figure moved.
+#
+# Weekly rather than on every push: the figures move by a tenth of a point with
+# most commits, and a bot commit per push would bury the history. Run it by
+# hand (workflow_dispatch) after a change you want reflected straight away.
+# A commit pushed with GITHUB_TOKEN triggers no further workflow runs, so this
+# cannot loop.
+
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: coverage
+  cancel-in-progress: false
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: typescript/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+          cache: pnpm
+          cache-dependency-path: typescript/pnpm-lock.yaml
+      - run: make coverage-typescript
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-typescript
+          path: typescript/coverage/lcov.info
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.1 # no bare v8 alias tag exists (v1-v7 only)
+        with:
+          enable-cache: true
+      - run: make coverage-python
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-python
+          path: python/coverage.lcov
+
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain pin
+        id: pin
+        run: |
+          v=$(awk '/^java /{print $2; exit}' .tool-versions)
+          echo "distribution=${v%%-*}" >> "$GITHUB_OUTPUT"
+          echo "java=$(echo "${v#*-}" | cut -d. -f1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: ${{ steps.pin.outputs.distribution }}
+          java-version: ${{ steps.pin.outputs.java }}
+          cache: maven
+      - run: make coverage-java
+      # Every module's CSV; the summary sums them into one Java / Kotlin figure.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-java
+          path: java/*/target/site/jacoco/jacoco.csv
+
+  ruby:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain pin
+        id: pin
+        run: echo "ruby=$(awk '/^ruby /{print $2; exit}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ steps.pin.outputs.ruby }}
+      - run: make coverage-ruby
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-ruby
+          path: ruby/coverage/lcov.info
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # rust/rust-toolchain.toml pins the toolchain and lists llvm-tools-preview,
+      # so rustup installs what cargo-llvm-cov needs on first use.
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: taiki-e/install-action@cargo-llvm-cov
+      - run: make coverage-rust
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-rust
+          path: rust/coverage/lcov.info
+
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain pin
+        id: pin
+        run: |
+          {
+            echo "dotnet<<EOF"
+            awk '/^dotnet /{for (i = 2; i <= NF; i++) print $i; exit}' .tool-versions
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: ${{ steps.pin.outputs.dotnet }}
+      - run: make coverage-dotnet
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-dotnet
+          path: dotnet/coverage/lcov.info
+
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain pin
+        id: pin
+        run: echo "go=$(awk '/^golang /{print $2; exit}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ steps.pin.outputs.go }}
+      - run: make coverage-go
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-go
+          path: go/coverage/lcov.info
+
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Toolchain pin
+        id: pin
+        run: echo "dart=$(awk '/^dart /{print $2; exit}' .tool-versions)" >> "$GITHUB_OUTPUT"
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ steps.pin.outputs.dart }}
+      - run: make coverage-dart
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-dart
+          path: dart/coverage/lcov.info
+
+  # Gathers every port's report where `make coverage` would leave it, distils
+  # them, and commits coverage.json + the README table if a figure moved. A port
+  # whose job failed still gets its row — scripts/coverage-summary.sh renders a
+  # missing report as n/a — so one broken toolchain does not blank the others.
+  summary:
+    needs: [typescript, python, java, ruby, rust, dotnet, go, dart]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-typescript
+          path: typescript/coverage
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-python
+          path: python
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-java
+          path: java
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-ruby
+          path: ruby/coverage
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-rust
+          path: rust/coverage
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-dotnet
+          path: dotnet/coverage
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-go
+          path: go/coverage
+        continue-on-error: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-dart
+          path: dart/coverage
+        continue-on-error: true
+
+      - run: scripts/coverage-summary.sh
+
+      - name: Job summary
+        run: |
+          {
+            echo '## Coverage'
+            echo
+            sed -n '/<!-- coverage:start -->/,/<!-- coverage:end -->/p' README.md | sed '1d;$d'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Only a port whose report arrived may change its row: a failed job yields
+      # n/a, which must not overwrite a real figure on main.
+      - name: Commit if a figure moved
+        run: |
+          if git diff --quiet -- coverage.json README.md; then
+            echo "coverage unchanged"
+            exit 0
+          fi
+          if jq -e 'any(.[]; .lines == null)' coverage.json >/dev/null; then
+            echo "::warning::a port produced no report; not committing figures with gaps"
+            jq -r '.[] | select(.lines == null) | .label' coverage.json
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add coverage.json README.md
+          git commit -m 'chore(coverage): refresh the per-port coverage figures'
+          git push
