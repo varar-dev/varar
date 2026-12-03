@@ -97,6 +97,7 @@ export default defineConfig({
             'how-to/run-with-vitest',
             'how-to/agent-instructions',
             'how-to/drive-a-feature-with-an-agent',
+            'how-to/connect-a-coding-agent',
           ],
         },
         {
@@ -110,6 +111,8 @@ export default defineConfig({
             'reference/editor-support',
             'reference/run-results',
             'reference/lint',
+            'reference/rename',
+            'reference/mcp',
             'reference/example-projects',
           ],
         },
