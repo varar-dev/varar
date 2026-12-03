@@ -32,6 +32,7 @@ import dev.varar.kotlin.conformance.bundle23.steps as bundle23Steps
 import dev.varar.kotlin.conformance.bundle24.steps as bundle24Steps
 import dev.varar.kotlin.conformance.bundle25.steps as bundle25Steps
 import dev.varar.kotlin.conformance.bundle26.steps as bundle26Steps
+import dev.varar.kotlin.conformance.bundle27.steps as bundle27Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -170,6 +171,7 @@ class ConformanceTest {
                 "22-reference-ambiguous-anchor" -> bundle22Steps
                 "24-matching-boundaries" -> bundle24Steps
                 "26-partial-table-records" -> bundle26Steps
+                "27-stimulus-returns-nothing" -> bundle27Steps
                 else ->
                     throw IllegalStateException(
                         "No Kotlin step fixture registered for bundle $bundleName"

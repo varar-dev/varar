@@ -1,0 +1,19 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "I set a to 1",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "I change nothing",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "Then a is {int}",
+      "parameterTypeNames": [
+        "int"
+      ]
+    }
+  ]
+}

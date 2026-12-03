@@ -176,8 +176,10 @@ func adapt[C any](handler any, kind core.StepKind, expression string) HandlerFun
 				return nil, err
 			}
 			if kind == core.Stimulus {
+				// A nil *Value is "nothing": the core leaves the state as it was
+				// (#171). It is not a Null state.
 				if p == nil {
-					return NullValue, nil
+					return nil, nil
 				}
 				return *p, nil
 			}

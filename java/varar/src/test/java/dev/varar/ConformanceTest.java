@@ -142,6 +142,7 @@ class ConformanceTest {
             case "22-reference-ambiguous-anchor" -> new dev.varar.conformance.bundle22.LibrarySteps();
             case "24-matching-boundaries" -> new dev.varar.conformance.bundle24.BoundariesSteps();
             case "26-partial-table-records" -> new dev.varar.conformance.bundle26.MatchingSteps();
+            case "27-stimulus-returns-nothing" -> new dev.varar.conformance.bundle27.NothingSteps();
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }

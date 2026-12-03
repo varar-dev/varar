@@ -1,0 +1,43 @@
+{
+  "examples": [
+    {
+      "name": "Returning nothing from a stimulus leaves the state unchanged",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+            "stepFile": "nothing.steps"
+          },
+          "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+          "matchedExpression": "I set a to 1",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I set a to 1"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+            "stepFile": "nothing.steps"
+          },
+          "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+          "matchedExpression": "I change nothing",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I change nothing"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+            "stepFile": "nothing.steps"
+          },
+          "exampleName": "Returning nothing from a stimulus leaves the state unchanged",
+          "matchedExpression": "Then a is {int}",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "Then a is 1"
+        }
+      ]
+    }
+  ]
+}

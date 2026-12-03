@@ -125,7 +125,12 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 				e := returnShapeError("unknown step kind: null")
 				stepError = &e
 			case *step.StepDef.Kind == Stimulus:
-				stateByFile[file] = returned
+				// Full replacement: the return IS the next state. Returning
+				// nothing (nil) leaves the state unchanged — it does not wipe
+				// it, as in every other port (#171).
+				if returned != nil {
+					stateByFile[file] = returned
+				}
 			case *step.StepDef.Kind == Sensor:
 				// Header-bound rows are checked after the loop via RowChecks.
 				if ex.RowChecks == nil {
