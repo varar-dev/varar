@@ -1,17 +1,8 @@
+// Parameter-type names and literal runs are read from the expression's AST,
+// never re-parsed from the `{...}` text. See ADR 0018.
 import 'package:cucumber_expressions/cucumber_expressions.dart';
-// The library keeps its expression AST and the non-heuristic constructor in
-// `src/`. Both are needed (parameter-type names and literal runs are read from
-// the AST, never re-parsed from the `{...}` text), and the dependency is pinned
-// to an exact version, so the import is deliberate. See ADR 0018.
-// ignore: implementation_imports
-import 'package:cucumber_expressions/src/ast.dart' show Node, NodeType;
-// ignore: implementation_imports
-import 'package:cucumber_expressions/src/cucumber_expression.dart' show createCucumberExpression;
-// ignore: implementation_imports
-import 'package:cucumber_expressions/src/cucumber_expression_parser.dart'
-    show CucumberExpressionParser;
 
-export 'package:cucumber_expressions/src/ast.dart' show Node, NodeType;
+export 'package:cucumber_expressions/cucumber_expressions.dart' show Node, NodeType;
 
 /// A compiled cucumber expression: the library's own matcher, plus the two
 /// things it does not expose in Dart — the AST, and where each parameter sits

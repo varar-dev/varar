@@ -7,6 +7,9 @@ environment:
   sdk: ^3.7.0
 resolution: workspace
 dependencies:
-  cucumber_expressions: 20.1.0
+  # 20.2.0 is the version upstream main carries with cucumber/cucumber-expressions#503
+  # (which exports the parser and AST varar_core needs), not yet on pub.dev. Until
+  # it is, dart/pubspec.yaml overrides it with that merge commit from git.
+  cucumber_expressions: 20.2.0
 dev_dependencies:
   test: ^1.25.0

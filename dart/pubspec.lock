@@ -90,13 +90,14 @@ packages:
     source: hosted
     version: "3.0.8"
   cucumber_expressions:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
-      name: cucumber_expressions
-      sha256: f53be4f092f74d6c807e16c0c7de7c96affc332d7e26ef6bf34e9c609d504357
-      url: "https://pub.dev"
-    source: hosted
-    version: "20.1.0"
+      path: dart
+      ref: "63e4c9749e82feacfe7616673dbe71b4698d5318"
+      resolved-ref: "63e4c9749e82feacfe7616673dbe71b4698d5318"
+      url: "https://github.com/cucumber/cucumber-expressions.git"
+    source: git
+    version: "20.2.0"
   ffi:
     dependency: transitive
     description:

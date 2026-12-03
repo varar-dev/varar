@@ -108,6 +108,12 @@ three ways, each handled as narrowly as possible:
    regular-expression heuristic — with the dependency pinned to an exact
    version so the import cannot break under it.
 
+   *Update:* upstream now exports all three
+   ([cucumber/cucumber-expressions#503](https://github.com/cucumber/cucumber-expressions/pull/503)).
+   `varar_core` pins 20.2.0, the version upstream main carries, and the `src/`
+   imports are gone. Until 20.2.0 is on pub.dev, the `dart/` workspace and the
+   samples override it with the merge commit from git.
+
 3. **No group offsets.** Dart's `RegExpMatch` reports where a match starts but
    not where its groups do, so the library's `Group` has no `start`/`end` below
    the root, and parameter spans cannot be read off it. `varar_core` takes the

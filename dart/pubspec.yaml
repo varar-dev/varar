@@ -11,3 +11,14 @@ workspace:
   - packages/test
 dev_dependencies:
   lints: ^5.0.0
+# Overrides are never published, so a git source is allowed here and not in
+# packages/core.
+dependency_overrides:
+  # Unreleased: the merge of cucumber/cucumber-expressions#503, which exports the
+  # parser and AST varar_core needs. Drop this once 20.2.0 is on pub.dev
+  # (release/targets/70-pub-dev.sh, step 3).
+  cucumber_expressions:
+    git:
+      url: https://github.com/cucumber/cucumber-expressions.git
+      path: dart
+      ref: 63e4c9749e82feacfe7616673dbe71b4698d5318
