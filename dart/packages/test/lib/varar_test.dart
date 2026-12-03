@@ -122,7 +122,7 @@ List<VararCase> collectVarar(
       cases.add(
         VararCase._(
           oathPath: oathPath,
-          name: 'varar:${d.code}:${d.span.startLine}',
+          name: 'varar:diagnostic:${d.code}',
           source: source,
           message: '$oathPath:${d.span.startLine}:${d.span.startCol}: ${d.message}',
         ),

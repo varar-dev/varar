@@ -113,6 +113,10 @@ while IFS=$'\t' read -r sha subject; do
     touched="$(ports_touched "$sha")"
     missing=()
     for dir in "${PORT_DIRS[@]}"; do
+      # A commit answers only for the ports that existed when it was made. Without
+      # this, adding a port turns every earlier (spec) commit since the last
+      # release red, for not touching a directory that was not there yet.
+      git cat-file -e "$sha:$dir" 2>/dev/null || continue
       [[ " $touched " == *" $dir "* ]] || missing+=("$dir")
     done
     if [[ ${#missing[@]} -gt 0 ]] &&

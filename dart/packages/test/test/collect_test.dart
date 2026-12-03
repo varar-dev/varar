@@ -107,7 +107,7 @@ void main() {
   test('an ambiguous step is a failing case, not a silently missing example', () {
     write('varar/cukes.md', 'I have 5 cukes.\n');
     final finding = collect(ambiguous).single;
-    expect(finding.name, 'varar:ambiguous-match:1');
+    expect(finding.name, 'varar:diagnostic:ambiguous-match');
     expect(finding.message, startsWith('varar/cukes.md:1:1: Ambiguous step: "I have 5 cukes"'));
   });
 
