@@ -30,6 +30,7 @@ import {
 import {
   LanguageClient,
   type LanguageClientOptions,
+  type Middleware,
   type ServerOptions,
   TransportKind,
 } from 'vscode-languageclient/node'
@@ -76,12 +77,12 @@ export function activate(context: ExtensionContext): void {
     synchronize: {
       fileEvents: workspace.createFileSystemWatcher('**/.varar/**/*.json'),
     },
+    middleware: stepRenameMiddleware(() => client),
   }
   client = new LanguageClient('varar', 'Varar', serverOptions, clientOptions)
   const started = client.start()
   registerGenerateStepDefinition(context, client, started)
   registerGenerateCodeAction(context)
-  registerStepRename(context, client, started)
 }
 
 function toVscodeRange(r: LspRange): Range {
@@ -200,21 +201,25 @@ async function appendSnippet(uri: Uri, snippet: string): Promise<void> {
 
 // -----------------------------------------------------------------------------
 // Rename: F2 on a matched step in .md OR on a step('...') expression
-// literal in .steps.ts triggers a cross-file refactor. v1 handles the
-// "literals only changed" case — same parameter count/order. Param add/remove
-// is rejected with a friendly message in this phase; phase 4 will prompt
-// per-occurrence for adds and strip for removes.
+// literal in a step file triggers a cross-file refactor.
+//
+// The server advertises the standard rename, which refuses whatever needs an
+// answer from the author. VS Code can ask, so this middleware replaces that
+// provider's behaviour with the interactive flow over var/planRename: confirm
+// a rename that captures explanation (#120), prompt per sentence for an added
+// or retyped parameter. Middleware rather than a second provider, so F2 has
+// exactly one answer.
 // -----------------------------------------------------------------------------
 
-function registerStepRename(
-  context: ExtensionContext,
-  lspClient: LanguageClient,
-  started: Promise<void>,
-): void {
-  const provider: import('vscode').RenameProvider = {
+function stepRenameMiddleware(getClient: () => LanguageClient | undefined): Middleware {
+  const lspClient = (): LanguageClient => {
+    const c = getClient()
+    if (!c) throw new Error('The Varar language server is not running.')
+    return c
+  }
+  return {
     async prepareRename(document, position) {
-      await started
-      const at = await lspClient.sendRequest<StepAtResult>('var/stepAt', {
+      const at = await lspClient().sendRequest<StepAtResult>('var/stepAt', {
         uri: document.uri.toString(),
         position: { line: position.line, character: position.character },
       })
@@ -238,8 +243,7 @@ function registerStepRename(
       return { range: inner, placeholder: document.getText(inner) }
     },
     async provideRenameEdits(document, position, newName) {
-      await started
-      const plan = await lspClient.sendRequest<PlanRenameResult>('var/planRename', {
+      const plan = await lspClient().sendRequest<PlanRenameResult>('var/planRename', {
         uri: document.uri.toString(),
         position: { line: position.line, character: position.character },
         newName,
@@ -318,26 +322,21 @@ function registerStepRename(
           }
           values.push(answer)
         }
-        const rendered = await lspClient.sendRequest<RenderTextResult>('var/renderExpressionText', {
-          expression: plan.newExpression,
-          values,
-          oldExpression: plan.oldExpression,
-          oldText: site.text,
-        })
+        const rendered = await lspClient().sendRequest<RenderTextResult>(
+          'var/renderExpressionText',
+          {
+            expression: plan.newExpression,
+            values,
+            oldExpression: plan.oldExpression,
+            oldText: site.text,
+          },
+        )
         if (!rendered.ok) throw new Error(rendered.error)
         edit.replace(Uri.parse(site.uri), toVscodeRange(site.range), rendered.text)
       }
       return edit
     },
   }
-
-  context.subscriptions.push(
-    languages.registerRenameProvider({ scheme: 'file', pattern: '**/*.md' }, provider),
-    languages.registerRenameProvider({ scheme: 'file', pattern: '**/*.steps.ts' }, provider),
-    languages.registerRenameProvider({ scheme: 'file', pattern: '**/*.steps.py' }, provider),
-    languages.registerRenameProvider({ scheme: 'file', pattern: '**/*.steps.kt' }, provider),
-    languages.registerRenameProvider({ scheme: 'file', pattern: '**/*Steps.java' }, provider),
-  )
 }
 
 function innerStringRange(document: TextDocument, fullRange: Range): Range {

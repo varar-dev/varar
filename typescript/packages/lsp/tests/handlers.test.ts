@@ -1180,3 +1180,147 @@ test('renameStep refuses to invent a branch for a newly added optional group', a
     cleanup()
   }
 })
+
+// Standard textDocument/rename (any LSP client, agents included): the same
+// engine as var/planRename, minus anything that needs the author to answer.
+function greetWorkspace(extra?: (dir: string) => void) {
+  return tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(join(dir, 'a.steps.ts'), `stimulus('I greet {string}', () => {})\n`)
+    writeFileSync(join(dir, 'a.md'), '# A\n\nGiven I greet "world"\n')
+    writeFileSync(join(dir, 'b.md'), '# B\n\nWhen I greet "Aslak"\n')
+    extra?.(dir)
+  })
+}
+
+const IN_EXPRESSION = { line: 0, character: 12 }
+
+test('prepareRename offers the expression inside its quotes in a step file', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const uri = `file://${join(dir, 'a.steps.ts')}`
+    expect(h.prepareRename({ uri, position: IN_EXPRESSION })).toEqual({
+      range: { start: { line: 0, character: 10 }, end: { line: 0, character: 26 } },
+      placeholder: 'I greet {string}',
+    })
+  } finally {
+    cleanup()
+  }
+})
+
+test('prepareRename offers the matched sentence text in an oath, and nothing on prose', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const uri = `file://${join(dir, 'a.md')}`
+    expect(h.prepareRename({ uri, position: { line: 2, character: 10 } })).toEqual({
+      range: { start: { line: 2, character: 6 }, end: { line: 2, character: 21 } },
+      placeholder: 'I greet "world"',
+    })
+    expect(h.prepareRename({ uri, position: { line: 0, character: 2 } })).toBeNull()
+  } finally {
+    cleanup()
+  }
+})
+
+test('rename from a step file rewrites the expression and every sentence it matches', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const result = h.rename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: IN_EXPRESSION,
+      newName: 'I welcome {string}',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const byFile = result.edits.map((e) => [e.uri.slice(`file://${dir}/`.length), e.newText])
+    expect(byFile.sort()).toEqual([
+      ['a.md', 'I welcome "world"'],
+      ['a.steps.ts', 'I welcome {string}'],
+      ['b.md', 'I welcome "Aslak"'],
+    ])
+  } finally {
+    cleanup()
+  }
+})
+
+test('rename from an oath derives the new expression from the edited sentence', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const result = h.rename({
+      uri: `file://${join(dir, 'a.md')}`,
+      position: { line: 2, character: 10 },
+      newName: 'I welcome "world"',
+    })
+    expect(result.ok && result.edits.map((e) => e.newText).sort()).toEqual([
+      'I welcome "Aslak"',
+      'I welcome "world"',
+      'I welcome {string}',
+    ])
+  } finally {
+    cleanup()
+  }
+})
+
+test('rename that removes a parameter drops its value from every sentence', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const result = h.rename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: IN_EXPRESSION,
+      newName: 'I greet everyone',
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    const sentences = result.edits.filter((e) => e.uri.endsWith('.md')).map((e) => e.newText)
+    expect(sentences).toEqual(['I greet everyone', 'I greet everyone'])
+  } finally {
+    cleanup()
+  }
+})
+
+test('rename refuses to add a parameter, since no sentence has a value for it', async () => {
+  const { dir, cleanup } = greetWorkspace()
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const result = h.rename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: IN_EXPRESSION,
+      newName: 'I greet {string} {int} times',
+    })
+    expect(result).toEqual({
+      ok: false,
+      error:
+        'Renaming to "I greet {string} {int} times" adds {int}, and every sentence needs a value for it, which a plain rename can\'t ask for.',
+    })
+  } finally {
+    cleanup()
+  }
+})
+
+test('rename refuses to turn explanation into an example (#120), and says where', async () => {
+  const { dir, cleanup } = greetWorkspace((dir) => {
+    writeFileSync(join(dir, 'c.md'), '# C\n\nWhen I welcome "you", nothing runs.\n')
+  })
+  try {
+    const h = buildHandlers(await makeStore(dir))
+    const result = h.rename({
+      uri: `file://${join(dir, 'a.steps.ts')}`,
+      position: IN_EXPRESSION,
+      newName: 'I welcome {string}',
+    })
+    expect(result).toEqual({
+      ok: false,
+      error: `"I welcome {string}" would also match a sentence that is explanation today, making it an example: ${join(dir, 'c.md')}:3. Reword it first, or choose another expression.`,
+    })
+  } finally {
+    cleanup()
+  }
+})

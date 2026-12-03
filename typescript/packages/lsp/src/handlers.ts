@@ -89,6 +89,17 @@ type RenameStepResult =
 
 type RenameStepParams = HoverParams & { readonly newName: string }
 
+// `textDocument/prepareRename`: what the client's rename box starts with — the
+// sentence in an oath, or the expression (inside its quotes) in a step file.
+type PrepareRenameResult = { readonly range: Range; readonly placeholder: string } | null
+
+// `textDocument/rename`: every edit, or why there are none. Unlike the custom
+// var/planRename flow, a standard client cannot prompt, so this refuses
+// anything that needs an answer from the author.
+type RenameResult =
+  | { readonly ok: true; readonly edits: ReadonlyArray<RenameEdit> }
+  | { readonly ok: false; readonly error: string }
+
 type CompletionItem = {
   readonly label: string
   readonly insertText: string
@@ -111,6 +122,8 @@ type Handlers = {
   stepAt(params: HoverParams): StepAtResult
   renameStep(params: RenameStepParams): RenameStepResult
   planRename(params: RenameStepParams): PlanRenameResult
+  prepareRename(params: HoverParams): PrepareRenameResult
+  rename(params: RenameStepParams): RenameResult
   renderExpressionText(params: {
     readonly expression: string
     readonly values: ReadonlyArray<string>
@@ -124,7 +137,7 @@ type Handlers = {
 }
 
 export function buildHandlers(store: Store): Handlers {
-  return {
+  const handlers: Handlers = {
     hover({ uri, position }) {
       // A reference block (ADR 0016) is never a matched step, so the two
       // lookups cannot both hit; the reference goes first because it is the
@@ -368,7 +381,75 @@ export function buildHandlers(store: Store): Handlers {
       }
       return items
     },
+    prepareRename({ uri, position }) {
+      const stepAt = resolveStepAt(store, uri, position)
+      if (!stepAt) return null
+      if (store.isDoc(uriToPath(uri))) {
+        const here = stepAt.matches.filter((m) => m.uri === uri)
+        const m = here.find((m) => contains(m.range, position)) ?? here[0]
+        return m ? { range: m.range, placeholder: m.text } : null
+      }
+      return { range: innerRange(stepAt.expressionRange), placeholder: stepAt.expression }
+    },
+    rename(params) {
+      const plan = handlers.planRename(params)
+      if (!plan.ok) return plan
+      const { newExpression } = plan
+
+      // A new parameter, or one whose type changed, needs a value per sentence
+      // that only the author can give. A standard rename has no way to ask.
+      for (const fate of plan.paramFates) {
+        if (fate.kind === 'added') {
+          return {
+            ok: false,
+            error: `Renaming to "${newExpression}" adds {${fate.name}}, and every sentence needs a value for it, which a plain rename can't ask for.`,
+          }
+        }
+        if (fate.kind === 'kept' && !fate.nameUnchanged) {
+          return {
+            ok: false,
+            error: `Renaming to "${newExpression}" changes {${fate.oldName}} to {${fate.newName}}, and every sentence needs a new value for it, which a plain rename can't ask for.`,
+          }
+        }
+      }
+
+      // Explanation the new expression would turn into examples (#120). The
+      // VS Code flow asks; this one refuses and says where.
+      if (plan.captured.length > 0) {
+        const where = plan.captured
+          .map((c) => `${uriToPath(c.uri)}:${c.range.start.line + 1}`)
+          .join(', ')
+        return {
+          ok: false,
+          error: `"${newExpression}" would also match ${plan.captured.length === 1 ? 'a sentence that is' : `${plan.captured.length} sentences that are`} explanation today, making ${plan.captured.length === 1 ? 'it an example' : 'them examples'}: ${where}. Reword ${plan.captured.length === 1 ? 'it' : 'them'} first, or choose another expression.`,
+        }
+      }
+
+      // Every surviving parameter keeps its value; a removed one is dropped.
+      const kept = plan.paramFates
+        .flatMap((f) => (f.kind === 'kept' ? [f] : []))
+        .sort((a, b) => a.newIndex - b.newIndex)
+      const edits: RenameEdit[] = [
+        { uri: plan.stepDef.uri, range: plan.stepDef.expressionInnerRange, newText: newExpression },
+      ]
+      if (plan.handlerSync) edits.push(plan.handlerSync)
+      for (const m of plan.matches) {
+        const rebuilt = renderExpressionForSite({
+          oldExpression: plan.oldExpression,
+          oldText: m.text,
+          newExpression,
+          values: kept.map((f) => m.paramValues[f.oldIndex] ?? ''),
+          registry: store.index().registry,
+        })
+        if (!rebuilt.ok) {
+          return { ok: false, error: `Rename would break ${uriToPath(m.uri)}: ${rebuilt.reason}` }
+        }
+        edits.push({ uri: m.uri, range: m.range, newText: rebuilt.text })
+      }
+      return { ok: true, edits }
+    },
   }
+  return handlers
 }
 
 // Language of a path or glob for user-facing decisions: tsx folds into
