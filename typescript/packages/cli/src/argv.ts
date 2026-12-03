@@ -4,6 +4,10 @@ export type ParsedArgv = {
   readonly flags: Readonly<Record<string, string | true>>
 }
 
+// Flags that are switches, never followed by a value: `--dry-run "old" "new"`
+// must leave both expressions as positionals.
+const SWITCHES: ReadonlySet<string> = new Set(['json', 'dry-run'])
+
 export function parseArgv(argv: ReadonlyArray<string>): ParsedArgv {
   if (argv.length === 0) return { command: '', positionals: [], flags: {} }
   const command = argv[0] ?? ''
@@ -19,7 +23,7 @@ export function parseArgv(argv: ReadonlyArray<string>): ParsedArgv {
       } else {
         const key = token.slice(2)
         const next = argv[i + 1]
-        if (next !== undefined && !next.startsWith('--')) {
+        if (next !== undefined && !next.startsWith('--') && !SWITCHES.has(key)) {
           flags[key] = next
           i++
         } else {
