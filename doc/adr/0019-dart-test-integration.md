@@ -74,8 +74,9 @@ thin `package:test` wrapper over it.
   trace, so the frames that print are the step's, not the adapter's.
 - **Findings are tests.** A drifted paragraph becomes a failing test
   (`varar:drift:<line>`), and so does every error-severity plan diagnostic
-  (`varar:ambiguous-match:<line>`, a broken reference, …): an ambiguous step
-  plans no example at all, so without a test of its own it would simply pass.
+  (`varar:diagnostic:<code>`, failing with `<oath>:<line>:<col>: <message>`),
+  as in every port: an ambiguous step plans no example at all, so without a
+  test of its own it would simply pass (ADR 0016).
 - **Drift gate.** Each oath is reconciled against `varar.lock`; a clean run
   rewrites it, and `VARAR_UPDATE=1` (or `true`) accepts drift. Stale entries
   are pruned once per run against everything the `docs` globs match — which is
