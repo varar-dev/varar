@@ -33,7 +33,9 @@ dialect wired from the start (see the repo-integration checklist). Dart (ADR
 import-for-side-effect, no injected builder: `final x = steps(f)..stimulus(…)`,
 then `runVarar([x])`), for **plain closures applied by arity**, and for working
 around a cucumber-expressions library that exposes neither its AST nor group
-offsets. Every port follows the
+offsets — and for an adapter serving two runners (`dart test` and
+`flutter test`) through a declarer hook rather than a second package. Every
+port follows the
 same package shape and is proven correct by reproducing the shared
 `conformance/bundles/*/golden/*.json` — never by writing fresh
 tests against a new spec (the one carve-out is **drift**, whose *algorithm* is

@@ -1,5 +1,5 @@
 name: varar_test
-description: Run Markdown oaths as package:test tests - one test per example, failures anchored to the Markdown, and a drift gate.
+description: Run Markdown oaths as tests under dart test or flutter test - one test per example, failures anchored to the Markdown, and a drift gate.
 version: 0.9.0
 repository: https://github.com/varar-dev/varar
 homepage: https://varar.dev
@@ -7,6 +7,10 @@ environment:
   sdk: ^3.7.0
 resolution: workspace
 dependencies:
+  # Keep this floor low. Under `flutter test`, Flutter's exact test_api pin
+  # decides which `test` resolves (1.26.3 for Flutter 3.38), so raising it
+  # locks Flutter projects out. CI proves both ends: the workspace on the
+  # newest `test`, examples/flutter-test on Flutter's.
   test: ^1.25.0
   varar: 0.9.0
   varar_config: 0.9.0

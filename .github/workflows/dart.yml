@@ -77,3 +77,34 @@ jobs:
       # red. See conformance/adapter/README.md.
       - name: adapter smoke contract
         run: conformance/adapter/smoke.sh examples/dart-test
+
+  # The same adapter under `flutter test`, the other common Dart runner: the
+  # Flutter sample runs the shared oaths as widget tests (`declare:
+  # testWidgets`), and resolves the `test` version Flutter's pinned test_api
+  # allows — which is what keeps varar_test's lower bound honest.
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Flutter version comes from the repo-root .tool-versions (asdf
+      # spells it `3.38.5-stable`; the action wants the bare version).
+      - name: Toolchain pin
+        id: pin
+        run: echo "flutter=$(awk '/^flutter /{print $2; exit}' .tool-versions | sed 's/-stable$//')" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.pin.outputs.flutter }}
+          channel: stable
+
+      - name: examples
+        working-directory: examples/flutter-test
+        run: |
+          flutter pub get
+          dart format --output=none --set-exit-if-changed .
+          flutter analyze --fatal-infos
+          flutter test
+
+      - name: adapter smoke contract
+        run: conformance/adapter/smoke.sh examples/flutter-test
