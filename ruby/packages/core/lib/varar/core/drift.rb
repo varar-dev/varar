@@ -46,20 +46,28 @@ module Varar
 
       module_function
 
-      # Do the two spans overlap at all (offset ranges intersect)? A candidate
-      # paragraph relates to its planned example either way round: a header-bound
-      # row sits inside its binding paragraph, while a merged example's span
-      # covers each candidate it absorbed (ADR 0012). Overlap catches both.
-      def overlaps?(span_a, span_b)
-        span_a.start_offset < span_b.end_offset && span_b.start_offset < span_a.end_offset
-      end
-
       # A candidate is "live" (still an example) if it overlaps at least one
-      # planned example. A now-prose paragraph — one whose step def was renamed
-      # or deleted — overlaps none (it became a delimiter, splitting any example
-      # it was part of), so drift catches it.
-      def live?(candidate_span, plan)
-        plan.examples.any? { |pe| overlaps?(pe.span, candidate_span) }
+      # planned example (their offset ranges intersect). A now-prose paragraph —
+      # one whose step def was renamed or deleted — overlaps none (it became a
+      # delimiter, splitting any example it was part of), so drift catches it.
+      # Overlap, not containment: a header-bound row sits inside its binding
+      # paragraph, while a merged example's span covers each candidate it
+      # absorbed (ADR 0012).
+      #
+      # Computed for all candidates at once rather than by scanning every
+      # planned example per candidate (#168): sort the planned spans by start
+      # and keep the running maximum end. The planned spans that start before a
+      # candidate ends are a prefix of that order (found by binary search), and
+      # one of them overlaps the candidate iff the largest end among them lies
+      # past the candidate's start.
+      def liveness(spans, plan)
+        planned = plan.examples.map(&:span).sort_by(&:start_offset)
+        max_end = []
+        planned.each { |p| max_end << [p.end_offset, max_end.last || 0].max }
+        spans.map do |span|
+          n = planned.bsearch_index { |p| p.start_offset >= span.end_offset } || planned.length
+          n.positive? && max_end[n - 1] > span.start_offset
+        end
       end
 
       # Lower-cased word tokens (letters/digits) — the unit of similarity.
@@ -76,10 +84,27 @@ module Varar
         union.zero? ? 0.0 : intersection.to_f / union
       end
 
+      # A token set as a lookup key: equal sets, equal keys (tokens hold no
+      # spaces).
+      def token_key(tokens)
+        tokens.sort.join(' ')
+      end
+
+      # The candidates' indexes grouped by token set, each group in document
+      # order. Similarity is 1 exactly when two token sets are equal, and
+      # nothing scores higher, so a baseline paragraph whose set is here has
+      # this group as its equally best candidates, found without scoring
+      # anything (#168). Only a reworded or removed paragraph falls back to
+      # scoring every candidate.
+      def index_by_tokens(tokens)
+        tokens.each_index.group_by { |i| token_key(tokens[i]) }
+      end
+
       # The current example-producing paragraphs, in document order — what a
       # clean run records as the new baseline for an oath.
       def live_examples(doc, plan)
-        doc.examples.select { |candidate| live?(candidate.span, plan) }
+        live = liveness(doc.examples.map(&:span), plan)
+        doc.examples.select.with_index { |_, i| live[i] }
            .map { |candidate| Plan.derive_example_key(candidate.body) }
       end
 
@@ -108,29 +133,35 @@ module Varar
 
         candidates = doc.examples
         tokens = candidates.map { |c| tokenize(Plan.derive_example_key(c.body)) }
-        live = candidates.map { |c| live?(c.span, plan) }
-        consumed = candidates.map do |c|
-          plan.consumed.any? { |s| s.start_offset == c.span.start_offset && s.end_offset == c.span.end_offset }
-        end
+        live = liveness(candidates.map(&:span), plan)
+        consumed = plan.consumed.to_set { |s| [s.start_offset, s.end_offset] }
+        exact = index_by_tokens(tokens)
         occurrences = Hash.new(0)
 
         baseline.paragraphs.filter_map do |text|
           occurrences[text] += 1
-          best = best_candidates(tokenize(text), tokens)
+          best = best_candidates(tokenize(text), tokens, exact)
           # No recognizable paragraph — a rewrite/removal, not drift.
           next if best.empty?
 
           best_idx = best[[occurrences[text], best.length].min - 1]
           next if live[best_idx] # still an example — not drift
-          next if consumed[best_idx] # runs where it is referenced — not drift (#117)
 
-          Drift.new(name: text, line: candidates[best_idx].span.start_line, span: candidates[best_idx].span)
+          span = candidates[best_idx].span
+          # Runs where it is referenced — not drift (#117).
+          next if consumed.include?([span.start_offset, span.end_offset])
+
+          Drift.new(name: text, line: span.start_line, span: span)
         end
       end
 
       # Indexes of every candidate sharing the best similarity at or above the
-      # threshold, in document order.
-      def best_candidates(b_tokens, tokens)
+      # threshold, in document order: the exact matches if there are any, else
+      # a full scan.
+      def best_candidates(b_tokens, tokens, exact)
+        hit = exact[token_key(b_tokens)]
+        return hit if hit
+
         best_score = 0.0
         best = []
         tokens.each_with_index do |candidate_tokens, i|
@@ -159,9 +190,12 @@ module Varar
         return [] if baseline.nil?
 
         known = baseline.paragraphs.map { |text| tokenize(text) }
-        doc.examples.select { |candidate| live?(candidate.span, plan) }.filter_map do |candidate|
+        known_keys = known.to_set { |k| token_key(k) }
+        live = liveness(doc.examples.map(&:span), plan)
+        doc.examples.select.with_index { |_, i| live[i] }.filter_map do |candidate|
           text = Plan.derive_example_key(candidate.body)
           tokens = tokenize(text)
+          next if known_keys.include?(token_key(tokens)) # exact match, no scan (#168)
           next if known.any? { |k| similarity(k, tokens) >= SIMILARITY_THRESHOLD }
 
           NewExample.new(text: text, line: candidate.span.start_line)

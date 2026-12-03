@@ -3,6 +3,7 @@ package dev.varar.core;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -88,22 +89,38 @@ public final class Drift {
 
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}]+");
 
-    // Do the two spans overlap at all (offset ranges intersect)? A candidate paragraph relates to
-    // its planned example either way round: a header-bound row sits *inside* its binding paragraph,
-    // while a merged example's span *covers* each of the candidates it absorbed (ADR 0012). Overlap
-    // catches both.
-    private static boolean overlaps(Span a, Span b) {
-        return a.startOffset() < b.endOffset() && b.startOffset() < a.endOffset();
-    }
-
     // A candidate paragraph is "live" (still an example) if it overlaps at least one planned
-    // example. A now-prose paragraph — one whose step def was renamed or deleted — overlaps none (it
-    // became a delimiter, splitting any example it was part of), so drift catches it.
-    private static boolean isLive(Span candidateSpan, Plan.ExecutionPlan plan) {
-        for (Plan.PlannedExample pe : plan.examples()) {
-            if (overlaps(pe.span(), candidateSpan)) return true;
+    // example (their offset ranges intersect). A now-prose paragraph — one whose step def was renamed
+    // or deleted — overlaps none (it became a delimiter, splitting any example it was part of), so
+    // drift catches it. Overlap, not containment: a header-bound row sits *inside* its binding
+    // paragraph, while a merged example's span *covers* each of the candidates it absorbed (ADR 0012).
+    //
+    // Computed for all candidates at once rather than by scanning every planned example per
+    // candidate (#168): sort the planned spans by start and keep the running maximum end. The planned
+    // spans that start before a candidate ends are a prefix of that order (found by binary search),
+    // and one of them overlaps the candidate iff the largest end among them lies past the
+    // candidate's start.
+    private static boolean[] liveness(List<Ast.Example> candidates, Plan.ExecutionPlan plan) {
+        List<Span> planned = new ArrayList<>();
+        for (Plan.PlannedExample pe : plan.examples()) planned.add(pe.span());
+        planned.sort(Comparator.comparingInt(Span::startOffset));
+        int[] maxEnd = new int[planned.size()];
+        for (int i = 0; i < maxEnd.length; i++) {
+            maxEnd[i] = Math.max(planned.get(i).endOffset(), i == 0 ? 0 : maxEnd[i - 1]);
         }
-        return false;
+        boolean[] live = new boolean[candidates.size()];
+        for (int c = 0; c < live.length; c++) {
+            Span span = candidates.get(c).span();
+            int lo = 0;
+            int hi = planned.size();
+            while (lo < hi) {
+                int mid = (lo + hi) >>> 1;
+                if (planned.get(mid).startOffset() < span.endOffset()) lo = mid + 1;
+                else hi = mid;
+            }
+            live[c] = lo > 0 && maxEnd[lo - 1] > span.startOffset();
+        }
+        return live;
     }
 
     private static Set<String> tokenize(String text) {
@@ -123,11 +140,55 @@ public final class Drift {
         return union == 0 ? 0.0 : (double) intersection / union;
     }
 
+    // A token set as a lookup key: equal sets, equal keys (tokens hold no spaces).
+    private static String tokenKey(Set<String> tokens) {
+        List<String> sorted = new ArrayList<>(tokens);
+        Collections.sort(sorted);
+        return String.join(" ", sorted);
+    }
+
+    // The candidates' indices grouped by token set, each group in document order. Similarity is 1
+    // exactly when two token sets are equal, and nothing scores higher, so a baseline paragraph
+    // whose set is here has this group as its equally best candidates, found without scoring
+    // anything (#168). Only a reworded or removed paragraph falls back to scoring every candidate.
+    private static Map<String, List<Integer>> indexByTokens(List<Set<String>> tokens) {
+        Map<String, List<Integer>> index = new HashMap<>();
+        for (int i = 0; i < tokens.size(); i++) {
+            index.computeIfAbsent(tokenKey(tokens.get(i)), k -> new ArrayList<>())
+                    .add(i);
+        }
+        return index;
+    }
+
+    // The most similar candidates at or above SIMILARITY_THRESHOLD, in document order: the exact
+    // matches if there are any, else a full scan.
+    private static List<Integer> bestCandidates(
+            Set<String> bTokens, List<Set<String>> tokens, Map<String, List<Integer>> exact) {
+        List<Integer> hit = exact.get(tokenKey(bTokens));
+        if (hit != null) return hit;
+        double bestScore = 0.0;
+        List<Integer> best = new ArrayList<>();
+        for (int i = 0; i < tokens.size(); i++) {
+            double score = similarity(bTokens, tokens.get(i));
+            if (score < SIMILARITY_THRESHOLD) continue;
+            if (best.isEmpty() || score > bestScore) {
+                bestScore = score;
+                best.clear();
+                best.add(i);
+            } else if (score == bestScore) {
+                best.add(i);
+            }
+        }
+        return best;
+    }
+
     /** The current example-producing paragraphs' texts, in document order. */
     public static List<String> liveExamples(Ast.Doc doc, Plan.ExecutionPlan plan) {
+        List<Ast.Example> candidates = doc.examples();
+        boolean[] live = liveness(candidates, plan);
         List<String> out = new ArrayList<>();
-        for (Ast.Example c : doc.examples()) {
-            if (isLive(c.span(), plan)) out.add(Plan.deriveExampleKey(c.body()));
+        for (int i = 0; i < live.length; i++) {
+            if (live[i]) out.add(Plan.deriveExampleKey(candidates.get(i).body()));
         }
         return List.copyOf(out);
     }
@@ -154,40 +215,23 @@ public final class Drift {
         List<Drifted> drifts = new ArrayList<>();
         if (baseline == null) return drifts;
         List<Ast.Example> candidates = doc.examples();
-        int n = candidates.size();
-        List<Set<String>> tokens = new ArrayList<>(n);
-        boolean[] live = new boolean[n];
-        boolean[] consumed = new boolean[n];
-        for (int i = 0; i < n; i++) {
-            Span span = candidates.get(i).span();
-            tokens.add(tokenize(Plan.deriveExampleKey(candidates.get(i).body())));
-            live[i] = isLive(span, plan);
-            consumed[i] = plan.consumed().stream()
-                    .anyMatch(s -> s.startOffset() == span.startOffset() && s.endOffset() == span.endOffset());
-        }
+        List<Set<String>> tokens = new ArrayList<>(candidates.size());
+        for (Ast.Example c : candidates) tokens.add(tokenize(Plan.deriveExampleKey(c.body())));
+        boolean[] live = liveness(candidates, plan);
+        Set<String> consumed = new HashSet<>();
+        for (Span s : plan.consumed()) consumed.add(s.startOffset() + ":" + s.endOffset());
+        Map<String, List<Integer>> exact = indexByTokens(tokens);
         Map<String, Integer> occurrences = new HashMap<>();
         for (String text : baseline.paragraphs()) {
             int occurrence = occurrences.merge(text, 1, Integer::sum);
-            Set<String> bTokens = tokenize(text);
-            double bestScore = 0.0;
-            List<Integer> best = new ArrayList<>();
-            for (int i = 0; i < n; i++) {
-                double score = similarity(bTokens, tokens.get(i));
-                if (score < SIMILARITY_THRESHOLD) continue;
-                if (best.isEmpty() || score > bestScore) {
-                    bestScore = score;
-                    best.clear();
-                    best.add(i);
-                } else if (score == bestScore) {
-                    best.add(i);
-                }
-            }
+            List<Integer> best = bestCandidates(tokenize(text), tokens, exact);
             if (best.isEmpty()) continue; // no recognizable paragraph — a rewrite/removal, not drift
             int bestIdx = best.get(Math.min(occurrence, best.size()) - 1);
             if (live[bestIdx]) continue; // still an example — not drift
-            if (consumed[bestIdx]) continue; // runs where it is referenced — not drift (#117)
-            Ast.Example cand = candidates.get(bestIdx);
-            drifts.add(new Drifted(text, cand.span().startLine(), cand.span()));
+            Span span = candidates.get(bestIdx).span();
+            // runs where it is referenced — not drift (#117)
+            if (consumed.contains(span.startOffset() + ":" + span.endOffset())) continue;
+            drifts.add(new Drifted(text, span.startLine(), span));
         }
         return drifts;
     }
@@ -207,12 +251,22 @@ public final class Drift {
         List<NewExample> out = new ArrayList<>();
         if (baseline == null) return out;
         List<Set<String>> known = new ArrayList<>();
-        for (String p : baseline.paragraphs()) known.add(tokenize(p));
-        for (Ast.Example c : doc.examples()) {
-            if (!isLive(c.span(), plan)) continue;
+        Set<String> knownKeys = new HashSet<>();
+        for (String p : baseline.paragraphs()) {
+            Set<String> tokens = tokenize(p);
+            known.add(tokens);
+            knownKeys.add(tokenKey(tokens));
+        }
+        List<Ast.Example> candidates = doc.examples();
+        boolean[] live = liveness(candidates, plan);
+        for (int i = 0; i < live.length; i++) {
+            if (!live[i]) continue;
+            Ast.Example c = candidates.get(i);
             String text = Plan.deriveExampleKey(c.body());
             Set<String> tokens = tokenize(text);
-            boolean recognised = known.stream().anyMatch(k -> similarity(k, tokens) >= SIMILARITY_THRESHOLD);
+            // An exact match is recognised without scanning (#168).
+            boolean recognised = knownKeys.contains(tokenKey(tokens))
+                    || known.stream().anyMatch(k -> similarity(k, tokens) >= SIMILARITY_THRESHOLD);
             if (!recognised) out.add(new NewExample(text, c.span().startLine()));
         }
         return out;
