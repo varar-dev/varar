@@ -1,6 +1,7 @@
 ---
 name: adding-a-language-port
-description: Use when starting or reviewing a new Varar language port (Dart, Swift, Elixir, ...) — porting the pure core, the runner shell, and a test-framework adapter behind the shared conformance suite. Symptoms: "add language X", "port Varar to X", deciding varar-core vs varar-runner vs adapter boundaries, or a conformance bundle not matching its goldens.
+description: >-
+  Use when starting or reviewing a new Varar language port (Dart, Swift, Elixir, ...) — porting the pure core, the runner shell, and a test-framework adapter behind the shared conformance suite. Symptoms: "add language X", "port Varar to X", deciding varar-core vs varar-runner vs adapter boundaries, or a conformance bundle not matching its goldens.
 ---
 
 # Adding a language port
