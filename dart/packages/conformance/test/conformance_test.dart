@@ -40,6 +40,8 @@ import 'bundles/23-reference-only-example/library.steps.dart' as b23;
 import 'bundles/24-matching-boundaries/boundaries.steps.dart' as b24;
 import 'bundles/25-reference-param-mismatch/library.steps.dart' as b25;
 import 'bundles/26-partial-table-records/matching.steps.dart' as b26;
+import 'bundles/27-stimulus-returns-nothing/nothing.steps.dart' as b27;
+import 'bundles/28-stimulus-returns-non-state/number.steps.dart' as b28;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
 // top-level initializer, which must run when the bundle is asked for.
@@ -70,6 +72,8 @@ final fixtures = <String, Steps<Object?> Function()>{
   '24-matching-boundaries': () => b24.fixture,
   '25-reference-param-mismatch': () => b25.fixture,
   '26-partial-table-records': () => b26.fixture,
+  '27-stimulus-returns-nothing': () => b27.fixture,
+  '28-stimulus-returns-non-state': () => b28.fixture,
 };
 
 final bundlesDir = Directory('test/bundles');
