@@ -35,8 +35,28 @@ export type RenamePlan =
   | { readonly ok: true; readonly edits: ReadonlyArray<FileEdit> }
   | { readonly ok: false; readonly error: string }
 
+export type WorkspaceDiagnostic = {
+  readonly path: string
+  // 1-based.
+  readonly line: number
+  readonly col: number
+  readonly severity: 'error' | 'warning'
+  readonly code: string
+  readonly message: string
+}
+
 export type VararWorkspace = {
+  // Re-read the workspace from disk. A long-lived caller (the MCP server)
+  // calls it before each request, since files change between requests.
+  refresh(): Promise<void>
   steps(): ReadonlyArray<StepSummary>
+  // What the editor would underline across every oath: drift, ambiguous
+  // matches, broken references, near misses. Read from the step files
+  // statically, so it works in every language, without running anything.
+  diagnostics(): ReadonlyArray<WorkspaceDiagnostic>
+  // Accept drift for one oath: its paragraphs that stopped being examples
+  // are recorded as prose in varar.lock.
+  acceptDrift(path: string): Promise<void>
   // Rename the step whose expression is `from` to `to`, rewriting every
   // sentence it matches. Plans only — `apply` writes.
   rename(from: string, to: string): Promise<RenamePlan>
@@ -55,6 +75,21 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
   const handlers = buildHandlers(store)
 
   return {
+    refresh: () => store.reindex(),
+    diagnostics() {
+      return store.index().diagnostics.map((d) => ({
+        path: d.oathPath,
+        line: d.range.start.line,
+        col: d.range.start.character,
+        severity: d.severity,
+        code: d.code,
+        message: d.message,
+      }))
+    },
+    async acceptDrift(path) {
+      await store.acceptDrift(path)
+      await store.reindex()
+    },
     steps() {
       const { stepDefs, matches } = store.index()
       return stepDefs.map((d) => ({
