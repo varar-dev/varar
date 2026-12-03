@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { resolve } from 'node:path'
 import { parseArgv } from './argv.ts'
 import { runInit } from './init.ts'
 import { runLint } from './lint.ts'
@@ -29,7 +30,7 @@ async function main(): Promise<void> {
           '  varar init --runner <r>  scaffold for a specific runner (vitest)',
           '  varar rename <old> <new> rename a step expression and every sentence it matches',
           '                           (--dry-run to preview, --json for tools)',
-          '  varar mcp                serve the same tools to a coding agent (MCP over stdio)',
+          '  varar mcp [--root <dir>] serve the same tools to a coding agent (MCP over stdio)',
           '',
         ].join('\n'),
       )
@@ -51,9 +52,14 @@ async function main(): Promise<void> {
       process.exitCode = result.exitCode
       break
     }
-    case 'mcp':
-      await runMcp(io.cwd)
+    case 'mcp': {
+      // An agent host may not start the server in the project directory.
+      // Claude Code says where the project is in CLAUDE_PROJECT_DIR; other
+      // hosts can pass --root.
+      const root = typeof parsed.flags.root === 'string' ? parsed.flags.root : undefined
+      await runMcp(resolve(root ?? process.env.CLAUDE_PROJECT_DIR ?? io.cwd))
       break
+    }
     case 'init': {
       const runner = typeof parsed.flags.runner === 'string' ? parsed.flags.runner : undefined
       const result = await runInit({
