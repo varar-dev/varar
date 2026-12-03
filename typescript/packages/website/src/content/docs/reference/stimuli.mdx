@@ -232,11 +232,14 @@ Returning nothing leaves state unchanged. Convention is new value out, always.
 </Tabs>
 
 - **Returning nothing** leaves state unchanged — right for a stimulus whose
-  side effects live entirely in the system under test. (In Java and Kotlin,
-  return the received state unchanged instead.)
-- **In TypeScript, Python and Ruby, returning anything that isn't an object** (or
-  nothing) is a `ReturnShapeError`. A stimulus never returns values for
-  comparison — that's the sensor's job.
+  side effects live entirely in the system under test. That holds in
+  TypeScript, Python, Ruby and C# (`null`). In Java, Kotlin, Rust and Go a
+  stimulus returns your state type, so return the state it received.
+- **Returning the wrong shape** is caught. In TypeScript, Python and Ruby,
+  anything that isn't an object (or nothing) is a `ReturnShapeError`; in Java,
+  Kotlin, Rust and Go the compiler rejects it; in C#, whatever non-null `Value`
+  a stimulus returns becomes the next state. A stimulus never returns values
+  for comparison — that's the sensor's job.
 - **Mutating `state` is your call, not Varar's.** Varar hands you the value your
   factory (or your last stimulus) produced, untouched — it is not frozen, copied
   or retyped. Declare your state `readonly` if you want the compiler to stop you;
@@ -438,9 +441,10 @@ what the software produced, use a sensor — see
 
 ## Async
 
-A stimulus handler may be async (`async` function in TypeScript, `async def`
-in Python, `suspend` in Kotlin); the runtime awaits it before the next step
-runs.
+A stimulus handler may be async in TypeScript (an `async` function), Python
+(`async def`) and Kotlin (`suspend`); the runtime awaits it before the next
+step runs. In Java, Ruby, Rust, C# and Go, stimulus handlers are synchronous:
+block on any asynchronous work inside the handler.
 
 ## Errors
 

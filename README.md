@@ -10,10 +10,9 @@ programmer or coding agent that breaks the oath gets caught, every time.
 📖 **Full documentation, tutorials, and a live browser playground:
 [varar.dev](https://varar.dev)**
 
-Varar is a multi-language project with the same behaviour across five ports —
-TypeScript, Java, Kotlin, Python, and Ruby — verified by a shared,
-language-neutral [conformance](conformance/) corpus. Three further ports — Rust,
-C#, and Go — are in progress.
+Varar is a multi-language project with the same behaviour across eight ports —
+TypeScript, Java, Kotlin, Python, Ruby, Rust, C#, and Go — verified by a shared,
+language-neutral [conformance](conformance/) corpus.
 
 ## Build & coverage
 

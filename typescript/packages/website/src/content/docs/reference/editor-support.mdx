@@ -34,7 +34,8 @@ Windsurf — that resolves extensions from Open VSX:
   equivalent `codium` / `cursor` command).
 
 The extension activates when a workspace contains a `varar.config.json`, or when
-you open a Markdown, TypeScript, Python, Java, or Kotlin file. It needs that
+you open a Markdown, TypeScript, Python, Java, or Kotlin file.
+{/* ports: partial — the extension's activation languages, fixed next */} It needs that
 config to know which files are oaths and where your step definitions live — see
 the [Examples reference](/reference/examples/) for the `docs` globs that decide
 what counts as an oath.
@@ -48,8 +49,8 @@ must be configured to include the Open VSX gallery, or install from the CLI.
 ## Feature set
 
 The features below work in any oath (`.md`) and its step-definition files.
-Step definitions are supported in **TypeScript, Python, Java, Kotlin, and
-Ruby** — the language server carries a tree-sitter grammar for each, so
+Step definitions are supported in **TypeScript, Java, Kotlin, Python, Ruby,
+Rust, C# and Go** — the language server carries a tree-sitter grammar for each, so
 matching, go-to-definition, and rename cross the Markdown ↔ code boundary in
 whichever language your steps are written.
 

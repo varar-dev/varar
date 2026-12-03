@@ -133,8 +133,7 @@ can use it as a `{name}` placeholder.
 </Tabs>
 
 This page is the reference for the three fields of a custom parameter type and
-for how a parameter mismatch is rendered. The rules are identical in every port
-(TypeScript, Java, Kotlin, Python, Ruby).
+for how a parameter mismatch is rendered. The rules are identical in every port.
 
 ## The three fields
 
@@ -173,10 +172,11 @@ The pattern that recognizes the parameter inside a sentence.
 ### `parse`
 
 Turns the matched text into the value your step handlers receive — a number, a
-date, a domain object. It is a varargs function over the capture groups. If
-omitted, the value is the first capture group — or the whole matched text when
-the pattern has none (TypeScript, Python, and Java's two-argument `param`; the
-Kotlin signature always takes a trailing `parse` lambda).
+date, a domain object. It is a varargs function over the capture groups — or
+over the whole matched text, when the pattern has none. TypeScript, Python,
+Ruby, C# and Java's two-argument `param` let you omit it, and the value is then
+that first capture group or whole match. Kotlin, Rust and Go always take a
+`parse`.
 
 In TypeScript, the parse function's return type flows into the handlers: with the
 `money` type above, a handler for `'owes a {money} late fee'` receives a typed
@@ -238,8 +238,10 @@ The [Cucumber Expressions](https://github.com/cucumber/cucumber-expressions)
 built-ins are always available and need no declaration: `{int}`, `{float}`,
 `{double}`, `{byte}`, `{short}`, `{long}`, `{biginteger}`, `{bigdecimal}`,
 `{word}`, `{string}` and the anonymous `{}`. Each produces the obvious value
-in its port (`{int}` is a `number` in TypeScript, an `Integer` in Java, an
-`Int` in Kotlin, an `int` in Python). Their values are primitives or strings,
+in its port: `{int}` is a `number` in TypeScript, an `Integer` in Java, an
+`Int` in Kotlin, an `int` in Python, an `Integer` in Ruby, an `i64` in Rust, a
+`Value` whose `AsInt()` is a `long` in C#, and an `int64` (or whichever integer
+type your handler declares) in Go. Their values are primitives or strings,
 so mismatch rendering never needs a `format` for them.
 
 On top of those, Varar adds one built-in of its own: **`{emph}`**, Markdown
