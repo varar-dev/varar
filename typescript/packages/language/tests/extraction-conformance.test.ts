@@ -18,7 +18,9 @@ import { createTestGrammarLoader } from './test-grammar-loader.ts'
 // bundle is a given language's step fixture iff its name ends in that
 // language's step-file extension (`.rb`, `.java`, …). Because the `not empty`
 // assertion below runs per language per bundle, this doubles as the drift gate:
-// a bundle that lacks a fixture for any supported language fails.
+// a bundle that lacks a fixture for any supported language fails — unless its
+// bundle.json declares that language inexpressible (#172), which
+// language-coverage.test.ts holds to a reason.
 const BUNDLES_DIR = fileURLToPath(new URL('../../../../conformance/bundles', import.meta.url))
 const BASELINE = 'ts' // arbitrary languages.json id used as the comparison anchor
 
@@ -46,8 +48,12 @@ describe('extraction conformance across languages', () => {
       )
       const dir = join(BUNDLES_DIR, bundle)
       const files = readdirSync(dir)
+      const inexpressible: Record<string, string> = files.includes('bundle.json')
+        ? (JSON.parse(readFileSync(join(dir, 'bundle.json'), 'utf8')).inexpressible ?? {})
+        : {}
       const byLanguage = new Map<string, { steps: string[]; types: string[] }>()
       for (const lang of LANGUAGES) {
+        if (inexpressible[lang.id] !== undefined) continue
         const fixtures = files.filter((f) => f.endsWith(lang.ext)).sort()
         expect(fixtures, `${bundle}: missing ${lang.label} fixture`).not.toHaveLength(0)
         const steps: string[] = []

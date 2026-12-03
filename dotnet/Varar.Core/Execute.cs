@@ -64,10 +64,20 @@ public static class Execute
                 {
                     case StepKind.Stimulus:
                         // Full replacement: the return IS the next state. Returning
-                        // nothing (null) leaves state unchanged — it does not wipe it.
-                        if (returned is not null)
+                        // nothing (null, or a VNull) leaves state unchanged — it does
+                        // not wipe it. A map is the next state, the Value-model
+                        // counterpart of Python's dict and Ruby's Hash; anything else
+                        // is a contract violation (#172).
+                        switch (returned)
                         {
-                            stateByFile[file] = returned;
+                            case null or VNull:
+                                break;
+                            case VMap:
+                                stateByFile[file] = returned;
+                                break;
+                            default:
+                                throw new ReturnShapeError(
+                                    "a stimulus must return the complete next state, or nothing to leave it unchanged");
                         }
 
                         break;
