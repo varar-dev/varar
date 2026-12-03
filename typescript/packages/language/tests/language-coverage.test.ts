@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, test } from 'vitest'
 import languages from '../../../../languages.json' with { type: 'json' }
+import vscodeManifest from '../../vscode/package.json' with { type: 'json' }
+import { STEP_FILES } from '../../vscode/src/step-files.ts'
 import { createTreeSitterScanner, languageIdForPath } from '../src/tree-sitter-scanner.ts'
 import { createTestGrammarLoader } from './test-grammar-loader.ts'
 
@@ -113,6 +115,33 @@ describe('language coverage (drift gate)', () => {
         `${lang.label} has no prerequisite.toolchain`,
       ).toBeTruthy()
     }
+  })
+
+  test('the VS Code extension activates on, and syncs step files of, every language', () => {
+    // The language server parses every language, but it only sees the open
+    // step files the extension sends it — which stopped at four languages
+    // while the dialects grew to eight (#164). Each language's conventional
+    // step file (stepsPath) must match a STEP_FILES glob of that language, and
+    // opening a file of that language must activate the extension.
+    const failures: string[] = []
+    for (const lang of languages) {
+      const id = languageIdForPath(`example${lang.ext}`)
+      if (!vscodeManifest.activationEvents.includes(`onLanguage:${id}`)) {
+        failures.push(`vscode package.json has no activationEvent onLanguage:${id} (${lang.label})`)
+      }
+      const synced = STEP_FILES.some(
+        (f) =>
+          f.language === id &&
+          f.glob.startsWith('**/*') &&
+          lang.stepsPath.endsWith(f.glob.slice('**/*'.length)),
+      )
+      if (!synced) {
+        failures.push(
+          `vscode STEP_FILES has no ${id} glob matching ${lang.stepsPath} (${lang.label})`,
+        )
+      }
+    }
+    expect(failures, failures.join('\n')).toEqual([])
   })
 
   test('the grammar loaders and the VS Code bundler list the same grammars', () => {

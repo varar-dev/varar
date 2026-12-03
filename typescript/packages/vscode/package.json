@@ -21,6 +21,10 @@
     "onLanguage:python",
     "onLanguage:java",
     "onLanguage:kotlin",
+    "onLanguage:ruby",
+    "onLanguage:rust",
+    "onLanguage:csharp",
+    "onLanguage:go",
     "workspaceContains:**/varar.config.json"
   ],
   "contributes": {
