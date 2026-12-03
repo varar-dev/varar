@@ -1,7 +1,6 @@
 ---
-name: setup
+name: varar-setup
 description: Set Varar up in this project — detect the language and test framework, install Varar, configure it, run a first oath, see it fail on purpose, then wire up the editor and the project's Varar style. Use when the user asks to install, add, set up or try Varar (varar.dev) in a project, or when a Varar tool reports that the project has no varar.config.json.
-argument-hint: "[language or test framework, if detection should be skipped]"
 ---
 
 # Set up Varar
@@ -17,7 +16,7 @@ globally.
   command once to show its state, and offer only the later steps (editor, style)
   that are missing.
 - Otherwise identify the **language** and **test framework** from the project's
-  files. If `$ARGUMENTS` names one, use it. If the project has several (a
+  files. If the user named one, use it. If the project has several (a
   monorepo), ask which package to set up, and work in that directory.
 
 | Look for | Language / framework | Example project |
@@ -130,8 +129,12 @@ Ask before installing anything.
   --stdio`, for Markdown files. Point the user at
   https://varar.dev/reference/editor-support/.
 
-In Claude Code, this plugin already runs the language server and the `varar`
-MCP tools for you.
+**The agent itself.** In Claude Code with the Varar plugin, the language server
+and the `varar` MCP tools are already running. Any other coding agent (Codex,
+OpenCode, Cursor, Gemini CLI, Copilot, …) benefits from the same: offer to add
+the MCP server, `npx -y @varar/cli mcp`, to its configuration, and, where it
+supports language servers, `varar-lsp` for Markdown. The per-agent snippets are
+at https://varar.dev/how-to/connect-a-coding-agent/.
 
 ## 5. The project's Varar style
 

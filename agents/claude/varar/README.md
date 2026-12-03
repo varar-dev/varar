@@ -10,11 +10,11 @@ languages.
 /plugin install varar@varar
 ```
 
-Then ask Claude to set Varar up, or run `/varar:setup`.
+Then ask Claude to set Varar up, or run `/varar:varar-setup`.
 
 ## What it adds
 
-- **`/varar:setup`** detects your language and test framework, installs and
+- **`/varar:varar-setup`** detects your language and test framework, installs and
   configures Varar, runs a first oath and makes it fail on purpose. It can also
   recommend the VS Code / Cursor extension and record your project's Varar
   style.

@@ -46,7 +46,10 @@ This is a multi-language monorepo (ADR 0001). Top level:
   change with `claude --plugin-dir agents/claude/varar` — but the pinned npm
   versions predate unreleased CLI features, so point a scratch copy's
   `.mcp.json`/`.lsp.json` at `typescript/packages/{cli,lsp}/src/bin.ts` (with a
-  Node that strips types) to try those.
+  Node that strips types) to try those. The same skills install into other
+  agents with `npx skills add varar-dev/varar` (found through the root
+  `skills.sh.json`), so they keep to the Agent Skills spec — no Claude-only
+  frontmatter, names prefixed `varar-` — which `make agents` also checks.
 - `examples/` — one standalone sample project per language/test-framework
   combo, mirroring the `varar-dev/varar-examples` repo 1:1 (synced there on every
   release by `release/targets/72-varar-examples.sh`). The `.md` oaths sit in

@@ -45,22 +45,59 @@ function check() {
       problems.push(`${file}: version ${found ?? '(none)'}, expected ${expected} (run release/stamp.sh)`)
     }
   }
-  const setup = read(`${PLUGIN}/skills/setup/SKILL.md`)
+  const setup = read(`${PLUGIN}/skills/varar-setup/SKILL.md`)
   for (const entry of readdirSync(join(ROOT, 'examples'), { withFileTypes: true })) {
     if (entry.isDirectory() && !entry.name.startsWith('.') && !setup.includes(`\`${entry.name}\``)) {
-      problems.push(`${PLUGIN}/skills/setup/SKILL.md: no row for example project ${entry.name}`)
+      problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: no row for example project ${entry.name}`)
     }
   }
   for (const lang of JSON.parse(read('languages.json'))) {
     if (lang.scaffold && !setup.includes(lang.scaffold.code)) {
-      problems.push(`${PLUGIN}/skills/setup/SKILL.md: missing ${lang.label}'s scaffold command "${lang.scaffold.code}"`)
+      problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: missing ${lang.label}'s scaffold command "${lang.scaffold.code}"`)
     }
   }
+  problems.push(...portableSkillProblems())
   if (problems.length > 0) {
     for (const p of problems) console.error(p)
     process.exit(1)
   }
-  console.log(`plugin pinned to ${expected}; setup skill covers every example project`)
+  console.log(
+    `plugin pinned to ${expected}; setup skill covers every example project; skills follow the Agent Skills spec`,
+  )
+}
+
+// The skills also install into Codex, OpenCode, Cursor, Pi, … through
+// `npx skills add`, so they must stay within the Agent Skills spec
+// (agentskills.io/specification), which the reference validator enforces: only
+// these frontmatter fields, a name that is the directory's, a bounded
+// description. A Claude-only field (argument-hint, say) fails it.
+const SPEC_FIELDS = new Set(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'])
+
+function portableSkillProblems() {
+  const problems = []
+  const skills = join(PLUGIN, 'skills')
+  for (const dir of readdirSync(join(ROOT, skills))) {
+    const file = `${skills}/${dir}/SKILL.md`
+    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(read(file))?.[1]
+    if (frontmatter === undefined) {
+      problems.push(`${file}: no frontmatter`)
+      continue
+    }
+    const fields = Object.fromEntries(
+      frontmatter
+        .split('\n')
+        .filter((line) => /^[a-z-]+:/.test(line))
+        .map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1).trim()]),
+    )
+    for (const key of Object.keys(fields)) {
+      if (!SPEC_FIELDS.has(key)) problems.push(`${file}: frontmatter field "${key}" is not in the Agent Skills spec`)
+    }
+    if (fields.name !== dir) problems.push(`${file}: name "${fields.name}" must be the directory name "${dir}"`)
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(dir) || dir.length > 64) problems.push(`${file}: invalid skill name`)
+    const length = fields.description?.length ?? 0
+    if (length < 1 || length > 1024) problems.push(`${file}: description is ${length} characters, must be 1–1024`)
+  }
+  return problems
 }
 
 const [command, version] = process.argv.slice(2)

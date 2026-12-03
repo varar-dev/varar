@@ -109,7 +109,7 @@ export function createMcpServer(workspace: VararWorkspace, cwd: string): McpServ
     // answers there would read as "no steps yet"; say what is actually missing.
     if (!existsSync(join(cwd, 'varar.config.json'))) {
       throw new ToolError(
-        `${cwd} has no varar.config.json, so Varar isn't set up here. To set it up, follow https://varar.dev/tutorials/get-started/ (in Claude Code: /varar:setup).`,
+        `${cwd} has no varar.config.json, so Varar isn't set up here. To set it up, follow https://varar.dev/tutorials/get-started/ (in Claude Code: /varar:varar-setup).`,
       )
     }
     await workspace.refresh()
