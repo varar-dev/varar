@@ -27,3 +27,9 @@ test('reports the empty command when no args', () => {
   const r = parseArgv([])
   expect(r.command).toBe('')
 })
+
+test('a switch never takes the next argument as its value', () => {
+  const r = parseArgv(['rename', '--dry-run', 'old {int}', '--json', 'new {int}'])
+  expect(r.flags).toEqual({ 'dry-run': true, json: true })
+  expect(r.positionals).toEqual(['old {int}', 'new {int}'])
+})
