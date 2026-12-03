@@ -135,26 +135,38 @@ test('a refused rename is a tool result with isError, not a protocol error', asy
   })
 })
 
-test('varar mcp speaks newline-delimited JSON-RPC over stdio', async () => {
-  const bin = resolve(import.meta.dirname, '../src/bin.ts')
-  const child = spawn(process.execPath, [bin, 'mcp'], { cwd: dir })
-  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
-  try {
-    child.stdin.write(
-      `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2099-01-01' } })}\n`,
-    )
-    const init = JSON.parse((await lines.next()).value as string)
-    expect(init).toMatchObject({ id: 1, result: { protocolVersion: '2025-11-25' } })
+// Started from elsewhere, the way an agent host may: the project comes from
+// CLAUDE_PROJECT_DIR, or from --root.
+test.each([
+  ['CLAUDE_PROJECT_DIR', [] as string[], (d: string) => ({ CLAUDE_PROJECT_DIR: d })],
+  ['--root', ['--root'], () => ({})],
+])(
+  'varar mcp speaks newline-delimited JSON-RPC over stdio (project from %s)',
+  async (_, flag, env) => {
+    const bin = resolve(import.meta.dirname, '../src/bin.ts')
+    const args = [bin, 'mcp', ...flag, ...(flag.length > 0 ? [dir] : [])]
+    const child = spawn(process.execPath, args, {
+      cwd: tmpdir(),
+      env: { ...process.env, CLAUDE_PROJECT_DIR: undefined, ...env(dir) },
+    })
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
+    try {
+      child.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2099-01-01' } })}\n`,
+      )
+      const init = JSON.parse((await lines.next()).value as string)
+      expect(init).toMatchObject({ id: 1, result: { protocolVersion: '2025-11-25' } })
 
-    child.stdin.write(
-      `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_steps' } })}\n`,
-    )
-    const listed = JSON.parse((await lines.next()).value as string)
-    expect(listed.result.structuredContent.steps).toHaveLength(2)
-  } finally {
-    child.kill()
-  }
-})
+      child.stdin.write(
+        `${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'list_steps' } })}\n`,
+      )
+      const listed = JSON.parse((await lines.next()).value as string)
+      expect(listed.result.structuredContent.steps).toHaveLength(2)
+    } finally {
+      child.kill()
+    }
+  },
+)
 
 test('diagnostics reports drift, and accept_drift records it as prose', async () => {
   // Record today's examples as the baseline, then let one stop matching.
