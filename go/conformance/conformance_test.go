@@ -43,6 +43,7 @@ import (
 	b24 "github.com/varar-dev/varar/go/conformance/b24"
 	b25 "github.com/varar-dev/varar/go/conformance/b25"
 	b26 "github.com/varar-dev/varar/go/conformance/b26"
+	b27 "github.com/varar-dev/varar/go/conformance/b27"
 )
 
 type fixture struct {
@@ -77,6 +78,7 @@ var fixtures = map[string]fixture{
 	"22-reference-ambiguous-anchor": {b22.Register, b22.State},
 	"24-matching-boundaries":        {b24.Register, b24.State},
 	"26-partial-table-records":      {b26.Register, b26.State},
+	"27-stimulus-returns-nothing":   {b27.Register, b27.State},
 }
 
 func bundlesDir() string { return filepath.Join("..", "..", "conformance", "bundles") }
