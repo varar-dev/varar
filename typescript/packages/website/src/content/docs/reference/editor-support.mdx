@@ -159,3 +159,17 @@ that can launch a language server for Markdown and your step-definition files ca
 consume it directly and get the same highlighting, navigation, diagnostics, and
 rename features described above — the VS Code extension is just the reference
 client.
+
+Rename is the standard LSP rename, so your editor's usual rename command works on
+a sentence or on a step expression. A plain LSP client can't ask you anything
+mid-rename, so the language server refuses the renames that VS Code would prompt
+for, and says why:
+
+- a new expression that **adds a parameter** or **changes a parameter's type**:
+  every sentence would need a value only you can give. VS Code prompts for each
+  one.
+- a new expression that would **also match sentences of explanation**: the
+  error lists them. Reword them, or pick different words.
+
+A rename that **removes a parameter** goes ahead, and drops that value from every
+sentence.

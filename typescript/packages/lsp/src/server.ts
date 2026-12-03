@@ -5,8 +5,12 @@ import {
   type Diagnostic,
   InsertTextFormat,
   type LocationLink,
+  LSPErrorCodes,
+  ResponseError,
   TextDocumentSyncKind,
   TextDocuments,
+  type TextEdit,
+  type WorkspaceEdit,
 } from 'vscode-languageserver'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { buildHandlers, type DiagnosticFix, toLspRange } from './handlers.ts'
@@ -65,6 +69,11 @@ export function registerHandlers(
         // "Accept as prose" on a drift diagnostic, executed via a server command.
         codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
         executeCommandProvider: { commands: ['varar.acceptDrift'] },
+        // Rename a step from either end — the expression in its step file, or
+        // a sentence it matches — and every sentence follows. The VS Code
+        // extension drives the same engine through var/planRename so it can
+        // prompt; a plain client gets what needs no prompt.
+        renameProvider: { prepareProvider: true },
         semanticTokensProvider: {
           legend: {
             tokenTypes: [...SEMANTIC_LEGEND.tokenTypes],
@@ -256,6 +265,28 @@ export function registerHandlers(
     await store.acceptDrift(uriToPath(uri))
     await store.reindex()
     afterReindex()
+  })
+
+  connection.onPrepareRename(async (params) => {
+    await settled()
+    if (!handlers) return null
+    return handlers.prepareRename({ uri: params.textDocument.uri, position: params.position })
+  })
+
+  connection.onRenameRequest(async (params): Promise<WorkspaceEdit> => {
+    await settled()
+    if (!handlers) throw new ResponseError(LSPErrorCodes.RequestFailed, 'Varar is not ready yet.')
+    const result = handlers.rename({
+      uri: params.textDocument.uri,
+      position: params.position,
+      newName: params.newName,
+    })
+    if (!result.ok) throw new ResponseError(LSPErrorCodes.RequestFailed, result.error)
+    const changes: Record<string, TextEdit[]> = {}
+    for (const e of result.edits) {
+      changes[e.uri] = [...(changes[e.uri] ?? []), { range: e.range, newText: e.newText }]
+    }
+    return { changes }
   })
 
   connection.onHover(async (params) => {
