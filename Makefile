@@ -14,6 +14,7 @@
 #   make dotnet     # dotnet format --verify-no-changes + build + test (net10.0)
 #   make go         # gofmt + go vet + go test (go/ module) + examples/go-gotest
 #   make dart       # dart format/analyze/test (dart/ pub workspace) + examples/dart-test
+#                   # + examples/flutter-test (needs Flutter, pinned in .tool-versions)
 #   make parity     # every core capability exists in every port that needs it
 #   make coverage   # test with coverage in all eight ports (reports below)
 #   make install-tools # add missing asdf plugins + install every toolchain the
@@ -125,7 +126,8 @@ go:
 # conformance, whose fixtures are formatted where they live, in
 # conformance/bundles; the config corpus; the runner; the package:test adapter)
 # — then the standalone sample project, which runs the Markdown oaths via
-# `dart test`.
+# `dart test`, and the Flutter sample, which runs the same oaths as widget tests
+# via `flutter test` (the adapter's `declare: testWidgets`).
 DART_PACKAGES = core varar conformance config runner test
 dart:
 	cd dart && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos
@@ -133,6 +135,8 @@ dart:
 	set -e; for p in $(DART_PACKAGES); do (cd dart/packages/$$p && dart test); done
 	cd examples/dart-test && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
 	conformance/adapter/smoke.sh examples/dart-test
+	cd examples/flutter-test && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test
+	conformance/adapter/smoke.sh examples/flutter-test
 
 # Coverage reports: typescript/coverage/index.html, python/htmlcov/index.html,
 # java/<module>/target/site/jacoco/index.html (jacoco runs on every verify),

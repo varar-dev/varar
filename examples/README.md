@@ -24,6 +24,7 @@ whole team, and checked against the code on every test run.
 | [`csharp-vstest`](csharp-vstest) | C# + dotnet test | `dotnet test` | [![csharp-vstest](https://github.com/varar-dev/varar-examples/actions/workflows/csharp-vstest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/csharp-vstest.yml) |
 | [`go-gotest`](go-gotest) | Go + go test | `go test` | [![go-gotest](https://github.com/varar-dev/varar-examples/actions/workflows/go-gotest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/go-gotest.yml) |
 | [`dart-test`](dart-test) | Dart + package:test | `dart test` | [![dart-test](https://github.com/varar-dev/varar-examples/actions/workflows/dart-test.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/dart-test.yml) |
+| [`flutter-test`](flutter-test) | Flutter + flutter test (widget tests) | `flutter test` | [![flutter-test](https://github.com/varar-dev/varar-examples/actions/workflows/flutter-test.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/flutter-test.yml) |
 
 `typescript-vitest` implements the full example set; the other projects
 implement a feature-covering subset — `hello-varar` (basic steps),

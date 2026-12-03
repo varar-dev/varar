@@ -17,6 +17,7 @@
 /// ```
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:test/test.dart';
@@ -156,12 +157,47 @@ List<VararCase> collectVarar(
   return cases;
 }
 
+/// Declares one test: what `test` does, plus a value — the fixture — handed to
+/// the body. `testWidgets` from `package:flutter_test` is one, with the
+/// `WidgetTester` as its fixture.
+typedef TestDeclarer<F> = void Function(String description, Future<void> Function(F fixture) body);
+
+const _fixtureKey = #varar.fixture;
+
+/// The fixture of the example that is running: the value the `declare:`
+/// function given to [runVarar] handed it — the `WidgetTester`, when that
+/// function is `testWidgets`.
+///
+/// Call it from a state factory or a handler:
+///
+/// ```dart
+/// final counter = steps<Ctx>(() => (tester: fixture<WidgetTester>(), taps: 0))
+///   ..stimulus('I tap the button', (Ctx state) async {
+///     await state.tester.tap(find.byType(FloatingActionButton));
+///     await state.tester.pump();
+///   });
+/// ```
+T fixture<T>() {
+  final value = Zone.current[_fixtureKey];
+  if (value is T) return value;
+  throw StateError(
+    value == null
+        ? 'fixture<$T>() was called outside an example declared with a fixture. '
+            'Declare the examples with one, e.g. runVarar([...], declare: testWidgets).'
+        : 'fixture<$T>() was called, but this example\'s fixture is a ${value.runtimeType}.',
+  );
+}
+
 /// Declare one test per Markdown example of the project at [root] (the
 /// directory `dart test` runs in), grouped by oath. [steps] is every step
 /// file's `Steps`.
 ///
 /// Set `VARAR_UPDATE=1` to accept drift and re-record `varar.lock`.
-void runVarar(Iterable<Steps<Object?>> steps, {String root = '.'}) {
+///
+/// By default each example is a plain `test`. Pass [declare] to declare them
+/// another way — `declare: testWidgets` runs every example as a Flutter widget
+/// test, with the `WidgetTester` available to its steps through [fixture].
+void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclarer<F>? declare}) {
   final update = const {'1', 'true'}.contains(Platform.environment['VARAR_UPDATE']);
   final cases = collectVarar(steps, root: root, update: update);
   // Run results for the language server (ADR 0014), written once every test
@@ -176,7 +212,7 @@ void runVarar(Iterable<Steps<Object?>> steps, {String root = '.'}) {
   for (final MapEntry(key: oathPath, value: oathCases) in byOath.entries) {
     group(oathPath, () {
       for (final c in oathCases) {
-        test(c.name, () async {
+        Future<void> body() async {
           final run = c.run;
           if (run == null) fail(c.message!);
           try {
@@ -206,7 +242,13 @@ void runVarar(Iterable<Steps<Object?>> steps, {String root = '.'}) {
             ExampleResult(name: c.exampleName, passed: true, lines: c.lines),
             c.referenced,
           );
-        });
+        }
+
+        if (declare == null) {
+          test(c.name, body);
+        } else {
+          declare(c.name, (fixture) => runZoned(body, zoneValues: {_fixtureKey: fixture}));
+        }
       }
     });
   }

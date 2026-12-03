@@ -14,6 +14,9 @@
 # typescript/package.json, which CI's pnpm/action-setup reads; pnpm also
 # switches itself to that version, so a stale pin here still runs the right one.
 #
+# Dart and Flutter must agree: Flutter 3.38.5 bundles Dart 3.10.4, and the
+# Flutter sample (examples/flutter-test) runs the same dart/ packages.
+#
 # Not asdf-managed, so not listed — pinned by its own native file, which the
 # workflow reads rather than naming a version:
 #   Rust    rust/rust-toolchain.toml        (rustup, cargo)
@@ -25,3 +28,4 @@ pnpm 12.25.1
 ruby 4.0.10 3.2.2
 golang 1.27.4
 dart 3.10.4
+flutter 3.38.5-stable

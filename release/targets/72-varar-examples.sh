@@ -96,13 +96,13 @@ go_exclude=()
 if [[ "$GO_MODULES_ENABLED" != "1" ]]; then
   go_exclude+=(--exclude 'go-*/' --exclude 'go-*.yml')
 fi
-# And for the Dart sample while pub.dev publishing is parked: without its
+# And for the Dart and Flutter samples while pub.dev publishing is parked: without its
 # pubspec_overrides.yaml (monorepo-only, never synced) `varar_test` has to come
 # from pub.dev, where it is not yet. PUB_DEV_ENABLED (lib.sh) flips this and the
 # pin block below together — see 70-pub-dev.sh's go-live checklist.
 dart_exclude=()
 if [[ "$PUB_DEV_ENABLED" != "1" ]]; then
-  dart_exclude+=(--exclude 'dart-*/' --exclude 'dart-*.yml')
+  dart_exclude+=(--exclude 'dart-*/' --exclude 'dart-*.yml' --exclude 'flutter-*/' --exclude 'flutter-*.yml')
 fi
 rsync -a --copy-links \
   --exclude 'node_modules/' \
@@ -320,6 +320,15 @@ if [[ "$PUB_DEV_ENABLED" == "1" ]]; then
     [[ "$resolved" == "1" ]] ||
       die "varar-examples: dart pub get never resolved varar_test $VERSION in $(basename "$sample")"
     (cd "$sample" && dart test) ||
+      die "varar-examples: $(basename "$sample") fails against the released packages $VERSION"
+    rm -rf "$sample/.dart_tool" "$sample/pubspec.lock"
+    log "varar-examples: $(basename "$sample") green against pub.dev $VERSION"
+  done
+  # The Flutter sample resolves the same packages, through the Flutter tool.
+  require_tool flutter
+  perl -pi -e "s/^(  varar(?:_[a-z]+)?): .*/\$1: ^$VERSION/" "$DEST"/flutter-*/pubspec.yaml
+  for sample in "$DEST"/flutter-*/; do
+    (cd "$sample" && flutter pub get && flutter test) ||
       die "varar-examples: $(basename "$sample") fails against the released packages $VERSION"
     rm -rf "$sample/.dart_tool" "$sample/pubspec.lock"
     log "varar-examples: $(basename "$sample") green against pub.dev $VERSION"

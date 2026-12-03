@@ -1,0 +1,38 @@
+# Runs in the varar-dev/varar-examples repo, where examples/ is synced on every
+# release of varar-dev/varar. In the monorepo this file is inert (GitHub only
+# reads workflows from the repo root); the monorepo runs the projects against
+# the local build via .github/workflows/*.yml instead.
+name: flutter-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, to catch bit-rot against the released pins.
+    - cron: '0 6 * * 1'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter-test
+    steps:
+      - uses: actions/checkout@v7
+
+      # The Flutter version is never written here — it comes from the repo-root
+      # .tool-versions (asdf spells it `3.38.5-stable`; the action wants the
+      # bare version).
+      - name: Toolchain pin
+        id: pin
+        run: echo "flutter=$(awk '/^flutter /{print $2; exit}' ../.tool-versions | sed 's/-stable$//')" >> "$GITHUB_OUTPUT"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.pin.outputs.flutter }}
+          channel: stable
+
+      - run: flutter pub get
+      - run: flutter test
