@@ -33,6 +33,11 @@ globally.
 | `Cargo.toml` | Rust + cargo test | `rust-cargotest` |
 | `*.csproj` | C# + dotnet test | `csharp-vstest` |
 | `go.mod` | Go + go test | `go-gotest` |
+| `pubspec.yaml` with `test` | Dart + package:test | `dart-test` |
+| `pubspec.yaml` with `flutter` | Flutter + flutter test | `flutter-test` |
+
+Varar for Dart and Flutter isn't on pub.dev yet. Say so, and offer to wait
+for the release rather than wiring the project to unpublished packages.
 
 A JavaScript project without vitest (jest, mocha, …) has no adapter yet. Say
 so, and offer vitest alongside the existing runner rather than replacing it.
@@ -70,6 +75,7 @@ create the files by hand:
 | Rust | `cargo add varar-cargotest --dev` | `cargo test` |
 | C# | `dotnet add package Varar.TestAdapter` | `dotnet test` |
 | Go | `go get github.com/varar-dev/varar/go` | `go test` |
+| Dart | `dart pub add dev:varar dev:varar_test` (Flutter: `flutter pub add`) | `dart test` / `flutter test` |
 
 Use the project's own package manager when it has one (npm, yarn, poetry,
 Gradle rather than Maven). For a version, take the one in the example project:

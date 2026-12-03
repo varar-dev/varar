@@ -167,8 +167,9 @@ stimulus('I deposit {int}', (state, amount) => state.account.deposit(amount))
 sensor('the balance is {int}', (state) => state.account.balance)
 ```
 
-Each example gets fresh state from the factory. Python, Ruby and Kotlin use
-`steps(factory)` too; Java and .NET use `Steps.state(factory)`.
+Each example gets fresh state from the factory. Every port has the same two
+roles bound to a per-example state; its example project at
+https://github.com/varar-dev/varar-examples shows the spelling.
 
 **A sensor returns what it observed, and Varar compares it** with what the
 document says, failing on the exact span. Its *slots* are its parameters in
