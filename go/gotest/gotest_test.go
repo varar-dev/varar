@@ -129,3 +129,78 @@ func TestANoticeIsPrintedWhenAParagraphBecameAnExample(t *testing.T) {
 		t.Errorf("got %q, want %q", second.String(), want)
 	}
 }
+
+func diagnosticCases(cases []gotest.Case) []gotest.Case {
+	var out []gotest.Case
+	for _, c := range cases {
+		if c.DiagnosticMessage != "" {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func ambiguousReg() core.Registry {
+	k := core.Stimulus
+	noop := core.NewHandler(func(state any, args []core.Value) (any, error) { return nil, nil })
+	r, err := core.AddStep(core.CreateRegistry(), "I greet {string}", "s.go", 1, noop, &k)
+	if err != nil {
+		panic(err)
+	}
+	r, err = core.AddStep(r, `I greet "world"`, "s.go", 2, noop, &k)
+	if err != nil {
+		panic(err)
+	}
+	return r
+}
+
+// ADR 0016: a plan diagnostic is an authoring mistake that fails the run — one
+// failing case per diagnostic, even for an oath that plans to no example.
+func TestADanglingReferenceIsAFailingDiagnosticCase(t *testing.T) {
+	root := setup(t)
+	os.WriteFile(filepath.Join(root, "dangling.md"), []byte("# Dangling\n\n[Nowhere](./nowhere.md)\n"), 0o644)
+	cases, err := gotest.Collect(root, withStep, nullContext, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diags := diagnosticCases(cases)
+	if len(diags) != 1 {
+		t.Fatalf("expected 1 diagnostic case, got %+v", diags)
+	}
+	if diags[0].Name != "dangling.md::varar:diagnostic:reference-not-found" {
+		t.Errorf("name: %s", diags[0].Name)
+	}
+	want := "dangling.md:3:1: Reference to \"Nowhere\" points at \"nowhere.md\", which is not an oath in this workspace."
+	if !strings.HasPrefix(diags[0].DiagnosticMessage, want) {
+		t.Errorf("message: %q", diags[0].DiagnosticMessage)
+	}
+}
+
+func TestAnAmbiguousStepIsAFailingDiagnosticCase(t *testing.T) {
+	root := setup(t)
+	cases, err := gotest.Collect(root, ambiguousReg, nullContext, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	diags := diagnosticCases(cases)
+	if len(diags) != 1 {
+		t.Fatalf("expected 1 diagnostic case, got %+v", diags)
+	}
+	if diags[0].Name != "oath.md::varar:diagnostic:ambiguous-match" {
+		t.Errorf("name: %s", diags[0].Name)
+	}
+	if !strings.HasPrefix(diags[0].DiagnosticMessage, `oath.md:1:1: Ambiguous step: "I greet "world""`) {
+		t.Errorf("message: %q", diags[0].DiagnosticMessage)
+	}
+}
+
+func TestAnOathWithoutDiagnosticsHasNoDiagnosticCase(t *testing.T) {
+	root := setup(t)
+	cases, err := gotest.Collect(root, withStep, nullContext, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diags := diagnosticCases(cases); len(diags) != 0 {
+		t.Errorf("unexpected diagnostic cases: %+v", diags)
+	}
+}

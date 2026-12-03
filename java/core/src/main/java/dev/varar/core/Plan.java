@@ -437,7 +437,9 @@ public final class Plan {
         Reference.Ref ref = unit.reference();
         String key = Reference.sectionKey(ref.path(), ref.slug());
         if (chain.contains(key)) {
-            diagnostics.add(Diagnostics.referenceCycle(unit.span()));
+            List<String> cycle = new ArrayList<>(chain);
+            cycle.add(key);
+            diagnostics.add(Diagnostics.referenceCycle(cycle, unit.span()));
             return List.of();
         }
         // A same-file reference resolves against the document being planned, which is not
@@ -445,17 +447,18 @@ public final class Plan {
         Ast.Doc target =
                 ref.path().equals(from.path()) ? from : workspace.docs().get(ref.path());
         if (target == null) {
-            diagnostics.add(Diagnostics.referenceNotFound(unit.span()));
+            diagnostics.add(Diagnostics.referenceNotFound(ref.text(), ref.path(), unit.span()));
             return List.of();
         }
         // A whole-file reference (empty slug) is never ambiguous; a section reference is when more
         // than one heading in the target slugifies to the anchor it names.
         if (!ref.slug().isEmpty()) {
-            long named = target.headings().stream()
+            List<Integer> named = target.headings().stream()
                     .filter(h -> Reference.slugify(h.text()).equals(ref.slug()))
-                    .count();
-            if (named > 1) {
-                diagnostics.add(Diagnostics.ambiguousAnchor(unit.span()));
+                    .map(h -> h.span().startLine())
+                    .toList();
+            if (named.size() > 1) {
+                diagnostics.add(Diagnostics.ambiguousAnchor(ref.text(), ref.path(), ref.slug(), named, unit.span()));
                 return List.of();
             }
         }
@@ -475,7 +478,7 @@ public final class Plan {
                 out.add(tagWithDoc(su, target.path(), from.path()));
             }
         }
-        if (out.isEmpty()) diagnostics.add(Diagnostics.referenceEmpty(unit.span()));
+        if (out.isEmpty()) diagnostics.add(Diagnostics.referenceEmpty(ref.text(), ref.path(), ref.slug(), unit.span()));
         return out;
     }
 
@@ -525,7 +528,16 @@ public final class Plan {
             BlockPlan result = planBlock(text, ctx);
             for (Ambiguity collision : result.ambiguities()) {
                 Span span = liftSpan(lines, block, collision.matchStart(), collision.matchEnd());
-                diagnostics.add(Diagnostics.ambiguousMatch(span));
+                List<Diagnostics.Candidate> candidates =
+                        new ArrayList<>(collision.candidates().size());
+                for (Matcher.Hit c : collision.candidates()) {
+                    candidates.add(new Diagnostics.Candidate(
+                            c.expression(),
+                            c.stepDef().expressionSourceFile(),
+                            c.stepDef().expressionSourceLine()));
+                }
+                diagnostics.add(Diagnostics.ambiguousMatch(
+                        text.substring(collision.matchStart(), collision.matchEnd()), span, candidates));
                 hadAmbiguous = true;
             }
             if (!hadAmbiguous && !result.steps().isEmpty()) {

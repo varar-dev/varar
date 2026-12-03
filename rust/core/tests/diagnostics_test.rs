@@ -17,7 +17,7 @@ const SPAN: Span = Span {
 
 #[test]
 fn ambiguous_match_builds_an_error_severity_diagnostic_with_the_given_span() {
-    let d = ambiguous_match(SPAN);
+    let d = ambiguous_match("x", SPAN, &[]);
     assert_eq!(DiagnosticCode::AmbiguousMatch, d.code);
     assert_eq!(Severity::Error, d.severity);
     assert_eq!(SPAN, d.span);

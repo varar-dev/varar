@@ -1,5 +1,5 @@
 //! Checks the adapter's libtest harness can't express as items: that the config
-//! globs discover exactly the six oaths, and that a deliberately-wrong
+//! globs discover the six oaths, and that a deliberately-wrong
 //! expectation renders a cell mismatch (hello-varar.md's "watch it fail").
 
 use example::varar::{build_registry, context_value};
@@ -12,25 +12,26 @@ fn root() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
 }
 
+// Every sample oath is discovered. Containment, not equality: the adapter smoke
+// contract drops a probe oath into varar/ and needs the suite to fail on THAT,
+// not here (conformance/adapter/smoke.sh, diagnostic-fails).
 #[test]
 fn discovery_matches_config() {
     let config = read_config(root()).unwrap();
-    let mut names: Vec<String> = find_oaths(&config, root())
+    let names: Vec<String> = find_oaths(&config, root())
         .iter()
         .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
         .collect();
-    names.sort();
-    assert_eq!(
-        names,
-        vec![
-            "deep-thought.md",
-            "hello-varar.md",
-            "library.md",
-            "roman-numerals.md",
-            "tables-and-docstrings.md",
-            "yahtzee.md",
-        ]
-    );
+    for oath in [
+        "deep-thought.md",
+        "hello-varar.md",
+        "library.md",
+        "roman-numerals.md",
+        "tables-and-docstrings.md",
+        "yahtzee.md",
+    ] {
+        assert!(names.iter().any(|n| n == oath), "{oath} not discovered in {names:?}");
+    }
 }
 
 #[test]

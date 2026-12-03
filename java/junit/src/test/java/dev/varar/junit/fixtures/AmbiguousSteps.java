@@ -8,7 +8,7 @@ import dev.varar.Steps;
  * Two expressions that both match "I have 5 cukes" — an ambiguous-match plan diagnostic (Task
  * 16), mirroring conformance bundle {@code 05-ambiguous-match}'s {@code CukesSteps} fixture (a
  * separate copy, not shared, since test sources aren't visible across Maven modules). Paired
- * with {@code examplefixture/ambiguous.md}.
+ * with an inline oath in {@code DiagnosticsReportingTest}.
  */
 public final class AmbiguousSteps implements StepDefinitions<AmbiguousSteps.Ctx> {
 

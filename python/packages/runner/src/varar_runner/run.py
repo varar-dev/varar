@@ -1,5 +1,6 @@
 from __future__ import annotations
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
 from varar_core.execute import CollectPorts, collect_examples
 from varar_core.parse import parse
@@ -26,3 +27,42 @@ def examples_with_runs(
     queue = collect_examples(execution_plan, CollectPorts(reporter=reporter, create_context=create_context))
     # collect_examples preserves plan.examples order
     return tuple((ex, q.run) for ex, q in zip(execution_plan.examples, queue, strict=True))
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosticFailure:
+    """One plan diagnostic the adapter surfaces as a failing test item.
+
+    ``name`` is ``varar:diagnostic:<code>`` and ``message`` is
+    ``<oath_path>:<line>:<col>: <diagnostic message>`` — named and worded the
+    same in every port (ADR 0016), so a runner's output says where the
+    authoring mistake is.
+    """
+
+    code: str
+    name: str
+    message: str
+    line: int
+    col: int
+
+
+def diagnostic_failures(
+    execution_plan: ExecutionPlan, oath_path: str
+) -> tuple[DiagnosticFailure, ...]:
+    """The plan's error-severity diagnostics as failing-item descriptions.
+
+    An ambiguous step or a broken reference (ADR 0016) plans to no example, so
+    without these the suite would stay green having checked nothing: every
+    error diagnostic fails the run, as one item per diagnostic, once per oath.
+    """
+    return tuple(
+        DiagnosticFailure(
+            code=d.code,
+            name=f"varar:diagnostic:{d.code}",
+            message=f"{oath_path}:{d.span.start_line}:{d.span.start_col}: {d.message}",
+            line=d.span.start_line,
+            col=d.span.start_col,
+        )
+        for d in execution_plan.diagnostics
+        if d.severity == "error"
+    )

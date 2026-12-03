@@ -16,6 +16,7 @@ python/varar.lock
 # (the drift fixture's baseline IS committed and is not listed here)
 java/kotest/src/test/resources/kotest-smoke/varar.lock
 java/kotest/src/test/resources/kotest-failing/varar.lock
+java/kotest/src/test/resources/kotest-diagnostic/varar.lock
 .claude/*
 !.claude/skills/
 

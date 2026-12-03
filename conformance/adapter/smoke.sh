@@ -24,7 +24,18 @@ restore_lock() {
   git -C "$REPO_ROOT" checkout --quiet -- "$DIRTIED_LOCK" 2>/dev/null || true
   DIRTIED_LOCK=""
 }
-trap restore_lock EXIT
+# The diagnostic probe is an untracked oath, so it is deleted rather than checked out.
+PROBE_OATH=""
+remove_probe_oath() {
+  [ -n "$PROBE_OATH" ] || return 0
+  rm -f "$PROBE_OATH"
+  PROBE_OATH=""
+}
+cleanup() {
+  remove_probe_oath
+  restore_lock
+}
+trap cleanup EXIT
 
 fail() {
   red "FAIL  $1"
@@ -184,6 +195,12 @@ run_contract() {
   #    claimed every port persisted them (#81).
   assert_run_results "$dir"
 
+  # 7. diagnostic-fails — a plan diagnostic is an authoring mistake and fails the run
+  #    (ADR 0016). An ambiguous step or a broken reference plans to NO example, so an
+  #    adapter that ignores the diagnostic reports a green suite that checked nothing.
+  #    The goldens pin that the diagnostic is in the plan; only this pins that it fails.
+  assert_diagnostic_fails "$dir" "$command"
+
   # Between projects, not just at exit — --all must not leave A's probe behind while B runs.
   restore_lock
 }
@@ -204,6 +221,34 @@ assert_run_results() {
       fail "$dir: .varar/$oath.json lists its examples out of document order"         "Sort them by first line before writing — the framework's own order is not the oath's."         "Got lines: $(jq -c '[.examples[].lines[0]]' "$record")"
   done <<<"$(oaths_on_disk "$dir")"
   pass "run-results-written ($(oaths_on_disk "$dir" | wc -l | tr -d ' ') records)"
+}
+
+# Add an oath that is nothing but a reference to a file that does not exist, and require the
+# suite to fail naming the diagnostic. Runs last: the probe changes the oath set, so the lock
+# (which a clean drift reconciliation rewrites) is restored and the probe deleted afterwards.
+assert_diagnostic_fails() {
+  local dir="$1" command="$2" oath code output status
+  local abs="$REPO_ROOT/$dir"
+  oath="$(jq -r '.probe.diagnosticOath' "$MANIFEST")"
+  code="$(jq -r '.probe.diagnosticCode' "$MANIFEST")"
+  DIRTIED_LOCK="$dir/varar.lock"
+  PROBE_OATH="$abs/$oath"
+  printf '# Diagnostic probe\n\n[Nowhere](./nowhere-probe-target.md)\n' >"$PROBE_OATH"
+  output="$(cd "$abs" && eval "$command" 2>&1)" && status=0 || status=$?
+  remove_probe_oath
+  restore_lock
+  if [ "$status" -eq 0 ]; then
+    fail "$dir: the suite PASSED with a $code plan diagnostic — plan diagnostics are not wired" \
+      "Command: $command" \
+      "Every error-severity plan diagnostic must fail the run (ADR 0016), as one failing test" \
+      "named varar:diagnostic:<code> — see collectVararExamples in typescript/packages/vitest."
+  fi
+  if ! grep -qF "$code" <<<"$output"; then
+    fail "$dir: the suite failed, but not attributably on the $code diagnostic" \
+      "Expected the output to name the diagnostic code: $code" \
+      "Got:" "$(tail -n 20 <<<"$output")"
+  fi
+  pass "diagnostic-fails ($code)"
 }
 
 # The oath paths a varar.lock lists (ADR 0017): the first tab-separated field of every line

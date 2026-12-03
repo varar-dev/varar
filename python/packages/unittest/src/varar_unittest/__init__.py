@@ -37,7 +37,12 @@ from varar_runner.baseline_store import create_file_baseline_store
 from varar_runner.discovery import find_oaths
 from varar_runner.render import render_failure
 from varar_runner.results import ResultsCollector
-from varar_runner.run import RecordingReporter, examples_with_runs, plan_oath
+from varar_runner.run import (
+    RecordingReporter,
+    diagnostic_failures,
+    examples_with_runs,
+    plan_oath,
+)
 from varar_runner.steps import LoadedSteps, load_steps
 
 __version__ = "0.0.0"
@@ -160,6 +165,21 @@ def _oath_test_case(
             run, display, source, rel, example, results, referenced
         )
 
+    # Every error-severity plan diagnostic — an ambiguous step, a broken
+    # reference (ADR 0016) — fails the run as one test method on this oath's
+    # class. Such a paragraph plans to no example, so without this the suite
+    # would stay green having checked nothing. These methods record no run
+    # result: .varar/<oath>.json holds examples only.
+    shown_diagnostics: dict[str, int] = {}
+    for f in diagnostic_failures(execution_plan, rel):
+        idx = shown_diagnostics.get(f.name, 0)
+        shown_diagnostics[f.name] = idx + 1
+        stem = f"test_{_identifier(f.name)}"
+        method_name = stem if idx == 0 else f"{stem}_{idx}"
+        methods[method_name] = _make_diagnostic_method(
+            f.name if idx == 0 else f"{f.name}[{idx}]", f.message
+        )
+
     # Reconcile drift: a clean run records/updates the baseline; a paragraph
     # that was an example and no longer matches becomes a failing test method
     # (VARAR_UPDATE=1 accepts and re-records instead).
@@ -241,6 +261,16 @@ def _make_drift_method(message: str) -> Callable[[Any], None]:
         raise self.failureException(message)
 
     test.__doc__ = "var drift — accept with VARAR_UPDATE=1"
+    return test
+
+
+def _make_diagnostic_method(display: str, message: str) -> Callable[[Any], None]:
+    def test(self: unittest.TestCase) -> None:
+        raise self.failureException(message)
+
+    # The docstring is unittest's shortDescription, so the failure header names
+    # the diagnostic as `varar:diagnostic:<code>`, same as every other port.
+    test.__doc__ = display
     return test
 
 

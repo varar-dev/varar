@@ -6,7 +6,7 @@ use crate::ast::{
     Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset,
     Table, TableOrFence, ThematicBreak,
 };
-use crate::diagnostics::{Diagnostic, DiagnosticCode, Severity};
+use crate::diagnostics::{Diagnostic, Severity};
 use crate::error::{StepError, StepFailure};
 use crate::execute::{ExecutePorts, StepObservation, StepOutcome, collect_examples};
 use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep, plan};
@@ -322,22 +322,10 @@ fn doc_string(f: &Fence) -> Value {
 
 fn diagnostic(d: &Diagnostic) -> Value {
     obj(vec![
-        ("code", Value::from(diagnostic_code(d.code))),
+        ("code", Value::from(d.code.as_str())),
         ("severity", Value::from(severity(d.severity))),
         ("span", span(d.span)),
     ])
-}
-
-fn diagnostic_code(code: DiagnosticCode) -> &'static str {
-    match code {
-        DiagnosticCode::AmbiguousMatch => "ambiguous-match",
-        DiagnosticCode::ErrorFenceWithoutStep => "error-fence-without-step",
-        DiagnosticCode::Drift => "drift",
-        DiagnosticCode::ReferenceNotFound => "reference-not-found",
-        DiagnosticCode::ReferenceEmpty => "reference-empty",
-        DiagnosticCode::ReferenceCycle => "reference-cycle",
-        DiagnosticCode::AmbiguousAnchor => "ambiguous-anchor",
-    }
 }
 
 fn severity(s: Severity) -> &'static str {

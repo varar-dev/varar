@@ -6,8 +6,8 @@
 use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table};
 use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
-    Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step, reference_cycle,
-    reference_empty, reference_not_found,
+    Candidate, Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step,
+    reference_cycle, reference_empty, reference_not_found,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
@@ -404,7 +404,9 @@ fn resolve_reference(
 ) -> Vec<StepsUnit> {
     let key = section_key(&unit.reference.path, &unit.reference.slug);
     if chain.contains(&key) {
-        diagnostics.push(reference_cycle(unit.span));
+        let mut cycle = chain.to_vec();
+        cycle.push(key);
+        diagnostics.push(reference_cycle(&cycle, unit.span));
         return Vec::new();
     }
     // A same-file reference resolves against the document being planned, which
@@ -415,20 +417,31 @@ fn resolve_reference(
         workspace.docs.get(&unit.reference.path)
     };
     let Some(target) = target else {
-        diagnostics.push(reference_not_found(unit.span));
+        diagnostics.push(reference_not_found(
+            &unit.reference.text,
+            &unit.reference.path,
+            unit.span,
+        ));
         return Vec::new();
     };
     // Two headings that slugify identically make the anchor name two sections;
     // that is reported, not guessed, and it is not `reference-empty`. A
     // whole-file reference (empty slug) names the document, never a heading.
     if !unit.reference.slug.is_empty() {
-        let named = target
+        let named: Vec<usize> = target
             .headings
             .iter()
             .filter(|h| slugify(&h.text) == unit.reference.slug)
-            .count();
-        if named > 1 {
-            diagnostics.push(ambiguous_anchor(unit.span));
+            .map(|h| h.span.start_line)
+            .collect();
+        if named.len() > 1 {
+            diagnostics.push(ambiguous_anchor(
+                &unit.reference.text,
+                &unit.reference.path,
+                &unit.reference.slug,
+                &named,
+                unit.span,
+            ));
             return Vec::new();
         }
     }
@@ -453,7 +466,12 @@ fn resolve_reference(
         }
     }
     if out.is_empty() {
-        diagnostics.push(reference_empty(unit.span));
+        diagnostics.push(reference_empty(
+            &unit.reference.text,
+            &unit.reference.path,
+            &unit.reference.slug,
+            unit.span,
+        ));
     }
     out
 }
@@ -506,7 +524,18 @@ fn plan_candidate(
         let (block_hits, ambiguities) = plan_block(text, ctx);
         for collision in &ambiguities {
             let span = lift_span(&index, block, collision.match_start, collision.match_end);
-            diagnostics.push(ambiguous_match(span));
+            let candidates: Vec<Candidate> = collision
+                .candidates
+                .iter()
+                .map(|c| Candidate {
+                    expression: c.expression.clone(),
+                    source_file: c.step_def.expression_source_file.clone(),
+                    source_line: c.step_def.expression_source_line,
+                })
+                .collect();
+            let step_text =
+                SourceIndex::new(text).slice(text, collision.match_start, collision.match_end);
+            diagnostics.push(ambiguous_match(step_text, span, &candidates));
             had_ambiguous = true;
         }
         if !had_ambiguous && !block_hits.is_empty() {
@@ -686,6 +715,7 @@ fn plan_candidate(
 struct Ambiguity {
     match_start: usize,
     match_end: usize,
+    candidates: Vec<Hit>,
 }
 
 fn plan_block(text: &str, ctx: &PlanContext) -> (Vec<Hit>, Vec<Ambiguity>) {
@@ -721,6 +751,7 @@ fn plan_block(text: &str, ctx: &PlanContext) -> (Vec<Hit>, Vec<Ambiguity>) {
                     all_ambiguities.push(Ambiguity {
                         match_start: c.match_start,
                         match_end: c.match_end,
+                        candidates: c.candidates,
                     });
                 }
             }

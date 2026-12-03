@@ -1,6 +1,7 @@
 package dev.varar.kotest
 
 import dev.varar.config.Config
+import dev.varar.core.Diagnostics
 import dev.varar.core.Drift
 import dev.varar.core.Failure
 import dev.varar.core.Parse
@@ -23,9 +24,10 @@ import java.nio.file.Path
  * inside a per-oath-file container. All discovery/loading/ planning/failure-rendering is delegated
  * to varar-runner — this class contains zero pipeline logic.
  *
- * v1 defers (matching pytest-varar): no per-example fixture lifecycle, no plan-diagnostic surfacing
- * (varar-junit DOES surface diagnostics via ReportEntry — restoring that parity here is a known
- * follow-up).
+ * Every error-severity plan diagnostic (an ambiguous step, an `error` fence with no step, a broken
+ * reference block — ADR 0016) is one failing test named `varar:diagnostic:<code>` in its oath's
+ * container: such a paragraph plans to no example, so without it the suite would stay green having
+ * checked nothing. v1 defers (matching pytest-varar) per-example fixture lifecycle.
  *
  * @param root the directory holding varar.config.json; also what its docs.include/docs.exclude
  *   globs resolve against (defaults to the module working directory, a missing varar.config.json
@@ -141,6 +143,19 @@ abstract class OathSpec(root: Path = Path.of(".")) : FunSpec() {
                 }
                 for (drift in drifts) {
                     test("drift: ${drift.name()}") { throw AssertionError(Drift.message(drift)) }
+                }
+                // Authoring mistakes fail the run (ADR 0016): one failing test per diagnostic,
+                // named and worded as in every port. It records no run result — the run record
+                // holds examples only.
+                for (diagnostic in plan.diagnostics()) {
+                    if (diagnostic.severity() != Diagnostics.Severity.ERROR) continue
+                    val code = diagnostic.code().name.lowercase().replace('_', '-')
+                    val span = diagnostic.span()
+                    test("varar:diagnostic:$code") {
+                        throw AssertionError(
+                            "$rel:${span.startLine()}:${span.startCol()}: ${diagnostic.message()}"
+                        )
+                    }
                 }
             }
         }

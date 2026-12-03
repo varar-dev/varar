@@ -476,7 +476,12 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 		blockHits, ambiguities := planBlock(text, ctx)
 		for _, collision := range ambiguities {
 			span := liftSpan(sourceIdx, block, collision.matchStart, collision.matchEnd)
-			*diagnostics = append(*diagnostics, ambiguousMatch(span))
+			candidates := make([]Candidate, len(collision.candidates))
+			for i, c := range collision.candidates {
+				candidates[i] = Candidate{Expression: c.expression, SourceFile: c.stepDef.ExpressionSourceFile, SourceLine: c.stepDef.ExpressionSourceLine}
+			}
+			stepText := newSourceIndex(text).sliceAt(collision.matchStart, collision.matchEnd)
+			*diagnostics = append(*diagnostics, ambiguousMatch(stepText, span, candidates))
 			hadAmbiguous = true
 		}
 		if !hadAmbiguous && len(blockHits) > 0 {
@@ -649,6 +654,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 type ambiguity struct {
 	matchStart int
 	matchEnd   int
+	candidates []hit
 }
 
 func planBlock(text string, ctx *planContext) ([]hit, []ambiguity) {
@@ -676,7 +682,7 @@ func planBlock(text string, ctx *planContext) ([]hit, []ambiguity) {
 		resolved := resolveHits(adjusted)
 		if resolved.ambiguous {
 			for _, c := range resolved.collisions {
-				allAmbiguities = append(allAmbiguities, ambiguity{matchStart: c.matchStart, matchEnd: c.matchEnd})
+				allAmbiguities = append(allAmbiguities, ambiguity{matchStart: c.matchStart, matchEnd: c.matchEnd, candidates: c.candidates})
 			}
 		} else if len(resolved.steps) > 0 {
 			allSteps = append(allSteps, resolved.steps...)

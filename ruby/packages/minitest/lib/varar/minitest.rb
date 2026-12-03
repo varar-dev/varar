@@ -117,7 +117,24 @@ module Varar
         klass.define_method("test_var_drift_#{drift.line}") { raise ::Minitest::Assertion, message }
       end
 
+      define_diagnostic_tests(klass, plan, rel)
       klass
+    end
+
+    # An authoring mistake (ambiguous step, broken reference) fails the run
+    # rather than planning to nothing (ADR 0016). The method name keeps the
+    # `varar:diagnostic:<code>` spelling every port shares — define_method takes
+    # any string, and Minitest only needs the test_ prefix; the colon also keeps
+    # it clear of every example method's identifier. Records no run result.
+    def define_diagnostic_tests(klass, plan, rel)
+      seen = Hash.new(0)
+      Runner.diagnostic_failures(plan, rel).each do |diagnostic|
+        stem = "test_#{diagnostic.name}_#{diagnostic.line}"
+        idx = seen[stem]
+        seen[stem] += 1
+        method_name = idx.zero? ? stem : "#{stem}_#{idx}"
+        klass.define_method(method_name) { raise ::Minitest::Assertion, diagnostic.message }
+      end
     end
 
     # A markdown/return mismatch is a test failure (Minitest::Assertion); any

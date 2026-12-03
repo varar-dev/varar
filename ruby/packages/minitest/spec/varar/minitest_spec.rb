@@ -179,5 +179,61 @@ module Varar
         end
       end
     end
+
+    # Plan diagnostics are authoring mistakes and fail the run (ADR 0016): one
+    # failing test per diagnostic, in the oath's own class, named
+    # varar:diagnostic:<code> and failing with a located message. The end-to-end
+    # counterpart is the smoke contract's diagnostic-fails check.
+    describe 'plan diagnostics' do
+      # The oath's generated class: each test method paired with its failure
+      # message (nil when it passed).
+      def outcomes(tmp, oath)
+        FileUtils.mkdir_p(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"]}')
+        File.write(File.join(tmp, 'd.md'), oath)
+        File.write(File.join(tmp, 'steps', 'd.steps.rb'), <<~RUBY)
+          # frozen_string_literal: true
+          require 'varar'
+          steps do
+            stimulus('the {word} is ambiguous') { |_s, _w| nil }
+            stimulus('{word} answer is ambiguous') { |_s, _w| nil }
+            sensor('the answer is {int}') { 42 }
+          end
+        RUBY
+        namespace = Module.new
+        described_class.generate_tests(namespace, root: tmp)
+        klass = namespace.constants.map { |c| namespace.const_get(c) }.first
+        klass.instance_methods(false).grep(/^test_/).to_h do |m|
+          klass.new(m.to_s).public_send(m)
+          [m.to_s, nil]
+        rescue ::Minitest::Assertion => e
+          [m.to_s, e.message]
+        end
+      end
+
+      it 'fails a dangling reference block as varar:diagnostic:reference-not-found' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "# Probe\n\n[Nowhere](./nowhere.md)\n")
+          expect(result.keys).to eq(['test_varar:diagnostic:reference-not-found_3'])
+          expect(result.values.first).to start_with('d.md:3:1: Reference to "Nowhere"')
+        end
+      end
+
+      it 'fails an ambiguous step as varar:diagnostic:ambiguous-match' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "the answer is ambiguous.\n")
+          expect(result).to include('test_varar:diagnostic:ambiguous-match_1' => start_with('d.md:1:1: Ambiguous step'))
+        end
+      end
+
+      it 'defines no diagnostic test for an oath without diagnostics' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "the answer is 42.\n")
+          expect(result.keys.grep(/varar:diagnostic:/)).to be_empty
+          expect(result.values).to all(be_nil)
+        end
+      end
+    end
   end
 end

@@ -158,5 +158,69 @@ module Varar
         end
       end
     end
+
+    # Plan diagnostics are authoring mistakes and fail the run (ADR 0016): one
+    # failing example per diagnostic, in the oath's own group, named
+    # varar:diagnostic:<code> and failing with a located message. The end-to-end
+    # counterpart is the smoke contract's diagnostic-fails check.
+    describe 'plan diagnostics' do
+      around do |example|
+        registered = ::RSpec.world.example_groups.dup
+        example.run
+        ::RSpec.world.example_groups.replace(registered)
+      end
+
+      def project(tmp, oath)
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"]}')
+        File.write(File.join(tmp, 'd.md'), oath)
+        Dir.mkdir(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'steps', 'd.steps.rb'), <<~RUBY)
+          # frozen_string_literal: true
+          require 'varar'
+          steps do
+            stimulus('the {word} is ambiguous') { |_s, _w| nil }
+            stimulus('{word} answer is ambiguous') { |_s, _w| nil }
+            sensor('the answer is {int}') { 42 }
+          end
+        RUBY
+      end
+
+      # The oath's group as generate defines it, run in isolation; each example's
+      # description paired with its failure message (nil when it passed).
+      def outcomes(tmp, oath)
+        project(tmp, oath)
+        existing = ::RSpec.world.example_groups.dup
+        described_class.generate(root: tmp)
+        group = (::RSpec.world.example_groups - existing).find { |g| g.description == 'd.md' }
+        group.run(::RSpec::Core::NullReporter)
+        group.examples.to_h { |ex| [ex.description, ex.execution_result.exception&.message] }
+      end
+
+      it 'fails a dangling reference block as varar:diagnostic:reference-not-found' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "# Probe\n\n[Nowhere](./nowhere.md)\n")
+          expect(result.keys).to eq(['varar:diagnostic:reference-not-found at line 3'])
+          expect(result.values.first).to start_with('d.md:3:1: Reference to "Nowhere"')
+        end
+      end
+
+      it 'fails an ambiguous step as varar:diagnostic:ambiguous-match' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "the answer is ambiguous.\n")
+          name, message = result.find { |n, _| n.include?('varar:diagnostic:ambiguous-match') }
+          expect(name).to eq('varar:diagnostic:ambiguous-match at line 1')
+          expect(message).to start_with('d.md:1:1: Ambiguous step')
+        end
+      end
+
+      it 'defines no diagnostic example for an oath without diagnostics' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "the answer is 42.\n")
+          expect(result.keys.grep(/varar:diagnostic:/)).to be_empty
+          expect(result.values).to all(be_nil)
+        end
+      end
+    end
   end
 end

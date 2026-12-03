@@ -32,3 +32,24 @@ def test_failing_example_raises(tmp_path):
     _example, run = _runs(tmp_path, SRC_FAIL)[0]
     with pytest.raises(Exception):
         run()
+
+
+def test_diagnostic_failures_name_and_locate_each_error_diagnostic(tmp_path):
+    from varar_runner.run import diagnostic_failures
+
+    (tmp_path / "c.steps.py").write_text(STEPS, encoding="utf-8")
+    loaded = load_steps(["**/*.steps.py"], tmp_path)
+    src = "# Calc\n\n[Nowhere](./nowhere.md)\n"
+    [f] = diagnostic_failures(plan_oath("docs/c.md", src, loaded.registry, empty_workspace()), "docs/c.md")
+    assert f.code == "reference-not-found"
+    assert f.name == "varar:diagnostic:reference-not-found"
+    assert f.message.startswith('docs/c.md:3:1: Reference to "Nowhere" points at')
+    assert f.line == 3
+
+
+def test_diagnostic_failures_is_empty_for_a_clean_plan(tmp_path):
+    from varar_runner.run import diagnostic_failures
+
+    (tmp_path / "c.steps.py").write_text(STEPS, encoding="utf-8")
+    loaded = load_steps(["**/*.steps.py"], tmp_path)
+    assert diagnostic_failures(plan_oath("c.md", SRC_PASS, loaded.registry, empty_workspace()), "c.md") == ()

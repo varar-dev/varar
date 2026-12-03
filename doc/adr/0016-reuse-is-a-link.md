@@ -193,7 +193,11 @@ example under a shared setup would be called *A stocked library*.
 ### Errors
 
 All are authoring mistakes, reported as diagnostics and failing the run — none
-degrade to prose:
+degrade to prose. (Until December 2026 only the vitest adapter actually failed:
+the goldens pin a diagnostic in `plan.json`, not what an adapter does with it.
+Every adapter now turns each error-severity plan diagnostic into one failing
+test named `varar:diagnostic:<code>`, and the adapter smoke contract's
+`diagnostic-fails` check pins it.)
 
 - **dangling reference** — no such file, or no heading with that slug;
 - **cycle** — a reference chain that reaches a section already on the chain,

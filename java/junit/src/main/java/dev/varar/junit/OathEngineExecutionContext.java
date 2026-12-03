@@ -12,9 +12,8 @@ import org.junit.platform.engine.support.hierarchical.EngineExecutionContext;
  * org.junit.platform.engine.ExecutionRequest} that started this run (set once, at
  * construction, by {@link OathTestEngine#createExecutionContext}) — the only place a {@link
  * org.junit.platform.engine.support.hierarchical.Node Node} like {@link OathFileDescriptor} can
- * reach it, since {@code Node} methods never receive the listener directly. {@link
- * OathFileDescriptor#before} uses it to publish plan-stage diagnostics (Task 16) via {@link
- * EngineExecutionListener#reportingEntryPublished}.
+ * reach it, since {@code Node} methods never receive the listener directly. (Plan diagnostics
+ * do not go through it: each is a failing {@link DiagnosticDescriptor} leaf, ADR 0016.)
  */
 final class OathEngineExecutionContext implements EngineExecutionContext {
 
