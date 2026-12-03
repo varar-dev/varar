@@ -12,8 +12,52 @@ import { createTestGrammarLoader } from './test-grammar-loader.ts'
 // to being forgotten: the tree-sitter authoring scanner and the docs code tabs.
 // The build/release axes (Makefile, CI, release scopes, example projects) use a
 // different granularity and are covered by make check per port.
+//
+// Prose is an axis too (#164): "identical in every port (TypeScript, Java,
+// Kotlin, Python, Ruby)" was true when written and went stale three ports ago,
+// because nothing read it. So any paragraph, list item or table that names
+// three or more languages must name them all — or say, with a
+// `ports: partial` comment, that leaving some out is the point.
 
 const DOCS_DIR = fileURLToPath(new URL('../../website/src/content/docs', import.meta.url))
+const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url))
+
+// Prose outside the website that enumerates ports, held to the same rule.
+const OTHER_PROSE = ['README.md', '.claude/skills/adding-a-language-port/SKILL.md']
+
+// How few languages a block may name before it reads as a list of them.
+const LIST_THRESHOLD = 3
+
+// The marker that exempts a block: `{/* ports: partial — reason */}` in MDX,
+// `<!-- ports: partial — reason -->` in plain Markdown.
+const PARTIAL_MARKER = /ports:\s*partial/
+
+// Blank out fenced code and <Tabs> groups (code tabs are gated above, and code
+// is not prose), keeping line numbers stable for the failure messages.
+function proseOnly(source: string): string {
+  const blank = (m: string) => '\n'.repeat(m.split('\n').length - 1)
+  return source.replace(/```[\s\S]*?```/g, blank).replace(/<Tabs[\s\S]*?<\/Tabs>/g, blank)
+}
+
+// The prose blocks of a page — paragraphs, tables, and each list item on its
+// own — with the line each starts on.
+function proseBlocks(
+  source: string,
+): ReadonlyArray<{ readonly line: number; readonly text: string }> {
+  const blocks: { line: number; text: string }[] = []
+  let line = 1
+  for (const part of proseOnly(source).split(/(\n\s*\n|\n(?=\s*[-*] ))/)) {
+    if (part.trim() !== '') blocks.push({ line, text: part })
+    line += part.split('\n').length - 1
+  }
+  return blocks
+}
+
+// Whole-word, case-sensitive: `Java` is not in `JavaScript`, `C#` is not `C`.
+function mentions(text: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(?<![\\w#])${escaped}(?![\\w#])`).test(text)
+}
 
 function readAllDocs(): ReadonlyArray<readonly [string, string]> {
   const out: [string, string][] = []
@@ -97,6 +141,69 @@ describe('language coverage (drift gate)', () => {
         }
       }
     }
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+
+  test('prose that lists languages lists every one of them', () => {
+    const labels = languages.map((l) => l.label)
+    const pages = [
+      ...readAllDocs(),
+      ...OTHER_PROSE.map(
+        (p) => [`${REPO_ROOT}${p}`, readFileSync(`${REPO_ROOT}${p}`, 'utf8')] as const,
+      ),
+    ]
+    const failures: string[] = []
+    for (const [path, source] of pages) {
+      for (const { line, text } of proseBlocks(source)) {
+        if (PARTIAL_MARKER.test(text)) continue
+        const named = labels.filter((label) => mentions(text, label))
+        if (named.length < LIST_THRESHOLD || named.length === labels.length) continue
+        const missing = labels.filter((label) => !named.includes(label))
+        failures.push(
+          `${path.replace(REPO_ROOT, '')}:${line} names ${named.join(', ')} but not ${missing.join(', ')}`,
+        )
+      }
+    }
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+
+  test('every test runner table lists every language’s runners', () => {
+    // A table keyed by runner ("| Runner | Accept drift with |") lists test
+    // frameworks, not languages, so the prose gate above can't see a port go
+    // missing from it — `dotnet test` did (#164).
+    const runners = languages.flatMap((l) => l.runners)
+    const failures: string[] = []
+    for (const [path, source] of readAllDocs()) {
+      for (const { line, text } of proseBlocks(source)) {
+        if (!/^\s*\|\s*Runner\s*\|/.test(text)) continue
+        for (const runner of runners) {
+          if (!text.includes(runner)) {
+            failures.push(
+              `${path.replace(REPO_ROOT, '')}:${line} runner table is missing ${runner}`,
+            )
+          }
+        }
+      }
+    }
+    expect(failures, failures.join('\n')).toEqual([])
+  })
+
+  test('every example project has a card linking to varar-examples', () => {
+    // The example projects are published to varar-dev/varar-examples, one
+    // directory each; a card linking into the monorepo instead is a port the
+    // page still treats as unreleased (#164).
+    const page = readFileSync(`${DOCS_DIR}/reference/example-projects.mdx`, 'utf8')
+    const projects = readdirSync(`${REPO_ROOT}examples`, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
+      .map((e) => e.name)
+    const failures = [
+      ...projects
+        .filter((p) => !page.includes(`github.com/varar-dev/varar-examples/tree/main/${p})`))
+        .map((p) => `no card links to varar-examples/tree/main/${p}`),
+      ...[...page.matchAll(/github\.com\/varar-dev\/varar\/tree\/main\/examples\/[\w-]+/g)].map(
+        (m) => `a card links into the monorepo: ${m[0]}`,
+      ),
+    ]
     expect(failures, failures.join('\n')).toEqual([])
   })
 })

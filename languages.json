@@ -7,6 +7,7 @@
     "stepsGlob": "src/varar/**/*.steps.ts",
     "stepsPath": "src/varar/deep-thought.steps.ts",
     "hasCli": true,
+    "runners": ["vitest"],
     "prerequisite": {
       "toolchain": "Node.js 22.18 or newer",
       "note": "Node strips TypeScript types by itself from 22.18 on. Older versions fail the run with 'Unknown file extension \".ts\"', and need NODE_OPTIONS=--experimental-strip-types."
@@ -32,6 +33,7 @@
     "stepsGlob": "varar.*",
     "stepsPath": "src/test/java/varar/DeepThoughtSteps.java",
     "hasCli": false,
+    "runners": ["JUnit"],
     "prerequisite": {
       "toolchain": "JDK 21 or newer, with Maven or Gradle",
       "note": "The published artifacts target Java 21."
@@ -54,6 +56,7 @@
     "stepsGlob": "varar.*",
     "stepsPath": "src/test/kotlin/varar/deep-thought.steps.kt",
     "hasCli": false,
+    "runners": ["JUnit", "Kotest"],
     "prerequisite": {
       "toolchain": "JDK 21 or newer, with Gradle and Kotlin 2.x",
       "note": "The published artifacts target Java 21."
@@ -76,6 +79,7 @@
     "stepsGlob": "tests/varar/**/*.steps.py",
     "stepsPath": "tests/varar/deep_thought.steps.py",
     "hasCli": true,
+    "runners": ["pytest", "unittest"],
     "prerequisite": {
       "toolchain": "Python 3.11 or newer",
       "note": "The commands below use uv; pip and poetry work the same way."
@@ -101,6 +105,7 @@
     "stepsGlob": "spec/varar/**/*.steps.rb",
     "stepsPath": "spec/varar/deep_thought.steps.rb",
     "hasCli": true,
+    "runners": ["RSpec", "minitest"],
     "prerequisite": {
       "toolchain": "Ruby 3.2 or newer, with Bundler"
     },
@@ -125,6 +130,7 @@
     "stepsGlob": "src/varar/*.steps.rs",
     "stepsPath": "src/varar/deep_thought.steps.rs",
     "hasCli": false,
+    "runners": ["cargo test"],
     "prerequisite": {
       "toolchain": "Rust 1.85 or newer, installed with rustup",
       "note": "The crates are edition 2024, which 1.85 is the first release to support."
@@ -147,6 +153,7 @@
     "stepsGlob": "steps/*.steps.cs",
     "stepsPath": "steps/deep-thought.steps.cs",
     "hasCli": false,
+    "runners": ["dotnet test"],
     "prerequisite": {
       "toolchain": "The .NET 10 SDK or newer",
       "note": "The packages target net10.0."
@@ -169,6 +176,7 @@
     "stepsGlob": "*.steps.go",
     "stepsPath": "deep_thought.steps.go",
     "hasCli": false,
+    "runners": ["go test"],
     "prerequisite": {
       "toolchain": "Go 1.26 or newer"
     },
