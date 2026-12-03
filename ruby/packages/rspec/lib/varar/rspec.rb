@@ -78,6 +78,7 @@ module Varar
       # baseline is rewritten — a notice, never a failure.
       notify = ->(line) { $stderr.write("#{line}\n") }
       drifts = Core::Drifts.reconcile_drift(store, rel, plan.doc, plan, update: update, notify: notify)
+      diagnostics = Runner.diagnostic_failures(plan, rel)
 
       ::RSpec.describe(rel) do
         pairs.each do |example, run|
@@ -109,6 +110,12 @@ module Varar
         drifts.each do |drift|
           message = Core::Diagnostics.drift_detected(drift.name, drift.span).message
           it("var drift at line #{drift.line}") { raise message }
+        end
+
+        # An authoring mistake (ambiguous step, broken reference) fails the run
+        # rather than planning to nothing (ADR 0016). Records no run result.
+        diagnostics.each do |diagnostic|
+          it("#{diagnostic.name} at line #{diagnostic.line}") { raise diagnostic.message }
         end
 
         # This oath's examples are all in — write its results. A passing oath is

@@ -29,9 +29,11 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use libtest_mimic::{Arguments, Failed, Trial};
+use varar_core::diagnostics::Severity;
 use varar_core::drift::{self, prune_baselines, reconcile_drift};
 use varar_core::failure::to_failure;
 use varar_core::parse::parse;
+use varar_core::plan::ExecutionPlan;
 use varar_core::reference::{OathWorkspace, build_workspace};
 use varar_core::registry::Registry;
 use varar_core::result::{ExampleResult, Status};
@@ -120,6 +122,26 @@ fn cached_run(
     run_example(&execution, &context_factory, index)
 }
 
+/// The failing trial each error-severity plan diagnostic becomes (ADR 0016), as
+/// `(name, message)`: an authoring mistake — an ambiguous step, a broken
+/// reference — fails the run, because the oath may plan to no example at all
+/// and a suite must not go green having checked nothing. Named and worded the
+/// same in every port (`collectVararExamples` in `@varar/vitest`). They write
+/// no run record: the run result records examples only.
+pub fn diagnostic_failures(rel: &str, execution: &ExecutionPlan) -> Vec<(String, String)> {
+    execution
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == Severity::Error)
+        .map(|d| {
+            (
+                format!("{rel}::varar:diagnostic:{}", d.code.as_str()),
+                format!("{rel}:{}:{}: {}", d.span.start_line, d.span.start_col, d.message),
+            )
+        })
+        .collect()
+}
+
 /// Enumerate every example (and any drift) as `libtest-mimic` trials. Drift is
 /// reconciled here, on the main thread: a clean run rewrites `varar.lock`;
 /// `VARAR_UPDATE=1` accepts drift instead of failing.
@@ -195,6 +217,9 @@ fn trials_recording(
 
         let registry = build_registry();
         let execution = plan_oath(&rel, &source, &registry, &workspace);
+        for (name, message) in diagnostic_failures(&rel, &execution) {
+            trials.push(Trial::test(name, move || Err(Failed::from(message))));
+        }
         // Shared by every trial of this oath: the source and path are not
         // copied per example, and they are what a thread's cached plan is
         // matched against (see `cached_run`).
@@ -312,7 +337,7 @@ fn project_workspace(oaths: &[std::path::PathBuf], root: &Path) -> OathWorkspace
 /// Their hashes go in the run record, so a consumer can tell a stale failure
 /// from a live one.
 fn referenced_sources(
-    execution: &varar_core::plan::ExecutionPlan,
+    execution: &ExecutionPlan,
     workspace: &OathWorkspace,
 ) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();

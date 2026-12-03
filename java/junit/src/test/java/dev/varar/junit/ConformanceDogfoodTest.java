@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.platform.testkit.engine.EngineExecutionResults;
 import org.junit.platform.testkit.engine.EngineTestKit;
+import org.junit.platform.testkit.engine.Event;
 
 /**
  * Task 14 (Milestone 2's capstone): runs all 13 bundles under the shared, language-neutral
@@ -130,10 +132,8 @@ class ConformanceDogfoodTest {
                         // 10-error-fence-without-step/golden/trace.json: zero examples -- the
                         // sole paragraph matches no step, so the "error" fence has nothing to
                         // run against ("error-fence-without-step" diagnostic, golden/plan.json)
-                        // and the example is dropped entirely at the plan stage. A childless
-                        // OathFileDescriptor is itself pruned by the Launcher (see
-                        // DiscoverySelectorResolverTest's javadoc), so this bundle reports zero
-                        // test events, not zero-of-something.
+                        // and the example is dropped entirely at the plan stage. The diagnostic
+                        // itself is a failing test, counted separately below.
                         new BundleCase(
                                 "10-error-fence-without-step", "dev.varar.conformance.bundle10.CukesSteps", 0, 0),
                         // 11-emoji-offsets/golden/trace.json: one example, "pass".
@@ -191,13 +191,23 @@ class ConformanceDogfoodTest {
                 .configurationParameter(ConfigBridge.CONFIG_ROOT_KEY, workspace.toString())
                 .execute();
 
+        // A plan diagnostic is a failing test of its own (ADR 0016), not an example: the trace
+        // counts examples, the plan's diagnostics[] counts the rest.
+        Predicate<Event> isDiagnostic = e -> DiagnosticDescriptor.SEGMENT_TYPE.equals(
+                e.getTestDescriptor().getUniqueId().getLastSegment().getType());
         assertEquals(
                 bundleCase.expectedPassed(),
-                results.testEvents().succeeded().count(),
+                results.testEvents().succeeded().filter(isDiagnostic.negate()).count(),
                 () -> bundleCase.bundleName() + ": expected passed-example count from golden/trace.json");
         assertEquals(
                 bundleCase.expectedFailed(),
-                results.testEvents().failed().count(),
+                results.testEvents().failed().filter(isDiagnostic.negate()).count(),
                 () -> bundleCase.bundleName() + ": expected failed-example count from golden/trace.json");
+        long planDiagnostics =
+                Files.readString(bundleDir.resolve("golden/plan.json")).split("\"code\"", -1).length - 1;
+        assertEquals(
+                planDiagnostics,
+                results.testEvents().failed().filter(isDiagnostic).count(),
+                () -> bundleCase.bundleName() + ": one failing test per diagnostic in golden/plan.json");
     }
 }

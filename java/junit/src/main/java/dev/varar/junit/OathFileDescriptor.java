@@ -1,6 +1,5 @@
 package dev.varar.junit;
 
-import dev.varar.core.Diagnostics;
 import dev.varar.core.Plan;
 import dev.varar.core.Result;
 import dev.varar.runner.Results;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.platform.engine.TestSource;
 import org.junit.platform.engine.UniqueId;
-import org.junit.platform.engine.reporting.ReportEntry;
 import org.junit.platform.engine.support.descriptor.AbstractTestDescriptor;
 import org.junit.platform.engine.support.hierarchical.Node;
 
@@ -31,7 +29,10 @@ import org.junit.platform.engine.support.hierarchical.Node;
  * by {@link OathFileSelectorResolver}, at discovery time. One {@link ExampleDescriptor} child is
  * added per {@link Plan.PlannedExample} in {@link Plan.ExecutionPlan#examples()}; execution reaches
  * this data either straight from an example leaf's parent, or via {@link #plan()}/{@link
- * #loadedSteps()}/{@link #content()} directly.
+ * #loadedSteps()}/{@link #content()} directly. Beside them sit one failing {@link
+ * DiagnosticDescriptor} per error-severity plan diagnostic (ADR 0016) and one {@link
+ * DriftDescriptor} per drift — so an oath that plans to zero examples because of an authoring
+ * mistake still has a child, and still fails the run.
  *
  * <h2>Execution (Task 11)</h2>
  *
@@ -112,23 +113,6 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
         return Type.CONTAINER;
     }
 
-    /**
-     * Keeps this file container in the tree even with no example children, as long as its plan
-     * carries a diagnostic to surface. Under ADR 0012 an ambiguous-only (or
-     * error-fence-without-step) file plans to zero examples, but its {@code ambiguous-match} /
-     * {@code error-fence-without-step} diagnostic must still reach JUnit reporting via {@link
-     * #before} (see {@link #publishDiagnostics}). The hierarchical engine's default {@code prune()}
-     * removes any childless non-root container before execution, which would silently drop the
-     * diagnostic — so a childless-but-diagnostic container opts out of that pruning.
-     */
-    @Override
-    public void prune() {
-        if (getChildren().isEmpty() && !plan.diagnostics().isEmpty()) {
-            return;
-        }
-        super.prune();
-    }
-
     /** This file's raw source text, as read at discovery time. */
     String content() {
         return content;
@@ -161,10 +145,10 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
         // creates its own fresh per-(example, file) state when IT is invoked (see
         // Execute.runExample), so caching this list introduces no shared mutable state
         // between examples, in or out of document order.
-        Run.RecordingReporter reporter = new Run.RecordingReporter();
-        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.createContext(), reporter);
+        // Plan diagnostics are not reported from here: each error-severity one is already a
+        // failing DiagnosticDescriptor child, added at discovery (ADR 0016).
+        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.createContext(), new Run.RecordingReporter());
         referencedSources = readReferencedSources();
-        publishDiagnostics(context, reporter.diagnostics());
         return context;
     }
 
@@ -176,34 +160,6 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
     @Override
     public void after(OathEngineExecutionContext context) {
         results.flush(root, oathPath);
-    }
-
-    /**
-     * Surfaces every plan-stage diagnostic (Task 16) — e.g. bundle 05's {@code ambiguous-match},
-     * bundle 10's {@code error-fence-without-step} — collected above via {@link
-     * Run.RecordingReporter}. Without this, they're silently swallowed: the affected example
-     * either passes vacuously or produces zero examples, with no signal reaching JUnit
-     * reporting/IDEs.
-     *
-     * <p>Reported against this file container itself, one {@link ReportEntry} per diagnostic, via
-     * {@code context}'s {@link org.junit.platform.engine.EngineExecutionListener} (threaded in
-     * from the real {@code ExecutionRequest} by {@link OathTestEngine#createExecutionContext} —
-     * {@link Node#before} never receives a listener directly). File-level, not matched back to a
-     * specific example leaf: {@code Diagnostics.Diagnostic} carries a {@code span}, but pinning it
-     * to one of this file's {@link ExampleDescriptor} children would require matching span
-     * ranges against {@link Plan.PlannedExample#span()} for no clear benefit over just reporting
-     * the line — not attempted here, per the task's own "don't over-engineer" guidance.
-     */
-    private void publishDiagnostics(OathEngineExecutionContext context, List<Diagnostics.Diagnostic> diagnostics) {
-        for (Diagnostics.Diagnostic diagnostic : diagnostics) {
-            context.listener()
-                    .reportingEntryPublished(
-                            this,
-                            ReportEntry.from(Map.of(
-                                    "code", diagnostic.code().name(),
-                                    "severity", diagnostic.severity().name(),
-                                    "line", String.valueOf(diagnostic.span().startLine()))));
-        }
     }
 
     /**

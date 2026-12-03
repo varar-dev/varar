@@ -32,8 +32,8 @@ type BuildRegistry func() core.Registry
 // ContextFactory maps a step file to its fresh initial state.
 type ContextFactory func(file string) any
 
-// Case is one enumerated test case: either an example (Run non-nil) or a drift
-// finding (DriftMessage non-empty).
+// Case is one enumerated test case: an example (Run non-nil), a drift finding
+// (DriftMessage non-empty), or a plan diagnostic (DiagnosticMessage non-empty).
 type Case struct {
 	Name         string
 	Source       string
@@ -41,6 +41,10 @@ type Case struct {
 	run          func() *core.StepFailure
 	index        int
 	DriftMessage string
+	// An authoring mistake the planner reported (ADR 0016): an ambiguous step,
+	// a broken reference. It fails the run — the oath may plan to no example at
+	// all, and a suite must not go green having checked nothing.
+	DiagnosticMessage string
 	// The example's identity in the run-result payload (ADR 0014): its name and
 	// the 1-based source lines of its steps. Empty for a drift case.
 	ExampleName string
@@ -103,6 +107,20 @@ func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool
 		// oath's identity in every port, and a basename cannot tell two
 		// same-named oaths apart or anchor a relative reference (ADR 0016).
 		plan := runner.PlanOath(rel, source, build(), workspace)
+		// One failing case per error-severity plan diagnostic, named and worded
+		// the same in every port (collectVararExamples in @varar/vitest).
+		for _, d := range plan.Diagnostics {
+			if d.Severity != core.SeverityError {
+				continue
+			}
+			cases = append(cases, Case{
+				Name:   rel + "::varar:diagnostic:" + d.Code.String(),
+				Source: source,
+				Rel:    rel,
+				DiagnosticMessage: fmt.Sprintf("%s:%d:%d: %s",
+					rel, d.Span.StartLine, d.Span.StartCol, d.Message),
+			})
+		}
 		for i, display := range runner.ExampleNames(plan) {
 			index := i
 			src := source
@@ -157,7 +175,7 @@ func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool
 }
 
 // Run enumerates the oaths under root and reports one Go subtest per example
-// (and per drift finding). VARAR_UPDATE=1/true accepts drift instead of failing.
+// (and per drift finding and plan diagnostic). VARAR_UPDATE=1/true accepts drift instead of failing.
 func Run(t *testing.T, root string, build BuildRegistry, ctx ContextFactory) {
 	t.Helper()
 	update := isUpdate()
@@ -174,6 +192,11 @@ func Run(t *testing.T, root string, build BuildRegistry, ctx ContextFactory) {
 		t.Run(c.Name, func(t *testing.T) {
 			if c.DriftMessage != "" {
 				t.Error(c.DriftMessage)
+				return
+			}
+			// No run record: the run result records examples only.
+			if c.DiagnosticMessage != "" {
+				t.Error(c.DiagnosticMessage)
 				return
 			}
 			failure := c.run()

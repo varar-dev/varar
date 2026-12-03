@@ -2,6 +2,7 @@ package dev.varar.junit;
 
 import dev.varar.config.Config;
 import dev.varar.core.Ast;
+import dev.varar.core.Diagnostics;
 import dev.varar.core.Drift;
 import dev.varar.core.Parse;
 import dev.varar.core.Plan;
@@ -370,6 +371,7 @@ final class OathFileSelectorResolver implements SelectorResolver {
         // that was an example and no longer matches becomes a failing drift leaf.
         if (onlyLine == null) {
             addDriftChildren(fileDescriptor, source, plan);
+            addDiagnosticChildren(fileDescriptor, source, plan);
         }
         fileDescriptors.put(oathPath, fileDescriptor);
         return fileDescriptor;
@@ -423,6 +425,29 @@ final class OathFileSelectorResolver implements SelectorResolver {
             UniqueId uniqueId = fileDescriptor.getUniqueId().append(DriftDescriptor.SEGMENT_TYPE, segment);
             fileDescriptor.addChild(new DriftDescriptor(
                     uniqueId, "drift: " + drift.name(), withLine(fileSource, drift.line()), Drift.message(drift)));
+        }
+    }
+
+    /**
+     * Adds one failing {@link DiagnosticDescriptor} per error-severity plan diagnostic (ADR 0016) —
+     * once per oath, as a sibling of its examples. An oath whose only paragraph is ambiguous or a
+     * broken reference plans to zero examples; this leaf is what turns the run red.
+     */
+    private static void addDiagnosticChildren(
+            OathFileDescriptor fileDescriptor, TestSource fileSource, Plan.ExecutionPlan plan) {
+        Map<String, Integer> perPosition = new HashMap<>();
+        for (Diagnostics.Diagnostic diagnostic : plan.diagnostics()) {
+            if (diagnostic.severity() != Diagnostics.Severity.ERROR) continue;
+            String base = DiagnosticDescriptor.code(diagnostic) + "-"
+                    + diagnostic.span().startLine() + "-" + diagnostic.span().startCol();
+            int occurrence = perPosition.merge(base, 1, Integer::sum);
+            String segment = occurrence == 1 ? base : base + "-" + occurrence;
+            UniqueId uniqueId = fileDescriptor.getUniqueId().append(DiagnosticDescriptor.SEGMENT_TYPE, segment);
+            fileDescriptor.addChild(new DiagnosticDescriptor(
+                    uniqueId,
+                    withLine(fileSource, diagnostic.span().startLine()),
+                    fileDescriptor.oathPath(),
+                    diagnostic));
         }
     }
 

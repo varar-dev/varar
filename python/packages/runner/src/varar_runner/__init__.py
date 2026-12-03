@@ -4,7 +4,13 @@ __version__ = "0.0.0"
 
 from varar_runner.discovery import find_oaths, match_oath
 from varar_runner.render import render_failure
-from varar_runner.run import RecordingReporter, examples_with_runs, plan_oath
+from varar_runner.run import (
+    DiagnosticFailure,
+    RecordingReporter,
+    diagnostic_failures,
+    examples_with_runs,
+    plan_oath,
+)
 from varar_runner.steps import LoadedSteps, load_steps
 
 __all__ = [
@@ -15,5 +21,7 @@ __all__ = [
     "plan_oath",
     "examples_with_runs",
     "RecordingReporter",
+    "DiagnosticFailure",
+    "diagnostic_failures",
     "render_failure",
 ]

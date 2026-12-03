@@ -194,3 +194,87 @@ mod drift_gate {
         assert_eq!(notices, Vec::<String>::new());
     }
 }
+
+// Plan diagnostics fail the run (ADR 0016): an ambiguous step or a broken
+// reference plans to no example, so without a failing trial the suite would be
+// green having checked nothing. The end-to-end counterpart is the smoke
+// contract's diagnostic-fails check.
+mod plan_diagnostics {
+    use super::{build_registry, context};
+    use varar_cargotest::{diagnostic_failures, trials};
+    use varar_core::handler::Handler;
+    use varar_core::parse::parse;
+    use varar_core::reference::build_workspace;
+    use varar_core::registry::{Registry, add_step};
+    use varar_core::step_kind::StepKind;
+    use varar_runner::plan_oath;
+
+    fn ambiguous_registry() -> Registry {
+        add_step(
+            &build_registry(),
+            "the answer is 42",
+            "s.rs",
+            2,
+            Handler::sync0(|_state| Ok(None)),
+            Some(StepKind::Sensor),
+        )
+        .unwrap()
+    }
+
+    fn failures(rel: &str, source: &str, registry: Registry) -> Vec<(String, String)> {
+        let workspace = build_workspace(&[parse(rel, source)]);
+        diagnostic_failures(rel, &plan_oath(rel, source, &registry, &workspace))
+    }
+
+    #[test]
+    fn a_dangling_reference_is_one_failing_trial_located_at_the_link() {
+        let got =
+            failures("dangling.md", "# Dangling\n\n[Nowhere](./nowhere.md)\n", build_registry());
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].0, "dangling.md::varar:diagnostic:reference-not-found");
+        assert!(
+            got[0].1.starts_with(
+                "dangling.md:3:1: Reference to \"Nowhere\" points at \"nowhere.md\", which is not an oath in this workspace."
+            ),
+            "{}",
+            got[0].1
+        );
+    }
+
+    #[test]
+    fn an_ambiguous_step_is_one_failing_trial_located_at_the_step() {
+        let got = failures("q.md", "# Q\n\nthe answer is 42.\n", ambiguous_registry());
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].0, "q.md::varar:diagnostic:ambiguous-match");
+        assert!(
+            got[0]
+                .1
+                .starts_with("q.md:3:1: Ambiguous step: \"the answer is 42\"\nMatched by:\n"),
+            "{}",
+            got[0].1
+        );
+    }
+
+    #[test]
+    fn an_oath_without_diagnostics_has_none() {
+        assert_eq!(failures("q.md", "# Q\n\nthe answer is 42.\n", build_registry()), vec![]);
+    }
+
+    // Wired into `trials`, even for an oath that plans to no example.
+    #[test]
+    fn trials_carry_a_failing_trial_for_an_oath_with_no_examples() {
+        let root = std::env::temp_dir().join("varar-cargotest-diagnostics");
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("varar.config.json"),
+            r#"{"docs":{"include":["*.md"],"exclude":[]},"steps":[]}"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("dangling.md"), "[Nowhere](./nowhere.md)\n").unwrap();
+        let all = trials(&root, build_registry, context);
+        let names: Vec<&str> = all.iter().map(|t| t.name()).collect();
+        assert_eq!(names, vec!["dangling.md::varar:diagnostic:reference-not-found"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

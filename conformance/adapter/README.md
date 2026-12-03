@@ -45,8 +45,11 @@ command and asserts:
 | `drift-detected` | with a drifted baseline the suite exits non-zero, naming the drift and the paragraph | **the adapter never reconciles at all — #69** |
 | `drift-accepted` | `VARAR_UPDATE=1` exits zero and re-records the baseline byte-identically | a missing acknowledgment path; a divergent lock serializer |
 | `baseline-pruned` | accepting drift also drops entries for oaths the config no longer discovers | the lock hoarding dead paths forever ([#70][]) |
+| `run-results-written` | every oath has a `.varar/<oath>.json` record, examples in document order | an adapter that never writes the records the language server reads ([#81][]) |
+| `diagnostic-fails` | an oath whose plan has an error diagnostic makes the suite exit non-zero, naming the code | an adapter that ignores plan diagnostics: an ambiguous step or broken reference plans to *no* example, so the suite stays green having checked nothing |
 
 [#70]: https://github.com/varar-dev/varar/issues/70
+[#81]: https://github.com/varar-dev/varar/issues/81
 
 Plus one check on the corpus itself: **every directory under `examples/` must be
 registered in `projects.json`**. A new port that adds a sample project and
@@ -76,6 +79,13 @@ actually migrated from. It is well-formed in every respect except that no `docs`
 glob matches it any more.
 
 `baseline-pruned` runs for every adapter: they all reconcile.
+
+`diagnostic-fails` uses a third, `probe.diagnosticOath`: a temporary oath whose
+only content is a link to a file that does not exist. A link-only block is a
+reference (ADR 0016), so every port plans it to a `reference-not-found`
+diagnostic — no step definitions involved, which keeps the probe
+language-neutral. The suite must fail and its output must name the code. The
+probe is deleted and the lock restored however the check exits.
 
 ## Registering an adapter
 

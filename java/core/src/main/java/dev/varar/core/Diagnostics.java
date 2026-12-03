@@ -1,17 +1,16 @@
 package dev.varar.core;
 
+import java.util.List;
+import java.util.stream.Collectors;
+
 /**
  * Diagnostics — port of the subset of {@code typescript/packages/core/src/diagnostics.ts} that {@link Plan}
  * actually needs.
  *
- * <p>Scoped deliberately narrow: {@code diagnostics.ts}'s {@code Diagnostic} type also carries a
- * human-readable {@code message} (used by editor tooling), but neither {@code plan.ts}'s own
- * logic nor its conformance projection ({@code toPlanArtifact}, confirmed against every bundle's
- * {@code golden/plan.json} — e.g. {@code conformance/bundles/05-ambiguous-match/golden/plan.json},
- * whose {@code diagnostics[]} entries carry only {@code code}/{@code severity}/{@code span}) reads
- * it back. Porting the message text (and the {@code Candidate}/{@code AmbiguousInput} plumbing
- * that feeds it) is out of scope here — a later task can add it if/when a Java consumer needs
- * rendered diagnostic text.
+ * <p>Each diagnostic carries the same human-readable {@code message} as {@code diagnostics.ts}:
+ * the conformance projection ({@code toPlanArtifact}) reads only {@code code}/{@code severity}/
+ * {@code span}, but a test-framework adapter fails the run with the message (ADR 0016), so the
+ * wording is the same in every port.
  *
  * <p>{@link Severity} mirrors {@code diagnostics.ts}'s {@code Severity} plus an {@code INFO} level
  * that TS doesn't currently define — included per this port's task brief so the enum doesn't need
@@ -47,23 +46,34 @@ public final class Diagnostics {
         AMBIGUOUS_ANCHOR
     }
 
-    /** One diagnostic: its code, severity, and the source span it points at. */
-    public record Diagnostic(DiagnosticCode code, Severity severity, Span span) {}
-
     /**
-     * Mirrors {@code ambiguousMatch} in diagnostics.ts (message text dropped — see class javadoc).
-     * {@code span} points at the ambiguous match region.
+     * One diagnostic: its code, severity, the source span it points at, and the human-readable
+     * message a runner reports (worded as in {@code diagnostics.ts}, so every port says the same).
      */
-    public static Diagnostic ambiguousMatch(Span span) {
-        return new Diagnostic(DiagnosticCode.AMBIGUOUS_MATCH, Severity.ERROR, span);
+    public record Diagnostic(DiagnosticCode code, Severity severity, Span span, String message) {}
+
+    /** One step definition an ambiguous sentence matched — where it was registered. */
+    public record Candidate(String expression, String sourceFile, int sourceLine) {}
+
+    /** Mirrors {@code ambiguousMatch} in diagnostics.ts. {@code span} points at the ambiguous match region. */
+    public static Diagnostic ambiguousMatch(String text, Span span, List<Candidate> candidates) {
+        String lines = candidates.stream()
+                .map(c -> "  '" + c.expression() + "'    at " + c.sourceFile() + ":" + c.sourceLine())
+                .collect(Collectors.joining("\n"));
+        return new Diagnostic(
+                DiagnosticCode.AMBIGUOUS_MATCH,
+                Severity.ERROR,
+                span,
+                "Ambiguous step: \"" + text + "\"\nMatched by:\n" + lines);
     }
 
-    /**
-     * Mirrors {@code errorFenceWithoutStep} in diagnostics.ts (message text dropped — see class
-     * javadoc). {@code span} points at the orphaned {@code ```error} fence.
-     */
+    /** Mirrors {@code errorFenceWithoutStep} in diagnostics.ts. {@code span} points at the orphaned {@code ```error} fence. */
     public static Diagnostic errorFenceWithoutStep(Span span) {
-        return new Diagnostic(DiagnosticCode.ERROR_FENCE_WITHOUT_STEP, Severity.ERROR, span);
+        return new Diagnostic(
+                DiagnosticCode.ERROR_FENCE_WITHOUT_STEP,
+                Severity.ERROR,
+                span,
+                "This `error` fence marks the example as expected-to-fail, but the example has no step to run.");
     }
 
     /**
@@ -71,24 +81,40 @@ public final class Diagnostics {
      * link-only block that resolves to nothing has no other reading, so it fails the run rather
      * than degrading silently.
      */
-    public static Diagnostic referenceNotFound(Span span) {
-        return new Diagnostic(DiagnosticCode.REFERENCE_NOT_FOUND, Severity.ERROR, span);
+    public static Diagnostic referenceNotFound(String text, String path, Span span) {
+        return new Diagnostic(
+                DiagnosticCode.REFERENCE_NOT_FOUND,
+                Severity.ERROR,
+                span,
+                "Reference to \"" + text + "\" points at \"" + path + "\", which is not an oath in this "
+                        + "workspace.\nCheck the path, and that the file is matched by the `docs` globs in "
+                        + "varar.config.json.");
     }
 
     /**
      * The referenced document exists but the section contributes no steps — a mistyped anchor, or a
      * section that is pure prose.
      */
-    public static Diagnostic referenceEmpty(Span span) {
-        return new Diagnostic(DiagnosticCode.REFERENCE_EMPTY, Severity.ERROR, span);
+    public static Diagnostic referenceEmpty(String text, String path, String slug, Span span) {
+        String where = slug.isEmpty() ? path : path + "#" + slug;
+        return new Diagnostic(
+                DiagnosticCode.REFERENCE_EMPTY,
+                Severity.ERROR,
+                span,
+                "Reference to \"" + text + "\" resolves to \"" + where + "\", which contributes no steps.\n"
+                        + "Check the heading the anchor names, and that its section contains a matching paragraph.");
     }
 
     /**
      * References nest to any depth, so a chain that reaches a section already on it is reported
-     * rather than recursed into.
+     * rather than recursed into. {@code chain} ends with the repeated section.
      */
-    public static Diagnostic referenceCycle(Span span) {
-        return new Diagnostic(DiagnosticCode.REFERENCE_CYCLE, Severity.ERROR, span);
+    public static Diagnostic referenceCycle(List<String> chain, Span span) {
+        return new Diagnostic(
+                DiagnosticCode.REFERENCE_CYCLE,
+                Severity.ERROR,
+                span,
+                "Reference cycle: " + String.join(" \u2192 ", chain) + ".");
     }
 
     /**
@@ -96,7 +122,15 @@ public final class Diagnostics {
      * names (GitHub would suffix the later ones {@code -1}, {@code -2}; Varar does not guess).
      * Reported instead of resolving either section, and instead of {@code reference-empty}.
      */
-    public static Diagnostic ambiguousAnchor(Span span) {
-        return new Diagnostic(DiagnosticCode.AMBIGUOUS_ANCHOR, Severity.ERROR, span);
+    public static Diagnostic ambiguousAnchor(
+            String text, String path, String slug, List<Integer> headingLines, Span span) {
+        return new Diagnostic(
+                DiagnosticCode.AMBIGUOUS_ANCHOR,
+                Severity.ERROR,
+                span,
+                "Reference to \"" + text + "\" is ambiguous: \"" + path + "\" has " + headingLines.size()
+                        + " headings with the anchor \"#" + slug + "\" (lines "
+                        + headingLines.stream().map(String::valueOf).collect(Collectors.joining(", "))
+                        + ").\nRename the headings so each has an anchor of its own.");
     }
 }

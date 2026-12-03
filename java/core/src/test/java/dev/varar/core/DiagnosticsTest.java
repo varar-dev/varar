@@ -15,7 +15,10 @@ class DiagnosticsTest {
 
     @Test
     void ambiguousMatchBuildsAnErrorSeverityDiagnosticWithTheGivenSpan() {
-        Diagnostics.Diagnostic d = Diagnostics.ambiguousMatch(SPAN);
+        Diagnostics.Diagnostic d = Diagnostics.ambiguousMatch(
+                "I have 5 cukes",
+                SPAN,
+                java.util.List.of(new Diagnostics.Candidate("I have {int} cukes", "Steps.java", 3)));
         assertEquals(Diagnostics.DiagnosticCode.AMBIGUOUS_MATCH, d.code());
         assertEquals(Diagnostics.Severity.ERROR, d.severity());
         assertSame(SPAN, d.span());

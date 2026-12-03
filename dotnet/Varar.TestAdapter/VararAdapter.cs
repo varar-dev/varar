@@ -33,8 +33,16 @@ internal static class VararAdapter
         "Varar.DriftMessage", "DriftMessage", typeof(string), typeof(VararAdapter));
 
     /// <summary>
+    /// Set on a plan-diagnostic <see cref="TestCase"/> instead of <see cref="ExampleIndexProperty"/>:
+    /// the located diagnostic message. Like a drift leaf it always fails, and records no run result
+    /// (the run result records examples only).
+    /// </summary>
+    private static readonly TestProperty DiagnosticMessageProperty = TestProperty.Register(
+        "Varar.DiagnosticMessage", "DiagnosticMessage", typeof(string), typeof(VararAdapter));
+
+    /// <summary>
     /// Discover one test per Markdown example under the assembly's workspace, plus one failing test
-    /// per drift finding.
+    /// per drift finding and per error-severity plan diagnostic.
     /// </summary>
     /// <remarks>
     /// Discovery is also where drift is reconciled against <c>varar.lock</c> (ADR 0002) — every
@@ -104,6 +112,32 @@ internal static class VararAdapter
             {
                 logger?.SendMessage(TestMessageLevel.Warning, $"varar: could not plan {relName}: {e.Message}");
                 continue;
+            }
+
+            // An authoring mistake the planner reported — an ambiguous step, a broken reference —
+            // fails the run (ADR 0016): the oath may plan to no example at all, and a suite must not
+            // go green having checked nothing. One failing test per diagnostic, named and worded the
+            // same in every port (collectVararExamples in @varar/vitest).
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            foreach (var diagnostic in plan.Diagnostics.Where(d => d.Severity == Severity.Error))
+            {
+                var name = $"varar:diagnostic:{diagnostic.Code.ToWire()}";
+                // Two of the same code in one oath would share a test id, and VSTest would report
+                // only one of them; the second and later get a [n] suffix, as example names do.
+                int n = seen.TryGetValue(name, out var count) ? count : 0;
+                seen[name] = n + 1;
+                var unique = n == 0 ? name : $"{name}[{n}]";
+                var testCase = new TestCase($"{relName}::{unique}", new Uri(ExecutorUri), source)
+                {
+                    DisplayName = unique,
+                    CodeFilePath = oath,
+                    LineNumber = diagnostic.Span.StartLine,
+                };
+                testCase.SetPropertyValue(OathPathProperty, relName);
+                testCase.SetPropertyValue(
+                    DiagnosticMessageProperty,
+                    $"{relName}:{diagnostic.Span.StartLine}:{diagnostic.Span.StartCol}: {diagnostic.Message}");
+                yield return testCase;
             }
 
             for (int i = 0; i < plan.Examples.Length; i++)
@@ -228,13 +262,15 @@ internal static class VararAdapter
 
                 // A drift leaf carries its message instead of an example index, and always fails —
                 // the build stays red until the step is fixed or the drift is accepted (ADR 0002).
-                if (testCase.GetPropertyValue(DriftMessageProperty) is string driftMessage)
+                // So does a plan-diagnostic leaf, until the authoring mistake is fixed (ADR 0016).
+                if ((testCase.GetPropertyValue(DriftMessageProperty)
+                        ?? testCase.GetPropertyValue(DiagnosticMessageProperty)) is string failureMessage)
                 {
                     reporter.RecordStart(testCase);
                     var driftResult = new TestResult(testCase)
                     {
                         Outcome = TestOutcome.Failed,
-                        ErrorMessage = driftMessage,
+                        ErrorMessage = failureMessage,
                     };
                     reporter.RecordResult(driftResult);
                     reporter.RecordEnd(testCase, driftResult.Outcome);

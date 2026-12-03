@@ -8,6 +8,8 @@ from varar_runner import (
     examples_with_runs,
     RecordingReporter,
     render_failure,
+    DiagnosticFailure,
+    diagnostic_failures,
 )
 
 
@@ -20,3 +22,5 @@ def test_public_api_all_importable():
     assert callable(examples_with_runs)
     assert RecordingReporter
     assert callable(render_failure)
+    assert DiagnosticFailure
+    assert callable(diagnostic_failures)

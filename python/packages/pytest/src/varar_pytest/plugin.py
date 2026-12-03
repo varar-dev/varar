@@ -16,7 +16,12 @@ from varar_core.parse import parse
 from varar_core.reference import OathWorkspace, build_workspace
 from varar_runner.discovery import find_oaths, match_oath
 from varar_runner.results import ResultsCollector
-from varar_runner.run import RecordingReporter, examples_with_runs, plan_oath
+from varar_runner.run import (
+    RecordingReporter,
+    diagnostic_failures,
+    examples_with_runs,
+    plan_oath,
+)
 from varar_runner.steps import load_steps
 from varar_pytest.fixtures import _active_request, get_active_request, wrap_registry_for_fixtures
 
@@ -169,6 +174,22 @@ class OathFile(pytest.File):
                 referenced_sources=_referenced_sources(execution_plan, workspace),
             )
 
+        # Every error-severity plan diagnostic — an ambiguous step, a broken
+        # reference (ADR 0016) — fails the run as one item in this oath's own
+        # collection. Such a paragraph plans to no example, so without this the
+        # suite would stay green having checked nothing. These items record no
+        # run result: .varar/<oath>.json holds examples only.
+        shown: dict[str, int] = {}
+        for f in diagnostic_failures(execution_plan, _oath_path(self.path, root)):
+            idx = shown.get(f.name, 0)
+            shown[f.name] = idx + 1
+            yield DiagnosticItem.from_parent(
+                self,
+                name=f.name if idx == 0 else f"{f.name}[{idx}]",
+                message=f.message,
+                line=f.line,
+            )
+
         # Reconcile drift against varar.lock: a clean run records/updates the
         # baseline; a paragraph that was an example and no longer matches any
         # step yields a failing item (unless --varar-update / VARAR_UPDATE accepts).
@@ -209,6 +230,12 @@ class DriftItem(pytest.Item):
 
     def reportinfo(self):
         return self.path, self._line - 1, self.name
+
+
+class DiagnosticItem(DriftItem):
+    """A failing item for an error-severity plan diagnostic (ADR 0016): an
+    authoring mistake, fixed in the Markdown or the steps — no update mode
+    accepts it."""
 
 
 class OathItem(pytest.Item):

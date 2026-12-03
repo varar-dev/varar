@@ -105,7 +105,8 @@ fn collect_examples_reports_diagnostics_via_reporter() {
     let p = plan_of("# M\n\nI have 5 cukes", &r);
     let got: Rc<RefCell<Vec<Diagnostic>>> = Rc::new(RefCell::new(Vec::new()));
     let got2 = got.clone();
-    let ports = ExecutePorts::new(Box::new(move |d: &Diagnostic| got2.borrow_mut().push(*d)));
+    let ports =
+        ExecutePorts::new(Box::new(move |d: &Diagnostic| got2.borrow_mut().push(d.clone())));
     collect_examples(&p, &ports);
     assert_eq!(1, got.borrow().len());
     assert_eq!(DiagnosticCode::AmbiguousMatch, got.borrow()[0].code);

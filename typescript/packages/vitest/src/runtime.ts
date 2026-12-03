@@ -115,8 +115,10 @@ export function collectVararExamples(
 ): ReadonlyArray<CollectedExample> {
   const reporter: Reporter = ports.reporter ?? {
     diagnostic: (d) =>
+      // Located, so a runner's output says where the mistake is: one failing test
+      // per diagnostic, named and worded the same in every port (ADR 0016).
       test(`varar:diagnostic:${d.code}`, () => {
-        throw new Error(d.message)
+        throw new Error(`${path}:${d.span.startLine}:${d.span.startCol}: ${d.message}`)
       }),
   }
   if (ports.stepFiles) reportStepsOutsideGlobs(path, ports.stepFiles, ports.stepGlobs ?? [])

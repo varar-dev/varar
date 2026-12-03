@@ -1,5 +1,11 @@
 package core
 
+import (
+	"fmt"
+	"strconv"
+	"strings"
+)
+
 // Diagnostics produced by the planner — port of the subset of diagnostics.ts
 // that Plan needs / diagnostics.rs.
 
@@ -29,41 +35,78 @@ const (
 	CodeAmbiguousAnchor
 )
 
-// Diagnostic is one diagnostic: its code, severity, and the source span it
-// points at.
+// Diagnostic is one diagnostic: its code, severity, the human-readable message
+// (worded as in diagnostics.ts, so a failing run reads the same in every port)
+// and the source span it points at.
 type Diagnostic struct {
 	Code     DiagnosticCode
 	Severity Severity
+	Message  string
 	Span     Span
 }
 
+// String is the diagnostic code's wire name, e.g. "reference-not-found".
+func (code DiagnosticCode) String() string { return diagnosticCodeString(code) }
+
+// Candidate is one step definition an ambiguous sentence matched.
+type Candidate struct {
+	Expression string
+	SourceFile string
+	SourceLine int
+}
+
 // ambiguousMatch builds an ambiguous-match diagnostic pointing at span.
-func ambiguousMatch(span Span) Diagnostic {
-	return Diagnostic{Code: CodeAmbiguousMatch, Severity: SeverityError, Span: span}
+func ambiguousMatch(text string, span Span, candidates []Candidate) Diagnostic {
+	lines := make([]string, len(candidates))
+	for i, c := range candidates {
+		lines[i] = fmt.Sprintf("  '%s'    at %s:%d", c.Expression, c.SourceFile, c.SourceLine)
+	}
+	return Diagnostic{
+		Code: CodeAmbiguousMatch, Severity: SeverityError, Span: span,
+		Message: fmt.Sprintf("Ambiguous step: \"%s\"\nMatched by:\n%s", text, strings.Join(lines, "\n")),
+	}
 }
 
 // errorFenceWithoutStep builds an error-fence-without-step diagnostic.
 func errorFenceWithoutStep(span Span) Diagnostic {
-	return Diagnostic{Code: CodeErrorFenceWithoutStep, Severity: SeverityError, Span: span}
+	return Diagnostic{
+		Code: CodeErrorFenceWithoutStep, Severity: SeverityError, Span: span,
+		Message: "This `error` fence marks the example as expected-to-fail, but the example has no step to run.",
+	}
 }
 
 // referenceNotFound: a reference block points at an oath the workspace does not
 // hold. Never prose — a link-only block that resolves to nothing has no other
 // reading, so it fails the run rather than degrading silently (ADR 0016).
 func referenceNotFound(text, path string, span Span) Diagnostic {
-	return Diagnostic{Code: CodeReferenceNotFound, Severity: SeverityError, Span: span}
+	return Diagnostic{
+		Code: CodeReferenceNotFound, Severity: SeverityError, Span: span,
+		Message: fmt.Sprintf("Reference to \"%s\" points at \"%s\", which is not an oath in this workspace.\n", text, path) +
+			"Check the path, and that the file is matched by the `docs` globs in varar.config.json.",
+	}
 }
 
 // referenceEmpty: the referenced document exists but the section contributes no
 // steps — a mistyped anchor, or a section that is pure prose.
 func referenceEmpty(text, path, slug string, span Span) Diagnostic {
-	return Diagnostic{Code: CodeReferenceEmpty, Severity: SeverityError, Span: span}
+	where := path
+	if slug != "" {
+		where = path + "#" + slug
+	}
+	return Diagnostic{
+		Code: CodeReferenceEmpty, Severity: SeverityError, Span: span,
+		Message: fmt.Sprintf("Reference to \"%s\" resolves to \"%s\", which contributes no steps.\n", text, where) +
+			"Check the heading the anchor names, and that its section contains a matching paragraph.",
+	}
 }
 
 // referenceCycle: references nest to any depth, so a chain that reaches a
 // section already on it is reported rather than recursed into.
 func referenceCycle(chain []string, span Span) Diagnostic {
-	return Diagnostic{Code: CodeReferenceCycle, Severity: SeverityError, Span: span}
+	return Diagnostic{
+		Code: CodeReferenceCycle, Severity: SeverityError, Span: span,
+		Message: "Reference cycle: " + strings.Join(chain, " → ") + ".",
+	}
 }
 
 // ambiguousAnchor: the referenced document has more than one heading whose
@@ -71,5 +114,14 @@ func referenceCycle(chain []string, span Span) Diagnostic {
 // than guessed (GitHub would suffix the second `-1`; a reference never does).
 // headingLines are the 1-based source lines of the colliding headings.
 func ambiguousAnchor(text, path, slug string, headingLines []int, span Span) Diagnostic {
-	return Diagnostic{Code: CodeAmbiguousAnchor, Severity: SeverityError, Span: span}
+	lines := make([]string, len(headingLines))
+	for i, line := range headingLines {
+		lines[i] = strconv.Itoa(line)
+	}
+	return Diagnostic{
+		Code: CodeAmbiguousAnchor, Severity: SeverityError, Span: span,
+		Message: fmt.Sprintf("Reference to \"%s\" is ambiguous: \"%s\" has %d headings with the anchor \"#%s\" (lines %s).\n",
+			text, path, len(headingLines), slug, strings.Join(lines, ", ")) +
+			"Rename the headings so each has an anchor of its own.",
+	}
 }

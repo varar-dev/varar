@@ -21,12 +21,19 @@
     "",
     "probe.stalePath is the baseline-pruned probe: a path no docs glob matches (the",
     "pre-varar/ location the samples actually migrated from, #70). Accepting drift must",
-    "drop it — removal is not gated, but dead state is not preserved either."
+    "drop it — removal is not gated, but dead state is not preserved either.",
+    "",
+    "probe.diagnosticOath is the diagnostic-fails probe: an oath whose only content is a",
+    "reference block to a file that does not exist. Every port plans it to a",
+    "reference-not-found diagnostic with no step definitions involved, and the suite must",
+    "go red naming that code (ADR 0016 — plan diagnostics fail the run in every port)."
   ],
   "probe": {
     "oath": "varar/deep-thought.md",
     "name": "You're really not going to like it",
-    "stalePath": "deep-thought.md"
+    "stalePath": "deep-thought.md",
+    "diagnosticOath": "varar/zz-diagnostic-probe.md",
+    "diagnosticCode": "reference-not-found"
   },
   "projects": [
     {
