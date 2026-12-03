@@ -1,7 +1,6 @@
 ---
 title: Connect your coding agent to Varar
 description: Give Claude Code, Codex, OpenCode, Cursor, Copilot, Gemini CLI, Pi or Aider the Varar skills, the MCP tools and the language server, so the agent writes oaths well and renames steps without losing a sentence.
-draft: true
 ---
 
 This guide connects a coding agent to Varar in three parts, each optional:

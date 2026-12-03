@@ -1,7 +1,6 @@
 ---
 title: varar mcp
 description: The Model Context Protocol server a coding agent uses to list steps, check oaths for problems, and rename a step without losing a sentence.
-draft: true
 ---
 
 `varar mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)

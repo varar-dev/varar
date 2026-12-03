@@ -1,7 +1,6 @@
 ---
 title: varar rename
 description: Rename a step expression from the command line, and every sentence it matches follows — what `varar rename` does, what it refuses, and its output.
-draft: true
 ---
 
 `varar rename` changes a step expression and rewrites every sentence that
