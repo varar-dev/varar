@@ -28,7 +28,7 @@ The second is the new expression. Each sentence keeps its own values: `LHR` and
 :::note
 `rename` ships with the TypeScript CLI (`@varar/cli`). It reads step
 definitions in every language the [language server](/reference/editor-support/)
-reads, so it works on a Python or Java project too, as long as Node is
+reads, so it works on a project in any Varar language, as long as Node is
 installed.
 :::
 
