@@ -1,0 +1,9 @@
+{
+  "varar": {
+    "command": "npx",
+    "args": ["-y", "-p", "@varar/lsp@0.9.0", "varar-lsp", "--stdio"],
+    "extensionToLanguage": {
+      ".md": "markdown"
+    }
+  }
+}

@@ -22,7 +22,7 @@ CC_RE="^($TYPES)(\\(([^)]+)\\))?(!)?: .+$"
 # these (optionally `/package`, e.g. ts/vitest). Work that ships nothing
 # to a consumer (website, CI, tooling) is a chore/docs/build commit instead.
 # The always-shipping consumer scopes; parked ports (below) join once live.
-SCOPES=(ts py java ruby vscode spec)
+SCOPES=(ts py java ruby vscode agents spec)
 # .NET is gated on DOTNET_ENABLED (lib.sh) — whether the packages are on
 # nuget.org, not whether the release uploads them. They are (by hand), so
 # `dotnet` is a changelog-visible consumer scope: the entries describe what
@@ -107,7 +107,7 @@ while IFS=$'\t' read -r sha subject; do
   [[ -z "$breaking" ]] && git log -1 --format=%b "$sha" | grep -q '^BREAKING[- ]CHANGE:' && breaking=1
   if [[ "$type" =~ ^(feat|fix|perf)$ || -n "$breaking" ]]; then
     [[ "$scope" =~ $CONSUMER_SCOPE ]] ||
-      complain "changelog-visible commit needs a consumer scope (ts|py|java|ruby|vscode|spec, e.g. ts/vitest) — or use chore:/docs: if nothing shipped changes" "$short" "$subject"
+      complain "changelog-visible commit needs a consumer scope (ts|py|java|ruby|vscode|agents|spec, e.g. ts/vitest) — or use chore:/docs: if nothing shipped changes" "$short" "$subject"
   fi
   if [[ "$scope" == "spec" && " ${PORTS_EXEMPT[*]} " != *" $sha "* ]]; then
     touched="$(ports_touched "$sha")"

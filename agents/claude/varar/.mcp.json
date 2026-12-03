@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "varar": {
+      "command": "npx",
+      "args": ["-y", "@varar/cli@0.9.0", "mcp"]
+    }
+  }
+}

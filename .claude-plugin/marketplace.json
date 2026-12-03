@@ -1,0 +1,23 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "varar",
+  "owner": {
+    "name": "Varar",
+    "url": "https://varar.dev"
+  },
+  "description": "Varar — Markdown oaths that run as tests.",
+  "plugins": [
+    {
+      "name": "varar",
+      "description": "Sets Varar up in your project, runs its language server, and gives the agent tools to list steps, check oaths for drift and rename a step without losing a sentence.",
+      "category": "testing",
+      "tags": ["bdd", "testing", "markdown"],
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/varar-dev/varar.git",
+        "path": "agents/claude/varar",
+        "ref": "v0.9.0"
+      }
+    }
+  ]
+}
