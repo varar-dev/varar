@@ -135,6 +135,17 @@ test('a refused rename is a tool result with isError, not a protocol error', asy
   })
 })
 
+// A plugin-installed server starts in every project. Where Varar isn't set
+// up, an empty step list would read as "no steps yet".
+test('in a project without varar.config.json, every tool says Varar is not set up', async () => {
+  rmSync(join(dir, 'varar.config.json'))
+  const result = await callTool('list_steps')
+  expect(result.isError).toBe(true)
+  expect(JSON.stringify(result.content)).toContain(
+    "has no varar.config.json, so Varar isn't set up here",
+  )
+})
+
 // Started from elsewhere, the way an agent host may: the project comes from
 // CLAUDE_PROJECT_DIR, or from --root.
 test.each([

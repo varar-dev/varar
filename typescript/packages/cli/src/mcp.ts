@@ -1,4 +1,5 @@
-import { relative, resolve } from 'node:path'
+import { existsSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { type FileEdit, openWorkspace, type VararWorkspace } from '@varar/lsp/workspace'
 import { VERSION } from './index.ts'
@@ -104,6 +105,13 @@ export function createMcpServer(workspace: VararWorkspace, cwd: string): McpServ
   })
 
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
+    // A plugin-installed server starts in every project, Varar or not. Empty
+    // answers there would read as "no steps yet"; say what is actually missing.
+    if (!existsSync(join(cwd, 'varar.config.json'))) {
+      throw new ToolError(
+        `${cwd} has no varar.config.json, so Varar isn't set up here. To set it up, follow https://varar.dev/tutorials/get-started/ (in Claude Code: /varar:setup).`,
+      )
+    }
     await workspace.refresh()
     switch (name) {
       case 'list_steps':
