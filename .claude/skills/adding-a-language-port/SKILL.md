@@ -257,12 +257,13 @@ fork on the target language's idioms. Record your choice in the design doc:
   import-for-side-effect story; Rust, C# and Go inject a builder the same way.
   Dynamic languages can take the accumulator; stricter ones often want the
   injected Registrar.
-- **State evolution.** TypeScript, Python and Ruby thread a **shallow
-  partial-merge** state (a `stimulus` returns a `Partial<C>`/dict/hash that's
-  merged over the running state). Java, Kotlin, Rust, C# and Go use
-  **full-replacement immutable value** state (a `stimulus` returns the whole
-  next state). This changes the executor's merge step and the sensor slot
-  contract, so decide it in Task 1 — it's the single biggest author-API fork.
+- **State evolution is not a fork.** Every port uses **full replacement**: a
+  `stimulus` returns the whole next state, fields it leaves out are gone, and
+  returning nothing leaves the state unchanged (bundle
+  `16-stimulus-state-replacement` pins it). What differs is who checks the
+  return: TypeScript, Python and Ruby raise `ReturnShapeError` at run time for
+  a non-object; Java, Kotlin, Rust and Go have the compiler check it against
+  the state type; C# states are `Value`s.
 - **Step source location (file/line).** The registry records each step's source
   `file`/`line`; the file's *stem* becomes the trace's `stepFile` (shared
   cross-language, so it must be the canonical `<name>.steps` stem, not the
