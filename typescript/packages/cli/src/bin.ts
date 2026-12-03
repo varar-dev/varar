@@ -2,6 +2,7 @@
 import { parseArgv } from './argv.ts'
 import { runInit } from './init.ts'
 import { runLint } from './lint.ts'
+import { runRename } from './rename.ts'
 
 const parsed = parseArgv(process.argv.slice(2))
 
@@ -25,12 +26,26 @@ async function main(): Promise<void> {
           '  varar lint [globs]       check oaths against their step definitions',
           '  varar init               scaffold a new project (detects the test runner)',
           '  varar init --runner <r>  scaffold for a specific runner (vitest)',
+          '  varar rename <old> <new> rename a step expression and every sentence it matches',
+          '                           (--dry-run to preview, --json for tools)',
           '',
         ].join('\n'),
       )
       break
     case 'lint': {
       const result = await runLint({ ...io, json: parsed.flags.json === true, globs })
+      process.exitCode = result.exitCode
+      break
+    }
+    case 'rename': {
+      const [from, to] = parsed.positionals
+      const result = await runRename({
+        ...io,
+        from,
+        to,
+        dryRun: parsed.flags['dry-run'] === true,
+        json: parsed.flags.json === true,
+      })
       process.exitCode = result.exitCode
       break
     }
