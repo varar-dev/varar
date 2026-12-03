@@ -2,6 +2,7 @@
 import { parseArgv } from './argv.ts'
 import { runInit } from './init.ts'
 import { runLint } from './lint.ts'
+import { runMcp } from './mcp.ts'
 import { runRename } from './rename.ts'
 
 const parsed = parseArgv(process.argv.slice(2))
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
           '  varar init --runner <r>  scaffold for a specific runner (vitest)',
           '  varar rename <old> <new> rename a step expression and every sentence it matches',
           '                           (--dry-run to preview, --json for tools)',
+          '  varar mcp                serve the same tools to a coding agent (MCP over stdio)',
           '',
         ].join('\n'),
       )
@@ -49,6 +51,9 @@ async function main(): Promise<void> {
       process.exitCode = result.exitCode
       break
     }
+    case 'mcp':
+      await runMcp(io.cwd)
+      break
     case 'init': {
       const runner = typeof parsed.flags.runner === 'string' ? parsed.flags.runner : undefined
       const result = await runInit({
