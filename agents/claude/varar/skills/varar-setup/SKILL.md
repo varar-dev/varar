@@ -172,3 +172,7 @@ Summarise what you changed, file by file, and the commands to run the oaths and
 to accept deliberate drift (`VARAR_UPDATE=1 <test command>`). Suggest a first
 real oath for a feature the user is about to build: the oath is written before
 the code.
+
+In a project that already has code and tests, offer the `varar-analyze` skill
+next: it interviews the user about the rules the code is meant to follow and
+writes the first oaths from the answers.

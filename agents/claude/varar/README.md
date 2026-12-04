@@ -18,6 +18,10 @@ Then ask Claude to set Varar up, or run `/varar:varar-setup`.
   configures Varar, runs a first oath and makes it fail on purpose. It can also
   recommend the VS Code / Cursor extension and record your project's Varar
   style.
+- **`/varar:varar-analyze`** brings Varar to a codebase that already exists. It
+  surveys the code, interviews you about the rules it is meant to follow, and
+  writes the first oaths from your answers, leaving the rules the code breaks
+  in your backlog.
 - **The `varar` skill** teaches Claude how oaths behave: how a sentence matches
   a step, where an example begins and ends, drift, and how to write steps.
   Your project's taste wins: put a `## Varar style` section in `AGENTS.md` or

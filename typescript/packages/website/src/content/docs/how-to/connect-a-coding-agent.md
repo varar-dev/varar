@@ -24,7 +24,9 @@ One plugin installs all three:
 ```
 
 Then ask Claude to set Varar up, or run `/varar:varar-setup`. Nothing else on this
-page is needed.
+page is needed. In a codebase that already exists, follow up with
+`/varar:varar-analyze`: Claude interviews you about the rules the code is meant
+to follow and writes the first oaths from your answers.
 
 ## Other agents
 
@@ -35,12 +37,14 @@ agents. `-a` names the agent (`codex`, `opencode`, `cursor`, `gemini-cli`,
 `github-copilot`, `pi`, …):
 
 ```bash
-npx skills add varar-dev/varar --skill varar --skill varar-setup -a codex
+npx skills add varar-dev/varar --skill varar --skill varar-setup --skill varar-analyze -a codex
 ```
 
 Add `-g` to install for your user rather than the project. Then ask the agent to
 set Varar up: the `varar-setup` skill takes it from there, and offers to do the
-next step for you.
+next step for you. In a codebase that already exists, ask it to find the first
+oaths afterwards: the `varar-analyze` skill interviews you about the rules the
+code is meant to follow and writes oaths from your answers.
 
 ### 2. Add the MCP server
 
