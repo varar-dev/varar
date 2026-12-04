@@ -67,6 +67,7 @@ git add CHANGELOG.md \
   examples/*/build.gradle.kts examples/java-junit-maven/pom.xml \
   ruby/packages ruby/Gemfile.lock \
   rust/Cargo.toml rust/Cargo.lock \
+  dart/packages/*/pubspec.yaml \
   agents/claude/varar .claude-plugin/marketplace.json
 
 # Everything stamp.sh touched must be in this commit. When the Rust port was
