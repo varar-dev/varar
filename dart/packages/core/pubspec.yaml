@@ -1,6 +1,6 @@
 name: varar_core
 description: The pure Varar pipeline for Dart - parse, match, plan and execute Markdown oaths.
-version: 0.9.0
+version: 0.9.1
 repository: https://github.com/varar-dev/varar
 homepage: https://varar.dev
 environment:

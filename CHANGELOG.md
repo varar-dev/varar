@@ -9,6 +9,40 @@ This file is generated from conventional commit messages by
 [git-cliff](https://git-cliff.org) — do not edit it by hand. It is written at
 release time by `make prepare`; preview the next release with `make changelog`.
 
+## [0.9.1] - 2026-12-03
+
+### TypeScript (npm)
+
+- Added: **lsp:** Any LSP client can rename a step, and every sentence follows
+- Added: **cli:** `varar rename <old> <new>` renames a step expression and rewrites every sentence it matches
+- Added: **cli:** `varar mcp` serves coding agents the steps, the oaths' problems and safe step renames over MCP
+- Added: **cli:** `varar mcp` finds the project from --root or CLAUDE_PROJECT_DIR when started elsewhere
+- Added: **cli:** `varar mcp` tools say when a project has no varar.config.json instead of answering empty
+- Fixed: **cli:** `varar lint --json <glob>` lints only the glob instead of taking it as the value of --json
+
+### Go (Go modules)
+
+- Fixed: A stimulus that returns nothing leaves the state unchanged, as in every other port
+
+### VS Code extension (Marketplace & Open VSX)
+
+- Added: Step definitions and parameter types in Dart step files are recognised
+- Fixed: Ruby, Rust, C# and Go step files get hover, go-to-definition and rename while you edit them
+- Fixed: Dart step files activate the extension and stay in sync while you edit them
+
+### Coding agents (Claude Code plugin, skills)
+
+- Added: A Claude Code plugin sets Varar up and gives Claude the language server, MCP tools and an oath-writing skill
+- Added: The Varar skills install into Codex, OpenCode, Cursor, Copilot, Gemini CLI and Pi with `npx skills add varar-dev/varar`
+- Added: The varar skill asks whether behaviour deserves an oath, for the why behind it, and for steps without conditionals
+- Added: Varar setup recognises Dart and Flutter projects, and says their packages aren't on pub.dev yet
+
+### Specification (all ports)
+
+- Fixed: An ambiguous step or a broken reference fails the run in every test framework, as one varar:diagnostic:<code> test
+- Fixed: A stimulus that returns something other than a state fails with ReturnShapeError in C# and Go too
+- Performance: Drift detection stays fast on oaths with hundreds of examples
+
 ## [0.9.0] - 2026-12-02
 
 ### TypeScript (npm)

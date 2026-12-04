@@ -12,7 +12,7 @@ module Varar
   #   require "varar/minitest"
   #   Varar::Minitest.generate_tests
   module Minitest
-    VERSION = '0.9.0'
+    VERSION = '0.9.1'
 
     module_function
 
