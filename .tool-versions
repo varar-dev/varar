@@ -27,5 +27,5 @@ nodejs 26.14.0
 pnpm 12.25.1
 ruby 4.0.10 3.2.2
 golang 1.27.4
-dart 3.10.4
-flutter 3.38.5-stable
+dart 3.14.2
+flutter 3.50.2-stable
