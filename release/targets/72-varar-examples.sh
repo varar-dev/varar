@@ -139,10 +139,13 @@ perl -0pi -e 's|// On trunk this is the SNAPSHOT that `mvn install` \(run from j
 perl -0pi -e 's|<!-- On trunk this is the SNAPSHOT that `mvn install` \(run from java/\)\n         puts into the local repository, so the sample always tests the code\n         in this repo\. In your own project: pin the latest release\. -->|<!-- The released Varar version from Maven Central. -->|' \
   "$DEST"/java-junit-maven/pom.xml
 
-# Pin the TypeScript sample to the released npm packages.
-perl -pi -e "s/\"workspace:\\*\"/\"^$VERSION\"/g" "$DEST"/typescript-vitest/package.json
+# Pin the TypeScript samples to the released npm packages.
+ts_samples=(typescript-vitest typescript-vitest-levels)
+for sample in "${ts_samples[@]}"; do
+  perl -pi -e "s/\"workspace:\\*\"/\"^$VERSION\"/g" "$DEST/$sample/package.json"
+done
 
-# The sample needs its own pnpm-workspace.yaml, written here rather than synced:
+# Each sample needs its own pnpm-workspace.yaml, written here rather than synced:
 # the monorepo's copy is excluded above because it carries plumbing that would
 # actively harm a cloner (verifyDepsBeforeRun: false), while a published sample
 # still needs the build-script allowlist. pnpm 10+ blocks dependency install
@@ -154,7 +157,8 @@ perl -pi -e "s/\"workspace:\\*\"/\"^$VERSION\"/g" "$DEST"/typescript-vitest/pack
 # The setting only works here: pnpm 11 reads it from pnpm-workspace.yaml alone —
 # neither `pnpm.onlyBuiltDependencies` nor `pnpm.allowBuilds` in package.json is
 # honoured any more (both verified against pnpm 11.15.0).
-cat > "$DEST"/typescript-vitest/pnpm-workspace.yaml <<'PNPM_WORKSPACE'
+for sample in "${ts_samples[@]}"; do
+cat > "$DEST/$sample/pnpm-workspace.yaml" <<'PNPM_WORKSPACE'
 # pnpm blocks dependency install scripts by default as a supply-chain measure
 # and fails the install until each one is decided either way.
 #
@@ -168,6 +172,7 @@ allowBuilds:
   tree-sitter-javascript: false
   tree-sitter-typescript: false
 PNPM_WORKSPACE
+done
 
 # ...and the synced .gitignore must stop ignoring it. In the monorepo that file
 # is a local-only artifact (this project is a workspace member of typescript/),
@@ -176,7 +181,9 @@ PNPM_WORKSPACE
 # published sample failed `pnpm install` with ERR_PNPM_IGNORED_BUILDS — the file
 # existed on disk during the sync and simply never reached the repo. pnpm-lock
 # stays ignored: the workflow resolves fresh from the pins.
-perl -ni -e 'print unless /^pnpm-workspace\.yaml$/' "$DEST"/typescript-vitest/.gitignore
+for sample in "${ts_samples[@]}"; do
+  perl -ni -e 'print unless /^pnpm-workspace\.yaml$/' "$DEST/$sample/.gitignore"
+done
 
 # Pin the Python samples to the released PyPI version: delete the
 # [tool.uv.sources] path-source table (with its comment block) and pin the

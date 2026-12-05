@@ -63,6 +63,9 @@ agents:
 typescript:
 	cd typescript && pnpm install && pnpm build && pnpm check && pnpm --filter @varar/website... build
 	conformance/adapter/smoke.sh examples/typescript-vitest
+	conformance/adapter/smoke.sh examples/typescript-vitest-levels
+	# The same oaths again, through the HTTP driver (the default run above is the direct one).
+	cd examples/typescript-vitest-levels && pnpm test:http
 
 python:
 	# Drop any .venv left pointing at an old checkout path (e.g. after a repo
