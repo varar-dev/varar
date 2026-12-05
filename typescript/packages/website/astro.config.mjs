@@ -95,6 +95,7 @@ export default defineConfig({
           items: [
             'how-to/tables-and-doc-strings',
             'how-to/run-with-vitest',
+            'how-to/run-oaths-at-several-levels',
             'how-to/agent-instructions',
             'how-to/drive-a-feature-with-an-agent',
             'how-to/connect-a-coding-agent',
