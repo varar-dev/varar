@@ -1,6 +1,7 @@
 packages:
   - packages/*
   - ../examples/typescript-vitest
+  - ../examples/typescript-vitest-levels
 
 # `pnpm update --latest` ignores the semver ranges in package.json, so nothing
 # written in a manifest can stop it walking packages/website from typescript 6

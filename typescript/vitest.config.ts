@@ -10,7 +10,11 @@ const repoRoot = new URL('..', import.meta.url).pathname
 // Reporters are root-level in vitest 4 workspace mode — project reporters are ignored.
 export default defineConfig({
   test: {
-    projects: ['packages/*/vitest.config.ts', '../examples/typescript-vitest/vitest.config.ts'],
+    projects: [
+      'packages/*/vitest.config.ts',
+      '../examples/typescript-vitest/vitest.config.ts',
+      '../examples/typescript-vitest-levels/vitest.config.ts',
+    ],
     // writeBaseline: false — examples/typescript-vitest owns its own
     // varar.lock, recorded when its suite runs standalone (which is what
     // the adapter smoke contract does). Recording a second one here, keyed by

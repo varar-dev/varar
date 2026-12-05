@@ -42,6 +42,11 @@
       "command": "pnpm vitest run"
     },
     {
+      "dir": "examples/typescript-vitest-levels",
+      "adapter": "@varar/vitest",
+      "command": "pnpm vitest run"
+    },
+    {
       "dir": "examples/python-pytest",
       "adapter": "pytest-varar",
       "command": "uv run pytest"

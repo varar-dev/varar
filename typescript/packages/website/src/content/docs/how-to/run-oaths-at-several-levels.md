@@ -11,8 +11,11 @@ same. Only the **driver** the steps talk to changes.
 Nothing here is specific to browsers. The same steps apply to an in-memory store
 versus a SQL database, or a fake payment gateway versus a sandbox one.
 
-The code is TypeScript with vitest. The technique is the same in every port: it
-uses only the state factory you already pass to `steps` (or `Steps.state`).
+The code is TypeScript with vitest, and is taken from the
+[`typescript-vitest-levels`](https://github.com/varar-dev/varar/tree/main/examples/typescript-vitest-levels)
+example project, which you can clone and run. The technique is the same in every
+port: it uses only the state factory you already pass to `steps` (or
+`Steps.state`).
 
 ## Before you start
 
@@ -36,6 +39,7 @@ export interface LibraryDriver {
   lend(title: string, due: Date): Promise<void>
   returnAll(on: Date): Promise<Money>
   mayBorrow(on: Date): Promise<boolean>
+  feePerDay(): Promise<Money>
   close(): Promise<void>
 }
 ```
@@ -69,11 +73,14 @@ stimulus('returns it on {date}', async (state, returnedOn) => ({
 }))
 
 sensor('owes a {money} late fee', (state) => state.fee)
+
+sensor('{money} for each day overdue', (state) => state.library.feePerDay())
 ```
 
 The factory runs once per example, so every example gets a fresh driver. A
 stimulus whose effect lives entirely in the system returns nothing, which leaves
-the state as it was.
+the state as it was. A sensor may return the driver's promise directly: Varar
+awaits it before comparing.
 
 The steps must not know which driver they have. If a step needs
 `if (driver === 'browser')`, the interface is missing an operation: add it and
@@ -85,7 +92,7 @@ The fastest driver calls the domain in process:
 
 ```ts
 // src/drivers/direct.ts
-import { addMoney, GBP, type Loan, lateFee, mayBorrow } from '../library.ts'
+import { addMoney, FEE_PER_DAY, GBP, type Loan, lateFee, mayBorrow } from '../library.ts'
 import type { LibraryDriver } from './driver.ts'
 
 export function directDriver(): LibraryDriver {
@@ -99,6 +106,9 @@ export function directDriver(): LibraryDriver {
     },
     async mayBorrow(on) {
       return mayBorrow(loans, on)
+    },
+    async feePerDay() {
+      return FEE_PER_DAY
     },
     async close() {},
   }
@@ -119,6 +129,11 @@ export async function httpDriver(): Promise<LibraryDriver> {
   await new Promise<void>((resolve) => server.listen(0, resolve))
   const base = `http://localhost:${(server.address() as AddressInfo).port}`
 
+  const get = async (path: string) => {
+    const res = await fetch(base + path)
+    if (!res.ok) throw new Error(`GET ${path}: ${res.status}`)
+    return res.json()
+  }
   const post = async (path: string, body: unknown) => {
     const res = await fetch(base + path, { method: 'POST', body: JSON.stringify(body) })
     if (!res.ok) throw new Error(`POST ${path}: ${res.status}`)
@@ -133,8 +148,10 @@ export async function httpDriver(): Promise<LibraryDriver> {
       return post('/returns', { on })
     },
     async mayBorrow(on) {
-      const res = await fetch(`${base}/may-borrow?on=${on.toISOString()}`)
-      return (await res.json()).granted
+      return (await get(`/may-borrow?on=${on.toISOString()}`)).granted
+    },
+    async feePerDay() {
+      return get('/fee-per-day')
     },
     async close() {
       await new Promise((resolve) => server.close(resolve))
