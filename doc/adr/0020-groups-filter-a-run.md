@@ -1,4 +1,4 @@
-# ADR 0020 — Groups select examples; `VARAR_GROUP` picks one for a run
+# ADR 0020 — Groups filter a run; `VARAR_GROUP` picks one
 
 - **Status:** Proposed
 - **Date:** 2026-12-05
@@ -45,6 +45,19 @@ into that paragraph, and so into the example's key and its `varar.lock` line.
 CommonMark treats both as an HTML block that ends on the line holding `-->`.
 
 ## Decision
+
+### Vocabulary
+
+- A **group** is a named set of examples, declared in the config. It is the
+  thing users name, configure and talk about.
+- **Filtering** is what a group does to a run: with a group picked, only its
+  examples run. The docs introduce groups with this word ("a group filters a
+  run down to the examples that …"), because it is the word people arrive with.
+- A **selector** is how a group is defined: by glob, by file or by tag.
+
+"Filter" is not the name of the feature, the config key or the variable. In
+vitest, pytest and `go test` a filter is a pattern over test names, so
+`VARAR_FILTER=browser` would read as "tests whose name contains browser".
 
 ### 1. A group is a named selection, declared in the config
 
