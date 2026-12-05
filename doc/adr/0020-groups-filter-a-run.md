@@ -78,6 +78,10 @@ vitest, pytest and `go test` a filter is a pattern over test names, so
   a subset of them. It lives in the core. It reads no file and no environment:
   the shell reads the config, any selection file and the variable, and passes
   them in.
+- A group takes **exactly one** selector. There is no list of selectors and no
+  rule for combining them: each mechanism stays separately observable, which is
+  what lets feedback tell us which ones earn their place. A project that wants
+  "these tags plus that directory" declares two groups and runs both.
 - An example may be in any number of groups. Groups don't refer to each other.
 
 ### 2. `VARAR_GROUP` picks the group for a run
@@ -280,14 +284,11 @@ A concept no corpus pins drifts, so this lands with:
 
 ## Open questions
 
-1. **One selector per group, or several?** A group that is "these tags, plus
-   that file" would need a list of selectors and a rule (union) for combining
-   them. Starting with one keeps the feedback per mechanism clean.
-2. **Fuzzy re-identification on `VARAR_UPDATE=1`** for selection files reuses
+1. **Fuzzy re-identification on `VARAR_UPDATE=1`** for selection files reuses
    the drift rule, but a wrong match here changes what runs, not just what the
    baseline says. Exact match plus the dangling-line error may be enough.
-3. **The run-result location** `.varar/<group>/<oath>.json` assumes consumers
+2. **The run-result location** `.varar/<group>/<oath>.json` assumes consumers
    want one result per level. If the editor only ever shows one, a single file
    with `group` in it would do.
-4. **A tag on a single header-bound row.** There is no place for a comment
+3. **A tag on a single header-bound row.** There is no place for a comment
    inside a GFM table. Unsupported until someone needs it.
