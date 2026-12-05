@@ -4,6 +4,8 @@ A small, standalone Flutter project that runs Markdown oaths as widget tests
 with [Varar](https://varar.dev), driven by `flutter test`. Copy it as the
 starting point for your own project.
 
+This sample requires Flutter 3.44 or later and Dart 3.12 or later.
+
 The `.md` files in the `varar/` directory are the oaths — they run as tests.
 `counter.md` is this sample's own: its steps pump the counter app, tap its
 button and read what it shows. The others are the oaths every Varar sample

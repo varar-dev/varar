@@ -2,11 +2,12 @@ name: varar_example_flutter_test
 description: A sample Flutter project that runs Markdown oaths as widget tests with Varar.
 publish_to: none
 environment:
-  sdk: ^3.7.0
-  flutter: ">=3.29.0"
+  sdk: ^3.12.0
+  flutter: ">=3.44.0"
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
