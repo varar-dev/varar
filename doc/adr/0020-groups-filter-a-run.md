@@ -94,10 +94,26 @@ vitest, pytest and `go test` a filter is a pattern over test names, so
 
 One group per run. A project with four levels runs its test command four times.
 
-The variable is deliberately visible to user code: the state factory may read
-`VARAR_GROUP` too and choose its driver from it, so one switch drives both
-filtering and assembly. Varar does not require that. A project can filter with
-`VARAR_GROUP` and assemble from a variable of its own.
+**The state factory receives the group.** The factory gains one argument, a
+run context whose `group` is the picked group's name, or absent when none was
+picked:
+
+```ts
+const { stimulus, sensor } = steps(async ({ group }) => ({
+  library: await openDriver(group ?? 'direct'),
+}))
+```
+
+So one switch drives both filtering and assembly, and user code reads no
+environment variable to get there. Varar does not require it: a factory may
+ignore the argument, and a project can filter with `VARAR_GROUP` and assemble
+from a variable of its own. The group name reaches the factory through the
+`createContext` port, which the shell calls; the core still reads no
+environment.
+
+Varar does not go further than handing over the name. Which driver a group
+means is the project's code (see "A Varar-owned driver registry" under
+Alternatives).
 
 Adapters whose framework has a native flag may add one beside the variable
 (`--varar-group`, as pytest already has `--varar-update`). The variable works in
@@ -210,10 +226,20 @@ An example outside the group is **skipped**, not omitted and not passed.
 A step in a slow driver must never be a no-op so that an example "passes" there.
 Skipping is the honest version of that.
 
+**Per-group results make levels comparable.** An oath is a statement about the
+application, so its verdict should not depend on the level it ran at (see
+[Why the same oath passes at every level](https://varar.dev/explanation/one-oath-many-levels/)).
+With one result per group on disk, a report can line the groups up per example
+and show "passes in `direct`, fails in `http`", which confines the fault to
+that level's driver and adaptor. That report is not part of this ADR; the
+per-group location is what makes it possible later.
+
 ### 6. The corpora that pin it
 
 A concept no corpus pins drifts, so this lands with:
 
+- a bundle whose factory records the group it was handed, with and without a
+  group picked;
 - `conformance/config/cases/` — `groups` with each selector, an unknown
   selector, a bad group name;
 - the plan goldens — `tags` on every example, and a bundle whose oath covers
