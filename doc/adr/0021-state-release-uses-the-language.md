@@ -60,7 +60,7 @@ The workaround also has real defects:
 
 Most of the languages Varar runs in already have a way to say "this value must
 be released". Varar honours it instead of adding an API of its own. Only the
-contract (sections 2 and 3) is Varar's; the spelling is the language's.
+contract (sections 2 to 4) is Varar's; the spelling is the language's.
 
 Languages split into two kinds, and each gets the mechanism that is safe in it.
 
@@ -98,9 +98,8 @@ disposal protocol, remembers it for this example, and returns it. In
 JavaScript that is exactly `AsyncDisposableStack.use`, and a driver opts in by
 implementing `Symbol.asyncDispose` or `Symbol.dispose`.
 
-Neither mechanism is a general hook: there is no access to the example's
-outcome, release belongs to one step file's state, and it cannot be registered
-from anywhere but that state's type or factory.
+Neither mechanism is a general hook: release belongs to one step file's state,
+and it cannot be registered from anywhere but that state's type or factory.
 
 ### 2. When release runs
 
@@ -121,24 +120,71 @@ from anywhere but that state's type or factory.
   fails.
 - **Awaited** in the ports where handlers may be async.
 
-### 3. When release fails
+### 3. Release can see that the example failed
 
-- An example that passed and whose release throws **fails**, with that error.
-- An example that already failed keeps its original failure. The release error
-  is reported with it, not instead of it.
-- One failing release does not stop the others from running.
+A browser driver wants a screenshot when an example fails, and an HTTP driver
+wants the server's log. The driver cannot work that out for itself: a sensor
+mismatch is found by Varar *after* the driver has returned its value, so from
+the driver's side every call succeeded.
 
-A release error has no step and no source span. In the run result (ADR 0014) it
-is a failure whose `line` is the example's first line.
+The languages' own protocols take no argument (`close()`, `Dispose()`, `drop`,
+`Symbol.asyncDispose`), so the outcome cannot arrive through them. It arrives
+through the **run context** the factory already receives:
 
-### 4. The core port
+```ts
+steps(async (run) => ({ page: run.use(await openPage(run)) }))
+
+// in the driver
+async [Symbol.asyncDispose]() {
+  if (run.failure) await page.screenshot({ path: 'failure.png' })
+  await page.close()
+}
+```
+
+- `failure` is absent while the example runs, and when it passed.
+- When the example failed, `failure` is set **before** any release runs, to
+  what failed it: the thrown error, or the mismatch error for a sensor.
+- It is the same context in both kinds of port. A Java state that wants the
+  outcome keeps the context its factory was given and reads it in `close()`.
+- It is read-only. Release cannot change the example's verdict by looking.
+
+This is the one place user code sees an example's outcome. It is confined to
+release, which keeps it to what it is for: capturing evidence.
+
+### 4. A release error is reported in addition
+
+A release that throws never replaces or hides what happened in the example.
+
+- **The example failed, and release throws:** the example keeps its failure.
+  The release error is reported as well.
+- **The example passed, and release throws:** the example fails, and the
+  release error is what it reports.
+- **One failing release does not stop the others** from running. Every release
+  error is reported.
+
+In the run result (ADR 0014) an example gains `releaseFailures`: a list, absent
+when empty, of entries shaped like `failure`. A release error has no step and
+no source span, so its `line` is the example's first line. `failure` keeps its
+meaning — what failed in the example's steps — and an example's `status` is
+`failed` when it has a `failure` or any `releaseFailures`. This lands in the
+same wire-format version as ADR 0020's changes.
+
+Adapters report the extra errors with whatever the framework and language
+offer for more than one error, the example's own failure first: suppressed
+exceptions in Java and Kotlin (which is what try-with-resources does), an
+`AggregateException` in .NET, an exception group in Python, an
+`AggregateError` in JavaScript. Where a framework can show only one error, it
+shows the example's failure and appends the release errors to its message.
+
+### 5. The core port
 
 Disposal is a side effect, so the core does not perform it. `executePlan`
 already takes `createContext(stepFile)` as a port; it gains its counterpart,
-`releaseContext(stepFile, state)`, and calls it as section 2 describes. The
-shell supplies both from the step-file registry.
+`releaseContext(stepFile, state, failure)`, and calls it as section 2
+describes, collecting what it throws. The shell supplies both from the
+step-file registry, and puts `failure` on the run context before releasing.
 
-### 5. Per port
+### 6. Per port
 
 | Port | Mechanism | What the author writes |
 | --- | --- | --- |
@@ -162,15 +208,17 @@ Notes:
   things with ordinary `with` blocks around the `yield`.
 
 The exact spellings are settled per port when it is implemented. What is fixed
-is the contract in sections 2 and 3.
+is the contract in sections 2 to 4.
 
-### 6. The corpus that pins it
+### 7. The corpus that pins it
 
 A new conformance bundle whose step file records each acquire and release,
 with goldens for: an example that passes, one whose step throws, one whose
 steps come from two step files (the order), one whose stimulus replaces the
-state, one whose factory throws after acquiring, and one whose release throws
-after a pass and after a failure. The step file records each acquire and
+state, one whose factory throws after acquiring, one whose release throws
+after a pass and after a failure, and one whose release records the `failure`
+it saw. `conformance/run-results/expected.json` gains an example with
+`releaseFailures`. The step file records each acquire and
 release; each port writes it in its own mechanism. `parity.json` gains a `release` capability.
 
 ## Consequences
@@ -183,7 +231,8 @@ release; each port writes it in its own mechanism. `parity.json` gains a `releas
 - **Ports differ in spelling, on purpose.** The docs show release per language,
   as they already do for the state itself.
 - **"No lifecycle hooks" needs rewording, not retracting.** There are still no
-  before/after hooks, no hooks that see the outcome, and nothing global. What
+  before/after hooks and nothing global, and the outcome is visible only to
+  release. What
   exists is that a state which acquires can release. CLAUDE.md, the stimuli
   reference and `varar-for-cucumber-users` say so.
 - **Per-run resources are still the framework's job.** Starting one server for
@@ -212,12 +261,10 @@ release; each port writes it in its own mechanism. `parity.json` gains a `releas
   type for everyone and reads badly in the typed ports. Python's generator
   form gets the same pairing without it.
 
-## Open questions
+## Decisions taken (2026-12-06)
 
-1. **Should release see whether the example failed?** A browser driver wants to
-   save a screenshot only on failure. Giving it the outcome moves it a step
-   towards being a hook. The alternative is that the driver takes the
-   screenshot itself when one of its methods throws.
-2. **Should a release error on an already-failed example be an error or a
-   warning in the run result?** Section 3 says "reported with it"; the wire
-   format has one `failure` per example today.
+1. **Release sees that the example failed,** through `failure` on the run
+   context (section 3). The alternative, a driver that captures evidence when
+   one of its own methods throws, misses every sensor mismatch.
+2. **A release error is reported in addition** to a failed example's own
+   failure, never instead of it (section 4).
