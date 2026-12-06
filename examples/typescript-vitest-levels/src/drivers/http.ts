@@ -2,8 +2,12 @@ import type { AddressInfo } from 'node:net'
 import { libraryServer } from '../server.ts'
 import type { LibraryDriver } from './driver.ts'
 
-// A slower level: starts the application on a free port and goes through its
-// HTTP API. `close` stops it again.
+// A slower level: starts the server on a free port and goes through its HTTP
+// API. `close` stops it again.
+//
+// This driver is the inverse of the server's adaptor. It turns each call into
+// the request the server turns back into that call, and each response back
+// into the value the server made it from. It holds no logic either.
 export async function httpDriver(): Promise<LibraryDriver> {
   const server = libraryServer()
   await new Promise<void>((resolve) => server.listen(0, resolve))
