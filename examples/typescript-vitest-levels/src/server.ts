@@ -1,9 +1,11 @@
 import { createServer, type Server } from 'node:http'
-import { addMoney, FEE_PER_DAY, GBP, type Loan, lateFee, mayBorrow } from './library.ts'
+import { createLibrary } from './library.ts'
 
-// The library as an HTTP API: the application the `http` driver talks to.
+// The library behind an HTTP API. This is an adaptor and holds no logic: it
+// turns each request back into the call it stands for, and the result into a
+// response. The `http` driver does the opposite on the other side.
 export function libraryServer(): Server {
-  let loans: ReadonlyArray<Loan> = []
+  const library = createLibrary()
   return createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) body += chunk
@@ -15,18 +17,17 @@ export function libraryServer(): Server {
     }
 
     if (req.method === 'POST' && url.pathname === '/loans') {
-      loans = [...loans, { title: json.title, due: new Date(json.due) }]
+      library.lend(json.title, new Date(json.due))
       return send({})
     }
     if (req.method === 'POST' && url.pathname === '/returns') {
-      const on = new Date(json.on)
-      return send(loans.reduce((fee, loan) => addMoney(fee, lateFee(loan, on)), GBP(0)))
+      return send(library.returnAll(new Date(json.on)))
     }
     if (req.method === 'GET' && url.pathname === '/may-borrow') {
-      return send({ granted: mayBorrow(loans, new Date(url.searchParams.get('on') ?? '')) })
+      return send({ granted: library.mayBorrow(new Date(url.searchParams.get('on') ?? '')) })
     }
     if (req.method === 'GET' && url.pathname === '/fee-per-day') {
-      return send(FEE_PER_DAY)
+      return send(library.feePerDay())
     }
     res.statusCode = 404
     res.end()

@@ -27,3 +27,30 @@ export function lateFee(loan: Loan, returnedOn: Date): Money {
 export function mayBorrow(loans: ReadonlyArray<Loan>, on: Date): boolean {
   return loans.every((loan) => loan.due.getTime() >= on.getTime())
 }
+
+// The application: the one place that holds the loans and applies the rules.
+// Every level ends up here — called directly, or reached through HTTP.
+export interface Library {
+  lend(title: string, due: Date): void
+  returnAll(on: Date): Money
+  mayBorrow(on: Date): boolean
+  feePerDay(): Money
+}
+
+export function createLibrary(): Library {
+  let loans: ReadonlyArray<Loan> = []
+  return {
+    lend(title, due) {
+      loans = [...loans, { title, due }]
+    },
+    returnAll(on) {
+      return loans.reduce((fee, loan) => addMoney(fee, lateFee(loan, on)), GBP(0))
+    },
+    mayBorrow(on) {
+      return mayBorrow(loans, on)
+    },
+    feePerDay() {
+      return FEE_PER_DAY
+    },
+  }
+}
