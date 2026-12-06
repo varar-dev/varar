@@ -95,6 +95,7 @@ export default defineConfig({
           items: [
             'how-to/tables-and-doc-strings',
             'how-to/run-with-vitest',
+            'how-to/run-oaths-at-several-levels',
             'how-to/agent-instructions',
             'how-to/drive-a-feature-with-an-agent',
             'how-to/connect-a-coding-agent',
@@ -123,6 +124,7 @@ export default defineConfig({
             'explanation/oaths',
             'explanation/test-anatomy',
             'explanation/thin-steps',
+            'explanation/one-oath-many-levels',
             'explanation/markup-is-yours',
             'explanation/no-theatre',
             'explanation/varar-for-cucumber-users',

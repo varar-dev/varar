@@ -42,6 +42,10 @@ for the release rather than wiring the project to unpublished packages.
 A JavaScript project without vitest (jest, mocha, …) has no adapter yet. Say
 so, and offer vitest alongside the existing runner rather than replacing it.
 
+`typescript-vitest-levels` is not a starting point for setup. It shows one set
+of oaths run against two levels of a system (in process, and through HTTP), and
+is worth pointing to when the user asks how to do that.
+
 Say what you detected and what you are about to do, and let the user correct
 you.
 

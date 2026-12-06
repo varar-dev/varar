@@ -58,6 +58,11 @@
       "entry": ["src/varar/*.steps.ts"],
       "project": ["**/*.ts"],
       "ignoreDependencies": ["@varar/core"]
+    },
+    "../examples/typescript-vitest-levels": {
+      "entry": ["src/varar/*.steps.ts", "src/varar-setup.ts"],
+      "project": ["**/*.ts"],
+      "ignoreDependencies": ["@varar/core"]
     }
   },
   "ignore": ["**/tests/fixtures/**", "packages/website/drafts/**"]

@@ -60,6 +60,13 @@ jobs:
       - run: conformance/adapter/smoke.sh examples/typescript-vitest
         working-directory: .
 
+      # The levels sample runs the same oaths against two drivers. The smoke run
+      # covers the default (direct) one; this is the HTTP one.
+      - run: conformance/adapter/smoke.sh examples/typescript-vitest-levels
+        working-directory: .
+      - run: pnpm test:http
+        working-directory: examples/typescript-vitest-levels
+
   deploy-website:
     needs: test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
