@@ -124,6 +124,7 @@ export default defineConfig({
             'explanation/oaths',
             'explanation/test-anatomy',
             'explanation/thin-steps',
+            'explanation/one-oath-many-levels',
             'explanation/markup-is-yours',
             'explanation/no-theatre',
             'explanation/where-a-team-meets',
