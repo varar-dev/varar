@@ -88,35 +88,46 @@ implement it in each driver.
 
 ## 3. Write one driver per level
 
-The fastest driver calls the domain in process:
+Keep the logic in one place that every level reaches. Here that is the
+application object the steps would otherwise have called directly:
+
+```ts
+// src/library.ts
+export interface Library {
+  lend(title: string, due: Date): void
+  returnAll(on: Date): Money
+  mayBorrow(on: Date): boolean
+  feePerDay(): Money
+}
+
+export function createLibrary(): Library {
+  // holds the loans and applies the rules
+}
+```
+
+The fastest driver is that object, in process. There is nothing to translate,
+so the driver only makes each call async:
 
 ```ts
 // src/drivers/direct.ts
-import { addMoney, FEE_PER_DAY, GBP, type Loan, lateFee, mayBorrow } from '../library.ts'
+import { createLibrary } from '../library.ts'
 import type { LibraryDriver } from './driver.ts'
 
 export function directDriver(): LibraryDriver {
-  let loans: ReadonlyArray<Loan> = []
+  const library = createLibrary()
   return {
-    async lend(title, due) {
-      loans = [...loans, { title, due }]
-    },
-    async returnAll(on) {
-      return loans.reduce((fee, loan) => addMoney(fee, lateFee(loan, on)), GBP(0))
-    },
-    async mayBorrow(on) {
-      return mayBorrow(loans, on)
-    },
-    async feePerDay() {
-      return FEE_PER_DAY
-    },
-    async close() {},
+    lend: async (title, due) => library.lend(title, due),
+    returnAll: async (on) => library.returnAll(on),
+    mayBorrow: async (on) => library.mayBorrow(on),
+    feePerDay: async () => library.feePerDay(),
+    close: async () => {},
   }
 }
 ```
 
-A slower one goes through the HTTP API. It starts the application on a free
-port, and stops it in `close`:
+A slower one goes through the HTTP API. It starts the server on a free port,
+turns each call into a request and each response back into a value, and stops
+the server in `close`:
 
 ```ts
 // src/drivers/http.ts
@@ -160,13 +171,22 @@ export async function httpDriver(): Promise<LibraryDriver> {
 }
 ```
 
-A browser driver has the same shape: `lend` fills in and submits the loan form
-with Playwright, `returnAll` reads the fee off the page, and `close` closes the
-page.
+The server does the opposite: it turns each request back into the call on
+`Library`, and the result into a response. A browser driver has the same shape:
+`lend` fills in and submits the loan form with Playwright, `returnAll` reads the
+fee off the page, and `close` closes the page.
 
-Every driver implements **every** method for real. Don't leave a method empty in
-a slow driver to save time: the example would pass there without having checked
-anything.
+Two rules keep the levels honest:
+
+- **A driver holds no business logic.** It only translates. If a driver
+  computes a fee or decides whether a loan is allowed, the levels can disagree
+  for reasons that have nothing to do with the system.
+- **Every driver implements every method for real.** Don't leave a method empty
+  in a slow driver to save time: the example would pass there without having
+  checked anything.
+
+[Why the same oath passes at every level](/explanation/one-oath-many-levels/)
+explains what makes this work, and what a failure at only one level tells you.
 
 ## 4. Choose the driver with an environment variable
 
