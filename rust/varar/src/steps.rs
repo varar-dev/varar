@@ -25,9 +25,11 @@ use std::any::Any;
 use std::rc::Rc;
 
 use varar_core::error::HandlerError;
+use varar_core::error::RegistryError;
 use varar_core::handler::{Handler, StepOutput};
 use varar_core::registry::{
-    Registry, add_step, create_registry, define_parameter_type, define_parameter_type_with_format,
+    Definitions, FormatFn, ParameterTypeDefinition, Registry, StepDefinition, create_registry,
+    extend_registry,
 };
 use varar_core::step_kind::StepKind;
 use varar_core::value::Value;
@@ -173,8 +175,16 @@ where
 pub type Format<T> = Box<dyn Fn(&T) -> String>;
 
 /// The step builder, generic in the context type `C`.
+///
+/// It only *collects* what step files declare. Nothing is compiled until
+/// [`Steps::into_registry`], which resolves every expression against every
+/// parameter type declared on the builder — so parameter types are one
+/// registry for the whole project: a type declared with [`Steps::param`] in any
+/// step file is usable by name in every other, whatever order the files
+/// register in.
 pub struct Steps<C> {
-    registry: Registry,
+    base: Registry,
+    definitions: Definitions,
     _context: std::marker::PhantomData<C>,
 }
 
@@ -184,10 +194,34 @@ impl<C: Clone + Default + 'static> Steps<C> {
         Steps::from_registry(create_registry())
     }
 
-    /// A builder that continues folding into an existing registry.
+    /// A builder that continues on top of an already built registry. The
+    /// registry's parameter types are usable by the steps added here, but its
+    /// own steps are already compiled, so they cannot use a type declared here.
+    /// To share one builder between step files with different context types,
+    /// use [`Steps::with_state`] instead — it keeps everything unresolved.
     pub fn from_registry(registry: Registry) -> Steps<C> {
         Steps {
-            registry,
+            base: registry,
+            definitions: Definitions::new(),
+            _context: std::marker::PhantomData,
+        }
+    }
+
+    /// The same builder, for step files whose context type is `D`. Everything
+    /// declared so far carries over unresolved, so parameter types stay shared
+    /// in both directions:
+    ///
+    /// ```ignore
+    /// let mut flights = Steps::<FlightCtx>::new();
+    /// flights::register(&mut flights); // uses {airport}
+    /// let mut places = flights.with_state::<PlaceCtx>();
+    /// places::register(&mut places); // declares {airport}
+    /// let registry = places.into_registry();
+    /// ```
+    pub fn with_state<D: Clone + Default + 'static>(self) -> Steps<D> {
+        Steps {
+            base: self.base,
+            definitions: self.definitions,
             _context: std::marker::PhantomData,
         }
     }
@@ -224,15 +258,13 @@ impl<C: Clone + Default + 'static> Steps<C> {
         handler: Handler,
         kind: StepKind,
     ) -> &mut Steps<C> {
-        self.registry = add_step(
-            &self.registry,
-            expression,
-            loc.file(),
-            loc.line() as usize,
+        self.definitions = self.definitions.with_step(StepDefinition {
+            expression: expression.to_string(),
+            source_file: loc.file().to_string(),
+            source_line: loc.line() as usize,
             handler,
-            Some(kind),
-        )
-        .expect("valid step expression");
+            kind: Some(kind),
+        });
         self
     }
 
@@ -240,6 +272,12 @@ impl<C: Clone + Default + 'static> Steps<C> {
     /// turns the regexp's capture groups into a `T`, which then arrives directly
     /// as the step's slot. Pass `Some(format)` to render a `T` back in the
     /// document's notation when a mismatch is reported.
+    ///
+    /// The type joins the project's one registry: every step on this builder
+    /// can name it as `{name}`, in any step file, whether registered before or
+    /// after this call. Declaring the same name twice is an error, reported
+    /// when the registry is built.
+    #[track_caller]
     pub fn param<T: FromSlot + ToSlot + 'static>(
         &mut self,
         name: &str,
@@ -247,24 +285,42 @@ impl<C: Clone + Default + 'static> Steps<C> {
         parse: impl Fn(&[&str]) -> T + 'static,
         format: Option<Format<T>>,
     ) -> &mut Steps<C> {
-        let parse_fn: varar_core::registry::ParseFn =
-            Rc::new(move |groups: &[&str]| parse(groups).to_slot());
-        self.registry = match format {
-            Some(format) => define_parameter_type_with_format(
-                &self.registry,
-                name,
-                regexp,
-                parse_fn,
-                Rc::new(move |v: &Value| T::from_slot(v).ok().map(|t| format(&t))),
-            ),
-            None => define_parameter_type(&self.registry, name, regexp, parse_fn),
-        };
+        let loc = std::panic::Location::caller();
+        let format = format.map(|format| -> FormatFn {
+            Rc::new(move |v: &Value| T::from_slot(v).ok().map(|t| format(&t)))
+        });
+        self.definitions = self
+            .definitions
+            .with_parameter_type(ParameterTypeDefinition {
+                name: name.to_string(),
+                regexp: regexp.to_string(),
+                parse: Rc::new(move |groups: &[&str]| parse(groups).to_slot()),
+                format,
+                source_file: loc.file().to_string(),
+                source_line: loc.line() as usize,
+            });
         self
     }
 
-    /// Consume the builder, yielding the accumulated registry.
+    /// Consume the builder, yielding the registry: every step expression is
+    /// compiled here, against every parameter type declared on the builder.
+    ///
+    /// # Panics
+    ///
+    /// When the declarations do not add up — an expression names a parameter
+    /// type nobody declared, a parameter type or a step expression is declared
+    /// twice, or an expression does not compile. The message names the source
+    /// position. Use [`Steps::try_into_registry`] to get the error as a value.
     pub fn into_registry(self) -> Registry {
-        self.registry
+        match self.try_into_registry() {
+            Ok(registry) => registry,
+            Err(error) => panic!("invalid step definitions: {error}"),
+        }
+    }
+
+    /// As [`Steps::into_registry`], returning the error instead of panicking.
+    pub fn try_into_registry(self) -> Result<Registry, RegistryError> {
+        extend_registry(&self.base, &self.definitions)
     }
 }
 

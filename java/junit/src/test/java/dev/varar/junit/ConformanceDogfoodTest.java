@@ -157,7 +157,14 @@ class ConformanceDogfoodTest {
                         // the second stimulus returns a state carrying only `b`, so `a` reads
                         // back 0. A merging executor would read back 1 and fail.
                         new BundleCase(
-                                "16-stimulus-state-replacement", "dev.varar.conformance.bundle16.ReplaceSteps", 1, 0))
+                                "16-stimulus-state-replacement", "dev.varar.conformance.bundle16.ReplaceSteps", 1, 0),
+                        // 29-shared-parameter-type/golden/trace.json: one example, "pass" --
+                        // two step classes, loaded by package wildcard in name order:
+                        // FlightsSteps USES {airport} and loads first, PlacesSteps DECLARES
+                        // it. Passing proves the engine builds one registry for the project
+                        // (the lowercasing parse declared in one class runs for a step in
+                        // the other), not one per step class.
+                        new BundleCase("29-shared-parameter-type", "dev.varar.conformance.bundle29.*", 1, 0))
                 .map(bundleCase -> Named.of(bundleCase.bundleName(), bundleCase));
     }
 

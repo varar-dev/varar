@@ -21,7 +21,10 @@ public sealed record StepRegistration(
     StepKind? Kind,
     StepScan Scan);
 
-/// <summary>A step registration without the compiled expression (<c>addStep</c> compiles it).</summary>
+/// <summary>
+/// A step registration as data, without the compiled expression: <see cref="Registry.Build"/>
+/// compiles it once every parameter type in the project is known.
+/// </summary>
 internal sealed record StepInput(
     string Expression,
     string ExpressionSourceFile,
@@ -32,13 +35,18 @@ internal sealed record StepInput(
 /// <summary>A custom parameter type projected to the <c>{name, regexp}</c> conformance wire shape.</summary>
 public sealed record CustomParameterType(string Name, string Regexp);
 
-/// <summary>Input to <see cref="Registry.DefineParameterType"/> (mirrors <c>ParameterTypeInput</c>).</summary>
+/// <summary>
+/// A parameter-type declaration as data (mirrors <c>ParameterTypeInput</c>). The source location is
+/// where <c>Param</c> was called — only used to say where two declarations of one name collide.
+/// </summary>
 internal sealed record ParameterTypeInput(
     string Name,
     string Regexp,
     ParameterTransform? Parse = null,
     ParameterFormat? Format = null,
-    bool UseForSnippets = true);
+    bool UseForSnippets = true,
+    string SourceFile = "",
+    int SourceLine = 0);
 
 /// <summary>Produces a fresh initial state for one step file (a fresh context per example).</summary>
 public delegate Value ContextFactory();
@@ -48,6 +56,14 @@ public delegate Value ContextFactory();
 /// is a shared-mutable cucumber registry (as in the reference); <see cref="Steps"/>,
 /// <see cref="CustomParameterTypes"/>, <see cref="Formats"/>, and <see cref="ContextFactories"/>
 /// are copied on each update.
+/// <para>
+/// Parameter types live in <b>one registry for the whole project</b>: a type declared in any step
+/// class is usable by name in every other, whatever order the classes register in. That is what
+/// <see cref="Build"/> is for — it takes every declaration and every step as data, defines all the
+/// parameter types first, and only then compiles the expressions. The incremental
+/// <see cref="AddStep"/> / <see cref="DefineParameterType"/> pair compiles as it goes, so there a
+/// type must be defined before the step that names it.
+/// </para>
 /// <para>
 /// <see cref="ContextFactories"/> (keyed by the step file's caller path) carries what the
 /// TypeScript facade keeps in its module-scope <c>contextFactoriesByFile</c> — threaded through
@@ -70,10 +86,11 @@ public sealed record Registry(
             "emph", v => v is VString s ? "*" + s.Str + "*" : v.ToString()!),
         ImmutableDictionary<string, ContextFactory>.Empty);
 
-    /// <summary>Records the initial-state factory for one step file (keyed by its caller path).</summary>
-    internal Registry WithContextFactory(string stepFile, ContextFactory factory) =>
-        this with { ContextFactories = ContextFactories.SetItem(stepFile, factory) };
-
+    /// <summary>
+    /// The eager, low-level fold: compiles <paramref name="input"/> now, against the parameter types
+    /// defined <i>so far</i>. Order-dependent — a type must already be defined. Project loading goes
+    /// through <see cref="Build"/>, which is not.
+    /// </summary>
     internal static Registry AddStep(Registry registry, StepInput input)
     {
         var duplicate = registry.Steps.FirstOrDefault(s => s.Expression == input.Expression);
@@ -85,7 +102,19 @@ public sealed record Registry(
                 $"{input.ExpressionSourceFile}:{input.ExpressionSourceLine}");
         }
 
-        var compiled = new CucumberExpression(input.Expression, registry.ParameterTypes);
+        CucumberExpression compiled;
+        try
+        {
+            compiled = new CucumberExpression(input.Expression, registry.ParameterTypes);
+        }
+        catch (UndefinedParameterTypeException e)
+        {
+            throw new InvalidOperationException(
+                $"Undefined parameter type {{{e.UndefinedParameterTypeName}}} in step \"{input.Expression}\" at " +
+                $"{input.ExpressionSourceFile}:{input.ExpressionSourceLine}: no step file declares it",
+                e);
+        }
+
         var registration = new StepRegistration(
             input.Expression,
             input.ExpressionSourceFile,
@@ -97,6 +126,52 @@ public sealed record Registry(
         return registry with { Steps = registry.Steps.Add(registration) };
     }
 
+    /// <summary>
+    /// Builds the project's registry from everything every step class registered: all the
+    /// parameter types are defined first, then each expression is compiled against the full set.
+    /// So a step may name a type that a class registered <i>after</i> it declares. Steps keep their
+    /// registration order. A name declared twice, a step expression registered twice, and an
+    /// expression naming a type nobody declares each fail here, naming the source locations —
+    /// parameter-type errors before step errors. The messages are a cross-port contract, pinned
+    /// word for word by <c>conformance/registry/cases</c>.
+    /// </summary>
+    internal static Registry Build(
+        IEnumerable<ParameterTypeInput> parameterTypes,
+        IEnumerable<StepInput> steps,
+        IEnumerable<KeyValuePair<string, ContextFactory>> contextFactories)
+    {
+        var registry = Create();
+        var declared = new Dictionary<string, ParameterTypeInput>(StringComparer.Ordinal);
+        foreach (var input in parameterTypes)
+        {
+            // Checked before the built-in rule: a second declaration of a custom name would
+            // otherwise be reported as redeclaring a built-in, since the first is defined by now.
+            if (declared.TryGetValue(input.Name, out var first))
+            {
+                throw new InvalidOperationException(
+                    $"duplicate parameter type {{{input.Name}}} at {first.SourceFile}:{first.SourceLine} and " +
+                    $"{input.SourceFile}:{input.SourceLine}: a parameter type is declared once for the whole project");
+            }
+
+            if (registry.ParameterTypes.LookupByTypeName(input.Name) is not null)
+            {
+                throw new InvalidOperationException(
+                    $"parameter type {{{input.Name}}} at {input.SourceFile}:{input.SourceLine} " +
+                    "redeclares a built-in parameter type");
+            }
+
+            declared[input.Name] = input;
+            registry = DefineParameterType(registry, input);
+        }
+
+        registry = steps.Aggregate(registry, AddStep);
+        return registry with { ContextFactories = registry.ContextFactories.SetItems(contextFactories) };
+    }
+
+    /// <summary>
+    /// The eager, low-level fold: defines one type, visible only to steps added <i>afterwards</i>
+    /// (order-dependent — see <see cref="Build"/>). A name already taken, built-in or custom, throws.
+    /// </summary>
     internal static Registry DefineParameterType(Registry registry, ParameterTypeInput input)
     {
         var transform = input.Parse ?? (groups => Value.Of(groups[0] ?? string.Empty));

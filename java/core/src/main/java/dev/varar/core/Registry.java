@@ -1,10 +1,12 @@
 package dev.varar.core;
 
 import io.cucumber.cucumberexpressions.CaptureGroupTransformer;
+import io.cucumber.cucumberexpressions.DuplicateTypeNameException;
 import io.cucumber.cucumberexpressions.Expression;
 import io.cucumber.cucumberexpressions.ExpressionFactory;
 import io.cucumber.cucumberexpressions.ParameterType;
 import io.cucumber.cucumberexpressions.ParameterTypeRegistry;
+import io.cucumber.cucumberexpressions.UndefinedParameterTypeException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -94,6 +96,100 @@ public record Registry(
     }
 
     /**
+     * A custom parameter type as an author declared it, before anything is compiled: the
+     * data {@link #build} turns into a registered type. {@code format} may be {@code null}
+     * (no display formatter). {@code sourceFile}/{@code sourceLine} locate the declaration,
+     * so a name declared twice can name both places.
+     */
+    public record ParameterTypeDefinition(
+            String name,
+            Pattern regexp,
+            Function<String[], Object> parse,
+            Function<Object, String> format,
+            String sourceFile,
+            int sourceLine) {}
+
+    /**
+     * A step as an author declared it, before its expression is compiled — the data {@link
+     * #build} turns into a {@link StepRegistration}.
+     */
+    public record StepDeclaration(
+            String expression, String sourceFile, int sourceLine, Object handler, StepKind kind) {}
+
+    /**
+     * Builds a project's one registry from everything its step files declared: every
+     * parameter type is defined first, then every step expression is compiled against the
+     * whole set. So a {@code {name}} resolves wherever in the project its type is declared —
+     * another step file, or later in the same one — and the order the files load in decides
+     * only the order of {@link #steps()}.
+     *
+     * <p>Pure: the registry is built from the two lists alone, on a fresh {@link
+     * ParameterTypeRegistry}. This is how a project's registry is made; {@link #addStep} and
+     * {@link #defineParameterType} are the order-dependent folds it is made of.
+     *
+     * @throws IllegalArgumentException if two definitions share a name, if a definition takes
+     *     a built-in's name, if two steps share an expression, or if an expression names a
+     *     parameter type nothing declares — each message carries the source position(s)
+     *     involved
+     */
+    public static Registry build(List<ParameterTypeDefinition> parameterTypes, List<StepDeclaration> steps) {
+        Registry registry = createRegistry();
+        Map<String, ParameterTypeDefinition> declared = new LinkedHashMap<>();
+        for (ParameterTypeDefinition definition : parameterTypes) {
+            ParameterTypeDefinition existing = declared.putIfAbsent(definition.name(), definition);
+            if (existing != null) {
+                throw new IllegalArgumentException("duplicate parameter type {"
+                        + definition.name()
+                        + "} at "
+                        + existing.sourceFile()
+                        + ":"
+                        + existing.sourceLine()
+                        + " and "
+                        + definition.sourceFile()
+                        + ":"
+                        + definition.sourceLine()
+                        + ": a parameter type is declared once for the whole project");
+            }
+            try {
+                registry = defineParameterType(
+                        registry, definition.name(), definition.regexp(), definition.parse(), definition.format());
+            } catch (DuplicateTypeNameException e) {
+                // Not another custom type (rejected just above), so the name is taken by
+                // a built-in: cucumber-expressions' own (int, float, word, string, …) or
+                // Varar's emph.
+                throw new IllegalArgumentException(
+                        "parameter type {"
+                                + definition.name()
+                                + "} at "
+                                + definition.sourceFile()
+                                + ":"
+                                + definition.sourceLine()
+                                + " redeclares a built-in parameter type",
+                        e);
+            }
+        }
+        for (StepDeclaration step : steps) {
+            try {
+                registry = addStep(
+                        registry, step.expression(), step.sourceFile(), step.sourceLine(), step.handler(), step.kind());
+            } catch (UndefinedParameterTypeException e) {
+                throw new IllegalArgumentException(
+                        "Undefined parameter type {"
+                                + e.getUndefinedParameterTypeName()
+                                + "} in step \""
+                                + step.expression()
+                                + "\" at "
+                                + step.sourceFile()
+                                + ":"
+                                + step.sourceLine()
+                                + ": no step file declares it",
+                        e);
+            }
+        }
+        return registry;
+    }
+
+    /**
      * Varar's built-in {@code {emph}} parameter type — Markdown emphasis, matching the uniform
      * emphasis notations (bold-italic, bold, italic; {@code *} and {@code _} delimiters),
      * ordered longest-delimiter-first so {@code **x**} isn't half-eaten by the {@code *} branch.
@@ -155,6 +251,10 @@ public record Registry(
      * Compiles {@code expression} against {@code registry}'s parameter types and appends
      * it, returning a new {@link Registry}; the original is unchanged.
      *
+     * <p><b>Order-dependent:</b> the expression is compiled eagerly, so a custom parameter
+     * type it names must already be defined on {@code registry}. A project's registry is
+     * built with {@link #build}, which defines every type before compiling any expression.
+     *
      * @throws IllegalArgumentException if {@code expression} duplicates an existing
      *     registration in {@code registry} — the message lists both source positions,
      *     mirroring {@code registry.ts}'s error text.
@@ -187,7 +287,10 @@ public record Registry(
     }
 
     /**
-     * Registers a custom parameter type on {@code registry}'s shared {@link
+     * <b>Order-dependent</b> low-level fold — only steps added AFTER this call see the type;
+     * {@link #build} is the order-free way to make a project's registry.
+     *
+     * <p>Registers a custom parameter type on {@code registry}'s shared {@link
      * ParameterTypeRegistry} and returns a NEW {@link Registry} recording it in {@link
      * #customParameterTypes()}. The underlying {@link ParameterTypeRegistry} is still
      * mutated in place — {@code ParameterTypeRegistry.defineParameterType} mutates in

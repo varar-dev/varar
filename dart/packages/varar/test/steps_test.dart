@@ -96,6 +96,60 @@ void main() {
     expect(await run('I shout HELLO.', [s, other]), isEmpty);
   });
 
+  // One registry for the whole project (conformance bundle
+  // 29-shared-parameter-type): a name is declared once, whichever file does it.
+  // Both declaration sites are named, as file:line. This file's lines move
+  // with every edit, so only other.steps.dart's is pinned to a number.
+  Matcher refusedWith(Pattern message) =>
+      throwsA(isA<RegistryError>().having((e) => e.message, 'message', matches(message)));
+
+  test('a parameter type declared in two files is refused, naming both declarations', () {
+    final s = steps()..param('loud', RegExp(r'[A-Z]+'));
+    expect(
+      () => loadSteps([s, other]),
+      refusedWith(
+        RegExp(
+          r'^duplicate parameter type \{loud\} at \S*steps_test\.dart:\d+ and \S*other\.steps\.dart:4: a parameter type is declared once for the whole project$',
+        ),
+      ),
+    );
+  });
+
+  test('a parameter type declared twice in one file is refused, naming both declarations', () {
+    final s =
+        steps()
+          ..param('loud', RegExp(r'[A-Z]+'))
+          ..param('loud', RegExp(r'[a-z]+'));
+    late final String message;
+    try {
+      loadSteps([s]);
+      fail('expected a RegistryError');
+    } on RegistryError catch (e) {
+      message = e.message;
+    }
+    final sites = RegExp(
+      r'^duplicate parameter type \{loud\} at \S*steps_test\.dart:(\d+) and \S*steps_test\.dart:(\d+): a parameter type is declared once for the whole project$',
+    ).firstMatch(message);
+    expect(sites, isNotNull, reason: message);
+    // Two declarations on consecutive lines of the cascade above.
+    expect(int.parse(sites!.group(2)!), int.parse(sites.group(1)!) + 1);
+  });
+
+  for (final builtin in ['int', 'float', 'word', 'string', 'emph', 'double', 'bigdecimal']) {
+    test('a parameter type declared under the built-in name $builtin is refused', () {
+      final s = steps()..param(builtin, RegExp(r'[A-Z]+'));
+      expect(
+        () => loadSteps([s]),
+        refusedWith(
+          RegExp(
+            '^parameter type \\{$builtin\\} at \\S*steps_test\\.dart:\\d+ '
+            'redeclares a built-in parameter type\$',
+          ),
+        ),
+      );
+    });
+  }
+
   test('steps() twice in one file is refused', () {
     final a = steps()..stimulus('a', () {});
     final b = steps()..stimulus('b', () {});
@@ -128,11 +182,16 @@ void main() {
     );
   });
 
-  test('an undefined parameter type is reported with the step that uses it', () {
+  test('an undefined parameter type is reported with the step that uses it and where', () {
     final s = steps()..stimulus('I fly to {airport}', () {});
     expect(
       () => loadSteps([s]),
-      throwsA(isA<RegistryError>().having((e) => e.message, 'message', contains('airport'))),
+      refusedWith(
+        RegExp(
+          r'^Undefined parameter type \{airport\} in step "I fly to \{airport\}" '
+          r'at \S*steps_test\.dart:\d+: no step file declares it$',
+        ),
+      ),
     );
   });
 

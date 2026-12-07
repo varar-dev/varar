@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -191,13 +192,10 @@ public final class Conformance {
      * BundleArtifacts}.
      *
      * <p><b>{@code contextFactory} is a single {@link Supplier}</b>, not (as in TS/Python) a
-     * function keyed by step file: every Java conformance fixture registers exactly one state
-     * type via a single {@code steps} call (see {@code RegistryRegistrar}), so there is
-     * never more than one context factory to dispatch to. {@link Execute.ExecutePorts} still
-     * declares {@code createContext} as a {@code Function<String, Object>} keyed by step file
-     * (that port is unaware of this simplification — it's shared with any future non-conformance
-     * caller that might need per-file contexts) — this method just wraps {@code contextFactory}
-     * in a function that ignores its argument.
+     * function keyed by step file: this is the form for a bundle with ONE step file, which
+     * registers exactly one state type, so there is never more than one context factory to
+     * dispatch to — this method just wraps {@code contextFactory} in a function that ignores
+     * its argument. A bundle with several step files uses the {@code Function}-taking overload.
      *
      * <p>{@code contextFactory} is typed {@code Supplier<?>}, not {@code
      * Supplier<dev.varar.State>}: this package ({@code varar-core}) has zero compile-time
@@ -217,12 +215,23 @@ public final class Conformance {
      */
     public static BundleArtifacts runConformance(
             Ast.Doc doc, Registry registry, Supplier<?> contextFactory, Reference.OathWorkspace workspace) {
+        return runConformance(doc, registry, (String file) -> contextFactory.get(), workspace);
+    }
+
+    /**
+     * As {@link #runConformance(Ast.Doc, Registry, Supplier, Reference.OathWorkspace)}, for a
+     * bundle with several step files: {@code createContext} is keyed by step file ({@link
+     * Registry.StepRegistration#expressionSourceFile()}), exactly as {@link Execute.ExecutePorts}
+     * declares it, so each file's steps run against that file's own state.
+     */
+    public static BundleArtifacts runConformance(
+            Ast.Doc doc, Registry registry, Function<String, Object> createContext, Reference.OathWorkspace workspace) {
         Plan.ExecutionPlan execution = Plan.plan(doc, registry, workspace);
 
         Map<Integer, List<Execute.StepObservation>> observed = new HashMap<>();
         Execute.ExecutePorts ports = new Execute.ExecutePorts(
                 diagnostic -> {}, // diagnostics are already captured in the plan artifact
-                file -> contextFactory.get(),
+                createContext,
                 observation -> observed.computeIfAbsent(observation.exampleIndex(), k -> new ArrayList<>())
                         .add(observation));
 
