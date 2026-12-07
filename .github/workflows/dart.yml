@@ -36,7 +36,7 @@ jobs:
       # The dart/ pub workspace: format (no diff) and analyze every package.
       - name: pub get
         working-directory: dart
-        run: dart pub get
+        run: dart pub get --enforce-lockfile
       - name: format
         working-directory: dart
         run: dart format --output=none --set-exit-if-changed .

@@ -112,7 +112,7 @@ rust:
 	conformance/adapter/smoke.sh examples/rust-cargotest
 
 # .NET port: the dotnet/ solution (net10.0), formatted with dotnet format,
-# built and tested (four conformance artifacts x 15 bundles + config corpus +
+# built and tested (four conformance artifacts x every bundle + config corpus +
 # drift + runner + the VSTest adapter smoke sample).
 dotnet:
 	cd dotnet && dotnet format --verify-no-changes && dotnet test
@@ -139,8 +139,12 @@ go:
 # `dart test`, and the Flutter sample, which runs the same oaths as widget tests
 # via `flutter test` (the adapter's `declare: testWidgets`).
 DART_PACKAGES = core varar conformance config runner test
+# `--enforce-lockfile`: a Dart older than the one .tool-versions pins resolves
+# older packages and would rewrite dart/pubspec.lock, leaving the tree dirty
+# after a green run. Enforcing the lock fails the build instead, naming the SDK
+# the lock needs (`make install-tools` installs it).
 dart:
-	cd dart && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos
+	cd dart && dart pub get --enforce-lockfile && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos
 	dart format --output=none --set-exit-if-changed conformance/bundles
 	set -e; for p in $(DART_PACKAGES); do (cd dart/packages/$$p && dart test); done
 	cd examples/dart-test && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
@@ -210,7 +214,7 @@ coverage-go:
 # mostly exercised from the conformance package), so the per-package lcov
 # files overlap and are merged line by line rather than concatenated.
 coverage-dart:
-	cd dart && dart pub get && rm -rf coverage && mkdir -p coverage/raw \
+	cd dart && dart pub get --enforce-lockfile && rm -rf coverage && mkdir -p coverage/raw \
 	  && for p in $(DART_PACKAGES); do \
 	       (cd packages/$$p && dart test --coverage-path=../../coverage/raw/$$p.lcov \
 	         --coverage-package='^varar(_core|_config|_runner|_test)?$$') || exit 1; \
