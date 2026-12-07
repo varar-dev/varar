@@ -191,7 +191,10 @@ var indexSentences = []string{
 }
 
 func TestFindHitsFindsTheSameHitsWithTheIndexAsByTryingEveryStep(t *testing.T) {
-	registry := DefineParameterType(CreateRegistry(), "airport", "[A-Z]{3}", func(g []string) Value { return StrValue(g[0]) })
+	registry, err := DefineParameterType(CreateRegistry(), "airport", "[A-Z]{3}", func(g []string) Value { return StrValue(g[0]) })
+	if err != nil {
+		t.Fatal(err)
+	}
 	for i, expression := range indexExpressions {
 		next, err := AddStep(registry, expression, "steps.go", i+1, NoopHandler(), nil)
 		if err != nil {
