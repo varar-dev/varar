@@ -86,6 +86,18 @@
           <jvmTarget>21</jvmTarget>
         </configuration>
       </plugin>
+      <!-- Kotest's JUnit Platform engine reports a disabled test's reason only
+           when this environment variable is "true" (otherwise an empty one), so
+           OathSpecGroupTest can assert the VARAR_GROUP skip reason (#197). -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <environmentVariables>
+            <KOTEST_SHOW_IGNORE_REASONS>true</KOTEST_SHOW_IGNORE_REASONS>
+          </environmentVariables>
+        </configuration>
+      </plugin>
     </plugins>
   </build>
 
