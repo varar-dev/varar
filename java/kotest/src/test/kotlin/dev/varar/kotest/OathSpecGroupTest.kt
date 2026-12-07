@@ -11,6 +11,7 @@ import org.junit.platform.testkit.engine.EngineTestKit
 import org.junit.platform.testkit.engine.EventConditions.displayName
 import org.junit.platform.testkit.engine.EventConditions.event
 import org.junit.platform.testkit.engine.EventConditions.finishedWithFailure
+import org.junit.platform.testkit.engine.EventConditions.skippedWithReason
 import org.junit.platform.testkit.engine.EventConditions.test
 import org.junit.platform.testkit.engine.TestExecutionResultConditions.message
 
@@ -64,6 +65,13 @@ class OathSpecGroupTest {
                 .execute()
 
         results.testEvents().assertStatistics { it.succeeded(1).skipped(1).failed(0) }
+        results
+            .testEvents()
+            .assertThatEvents()
+            .haveExactly(
+                1,
+                event(test(), skippedWithReason("not in the group picked with VARAR_GROUP")),
+            )
         val json = Files.readString(GROUP_ROOT.resolve(".varar/smoke/oaths/cukes.md.json"))
         assertTrue(json.contains("\"group\": \"smoke\""), json)
         assertTrue(

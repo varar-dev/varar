@@ -16,6 +16,7 @@ import dev.varar.runner.Results
 import dev.varar.runner.Run
 import dev.varar.runner.StepLoader
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.core.test.Enabled
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -31,10 +32,12 @@ import java.nio.file.Path
  * container: such a paragraph plans to no example, so without it the suite would stay green having
  * checked nothing. v1 defers (matching pytest-varar) per-example fixture lifecycle.
  *
- * `VARAR_GROUP` picks a group of examples to run (ADR 0020): the others are declared with Kotest's
- * own `xtest`, so they are reported as ignored rather than dropped, and recorded as `skipped`. A
- * group the run cannot honour — undeclared, a missing selection file, a selection file line naming
- * no oath — is one failing test, `varar:group: <message>`, and nothing else is declared.
+ * `VARAR_GROUP` picks a group of examples to run (ADR 0020): the others are declared disabled, with
+ * the reason "not in the group picked with VARAR_GROUP" (which Kotest's JUnit Platform engine
+ * passes on only when `KOTEST_SHOW_IGNORE_REASONS=true`), so they are reported as ignored rather
+ * than dropped, and recorded as `skipped`. A group the run cannot honour — undeclared, a missing
+ * selection file, a selection file line naming no oath — is one failing test, `varar:group:
+ * <message>`, and nothing else is declared.
  *
  * @param root the directory holding varar.config.json; also what its docs.include/docs.exclude
  *   globs resolve against (defaults to the module working directory, a missing varar.config.json
@@ -161,10 +164,13 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
                             .distinct()
                     if (selected != null && example.key() !in selected) {
                         // Outside the group: Kotest's own skip, so the count of what didn't run
-                        // is on screen, and `skipped` in the run result.
+                        // is on screen, and `skipped` in the run result. Disabled with the reason
+                        // every adapter gives, which `xtest` cannot carry (#197).
                         outcomes.examples[index] =
                             Result.ExampleResult(example.name(), Result.Status.SKIPPED, lines, null)
-                        xtest(example.name()) {}
+                        test(example.name()).config(
+                            enabledOrReasonIf = { Enabled.disabled(SKIP_REASON) }
+                        ) {}
                         continue
                     }
                     test(example.name()) {
@@ -245,6 +251,8 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
     )
 
     private companion object {
+        const val SKIP_REASON = "not in the group picked with VARAR_GROUP"
+
         fun relOf(root: Path, oathPath: Path): String =
             root
                 .toAbsolutePath()
