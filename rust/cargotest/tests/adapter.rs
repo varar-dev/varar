@@ -337,12 +337,13 @@ mod plan_diagnostics {
 }
 
 // Groups (ADR 0020): VARAR_GROUP picks a group, the examples outside it are
-// `cargo test`'s own ignored trials and recorded as skipped, and a group the
+// reported `ignored` by `cargo test` and recorded as skipped, and a group the
 // config does not declare fails before any example runs. The end-to-end
 // counterpart is the smoke contract's group-skips and unknown-group-fails.
 mod groups {
     use super::{build_registry, context};
-    use std::path::PathBuf;
+    use libtest_mimic::Arguments;
+    use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
     use varar_cargotest::trials_in_group;
     use varar_runner::Results;
@@ -369,31 +370,89 @@ mod groups {
         root
     }
 
-    fn ignored(trials: &[libtest_mimic::Trial]) -> Vec<(&str, bool)> {
-        trials
-            .iter()
-            .map(|t| (t.name(), t.has_ignored_flag()))
+    /// Run the `smoke` group of `root` with these `cargo test` arguments, as
+    /// `run` does: `(passed, failed, ignored)` and the record written, if any.
+    fn run_smoke(root: &Path, args: Arguments) -> ((u64, u64, u64), Option<String>) {
+        let results = Arc::new(Mutex::new(Results::in_group(Some("smoke".to_string()))));
+        let (trials, _) =
+            trials_in_group(root, build_registry, context, Some("smoke"), &results).unwrap();
+        let args = Arguments {
+            test_threads: Some(1),
+            quiet: true,
+            ..args
+        };
+        let c = libtest_mimic::run(&args, trials);
+        results.lock().unwrap().flush_all(root);
+        let written = std::fs::read_to_string(root.join(".varar/smoke/q.md.json")).ok();
+        ((c.num_passed, c.num_failed, c.num_ignored), written)
+    }
+
+    fn statuses(record: &str) -> Vec<&str> {
+        record
+            .lines()
+            .filter_map(|l| l.trim().strip_prefix(r#""status": ""#))
+            .map(|s| s.trim_end_matches(['"', ',']))
             .collect()
     }
 
     #[test]
     fn an_example_outside_the_group_is_an_ignored_trial_recorded_as_skipped() {
         let root = project("tag", None);
-        let results = Arc::new(Mutex::new(Results::in_group(Some("smoke".to_string()))));
-        let (trials, _) =
-            trials_in_group(&root, build_registry, context, Some("smoke"), &results).unwrap();
-        assert_eq!(
-            ignored(&trials),
-            vec![
-                ("q.md::Q › the answer is 42", false),
-                ("q.md::Q › the answer is 43", true)
-            ]
-        );
-        results.lock().unwrap().flush_all(&root);
-        let written = std::fs::read_to_string(root.join(".varar/smoke/q.md.json")).unwrap();
+        let (counts, written) = run_smoke(&root, Arguments::default());
+        assert_eq!(counts, (1, 0, 1));
+        let written = written.unwrap();
         assert!(written.contains(r#""group": "smoke""#), "{written}");
-        assert!(written.contains(r#""status": "skipped""#), "{written}");
+        assert_eq!(statuses(&written), vec!["passed", "skipped"], "{written}");
         assert!(!root.join(".varar/q.md.json").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // #194: a flag that runs ignored trials must not turn a skipped example
+    // into a passed one.
+    #[test]
+    fn no_flag_makes_an_example_outside_the_group_pass() {
+        let root = project("include-ignored", None);
+        let args = Arguments {
+            include_ignored: true,
+            ..Arguments::default()
+        };
+        let (counts, written) = run_smoke(&root, args);
+        assert_eq!(counts, (1, 0, 1));
+        assert_eq!(statuses(&written.unwrap()), vec!["passed", "skipped"]);
+        let _ = std::fs::remove_dir_all(&root);
+
+        let root = project("ignored", None);
+        let args = Arguments {
+            ignored: true,
+            ..Arguments::default()
+        };
+        let (counts, _) = run_smoke(&root, args);
+        assert_eq!(counts.0, 0, "nothing passes under --ignored");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    // #195: the record lists the examples `cargo test` ran, in the group or
+    // not, so a name filter leaves out the skipped ones it filtered too.
+    #[test]
+    fn a_name_filter_records_only_the_examples_it_ran() {
+        let root = project("filter-in", None);
+        let args = Arguments {
+            filter: Some("42".to_string()),
+            ..Arguments::default()
+        };
+        let (counts, written) = run_smoke(&root, args);
+        assert_eq!(counts, (1, 0, 0));
+        assert_eq!(statuses(&written.unwrap()), vec!["passed"]);
+        let _ = std::fs::remove_dir_all(&root);
+
+        let root = project("filter-out", None);
+        let args = Arguments {
+            filter: Some("43".to_string()),
+            ..Arguments::default()
+        };
+        let (counts, written) = run_smoke(&root, args);
+        assert_eq!(counts, (0, 0, 1));
+        assert_eq!(statuses(&written.unwrap()), vec!["skipped"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -402,7 +461,13 @@ mod groups {
         let root = project("none", None);
         let results = Arc::new(Mutex::new(Results::new()));
         let (trials, _) = trials_in_group(&root, build_registry, context, None, &results).unwrap();
-        assert!(ignored(&trials).iter().all(|(_, ignored)| !ignored));
+        let args = Arguments {
+            test_threads: Some(1),
+            quiet: true,
+            ..Arguments::default()
+        };
+        let c = libtest_mimic::run(&args, trials);
+        assert_eq!((c.num_passed, c.num_failed, c.num_ignored), (1, 1, 0));
         let _ = std::fs::remove_dir_all(&root);
     }
 

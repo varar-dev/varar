@@ -28,7 +28,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-use libtest_mimic::{Arguments, Failed, Trial};
+use libtest_mimic::{Arguments, Completion, Failed, Trial};
 use varar_core::diagnostics::Severity;
 use varar_core::drift::{self, prune_baselines, reconcile_drift};
 use varar_core::failure::to_example_failures;
@@ -200,8 +200,10 @@ pub fn trials<M>(
 
 /// Every example (and any drift) as trials, in a run that picked `group` with
 /// `VARAR_GROUP` (ADR 0020) — `None` runs every example. An example outside the
-/// group becomes an IGNORED trial, `cargo test`'s own skip, and is recorded in
-/// `results` as skipped right away: an ignored trial never runs. Planning,
+/// group becomes a trial that ignores itself as it runs — `cargo test` reports
+/// it `ignored` whatever flags it was given, never `ok` — and records itself in
+/// `results` as skipped. Only the trials `cargo test` ran are recorded, in the
+/// group or not, so a name filter shrinks the record alike for both. Planning,
 /// diagnostics and drift still cover every example, whatever the group.
 ///
 /// `Err` — before any example runs — when the config declares no such group,
@@ -334,20 +336,28 @@ fn trials_recording<M>(
             if let Some(selected) = &selected
                 && !selected.contains(&(rel.clone(), example.key.clone()))
             {
-                // Outside the group: libtest's own skip. An ignored trial never
-                // runs, so it is recorded here. Run anyway with `--ignored`, it
-                // still runs nothing: the group decides what runs.
-                if let Ok(mut results) = results.lock() {
-                    let skipped = ExampleResult {
-                        name,
-                        status: Status::Skipped,
-                        lines,
-                        failure: None,
-                        release_failures: Vec::new(),
-                    };
-                    results.record(&path, &src, skipped, &referenced);
-                }
-                trials.push(Trial::test(trial_name, || Ok(())).with_ignored_flag(true));
+                // Outside the group: skipped. The trial ignores itself as it
+                // runs instead of carrying libtest's ignored flag, so no flag
+                // makes it pass: `--ignored` and `--include-ignored` run a
+                // flagged trial, and its empty body passed having checked
+                // nothing (#194). It records itself as it runs, like every
+                // other example, so a name filter that leaves it out leaves it
+                // out of the record too (#195).
+                let recorder = Arc::clone(results);
+                let reason = format!("not in group {}", group.as_deref().unwrap_or_default());
+                trials.push(Trial::ignorable_test(trial_name, move || {
+                    if let Ok(mut results) = recorder.lock() {
+                        let skipped = ExampleResult {
+                            name,
+                            status: Status::Skipped,
+                            lines,
+                            failure: None,
+                            release_failures: Vec::new(),
+                        };
+                        results.record(&path, &src, skipped, &referenced);
+                    }
+                    Ok(Completion::ignored_with(reason))
+                }));
                 continue;
             }
             let recorder = Arc::clone(results);
