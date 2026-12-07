@@ -120,3 +120,61 @@ export function defineParameterType<T = unknown>(
   formats.set(input.name, input.format as ParameterFormat)
   return { ...registry, formats }
 }
+
+// A parameter type as a step file declared it: the type, plus where.
+export type ParameterTypeDefinition = ParameterTypeInput & {
+  readonly sourceFile?: string
+  readonly sourceLine?: number
+}
+
+const at = (file: string | undefined, line: number | undefined): string =>
+  file === undefined ? '<unknown>' : `${file}:${line ?? 0}`
+
+// Build a registry from everything a project's step files declared. Parameter
+// types are defined FIRST, then every step is compiled against all of them, so
+// a type is usable by any step whatever order the files loaded in — the
+// cross-port contract conformance bundle 29 pins. `addStep` and
+// `defineParameterType` above are the order-dependent folds this is made of.
+//
+// A project has one set of parameter types, so three declarations are errors
+// here rather than surprises later: a name declared twice, a name that
+// redeclares a built-in, and a step naming a type nobody declared.
+export function buildRegistry(input: {
+  readonly parameterTypes: ReadonlyArray<ParameterTypeDefinition>
+  readonly steps: ReadonlyArray<StepInput>
+}): Registry {
+  let registry = createRegistry()
+  const declared = new Map<string, ParameterTypeDefinition>()
+  for (const definition of input.parameterTypes) {
+    const { sourceFile, sourceLine, ...type } = definition
+    const where = at(sourceFile, sourceLine)
+    const earlier = declared.get(type.name)
+    if (earlier) {
+      throw new Error(
+        `duplicate parameter type {${type.name}} at ${at(earlier.sourceFile, earlier.sourceLine)} and ${where}: a parameter type is declared once for the whole project`,
+      )
+    }
+    if (registry.parameterTypes.lookupByTypeName(type.name)) {
+      throw new Error(
+        `parameter type {${type.name}} at ${where} redeclares a built-in parameter type`,
+      )
+    }
+    declared.set(type.name, definition)
+    registry = defineParameterType(registry, type)
+  }
+  for (const step of input.steps) {
+    try {
+      registry = addStep(registry, step)
+    } catch (error) {
+      const undefinedType = /Undefined parameter type '([^']*)'/.exec(
+        error instanceof Error ? error.message : '',
+      )
+      if (!undefinedType) throw error
+      throw new Error(
+        `Undefined parameter type {${undefinedType[1]}} in step "${step.expression}" at ${at(step.expressionSourceFile, step.expressionSourceLine)}: no step file declares it`,
+        { cause: error },
+      )
+    }
+  }
+  return registry
+}
