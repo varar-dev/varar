@@ -35,6 +35,7 @@ on the command line (`npx @varar/cli …`, Node.js required, any project languag
 | Preview a rename | `plan_rename` | `varar rename --dry-run '<old>' '<new>'` |
 | Rename a step and every sentence it matches | `rename_step` | `varar rename '<old>' '<new>'` |
 | Accept deliberate drift for one oath | `accept_drift` | the runner's update flag (below) |
+| Add an example to a `file` group | `add_to_group` | `varar group add <group> <oath>:<line>` |
 
 - **Check `list_steps` before writing a step.** Reuse an existing one rather
   than adding a near-duplicate that splits the vocabulary.

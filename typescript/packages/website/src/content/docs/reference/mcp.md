@@ -28,6 +28,7 @@ previous call. Paths are relative to the project root; lines and columns are
 | `plan_rename` | `from`, `to` | The edits a rename would make: the expression, and every sentence it matches. Writes nothing. |
 | `rename_step` | `from`, `to` | Makes those edits, and lists the files written. |
 | `accept_drift` | `path` | Records the oath's paragraphs that stopped being examples as prose in `varar.lock`. For deliberate drift only. |
+| `add_to_group` | `group`, `path`, `line`? | Adds the example at `line`, or with no line the whole oath, to a [`file` group](/reference/configuration/#select-file)'s selection file. Refuses a group of another kind. |
 
 `plan_rename` and `rename_step` refuse the same renames as
 [`varar rename`](/reference/rename/#what-it-refuses), and change nothing. A

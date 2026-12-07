@@ -5,7 +5,7 @@ import { buildHandlers } from './handlers.ts'
 import { createNodeFileSystem } from './node-file-system.ts'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
 import type { Range } from './protocol.ts'
-import { createStore } from './store.ts'
+import { type AddToGroupResult, createStore } from './store.ts'
 import { uriToPath } from './uri.ts'
 
 // The language server's engine without the protocol: what `varar rename` and
@@ -45,6 +45,8 @@ export type WorkspaceDiagnostic = {
   readonly message: string
 }
 
+export type { AddToGroupResult } from './store.ts'
+
 export type VararWorkspace = {
   // Re-read the workspace from disk. A long-lived caller (the MCP server)
   // calls it before each request, since files change between requests.
@@ -62,6 +64,9 @@ export type VararWorkspace = {
   rename(from: string, to: string): Promise<RenamePlan>
   // Write edits to disk and return the paths that changed.
   apply(edits: ReadonlyArray<FileEdit>): Promise<ReadonlyArray<string>>
+  // Add the example at `line` (1-based) of an oath, or with no line the whole
+  // oath, to a group's selection file (ADR 0020). `path` is absolute.
+  addToGroup(group: string, path: string, line?: number): Promise<AddToGroupResult>
 }
 
 export async function openWorkspace(root: string): Promise<VararWorkspace> {
@@ -70,6 +75,7 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
     fs,
     config: await loadConfig(root),
     grammarLoader: createNodeGrammarLoader(),
+    root,
   })
   await store.reindex()
   const handlers = buildHandlers(store)
@@ -86,6 +92,7 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
         message: d.message,
       }))
     },
+    addToGroup: (group, path, line) => store.addToGroup(group, path, line),
     async acceptDrift(path) {
       await store.acceptDrift(path)
       await store.reindex()

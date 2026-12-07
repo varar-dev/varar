@@ -333,4 +333,7 @@ A concept no corpus pins drifts, so this lands with:
   whole run on a selection file line that selects nothing; those that plan
   per oath (vitest, pytest, unittest, JUnit, Kotest, vstest) fail that oath
   with one `varar:selection` test. Both fail loudly, which is what §3 asks.
-- The "add to group" LSP code action and CLI command are not built yet.
+- "Add to group" is one store method behind three faces: the LSP code action
+  (on an example, one per `file` group), `varar group add`, and the MCP tool
+  `add_to_group`. A `glob` or `tag` group is refused: a tag comment is how an
+  example joins a tag group, and it is written in the oath itself.

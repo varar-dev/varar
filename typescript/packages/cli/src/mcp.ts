@@ -88,6 +88,23 @@ const TOOLS = [
       required: ['path'],
     },
   },
+  {
+    name: 'add_to_group',
+    description:
+      'Add an example, or a whole oath, to a group whose selector is a selection file (varar.config.json `groups`, `"select": "file"`). Writes the example\'s varar.lock line, so never write one by hand. For a `tag` group, put a tag comment above the example instead.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        group: { type: 'string', description: 'The group, as varar.config.json names it.' },
+        path: { type: 'string', description: 'The oath, relative path.' },
+        line: {
+          type: 'number',
+          description: 'A line (1-based) inside the example. Omit to add the whole oath.',
+        },
+      },
+      required: ['group', 'path'],
+    },
+  },
 ] as const
 
 export type McpServer = {
@@ -193,6 +210,16 @@ export function createMcpServer(
       case 'accept_drift':
         await workspace.acceptDrift(resolve(cwd, String(args.path)))
         return { accepted: String(args.path) }
+      case 'add_to_group': {
+        const line = typeof args.line === 'number' ? args.line : undefined
+        const result = await workspace.addToGroup(
+          String(args.group),
+          resolve(cwd, String(args.path)),
+          line,
+        )
+        if (!result.ok) throw new ToolError(result.error)
+        return { file: rel(result.file), line: result.line, changed: result.changed }
+      }
       default:
         throw new ToolError(`Unknown tool "${name}".`)
     }

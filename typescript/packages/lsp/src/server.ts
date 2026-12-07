@@ -67,8 +67,8 @@ export function registerHandlers(
         // user's invocation (Ctrl+Space) and as they type letters.
         completionProvider: { resolveProvider: false },
         // "Accept as prose" on a drift diagnostic, executed via a server command.
-        codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix] },
-        executeCommandProvider: { commands: ['varar.acceptDrift'] },
+        codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix, CodeActionKind.Refactor] },
+        executeCommandProvider: { commands: ['varar.acceptDrift', 'varar.addToGroup'] },
         // Rename a step from either end — the expression in its step file, or
         // a sentence it matches — and every sentence follows. The VS Code
         // extension drives the same engine through var/planRename so it can
@@ -255,10 +255,42 @@ export function registerHandlers(
         edit: { changes: { [fix.uri]: [{ range: fix.range, newText: fix.newText }] } },
       })
     }
+    // "Add to group" (ADR 0020): on an example, one action per group the
+    // config selects with a selection file. The server writes the line, so it
+    // is always the example's key as the selector reads it.
+    if (store) {
+      const line = params.range.start.line + 1
+      const planned = store.index().oaths.get(uriToPath(params.textDocument.uri))
+      const inExample = planned?.plan.examples.some(
+        (ex) => ex.span.startLine <= line && line <= ex.span.endLine,
+      )
+      if (inExample) {
+        for (const group of store.fileGroups()) {
+          actions.push({
+            title: `Add this example to group "${group}"`,
+            kind: CodeActionKind.Refactor,
+            command: {
+              title: `Add to group "${group}"`,
+              command: 'varar.addToGroup',
+              arguments: [params.textDocument.uri, group, line],
+            },
+          })
+        }
+      }
+    }
     return actions
   })
 
   connection.onExecuteCommand(async (params) => {
+    if (params.command === 'varar.addToGroup' && store) {
+      const [uri, group, line] = (params.arguments ?? []) as [string, string, number]
+      const result = await store.addToGroup(group, uriToPath(uri), line)
+      if (!result.ok) void connection.window.showErrorMessage(result.error)
+      else if (result.changed)
+        void connection.window.showInformationMessage(`Added to group "${group}".`)
+      else void connection.window.showInformationMessage(`Group "${group}" already has it.`)
+      return
+    }
     if (params.command !== 'varar.acceptDrift' || !store) return
     const uri = params.arguments?.[0] as string | undefined
     if (!uri) return

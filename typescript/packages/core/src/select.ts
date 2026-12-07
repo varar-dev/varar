@@ -87,3 +87,20 @@ function selectByFile<E extends SelectableExample>(
     (ex) => wholeOaths.has(ex.oathPath) || keys.has(`${ex.oathPath}\t${ex.key}`),
   )
 }
+
+// The selection file line that selects one example, or with no key the whole
+// oath: what "add to group" writes, and exactly what selectByFile reads.
+export function selectionLine(oathPath: string, key?: string): string {
+  return key === undefined ? oathPath : `${oathPath}\t${key}`
+}
+
+// A selection file's text with one more line, appended. Unchanged when the
+// file already selects it: the same line, or, for an example, a line that
+// selects its whole oath. Hand-written lines and comments are kept as they are.
+export function addToSelection(text: string, oathPath: string, key?: string): string {
+  const line = selectionLine(oathPath, key)
+  const lines = text.split('\n').map((l) => l.replace(/\r$/, ''))
+  if (lines.includes(line) || (key !== undefined && lines.includes(oathPath))) return text
+  const base = text === '' || text.endsWith('\n') ? text : `${text}\n`
+  return `${base}${line}\n`
+}

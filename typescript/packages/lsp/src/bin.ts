@@ -12,6 +12,7 @@ registerHandlers(connection, async (rootUri) => {
     fs: createNodeFileSystem(root),
     config: await loadConfig(root),
     grammarLoader: createNodeGrammarLoader(),
+    root,
   }
 })
 connection.listen()
