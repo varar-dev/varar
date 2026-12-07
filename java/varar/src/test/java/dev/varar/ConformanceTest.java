@@ -169,6 +169,7 @@ class ConformanceTest {
                 List.of(
                         new dev.varar.conformance.bundle29.FlightsSteps(),
                         new dev.varar.conformance.bundle29.PlacesSteps());
+            case "30-float-parameter" -> List.of(new dev.varar.conformance.bundle30.HalvesSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }

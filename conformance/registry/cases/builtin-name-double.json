@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [
+    {
+      "name": "double",
+      "regexp": "\\w+",
+      "sourceFile": "varar/types.steps",
+      "sourceLine": 3
+    }
+  ],
+  "steps": [],
+  "error": "parameter type {double} at varar/types.steps:3 redeclares a built-in parameter type"
+}

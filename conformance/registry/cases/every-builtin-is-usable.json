@@ -1,0 +1,78 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "kind": "sensor",
+      "expression": "I have {int} cukes",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 1
+    },
+    {
+      "kind": "sensor",
+      "expression": "it weighs {float} kg",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 2
+    },
+    {
+      "kind": "sensor",
+      "expression": "the word is {word}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 3
+    },
+    {
+      "kind": "sensor",
+      "expression": "the name is {string}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 4
+    },
+    {
+      "kind": "sensor",
+      "expression": "I see {}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 5
+    },
+    {
+      "kind": "sensor",
+      "expression": "it costs {double}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 6
+    },
+    {
+      "kind": "sensor",
+      "expression": "the total is {bigdecimal}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 7
+    },
+    {
+      "kind": "sensor",
+      "expression": "the flag is {byte}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 8
+    },
+    {
+      "kind": "sensor",
+      "expression": "the port is {short}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 9
+    },
+    {
+      "kind": "sensor",
+      "expression": "the id is {long}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 10
+    },
+    {
+      "kind": "sensor",
+      "expression": "the count is {biginteger}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 11
+    },
+    {
+      "kind": "sensor",
+      "expression": "the title is {emph}",
+      "sourceFile": "varar/builtins.steps",
+      "sourceLine": 12
+    }
+  ],
+  "error": null
+}

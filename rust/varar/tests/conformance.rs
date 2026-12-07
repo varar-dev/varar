@@ -89,6 +89,8 @@ mod b27;
 mod b29_flights;
 #[path = "../../../conformance/bundles/29-shared-parameter-type/places.steps.rs"]
 mod b29_places;
+#[path = "../../../conformance/bundles/30-float-parameter/halves.steps.rs"]
+mod b30;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -166,6 +168,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "29-shared-parameter-type" => {
             bundle!(b29_flights as "flights", b29_places as "places")
         }
+        "30-float-parameter" => bundle!(b30),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

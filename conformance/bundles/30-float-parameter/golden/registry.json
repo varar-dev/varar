@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "Half of {float} is {float}.",
+      "parameterTypeNames": [
+        "float",
+        "float"
+      ]
+    }
+  ]
+}

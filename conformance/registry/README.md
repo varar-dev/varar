@@ -32,7 +32,10 @@ The rules the cases hold:
 - A name declared twice is an error naming both declarations, first then
   second.
 - A custom type cannot take the name of a built-in (cucumber-expressions' own,
-  or Varar's `emph`).
+  or Varar's `emph`). There is one `builtin-name-<name>` case per built-in, so
+  a port missing one is caught.
+- Every built-in is usable in a step expression with nothing declared
+  (`every-builtin-is-usable`).
 - A step naming a type nobody declared is an error naming the type, the step
   expression and where the step is defined.
 - A step expression defined twice is an error naming both definitions.

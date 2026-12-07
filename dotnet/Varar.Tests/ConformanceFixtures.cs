@@ -45,6 +45,7 @@ public static class ConformanceFixtures
             // Two step files, registered in name order as every port loads them: flights USES
             // {airport} and registers first, places DECLARES it.
             ["29-shared-parameter-type"] = InOrder(Corpus.B29.FlightsSteps.Register, Corpus.B29.PlacesSteps.Register),
+            ["30-float-parameter"] = Corpus.B30.HalvesSteps.Register,
         };
 
     /// <summary>A bundle with several step files: one registrar folding each into the same builder, in the order given.</summary>
@@ -138,6 +139,7 @@ public static class ConformanceFixtures
             ["29-shared-parameter-type"] = ByStepFile(
                 ("flights.steps", Corpus.B29.FlightsSteps.State),
                 ("places.steps", Corpus.B29.PlacesSteps.State)),
+            ["30-float-parameter"] = One(Corpus.B30.HalvesSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>
