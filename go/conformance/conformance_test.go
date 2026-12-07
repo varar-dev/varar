@@ -48,6 +48,7 @@ import (
 	b27 "github.com/varar-dev/varar/go/conformance/b27"
 	b28 "github.com/varar-dev/varar/go/conformance/b28"
 	b29 "github.com/varar-dev/varar/go/conformance/b29"
+	b30 "github.com/varar-dev/varar/go/conformance/b30"
 )
 
 type fixture struct {
@@ -86,6 +87,7 @@ var fixtures = map[string]fixture{
 	"27-stimulus-returns-nothing":   {b27.Register, oneState(b27.State)},
 	"28-stimulus-returns-non-state": {b28.Register, oneState(b28.State)},
 	"29-shared-parameter-type":      {registerB29, stateB29},
+	"30-float-parameter":            {b30.Register, oneState(b30.State)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file

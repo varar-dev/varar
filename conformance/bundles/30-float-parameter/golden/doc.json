@@ -1,0 +1,69 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 32,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 60,
+            "endLine": 5,
+            "endOffset": 91,
+            "startCol": 1,
+            "startLine": 5,
+            "startOffset": 32
+          },
+          "text": "Half of 3 is 1.5. Half of -0.5 is -0.25. Half of 1E2 is 50."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Float parameters",
+        "Halving"
+      ],
+      "span": {
+        "endCol": 60,
+        "endLine": 5,
+        "endOffset": 91,
+        "startCol": 1,
+        "startLine": 5,
+        "startOffset": 32
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 19,
+        "endLine": 1,
+        "endOffset": 18,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Float parameters"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 11,
+        "endLine": 3,
+        "endOffset": 30,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 20
+      },
+      "text": "Halving"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}
