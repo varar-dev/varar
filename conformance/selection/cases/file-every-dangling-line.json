@@ -1,0 +1,47 @@
+{
+  "about": "Every line that selects nothing is reported, one per message line, in file order.",
+  "examples": [
+    {
+      "oathPath": "varar/library.md",
+      "key": "Maya borrowed *Emma*, due back on June 1, 2026. She returns it on June 1, 2026",
+      "tags": [
+        "browser",
+        "library"
+      ]
+    },
+    {
+      "oathPath": "varar/library.md",
+      "key": "Kai has no loans. Kai borrows *Beloved*",
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "oathPath": "varar/late-fees.md",
+      "key": "A loan 3 days overdue costs 3 kroner",
+      "tags": [
+        "fees",
+        "smoke"
+      ]
+    },
+    {
+      "oathPath": "varar/yahtzee.md",
+      "key": "I roll 1, 1, 1, 1, 1. The score is 50",
+      "tags": []
+    },
+    {
+      "oathPath": "varar/yahtzee.md",
+      "key": "I roll 1, 2, 3, 4, 6. The score is 0",
+      "tags": [
+        "smoke"
+      ]
+    }
+  ],
+  "selector": {
+    "select": "file",
+    "path": "varar/browser.select",
+    "text": "# old\nvarar/gone.md\nvarar/yahtzee.md\tI roll 1, 1, 1, 1, 1. The score is 50\nvarar/yahtzee.md\tI roll 6, 6, 6, 6, 6. The score is 50\n"
+  },
+  "selected": null,
+  "error": "varar/browser.select:2: no example is in varar/gone.md\nvarar/browser.select:4: no example in varar/yahtzee.md has the key \"I roll 6, 6, 6, 6, 6. The score is 50\""
+}

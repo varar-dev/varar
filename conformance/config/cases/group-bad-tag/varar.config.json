@@ -1,0 +1,10 @@
+{
+  "groups": {
+    "smoke": {
+      "select": "tag",
+      "tags": [
+        "@smoke"
+      ]
+    }
+  }
+}

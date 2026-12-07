@@ -1,0 +1,8 @@
+{
+  "groups": {
+    "smoke": {
+      "select": "tag",
+      "path": "x.select"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "about": "A path alone that is no oath with examples is an error.",
+  "examples": [
+    {
+      "oathPath": "varar/library.md",
+      "key": "Maya borrowed *Emma*, due back on June 1, 2026. She returns it on June 1, 2026",
+      "tags": [
+        "browser",
+        "library"
+      ]
+    },
+    {
+      "oathPath": "varar/library.md",
+      "key": "Kai has no loans. Kai borrows *Beloved*",
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "oathPath": "varar/late-fees.md",
+      "key": "A loan 3 days overdue costs 3 kroner",
+      "tags": [
+        "fees",
+        "smoke"
+      ]
+    },
+    {
+      "oathPath": "varar/yahtzee.md",
+      "key": "I roll 1, 1, 1, 1, 1. The score is 50",
+      "tags": []
+    },
+    {
+      "oathPath": "varar/yahtzee.md",
+      "key": "I roll 1, 2, 3, 4, 6. The score is 0",
+      "tags": [
+        "smoke"
+      ]
+    }
+  ],
+  "selector": {
+    "select": "file",
+    "path": "varar/browser.select",
+    "text": "varar/gone.md\n"
+  },
+  "selected": null,
+  "error": "varar/browser.select:1: no example is in varar/gone.md"
+}

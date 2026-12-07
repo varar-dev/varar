@@ -27,6 +27,13 @@ final class ReturnShapeError extends VararError {
   ReturnShapeError(super.message);
 }
 
+/// A selection file line that selects nothing (ADR 0020 §3): the selection
+/// must never shrink quietly, so the group fails instead. One error carries
+/// every such line, one per message line, in file order.
+final class SelectionError extends VararError {
+  SelectionError(super.message);
+}
+
 /// An example carrying an `error` fence ran without failing.
 final class UnexpectedPassError extends VararError {
   UnexpectedPassError([super.message = 'expected the example to fail, but it passed']);

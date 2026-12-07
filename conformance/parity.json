@@ -211,6 +211,20 @@
         "go": "json_value.go"
       },
       "why": "TypeScript, Python, Ruby and Dart need no module: their artifacts are already native trees, so the stdlib parser (JSON.parse / json.loads / JSON.parse / jsonDecode) compares directly. A module is required where the port has no stdlib JSON at all (Java, Rust) or where the artifact is a Value tree the parsed JSON has to be lifted into (.NET, Go)."
+    },
+    {
+      "name": "select",
+      "what": "a group's selector (glob, file, tag) \u2192 the examples it selects (ADR 0020)",
+      "files": {
+        "typescript": "select.ts",
+        "python": "select.py",
+        "java": "Select.java",
+        "ruby": "select.rb",
+        "rust": "select.rs",
+        "dotnet": "Select.cs",
+        "go": "select.go",
+        "dart": "select.dart"
+      }
     }
   ]
 }

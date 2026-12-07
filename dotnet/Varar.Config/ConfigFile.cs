@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Varar.Core;
 
 namespace Varar.Config;
@@ -23,7 +24,37 @@ public sealed record Globs(ImmutableArray<string> Include, ImmutableArray<string
 public sealed record ParsedConfig(
     Globs Docs,
     ImmutableArray<string> Steps,
-    ImmutableDictionary<string, string> Snippets);
+    ImmutableDictionary<string, string> Snippets,
+    ImmutableDictionary<string, Selector> Groups);
+
+/// <summary>A group's selector, as declared (ADR 0020).</summary>
+public abstract record Selector
+{
+    private Selector()
+    {
+    }
+
+    /// <summary>The selector's kind: <c>glob</c>, <c>file</c> or <c>tag</c>.</summary>
+    public abstract string Kind { get; }
+
+    /// <summary><c>glob</c>: the <c>docs</c> shape, over oath paths.</summary>
+    public sealed record Glob(ImmutableArray<string> Include, ImmutableArray<string> Exclude) : Selector
+    {
+        public override string Kind => "glob";
+    }
+
+    /// <summary><c>file</c>: names a selection file.</summary>
+    public sealed record File(string Path) : Selector
+    {
+        public override string Kind => "file";
+    }
+
+    /// <summary><c>tag</c>: tag names, any one of which selects an example.</summary>
+    public sealed record Tag(ImmutableArray<string> Tags) : Selector
+    {
+        public override string Kind => "tag";
+    }
+}
 
 /// <summary>
 /// Strict, fail-loud reader of <c>varar.config.json</c>. Port of <c>config.ts</c>: no defaults for
@@ -32,7 +63,7 @@ public sealed record ParsedConfig(
 public static class ConfigFile
 {
     private static readonly HashSet<string> KnownKeys =
-        new(StringComparer.Ordinal) { "$schema", "docs", "steps", "snippets" };
+        new(StringComparer.Ordinal) { "$schema", "docs", "steps", "snippets", "groups" };
 
     private static readonly HashSet<string> KnownDocsKeys =
         new(StringComparer.Ordinal) { "include", "exclude" };
@@ -40,7 +71,19 @@ public static class ConfigFile
     public static readonly ParsedConfig Empty = new(
         new Globs([], []),
         [],
-        ImmutableDictionary<string, string>.Empty);
+        ImmutableDictionary<string, string>.Empty,
+        ImmutableDictionary<string, Selector>.Empty);
+
+    // A group name and a tag name share one spelling (ADR 0020).
+    private static readonly Regex NameRe = new(@"^[a-z0-9][a-z0-9-]*\z", RegexOptions.CultureInvariant);
+
+    private static readonly ImmutableDictionary<string, ImmutableArray<string>> SelectorKeys =
+        new Dictionary<string, ImmutableArray<string>>(StringComparer.Ordinal)
+        {
+            ["glob"] = ["select", "include", "exclude"],
+            ["file"] = ["select", "path"],
+            ["tag"] = ["select", "tags"],
+        }.ToImmutableDictionary(StringComparer.Ordinal);
 
     /// <summary>Parses config text (no filesystem). Fails loudly with the path prefixed.</summary>
     public static ParsedConfig Parse(string jsonText, string sourcePath)
@@ -68,7 +111,7 @@ public static class ConfigFile
                 if (!KnownKeys.Contains(prop.Name))
                 {
                     throw new ConfigException(
-                        $"{sourcePath}: unknown key \"{prop.Name}\" (known keys: docs, steps, snippets)");
+                        $"{sourcePath}: unknown key \"{prop.Name}\" (known keys: docs, steps, snippets, groups)");
                 }
             }
 
@@ -114,7 +157,8 @@ public static class ConfigFile
             return new ParsedConfig(
                 docs,
                 StringArray(root, "steps", "steps", sourcePath),
-                snippets);
+                snippets,
+                ParseGroups(root, sourcePath));
         }
     }
 
@@ -133,7 +177,120 @@ public static class ConfigFile
         ])),
         new("steps", Value.List(config.Steps.Select(Value.Of))),
         new("snippets", Value.Map(config.Snippets.Select(kv => new KeyValuePair<string, Value>(kv.Key, Value.Of(kv.Value))))),
+        new("groups", Value.Map(config.Groups.Select(kv => new KeyValuePair<string, Value>(kv.Key, SelectorArtifact(kv.Value))))),
     ]);
+
+    private static Value SelectorArtifact(Selector selector) => selector switch
+    {
+        Selector.Glob g => Value.Map([
+            new("select", Value.Of("glob")),
+            new("include", Value.List(g.Include.Select(Value.Of))),
+            new("exclude", Value.List(g.Exclude.Select(Value.Of))),
+        ]),
+        Selector.File f => Value.Map([new("select", Value.Of("file")), new("path", Value.Of(f.Path))]),
+        Selector.Tag t => Value.Map([new("select", Value.Of("tag")), new("tags", Value.List(t.Tags.Select(Value.Of)))]),
+        _ => throw new ArgumentOutOfRangeException(nameof(selector)),
+    };
+
+    private static ImmutableDictionary<string, Selector> ParseGroups(JsonElement root, string sourcePath)
+    {
+        if (!root.TryGetProperty("groups", out var groupsEl) || groupsEl.ValueKind == JsonValueKind.Null)
+        {
+            return ImmutableDictionary<string, Selector>.Empty;
+        }
+
+        if (groupsEl.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigException($"{sourcePath}: \"groups\" must be an object");
+        }
+
+        var groups = ImmutableDictionary.CreateBuilder<string, Selector>(StringComparer.Ordinal);
+        foreach (var group in groupsEl.EnumerateObject())
+        {
+            var name = group.Name;
+            var where = $"groups.{name}";
+            if (!NameRe.IsMatch(name))
+            {
+                throw new ConfigException(
+                    $"{sourcePath}: group name \"{name}\" must be lower-case letters, digits and hyphens, not starting with a hyphen");
+            }
+
+            var raw = group.Value;
+            if (raw.ValueKind != JsonValueKind.Object)
+            {
+                throw new ConfigException($"{sourcePath}: \"{where}\" must be an object");
+            }
+
+            var select = raw.TryGetProperty("select", out var selectEl) && selectEl.ValueKind == JsonValueKind.String
+                ? selectEl.GetString()!
+                : null;
+            if (select is null || !SelectorKeys.TryGetValue(select, out var known))
+            {
+                throw new ConfigException($"{sourcePath}: \"{where}.select\" must be one of glob, file, tag");
+            }
+
+            foreach (var prop in raw.EnumerateObject())
+            {
+                if (!known.Contains(prop.Name))
+                {
+                    throw new ConfigException(
+                        $"{sourcePath}: unknown key \"{where}.{prop.Name}\" (known for {select}: {string.Join(", ", known.Skip(1))})");
+                }
+            }
+
+            groups[name] = select switch
+            {
+                "glob" => ParseGlob(raw, where, sourcePath),
+                "file" => ParseFile(raw, where, sourcePath),
+                _ => ParseTag(raw, where, sourcePath),
+            };
+        }
+
+        return groups.ToImmutable();
+    }
+
+    private static Selector ParseGlob(JsonElement raw, string where, string sourcePath)
+    {
+        if (!raw.TryGetProperty("include", out var include) || include.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigException($"{sourcePath}: \"{where}.include\" is required");
+        }
+
+        return new Selector.Glob(
+            StringArray(raw, "include", $"{where}.include", sourcePath),
+            StringArray(raw, "exclude", $"{where}.exclude", sourcePath));
+    }
+
+    private static Selector ParseFile(JsonElement raw, string where, string sourcePath)
+    {
+        if (!raw.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String ||
+            path.GetString()!.Length == 0)
+        {
+            throw new ConfigException($"{sourcePath}: \"{where}.path\" must be a non-empty string");
+        }
+
+        return new Selector.File(path.GetString()!);
+    }
+
+    private static Selector ParseTag(JsonElement raw, string where, string sourcePath)
+    {
+        if (!raw.TryGetProperty("tags", out var tagsEl) || tagsEl.ValueKind == JsonValueKind.Null)
+        {
+            throw new ConfigException($"{sourcePath}: \"{where}.tags\" is required");
+        }
+
+        var tags = StringArray(raw, "tags", $"{where}.tags", sourcePath);
+        foreach (var tag in tags)
+        {
+            if (!NameRe.IsMatch(tag))
+            {
+                throw new ConfigException(
+                    $"{sourcePath}: tag \"{tag}\" in \"{where}.tags\" must be lower-case letters, digits and hyphens, not starting with a hyphen");
+            }
+        }
+
+        return new Selector.Tag(tags);
+    }
 
     private static ImmutableArray<string> StringArray(JsonElement parent, string key, string label, string sourcePath)
     {

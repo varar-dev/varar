@@ -18,6 +18,7 @@ test('parseConfig reads all keys', () => {
     docs: { include: ['oaths/**/*.md'], exclude: ['oaths/wip/**'] },
     steps: ['**/*.steps.ts'],
     snippets: { typescript: 'T' },
+    groups: {},
   })
 })
 
@@ -27,6 +28,7 @@ test('all keys are optional and default to empty; $schema is ignored', () => {
     docs: { include: [], exclude: [] },
     steps: [],
     snippets: {},
+    groups: {},
   })
 })
 
@@ -39,6 +41,7 @@ test('null values are treated as absent, not errors', () => {
     docs: { include: [], exclude: [] },
     steps: [],
     snippets: {},
+    groups: {},
   })
 })
 
@@ -111,4 +114,28 @@ test('findFiles respects exclude globs', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test('groups: each selector is read; a wrong one throws naming the group', () => {
+  const cfg = parseConfig(
+    JSON.stringify({
+      groups: {
+        sql: { select: 'glob', include: ['varar/sql/**'] },
+        browser: { select: 'file', path: 'varar/browser.select' },
+        smoke: { select: 'tag', tags: ['smoke'] },
+      },
+    }),
+    'varar.config.json',
+  )
+  expect(cfg.groups).toEqual({
+    sql: { select: 'glob', include: ['varar/sql/**'], exclude: [] },
+    browser: { select: 'file', path: 'varar/browser.select' },
+    smoke: { select: 'tag', tags: ['smoke'] },
+  })
+  expect(() =>
+    parseConfig('{ "groups": { "x": { "select": "regex" } } }', 'varar.config.json'),
+  ).toThrowError(/groups\.x\.select/)
+  expect(() =>
+    parseConfig('{ "groups": { "X": { "select": "tag", "tags": [] } } }', 'varar.config.json'),
+  ).toThrowError(/group name "X"/)
 })

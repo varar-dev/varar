@@ -48,6 +48,7 @@ pub mod registry;
 pub mod release;
 pub mod result;
 pub mod scanner;
+pub mod select;
 pub mod sentences;
 pub mod span;
 pub mod step_index;
