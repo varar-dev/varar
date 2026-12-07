@@ -88,23 +88,13 @@ type Steps[C any] struct {
 // one another, so step files with different state types still register into
 // one project-wide registry.
 type registrations struct {
-	base           core.Registry
 	parameterTypes []core.ParameterTypeDefinition
 	steps          []core.StepDefinition
 }
 
 // NewSteps is a builder over a fresh registry.
 func NewSteps[C any]() *Steps[C] {
-	return FromRegistry[C](core.CreateRegistry())
-}
-
-// FromRegistry is a builder that continues folding into an existing registry.
-// That registry is already built: its steps keep the parameter types they were
-// compiled with, while its parameter types are visible to the steps added
-// here. To share one set of registrations between step files with different
-// state types, use Rebind instead.
-func FromRegistry[C any](registry core.Registry) *Steps[C] {
-	return &Steps[C]{pending: &registrations{base: registry}}
+	return &Steps[C]{pending: &registrations{}}
 }
 
 // Rebind is the same builder seen with another state type: both register into
@@ -213,7 +203,7 @@ func (s *Steps[C]) Param(name, regexp string, parse any, format ...any) *Steps[C
 // location of the registration at fault. The builder is left as it was, so
 // more can be registered and Build called again.
 func (s *Steps[C]) Build() (core.Registry, error) {
-	return core.BuildRegistry(s.pending.base, s.pending.parameterTypes, s.pending.steps)
+	return core.BuildRegistry(s.pending.parameterTypes, s.pending.steps)
 }
 
 // Registry is Build for the usual case, where a wiring error should stop the

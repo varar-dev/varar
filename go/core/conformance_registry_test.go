@@ -82,7 +82,7 @@ func TestRegistryConformance(t *testing.T) {
 				}
 			}
 
-			_, err = BuildRegistry(CreateRegistry(), parameterTypes, steps)
+			_, err = BuildRegistry(parameterTypes, steps)
 			switch {
 			case c.Error == nil && err != nil:
 				t.Errorf("expected the build to succeed, got: %v", err)

@@ -122,7 +122,27 @@ func AddStep(registry Registry, expression, sourceFile string, sourceLine int, h
 
 // DefineParameterType registers a custom parameter type and returns a new
 // Registry recording it.
-func DefineParameterType(registry Registry, name, regexp string, parse ParseFn) Registry {
+//
+// It errors when name is a built-in's or is already defined in registry, in the
+// words BuildRegistry uses, without the source location this fold does not
+// know. Steps already in registry were compiled without the new type; to
+// declare types and steps in any order, use BuildRegistry.
+func DefineParameterType(registry Registry, name, regexp string, parse ParseFn) (Registry, error) {
+	if isBuiltinParameterType(name) {
+		return registry, &RegistryError{
+			Kind:    ErrDuplicateParameterType,
+			Message: fmt.Sprintf("parameter type {%s} redeclares a built-in parameter type", name),
+		}
+	}
+	for _, existing := range registry.CustomParameterTypes {
+		if existing.Name == name {
+			return registry, &RegistryError{
+				Kind: ErrDuplicateParameterType,
+				Message: fmt.Sprintf(
+					"duplicate parameter type {%s}: a parameter type is declared once for the whole project", name),
+			}
+		}
+	}
 	customTypes := make([]CustomParameterType, len(registry.CustomParameterTypes), len(registry.CustomParameterTypes)+1)
 	copy(customTypes, registry.CustomParameterTypes)
 	customTypes = append(customTypes, CustomParameterType{Name: name, Regexp: regexp})
@@ -135,15 +155,18 @@ func DefineParameterType(registry Registry, name, regexp string, parse ParseFn) 
 		CustomParameterTypes: customTypes,
 		customParse:          parseMap,
 		Formats:              registry.Formats,
-	}
+	}, nil
 }
 
 // DefineParameterTypeWithFormat is DefineParameterType additionally retaining a
 // display format.
-func DefineParameterTypeWithFormat(registry Registry, name, regexp string, parse ParseFn, format FormatFn) Registry {
-	next := DefineParameterType(registry, name, regexp, parse)
+func DefineParameterTypeWithFormat(registry Registry, name, regexp string, parse ParseFn, format FormatFn) (Registry, error) {
+	next, err := DefineParameterType(registry, name, regexp, parse)
+	if err != nil {
+		return registry, err
+	}
 	formats := next.cloneFormats()
 	formats[name] = format
 	next.Formats = formats
-	return next
+	return next, nil
 }
