@@ -23,6 +23,12 @@
       "parameterTypeNames": [
         "airport"
       ]
+    },
+    {
+      "expression": "I checked in at {airport}",
+      "parameterTypeNames": [
+        "airport"
+      ]
     }
   ]
 }

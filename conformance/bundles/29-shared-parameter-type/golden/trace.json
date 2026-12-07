@@ -36,6 +36,17 @@
           "ordinal": 3,
           "outcome": "pass",
           "stepText": "The destination code is osl."
+        },
+        {
+          "contextKey": {
+            "exampleName": "Flying to Oslo",
+            "stepFile": "places.steps"
+          },
+          "exampleName": "Flying to Oslo",
+          "matchedExpression": "I checked in at {airport}",
+          "ordinal": 4,
+          "outcome": "pass",
+          "stepText": "I checked in at LHR"
         }
       ]
     }

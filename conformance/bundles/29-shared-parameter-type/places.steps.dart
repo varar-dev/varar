@@ -12,4 +12,9 @@ final fixture = steps<Ctx>(() => (checkedInAt: null))
   ..stimulus(
     'I check in at {airport}',
     (Ctx state, String checkedInAt) => (checkedInAt: checkedInAt),
-  );
+  )
+  // Runs after flights.steps.dart has written its own state. Each step file
+  // has its own state, so this one still holds the check-in; a harness that
+  // shared one state between step files would have lost it, and this sensor
+  // fails.
+  ..sensor('I checked in at {airport}', (Ctx state) => state.checkedInAt);
