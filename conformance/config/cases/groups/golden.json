@@ -1,0 +1,39 @@
+{
+  "docs": {
+    "exclude": [],
+    "include": [
+      "varar/**/*.md"
+    ]
+  },
+  "groups": {
+    "browser": {
+      "path": "varar/browser.select",
+      "select": "file"
+    },
+    "level-2": {
+      "exclude": [
+        "varar/b.md"
+      ],
+      "include": [
+        "varar/a.md"
+      ],
+      "select": "glob"
+    },
+    "smoke": {
+      "select": "tag",
+      "tags": [
+        "smoke",
+        "browser"
+      ]
+    },
+    "sql": {
+      "exclude": [],
+      "include": [
+        "varar/persistence/**"
+      ],
+      "select": "glob"
+    }
+  },
+  "snippets": {},
+  "steps": []
+}

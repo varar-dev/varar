@@ -13,6 +13,7 @@ final class Config {
     this.docsExclude = const [],
     this.steps = const [],
     this.snippets = const {},
+    this.groups = const {},
   });
 
   /// Oath discovery globs. No default: an empty `include` discovers nothing.
@@ -24,12 +25,49 @@ final class Config {
   final List<String> steps;
   final Map<String, String> snippets;
 
+  /// Named subsets of the examples, each declared by a selector (ADR 0020).
+  final Map<String, GroupSelector> groups;
+
   /// The canonical projection the config conformance corpus compares.
   Map<String, Object?> toJson() => {
     'docs': {'include': docsInclude, 'exclude': docsExclude},
     'steps': steps,
     'snippets': snippets,
+    'groups': {for (final MapEntry(:key, :value) in groups.entries) key: value.toJson()},
   };
+}
+
+/// A group's selector, as declared (ADR 0020).
+sealed class GroupSelector {
+  const GroupSelector();
+
+  /// The canonical projection the config conformance corpus compares.
+  Map<String, Object?> toJson();
+}
+
+/// Selects every example in the oaths its globs match — the `docs` shape.
+final class GlobGroupSelector extends GroupSelector {
+  const GlobGroupSelector({required this.include, this.exclude = const []});
+  final List<String> include;
+  final List<String> exclude;
+  @override
+  Map<String, Object?> toJson() => {'select': 'glob', 'include': include, 'exclude': exclude};
+}
+
+/// Selects the examples a selection file lists.
+final class FileGroupSelector extends GroupSelector {
+  const FileGroupSelector(this.path);
+  final String path;
+  @override
+  Map<String, Object?> toJson() => {'select': 'file', 'path': path};
+}
+
+/// Selects the examples carrying any one of [tags].
+final class TagGroupSelector extends GroupSelector {
+  const TagGroupSelector(this.tags);
+  final List<String> tags;
+  @override
+  Map<String, Object?> toJson() => {'select': 'tag', 'tags': tags};
 }
 
 /// A config that cannot be used: malformed JSON, an unknown key, a wrong type.
@@ -40,7 +78,7 @@ final class ConfigError implements Exception {
   String toString() => message;
 }
 
-const _knownKeys = {r'$schema', 'docs', 'steps', 'snippets'};
+const _knownKeys = {r'$schema', 'docs', 'steps', 'snippets', 'groups'};
 const _knownDocsKeys = {'include', 'exclude'};
 
 List<String> _stringList(Object? value, String key, String source) {
@@ -49,6 +87,72 @@ List<String> _stringList(Object? value, String key, String source) {
     throw ConfigError('$source: "$key" must be an array of strings');
   }
   return value.cast<String>();
+}
+
+// A group name and a tag name share one spelling (ADR 0020).
+final _name = RegExp(r'^[a-z0-9][a-z0-9-]*$');
+
+const _selectorKeys = {
+  'glob': ['select', 'include', 'exclude'],
+  'file': ['select', 'path'],
+  'tag': ['select', 'tags'],
+};
+
+Map<String, GroupSelector> _groups(Object? value, String source) {
+  if (value == null) return const {};
+  if (value is! Map<String, Object?>) throw ConfigError('$source: "groups" must be an object');
+  final groups = <String, GroupSelector>{};
+  for (final MapEntry(key: name, value: raw) in value.entries) {
+    final where = 'groups.$name';
+    if (!_name.hasMatch(name)) {
+      throw ConfigError(
+        '$source: group name "$name" must be lower-case letters, digits and hyphens, '
+        'not starting with a hyphen',
+      );
+    }
+    if (raw is! Map<String, Object?>) throw ConfigError('$source: "$where" must be an object');
+    final select = raw['select'];
+    final known = _selectorKeys[select];
+    if (select is! String || known == null) {
+      throw ConfigError('$source: "$where.select" must be one of glob, file, tag');
+    }
+    for (final key in raw.keys) {
+      if (!known.contains(key)) {
+        throw ConfigError(
+          '$source: unknown key "$where.$key" (known for $select: ${known.skip(1).join(', ')})',
+        );
+      }
+    }
+    groups[name] = switch (select) {
+      'glob' => GlobGroupSelector(
+        include:
+            raw['include'] == null
+                ? throw ConfigError('$source: "$where.include" is required')
+                : _stringList(raw['include'], '$where.include', source),
+        exclude: _stringList(raw['exclude'], '$where.exclude', source),
+      ),
+      'file' => switch (raw['path']) {
+        final String path when path.isNotEmpty => FileGroupSelector(path),
+        _ => throw ConfigError('$source: "$where.path" must be a non-empty string'),
+      },
+      _ => TagGroupSelector(_tags(raw['tags'], where, source)),
+    };
+  }
+  return Map.unmodifiable(groups);
+}
+
+List<String> _tags(Object? value, String where, String source) {
+  if (value == null) throw ConfigError('$source: "$where.tags" is required');
+  final tags = _stringList(value, '$where.tags', source);
+  for (final tag in tags) {
+    if (!_name.hasMatch(tag)) {
+      throw ConfigError(
+        '$source: tag "$tag" in "$where.tags" must be lower-case letters, digits and hyphens, '
+        'not starting with a hyphen',
+      );
+    }
+  }
+  return tags;
 }
 
 /// Parse the TEXT of a varar.config.json. Pure: nothing is read from [source],
@@ -64,7 +168,7 @@ Config parseConfig(String text, String source) {
   if (data is! Map<String, Object?>) throw ConfigError('$source: top level must be an object');
   for (final key in data.keys) {
     if (!_knownKeys.contains(key)) {
-      throw ConfigError('$source: unknown key "$key" (known keys: docs, steps, snippets)');
+      throw ConfigError('$source: unknown key "$key" (known keys: docs, steps, snippets, groups)');
     }
   }
   var include = const <String>[];
@@ -93,6 +197,7 @@ Config parseConfig(String text, String source) {
     docsExclude: exclude,
     steps: _stringList(data['steps'], 'steps', source),
     snippets: snippets,
+    groups: _groups(data['groups'], source),
   );
 }
 

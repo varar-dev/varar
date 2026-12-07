@@ -51,9 +51,32 @@ class ConfigConformanceTest {
         artifact.put("docs", docs);
         artifact.put("steps", config.steps());
         artifact.put("snippets", config.snippets());
+        Map<String, Object> groups = new LinkedHashMap<>();
+        config.groups().forEach((name, selector) -> groups.put(name, project(selector)));
+        artifact.put("groups", groups);
         Object actual = JsonValue.normalize(artifact);
         Object expected = JsonValue.normalize(
                 JsonValue.parse(Files.readString(caseDir.resolve("golden.json"), StandardCharsets.UTF_8)));
         assertEquals(expected, actual, () -> caseDir.getFileName() + " mismatch");
+    }
+
+    private static Map<String, Object> project(Selector selector) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        switch (selector) {
+            case Selector.Glob g -> {
+                out.put("select", "glob");
+                out.put("include", g.include());
+                out.put("exclude", g.exclude());
+            }
+            case Selector.File f -> {
+                out.put("select", "file");
+                out.put("path", f.path());
+            }
+            case Selector.Tag t -> {
+                out.put("select", "tag");
+                out.put("tags", t.tags());
+            }
+        }
+        return out;
     }
 }

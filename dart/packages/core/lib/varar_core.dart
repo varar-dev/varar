@@ -29,6 +29,7 @@ export 'src/release.dart';
 export 'src/registry.dart';
 export 'src/result.dart';
 export 'src/scanner.dart';
+export 'src/select.dart';
 export 'src/sentences.dart';
 export 'src/span.dart';
 export 'src/step_index.dart';

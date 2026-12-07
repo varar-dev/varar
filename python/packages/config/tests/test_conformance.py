@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from varar_config import read_config
+from varar_config import FileSelector, GlobSelector, Selector, read_config
 
 # python/packages/config/tests -> parents[4] = repo root
 CASES_DIR = Path(__file__).resolve().parents[4] / "conformance" / "config" / "cases"
@@ -24,7 +24,16 @@ def _artifact(cfg) -> dict:
         "docs": {"include": list(cfg.docs_include), "exclude": list(cfg.docs_exclude)},
         "steps": list(cfg.steps),
         "snippets": dict(cfg.snippets),
+        "groups": {name: _selector(sel) for name, sel in cfg.groups.items()},
     }
+
+
+def _selector(sel: Selector) -> dict:
+    if isinstance(sel, GlobSelector):
+        return {"select": "glob", "include": list(sel.include), "exclude": list(sel.exclude)}
+    if isinstance(sel, FileSelector):
+        return {"select": "file", "path": sel.path}
+    return {"select": "tag", "tags": list(sel.tags)}
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.name)

@@ -1,12 +1,51 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Mapping
+from typing import Literal, Mapping, Union
 
-_KNOWN_KEYS = {"$schema", "docs", "steps", "snippets"}
+_KNOWN_KEYS = {"$schema", "docs", "steps", "snippets", "groups"}
 _KNOWN_DOCS_KEYS = {"include", "exclude"}
+
+# A group name and a tag name share one spelling (ADR 0020).
+_NAME_RE = re.compile(r"[a-z0-9][a-z0-9-]*")
+
+
+@dataclass(frozen=True, slots=True)
+class GlobSelector:
+    """A ``glob`` group selector: the ``docs`` shape."""
+
+    include: tuple[str, ...]
+    exclude: tuple[str, ...] = ()
+    select: Literal["glob"] = "glob"
+
+
+@dataclass(frozen=True, slots=True)
+class FileSelector:
+    """A ``file`` group selector: names a selection file."""
+
+    path: str
+    select: Literal["file"] = "file"
+
+
+@dataclass(frozen=True, slots=True)
+class TagSelector:
+    """A ``tag`` group selector: lists tag names, any one of which selects."""
+
+    tags: tuple[str, ...]
+    select: Literal["tag"] = "tag"
+
+
+# A group's selector, as declared (ADR 0020).
+Selector = Union[GlobSelector, FileSelector, TagSelector]
+
+_SELECTOR_KEYS: Mapping[str, tuple[str, ...]] = {
+    "glob": ("select", "include", "exclude"),
+    "file": ("select", "path"),
+    "tag": ("select", "tags"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -15,6 +54,7 @@ class Config:
     docs_exclude: tuple[str, ...] = ()
     steps: tuple[str, ...] = ()
     snippets: Mapping[str, str] = field(default_factory=dict)
+    groups: Mapping[str, Selector] = field(default_factory=dict)
 
 
 def _string_tuple(value: object, key: str, source: str) -> tuple[str, ...]:
@@ -23,6 +63,61 @@ def _string_tuple(value: object, key: str, source: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
         raise ValueError(f"{source}: '{key}' must be an array of strings")
     return tuple(value)
+
+
+def _is_name(value: str) -> bool:
+    return _NAME_RE.fullmatch(value) is not None
+
+
+def _parse_groups(value: object, source: str) -> dict[str, Selector]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{source}: 'groups' must be an object")
+    groups: dict[str, Selector] = {}
+    for name, raw in value.items():
+        where = f"groups.{name}"
+        if not _is_name(name):
+            raise ValueError(
+                f'{source}: group name "{name}" must be lower-case letters, digits and '
+                "hyphens, not starting with a hyphen"
+            )
+        if not isinstance(raw, dict):
+            raise ValueError(f"{source}: '{where}' must be an object")
+        select = raw.get("select")
+        if not isinstance(select, str) or select not in _SELECTOR_KEYS:
+            raise ValueError(f"{source}: '{where}.select' must be one of glob, file, tag")
+        known = _SELECTOR_KEYS[select]
+        for key in raw:
+            if key not in known:
+                raise ValueError(
+                    f"{source}: unknown key '{where}.{key}' "
+                    f"(known for {select}: {', '.join(known[1:])})"
+                )
+        if select == "glob":
+            if raw.get("include") is None:
+                raise ValueError(f"{source}: '{where}.include' is required")
+            groups[name] = GlobSelector(
+                include=_string_tuple(raw["include"], f"{where}.include", source),
+                exclude=_string_tuple(raw.get("exclude"), f"{where}.exclude", source),
+            )
+        elif select == "file":
+            path = raw.get("path")
+            if not isinstance(path, str) or path == "":
+                raise ValueError(f"{source}: '{where}.path' must be a non-empty string")
+            groups[name] = FileSelector(path=path)
+        else:
+            if raw.get("tags") is None:
+                raise ValueError(f"{source}: '{where}.tags' is required")
+            tags = _string_tuple(raw["tags"], f"{where}.tags", source)
+            for tag in tags:
+                if not _is_name(tag):
+                    raise ValueError(
+                        f"{source}: tag \"{tag}\" in '{where}.tags' must be lower-case "
+                        "letters, digits and hyphens, not starting with a hyphen"
+                    )
+            groups[name] = TagSelector(tags=tags)
+    return groups
 
 
 def parse_config(text: str, source: str) -> Config:
@@ -49,7 +144,7 @@ def parse_config(text: str, source: str) -> Config:
     if unknown:
         raise ValueError(
             f"{path}: unknown key(s): {', '.join(sorted(unknown))} "
-            "(known keys: docs, steps, snippets)"
+            "(known keys: docs, steps, snippets, groups)"
         )
     docs = data.get("docs")
     if docs is None:
@@ -71,6 +166,7 @@ def parse_config(text: str, source: str) -> Config:
         docs_exclude=_string_tuple(docs.get("exclude"), "docs.exclude", path),
         steps=_string_tuple(data.get("steps"), "steps", path),
         snippets=dict(snippets),
+        groups=_parse_groups(data.get("groups"), path),
     )
 
 

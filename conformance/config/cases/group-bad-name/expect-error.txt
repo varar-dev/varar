@@ -1,0 +1,1 @@
+A group name is lower-case letters, digits and hyphens.

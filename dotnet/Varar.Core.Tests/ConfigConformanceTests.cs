@@ -49,8 +49,8 @@ public class ConfigConformanceTests
     }
 
     [Fact]
-    public void AllEightCasesAreExercised() =>
-        Assert.Equal(8, Directory.EnumerateDirectories(CasesDir()).Count());
+    public void AllFourteenCasesAreExercised() =>
+        Assert.Equal(14, Directory.EnumerateDirectories(CasesDir()).Count());
 
     private static string CasesDir()
     {

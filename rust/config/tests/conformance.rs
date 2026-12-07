@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use varar_config::{Config, read_config};
+use varar_config::{Config, Selector, read_config};
 use varar_core::json_value::parse_json_value;
 use varar_core::value::Value;
 
@@ -17,7 +17,7 @@ fn list(strings: &[String]) -> Value {
     Value::List(strings.iter().map(|s| Value::from(s.as_str())).collect())
 }
 
-/// Project to `{ docs: { include, exclude }, steps, snippets }`.
+/// Project to `{ docs: { include, exclude }, steps, snippets, groups }`.
 fn artifact(config: &Config) -> Value {
     let docs = Value::map(vec![
         ("include".to_string(), list(&config.docs_include)),
@@ -29,11 +29,35 @@ fn artifact(config: &Config) -> Value {
             .iter()
             .map(|(k, v)| (k.clone(), Value::from(v.as_str()))),
     );
+    let groups = Value::map(
+        config
+            .groups
+            .iter()
+            .map(|(name, selector)| (name.clone(), selector_artifact(selector))),
+    );
     Value::map(vec![
         ("docs".to_string(), docs),
         ("steps".to_string(), list(&config.steps)),
         ("snippets".to_string(), snippets),
+        ("groups".to_string(), groups),
     ])
+}
+
+/// A selector as declared: `select` plus that selector's own fields.
+fn selector_artifact(selector: &Selector) -> Value {
+    let select = |name: &str| ("select".to_string(), Value::from(name));
+    match selector {
+        Selector::Glob { include, exclude } => Value::map(vec![
+            select("glob"),
+            ("include".to_string(), list(include)),
+            ("exclude".to_string(), list(exclude)),
+        ]),
+        Selector::File { path } => Value::map(vec![
+            select("file"),
+            ("path".to_string(), Value::from(path.as_str())),
+        ]),
+        Selector::Tag { tags } => Value::map(vec![select("tag"), ("tags".to_string(), list(tags))]),
+    }
 }
 
 #[test]

@@ -34,10 +34,25 @@ func toConfigArtifact(cfg config.Config) core.Value {
 		"include": strList(cfg.DocsInclude),
 		"exclude": strList(cfg.DocsExclude),
 	})
+	groups := map[string]core.Value{}
+	for name, sel := range cfg.Groups {
+		fields := map[string]core.Value{"select": core.StrValue(sel.Select)}
+		switch sel.Select {
+		case "glob":
+			fields["include"] = strList(sel.Include)
+			fields["exclude"] = strList(sel.Exclude)
+		case "file":
+			fields["path"] = core.StrValue(sel.Path)
+		case "tag":
+			fields["tags"] = strList(sel.Tags)
+		}
+		groups[name] = core.MapValue(fields)
+	}
 	return core.MapValue(map[string]core.Value{
 		"docs":     docs,
 		"steps":    strList(cfg.Steps),
 		"snippets": core.MapValue(snippets),
+		"groups":   core.MapValue(groups),
 	})
 }
 

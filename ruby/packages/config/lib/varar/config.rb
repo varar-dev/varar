@@ -10,14 +10,34 @@ module Varar
     VERSION = '0.9.1'
 
     # The parsed config. All fields default to empty.
-    Config = Data.define(:docs_include, :docs_exclude, :steps, :snippets) do
-      def initialize(docs_include: [], docs_exclude: [], steps: [], snippets: {})
+    Config = Data.define(:docs_include, :docs_exclude, :steps, :snippets, :groups) do
+      def initialize(docs_include: [], docs_exclude: [], steps: [], snippets: {}, groups: {})
         super
       end
     end
 
-    KNOWN_KEYS = %w[$schema docs steps snippets].freeze
+    # A group's selector, as declared (ADR 0020). `glob` has the `docs` shape;
+    # `file` names a selection file; `tag` lists tag names.
+    GlobSelector = Data.define(:include, :exclude) do
+      def select = 'glob'
+    end
+    FileSelector = Data.define(:path) do
+      def select = 'file'
+    end
+    TagSelector = Data.define(:tags) do
+      def select = 'tag'
+    end
+
+    KNOWN_KEYS = %w[$schema docs steps snippets groups].freeze
     KNOWN_DOCS_KEYS = %w[include exclude].freeze
+    # A group name and a tag name share one spelling (ADR 0020).
+    NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/
+    SELECTOR_KEYS = {
+      'glob' => %w[select include exclude].freeze,
+      'file' => %w[select path].freeze,
+      'tag' => %w[select tags].freeze
+    }.freeze
+    NAME_RULE = 'must be lower-case letters, digits and hyphens, not starting with a hyphen'
 
     module_function
 
@@ -64,8 +84,66 @@ module Varar
         docs_include: string_array(docs['include'], 'docs.include', path),
         docs_exclude: string_array(docs['exclude'], 'docs.exclude', path),
         steps: string_array(data['steps'], 'steps', path),
-        snippets: snippets
+        snippets: snippets,
+        groups: parse_groups(data['groups'], path)
       )
+    end
+
+    def parse_groups(value, path)
+      return {}.freeze if value.nil?
+      raise ArgumentError, "#{path}: 'groups' must be an object" unless value.is_a?(::Hash)
+
+      value.to_h { |name, raw| [name, parse_selector(name, raw, path)] }.freeze
+    end
+
+    def parse_selector(name, raw, path)
+      where = "groups.#{name}"
+      raise ArgumentError, "#{path}: group name \"#{name}\" #{NAME_RULE}" unless NAME_RE.match?(name)
+      raise ArgumentError, "#{path}: '#{where}' must be an object" unless raw.is_a?(::Hash)
+
+      select = raw['select']
+      known = SELECTOR_KEYS[select] if select.is_a?(String)
+      raise ArgumentError, "#{path}: '#{where}.select' must be one of glob, file, tag" if known.nil?
+
+      unknown = raw.keys - known
+      unless unknown.empty?
+        raise ArgumentError, "#{path}: unknown #{where} key(s): #{unknown.sort.join(', ')} " \
+                             "(known for #{select}: #{known.drop(1).join(', ')})"
+      end
+
+      case select
+      when 'glob' then glob_selector(raw, where, path)
+      when 'file' then file_selector(raw, where, path)
+      else tag_selector(raw, where, path)
+      end
+    end
+
+    def glob_selector(raw, where, path)
+      raise ArgumentError, "#{path}: '#{where}.include' is required" if raw['include'].nil?
+
+      GlobSelector.new(
+        include: string_array(raw['include'], "#{where}.include", path),
+        exclude: string_array(raw['exclude'], "#{where}.exclude", path)
+      )
+    end
+
+    def file_selector(raw, where, path)
+      file = raw['path']
+      unless file.is_a?(String) && !file.empty?
+        raise ArgumentError, "#{path}: '#{where}.path' must be a non-empty string"
+      end
+
+      FileSelector.new(path: file)
+    end
+
+    def tag_selector(raw, where, path)
+      raise ArgumentError, "#{path}: '#{where}.tags' is required" if raw['tags'].nil?
+
+      tags = string_array(raw['tags'], "#{where}.tags", path)
+      bad = tags.find { |tag| !NAME_RE.match?(tag) }
+      raise ArgumentError, "#{path}: tag \"#{bad}\" in '#{where}.tags' #{NAME_RULE}" if bad
+
+      TagSelector.new(tags: tags)
     end
 
     def string_array(value, key, path)

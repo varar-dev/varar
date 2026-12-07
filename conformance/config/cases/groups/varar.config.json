@@ -1,0 +1,37 @@
+{
+  "$schema": "../../varar.config.schema.json",
+  "docs": {
+    "include": [
+      "varar/**/*.md"
+    ],
+    "exclude": []
+  },
+  "groups": {
+    "sql": {
+      "select": "glob",
+      "include": [
+        "varar/persistence/**"
+      ]
+    },
+    "browser": {
+      "select": "file",
+      "path": "varar/browser.select"
+    },
+    "smoke": {
+      "select": "tag",
+      "tags": [
+        "smoke",
+        "browser"
+      ]
+    },
+    "level-2": {
+      "select": "glob",
+      "include": [
+        "varar/a.md"
+      ],
+      "exclude": [
+        "varar/b.md"
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "groups": {
+    "Browser": {
+      "select": "tag",
+      "tags": [
+        "browser"
+      ]
+    }
+  }
+}

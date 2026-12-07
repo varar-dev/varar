@@ -5,11 +5,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
  * The parsed varar.config.json — the single shared config file for all var
@@ -17,25 +19,45 @@ import java.util.TreeSet;
  * {@code docs.include} has no default (empty discovers nothing),
  * {@code docs.exclude} removes matches, both are plain globs (no {@code !}
  * prefix); {@code steps} globs step-definition files; {@code snippets} maps
- * language id to snippet template. Contract: conformance/config/README.md. All keys optional; unknown
+ * language id to snippet template; {@code groups} maps a group name to its {@link Selector}
+ * (ADR 0020), in declaration order. Contract: conformance/config/README.md. All keys optional; unknown
  * keys, wrong types, and malformed JSON fail loudly (a typo'd config must
  * never silently discover nothing); a {@code $schema} key is ignored.
  */
 public record Config(
-        List<String> docsInclude, List<String> docsExclude, List<String> steps, Map<String, String> snippets) {
+        List<String> docsInclude,
+        List<String> docsExclude,
+        List<String> steps,
+        Map<String, String> snippets,
+        Map<String, Selector> groups) {
 
-    private static final Set<String> KNOWN_KEYS = Set.of("$schema", "docs", "steps", "snippets");
+    private static final Set<String> KNOWN_KEYS = Set.of("$schema", "docs", "steps", "snippets", "groups");
     private static final Set<String> KNOWN_DOCS_KEYS = Set.of("include", "exclude");
+
+    /** A group name and a tag name share one spelling (ADR 0020). */
+    private static final Pattern NAME = Pattern.compile("^[a-z0-9][a-z0-9-]*$");
+
+    private static final Map<String, List<String>> SELECTOR_KEYS = Map.of(
+            "glob", List.of("select", "include", "exclude"),
+            "file", List.of("select", "path"),
+            "tag", List.of("select", "tags"));
 
     public Config {
         docsInclude = List.copyOf(docsInclude);
         docsExclude = List.copyOf(docsExclude);
         steps = List.copyOf(steps);
         snippets = Map.copyOf(snippets);
+        groups = Collections.unmodifiableMap(new LinkedHashMap<>(groups));
+    }
+
+    /** A config with no groups. */
+    public Config(
+            List<String> docsInclude, List<String> docsExclude, List<String> steps, Map<String, String> snippets) {
+        this(docsInclude, docsExclude, steps, snippets, Map.of());
     }
 
     public static Config empty() {
-        return new Config(List.of(), List.of(), List.of(), Map.of());
+        return new Config(List.of(), List.of(), List.of(), Map.of(), Map.of());
     }
 
     /** Reads {@code <root>/varar.config.json}; a missing file is the empty config. */
@@ -100,7 +122,79 @@ public record Config(
                 snippets.put((String) entry.getKey(), value);
             }
         }
-        return new Config(docsInclude, docsExclude, stringList(map.get("steps"), "steps", sourceName), snippets);
+        return new Config(
+                docsInclude,
+                docsExclude,
+                stringList(map.get("steps"), "steps", sourceName),
+                snippets,
+                parseGroups(map.get("groups"), sourceName));
+    }
+
+    private static Map<String, Selector> parseGroups(Object value, String sourceName) {
+        if (value == null) return Map.of();
+        if (!(value instanceof Map<?, ?> groupsMap)) {
+            throw new IllegalArgumentException(sourceName + ": 'groups' must be an object");
+        }
+        Map<String, Selector> groups = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : groupsMap.entrySet()) {
+            String name = (String) entry.getKey();
+            String where = "groups." + name;
+            if (!NAME.matcher(name).matches()) {
+                throw new IllegalArgumentException(sourceName + ": group name '" + name
+                        + "' must be lower-case letters, digits and hyphens, not starting with a hyphen");
+            }
+            if (!(entry.getValue() instanceof Map<?, ?> raw)) {
+                throw new IllegalArgumentException(sourceName + ": '" + where + "' must be an object");
+            }
+            Object select = raw.get("select");
+            List<String> known = select instanceof String s ? SELECTOR_KEYS.get(s) : null;
+            if (known == null) {
+                throw new IllegalArgumentException(
+                        sourceName + ": '" + where + ".select' must be one of glob, file, tag");
+            }
+            for (Object key : raw.keySet()) {
+                if (!known.contains((String) key)) {
+                    throw new IllegalArgumentException(
+                            sourceName + ": unknown key '" + where + "." + key + "' (known for " + select + ": "
+                                    + String.join(", ", known.subList(1, known.size())) + ")");
+                }
+            }
+            Selector selector =
+                    switch ((String) select) {
+                        case "glob" -> {
+                            if (raw.get("include") == null) {
+                                throw new IllegalArgumentException(
+                                        sourceName + ": '" + where + ".include' is required");
+                            }
+                            yield new Selector.Glob(
+                                    stringList(raw.get("include"), where + ".include", sourceName),
+                                    stringList(raw.get("exclude"), where + ".exclude", sourceName));
+                        }
+                        case "file" -> {
+                            if (!(raw.get("path") instanceof String path) || path.isEmpty()) {
+                                throw new IllegalArgumentException(
+                                        sourceName + ": '" + where + ".path' must be a non-empty string");
+                            }
+                            yield new Selector.File(path);
+                        }
+                        default -> {
+                            if (raw.get("tags") == null) {
+                                throw new IllegalArgumentException(sourceName + ": '" + where + ".tags' is required");
+                            }
+                            List<String> tags = stringList(raw.get("tags"), where + ".tags", sourceName);
+                            for (String tag : tags) {
+                                if (!NAME.matcher(tag).matches()) {
+                                    throw new IllegalArgumentException(sourceName + ": tag '" + tag + "' in '" + where
+                                            + ".tags' must be lower-case letters, digits and hyphens,"
+                                            + " not starting with a hyphen");
+                                }
+                            }
+                            yield new Selector.Tag(tags);
+                        }
+                    };
+            groups.put(name, selector);
+        }
+        return groups;
     }
 
     private static List<String> stringList(Object value, String key, String sourceName) {

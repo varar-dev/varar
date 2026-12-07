@@ -1,0 +1,8 @@
+{
+  "groups": {
+    "x": {
+      "select": "regex",
+      "pattern": "a"
+    }
+  }
+}
