@@ -52,6 +52,20 @@
       }
     },
     {
+      "name": "build-registry",
+      "what": "declared parameter types + steps \u2192 the registry, every type defined before any expression compiles, so a type is usable in every step file in any order (conformance/registry)",
+      "files": {
+        "typescript": "registry.ts",
+        "python": "registry.py",
+        "java": "Registry.java",
+        "ruby": "registry.rb",
+        "rust": "registry.rs",
+        "dotnet": "Registry.cs",
+        "go": "build_registry.go",
+        "dart": "registry.dart"
+      }
+    },
+    {
       "name": "plan",
       "what": "AST + registry \u2192 the execution plan",
       "files": {
