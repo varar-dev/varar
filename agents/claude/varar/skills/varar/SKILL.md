@@ -95,6 +95,9 @@ that matches no step**.
   the half that still passes asserts less than the document claims. That is
   why drift exists (below).
 
+**An HTML comment is none of these.** It is not prose and not a delimiter:
+two step paragraphs with only a comment between them are one example.
+
 **Tables and fenced blocks** attach to the paragraph directly above them, and
 go to the last step matched in it. End that paragraph with the step that takes
 the table.
@@ -114,6 +117,22 @@ Ben puts these shares in the basket:
 It works across files (`./other.md#section`) and renders as an ordinary link on
 GitHub. A link with words around it is just a link. The referenced section stops
 running on its own. Keep the chain shallow: one level, two at most.
+
+**Tags are HTML comments of `@name` tokens**, invisible when rendered. A tag
+comment tags what comes right after it: above the first heading, the whole
+oath; above a heading, that section and its subsections; above a paragraph,
+that example.
+
+```markdown
+<!-- @browser -->
+## Borrowing
+```
+
+A tag comment above a table, a fence, a `---`, prose or nothing is an error
+(`tag-attaches-to-nothing`). One above a paragraph that continues the example
+before it is a warning (`tag-merges-into-example`): put a `---` above the
+comment. Tags are not part of an example's key, so adding one is not drift.
+Tag only to put examples in a group (below), never as a label for its own sake.
 
 ## Writing an oath
 
@@ -184,6 +203,23 @@ Each example gets fresh state from the factory. Every port has the same two
 roles bound to a per-example state; its example project at
 https://github.com/varar-dev/varar-examples shows the spelling.
 
+**What the state acquires, it releases, the language's own way.** A factory
+that opens a server, a page or a connection registers it as it acquires it,
+and Varar releases it when the example ends, pass or fail, last first. In
+TypeScript the factory receives a run context; hand the resource to `use`,
+and give it `Symbol.asyncDispose` (or `Symbol.dispose`):
+
+```ts
+const { stimulus, sensor } = steps(async ({ use }) => ({
+  library: use(await openDriver()),
+}))
+```
+
+Other ports use their own protocol (`AutoCloseable`, `IDisposable`, `Drop`, a
+Python generator, `use` with a block). There are no before/after hooks: use
+the test runner's own for the whole run. Reference:
+https://varar.dev/reference/stimuli/#releasing-what-the-state-acquired
+
 **A sensor returns what it observed, and Varar compares it** with what the
 document says, failing on the exact span. Its *slots* are its parameters in
 order, then a trailing table or doc string:
@@ -223,5 +259,15 @@ Oaths run through the project's own test runner (`npx vitest run`, `pytest`,
 `mvn test`, `go test`, …). There is no separate Varar run command. A failure
 points at the cell or span in the Markdown that was wrong, so read the document,
 not the stack trace.
+
+**Groups filter a run.** `varar.config.json` may declare `groups`, each with one
+selector: `glob` (oath paths), `file` (a selection file of `varar.lock` lines)
+or `tag`. `VARAR_GROUP=<name>` runs only that group's examples and reports the
+rest as **skipped**, not passed. An undeclared group, or a selection file line
+that selects nothing, fails the run. The state factory receives the group on
+its run context (`group`), which is how one switch picks the driver a level
+runs against. Drift and diagnostics still cover every example. A group run's
+results go to `.varar/<group>/`. Reference:
+https://varar.dev/reference/configuration/#groups
 
 More: https://varar.dev/reference/examples/
