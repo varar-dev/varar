@@ -58,12 +58,19 @@ test('a notification gets no response', async () => {
   expect(await s.handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined()
 })
 
-test('tools/list names the five tools', async () => {
+test('tools/list names the six tools', async () => {
   const response = await (await server()).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
   const tools = (response?.result as { tools: { name: string }[] } | undefined)?.tools.map(
     (t) => t.name,
   )
-  expect(tools).toEqual(['list_steps', 'diagnostics', 'plan_rename', 'rename_step', 'accept_drift'])
+  expect(tools).toEqual([
+    'list_steps',
+    'diagnostics',
+    'plan_rename',
+    'rename_step',
+    'accept_drift',
+    'add_to_group',
+  ])
 })
 
 test('list_steps reports each step, its role and how many sentences use it', async () => {
@@ -258,4 +265,19 @@ test.each([
 
 test('outside the Claude plugin, the notice says to raise the pinned version', () => {
   expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/cli version')
+})
+
+test("add_to_group writes the example's line to the group's selection file", async () => {
+  writeFileSync(
+    join(dir, 'varar.config.json'),
+    '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"], "groups": { "smoke": { "select": "file", "path": "smoke.txt" } } }\n',
+  )
+  const result = await callTool('add_to_group', { group: 'smoke', path: 'a.md', line: 3 })
+  expect(result.structuredContent).toEqual({
+    file: 'smoke.txt',
+    line: 'a.md\tGiven I greet "world"',
+    changed: true,
+  })
+  expect(readFileSync(join(dir, 'smoke.txt'), 'utf8')).toBe('a.md\tGiven I greet "world"\n')
+  expect((await callTool('add_to_group', { group: 'nope', path: 'a.md' })).isError).toBe(true)
 })

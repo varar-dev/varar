@@ -119,6 +119,16 @@ varar/yahtzee.md
   the example's new line from `varar.lock` to fix it.
 - A missing selection file is an error too.
 
+Rather than copy lines by hand, let Varar write them. Each of these creates
+the file if needed, and adds nothing when the group already selects the
+example:
+
+- in an editor, the **Add this example to group "…"** code action on an
+  example;
+- in a shell, `varar group add <group> <oath>[:<line>]` (with no line, the
+  whole oath; `--json` for tools);
+- for a coding agent, the [`add_to_group`](/reference/mcp/) MCP tool.
+
 ### `"select": "tag"`
 
 `tags` lists tag names, without the `@`. An example is in the group when it

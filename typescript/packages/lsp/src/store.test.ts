@@ -90,6 +90,40 @@ describe('createStore over a FileSystem', () => {
 
   // Starts from a version 2 varar.lock.json, so this also covers the migration:
   // accepting writes varar.lock, which every reader then prefers (ADR 0017).
+  it('addToGroup appends the example at a line to a file group, once', async () => {
+    const fs = fakeFs({
+      '/s.steps.ts': `stimulus('I greet {string}', () => {})\n`,
+      '/hello.md': `# Hi\n\nI greet "world"\n`,
+    })
+    const groups = {
+      smoke: { select: 'file' as const, path: 'smoke.txt' },
+      fast: { select: 'tag' as const, tags: ['fast'] },
+    }
+    const store = createStore({ fs, config: { ...config, groups }, grammarLoader, root: '' })
+    await store.reindex()
+    expect(store.fileGroups()).toEqual(['smoke'])
+    expect(await store.addToGroup('smoke', '/hello.md', 3)).toEqual({
+      ok: true,
+      file: '/smoke.txt',
+      line: 'hello.md\tI greet "world"',
+      changed: true,
+    })
+    expect(await store.addToGroup('smoke', '/hello.md', 3)).toMatchObject({ changed: false })
+    expect(await fs.read('/smoke.txt')).toBe('hello.md\tI greet "world"\n')
+    expect(await store.addToGroup('fast', '/hello.md', 3)).toMatchObject({ ok: false })
+  })
+
+  it('addToGroup is refused without a project root (the browser)', async () => {
+    const fs = fakeFs({ '/hello.md': '# Hi\n' })
+    const groups = { smoke: { select: 'file' as const, path: 'smoke.txt' } }
+    const store = createStore({ fs, config: { ...config, groups }, grammarLoader })
+    await store.reindex()
+    expect(await store.addToGroup('smoke', '/hello.md')).toEqual({
+      ok: false,
+      error: 'Adding to a group needs a project on disk.',
+    })
+  })
+
   it('acceptDrift re-records the baseline so the drift clears on reindex', async () => {
     const lock = {
       version: 2,

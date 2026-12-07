@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { resolve } from 'node:path'
 import { parseArgv } from './argv.ts'
+import { runGroup } from './group.ts'
 import { runInit } from './init.ts'
 import { runLint } from './lint.ts'
 import { runMcp } from './mcp.ts'
@@ -30,6 +31,8 @@ async function main(): Promise<void> {
           '  varar init --runner <r>  scaffold for a specific runner (vitest)',
           '  varar rename <old> <new> rename a step expression and every sentence it matches',
           '                           (--dry-run to preview, --json for tools)',
+          '  varar group add <group> <oath>[:<line>]',
+          "                           add an example (or a whole oath) to a group's selection file",
           '  varar mcp [--root <dir>] serve the same tools to a coding agent (MCP over stdio)',
           '',
         ].join('\n'),
@@ -47,6 +50,15 @@ async function main(): Promise<void> {
         from,
         to,
         dryRun: parsed.flags['dry-run'] === true,
+        json: parsed.flags.json === true,
+      })
+      process.exitCode = result.exitCode
+      break
+    }
+    case 'group': {
+      const result = await runGroup({
+        ...io,
+        args: parsed.positionals,
         json: parsed.flags.json === true,
       })
       process.exitCode = result.exitCode

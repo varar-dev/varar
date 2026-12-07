@@ -1,5 +1,6 @@
 import type { Config } from '@varar/config'
 import {
+  addToSelection,
   createRegistry,
   deriveOathBaseline,
   detectDrift,
@@ -11,6 +12,7 @@ import {
   parse,
   parseLockFile,
   plan,
+  selectionLine,
   stringifyLockFile,
 } from '@varar/core'
 import {
@@ -36,7 +38,23 @@ export type StoreDeps = {
   // the browser worker fetches bundled URLs — so extraction goes through the
   // one tree-sitter scanner everywhere.
   readonly grammarLoader: GrammarLoader
+  // The project root: the directory varar.config.json is in, absolute. Group
+  // selection files are relative to it. Absent where there is no project on
+  // disk (the browser), and adding to a group is then refused.
+  readonly root?: string
 }
+
+// What adding an example (or a whole oath) to a group did. `file` is the
+// selection file, absolute; `line` the line that selects the example;
+// `changed` false when the file already selected it.
+export type AddToGroupResult =
+  | {
+      readonly ok: true
+      readonly file: string
+      readonly line: string
+      readonly changed: boolean
+    }
+  | { readonly ok: false; readonly error: string }
 
 export type Store = {
   reindex(): Promise<void>
@@ -54,6 +72,14 @@ export type Store = {
   // current live examples, so a now-prose paragraph is no longer flagged. The
   // caller reindexes afterwards to clear the squiggle.
   acceptDrift(absPath: string): Promise<void>
+  // The `file` groups the config declares, in declaration order: the groups
+  // an example can be added to (ADR 0020).
+  fileGroups(): ReadonlyArray<string>
+  // Add the example at `line` (1-based) of an oath to a `file` group's
+  // selection file, creating the file if needed; with no line, the whole oath.
+  // The line written is the one the selector reads: the example's key, from
+  // the plan.
+  addToGroup(group: string, absPath: string, line?: number): Promise<AddToGroupResult>
   fs(): FileSystem
 }
 
@@ -221,6 +247,50 @@ export function createStore(deps: StoreDeps): Store {
         ? located.abs
         : `${located.abs.slice(0, located.abs.length - LEGACY_LOCK_FILE_NAME.length)}${LOCK_FILE_NAME}`
       await fs.write(target, stringifyLockFile(next))
+    },
+    fileGroups: () =>
+      Object.entries(config.groups)
+        .filter(([, selector]) => selector.select === 'file')
+        .map(([name]) => name),
+    async addToGroup(group, absPath, line) {
+      const { root } = deps
+      if (root === undefined)
+        return { ok: false, error: 'Adding to a group needs a project on disk.' }
+      const selector = Object.hasOwn(config.groups, group) ? config.groups[group] : undefined
+      if (selector === undefined) {
+        const names = Object.keys(config.groups)
+        return {
+          ok: false,
+          error: `No group "${group}" in varar.config.json${names.length === 0 ? ' (it declares no groups)' : ` (declared: ${names.join(', ')})`}.`,
+        }
+      }
+      if (selector.select !== 'file') {
+        return {
+          ok: false,
+          error: `Group "${group}" selects by ${selector.select}, not by a selection file: only a "file" group can have an example added.`,
+        }
+      }
+      const planned = current.oaths.get(absPath)
+      const oathPath = toOathPath(root, absPath)
+      if (planned === undefined)
+        return { ok: false, error: `${oathPath} is not an oath: the docs globs don't match it.` }
+      const examples = planned.plan.examples
+      let key: string | undefined
+      if (line !== undefined) {
+        const example = examples.find((ex) => ex.span.startLine <= line && line <= ex.span.endLine)
+        if (example === undefined)
+          return { ok: false, error: `${oathPath}:${line} is not in an example.` }
+        key = example.key
+      } else if (examples.length === 0) {
+        return { ok: false, error: `${oathPath} has no example.` }
+      }
+      const file = selector.path.startsWith('/')
+        ? selector.path
+        : `${root.replace(/[/\\]+$/, '')}/${selector.path.replace(/^\.\//, '')}`
+      const text = await fs.read(file).catch(() => '')
+      const next = addToSelection(text, oathPath, key)
+      if (next !== text) await fs.write(file, next)
+      return { ok: true, file, line: selectionLine(oathPath, key), changed: next !== text }
     },
     fs: () => fs,
   }

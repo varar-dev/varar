@@ -133,7 +133,13 @@ export type { RunDiagnostic } from './run-diagnostics.ts'
 export { runResultDiagnostics } from './run-diagnostics.ts'
 export { scan } from './scanner.ts'
 export type { ResolvedSelector, SelectableExample } from './select.ts'
-export { isSelectionError, SelectionError, selectExamples } from './select.ts'
+export {
+  addToSelection,
+  isSelectionError,
+  SelectionError,
+  selectExamples,
+  selectionLine,
+} from './select.ts'
 export type { Sentence } from './sentences.ts'
 export { splitSentences } from './sentences.ts'
 export type { Site } from './sites.ts'
