@@ -79,9 +79,10 @@ describe('extraction conformance across languages', () => {
         )
       }
       // The corpus itself must be non-trivial: every bundle defines steps,
-      // and bundle 13 defines the {airport} parameter type.
+      // and bundles 13 and 29 define the {airport} parameter type — 29 in a
+      // different step file from the steps that use it, declared exactly once.
       expect(baseline?.steps.length).toBeGreaterThan(0)
-      if (bundle === '13-custom-parameter-type') {
+      if (bundle === '13-custom-parameter-type' || bundle === '29-shared-parameter-type') {
         expect(baseline?.types).toEqual(['airport|[A-Z]{3}'])
       }
     })

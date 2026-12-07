@@ -108,13 +108,14 @@ export {
   slugify,
 } from './reference.ts'
 export type {
+  ParameterTypeDefinition,
   ParameterTypeInput,
   Registry,
   StepHandler,
   StepInput,
   StepRegistration,
 } from './registry.ts'
-export { addStep, createRegistry, defineParameterType } from './registry.ts'
+export { addStep, buildRegistry, createRegistry, defineParameterType } from './registry.ts'
 export type { CellFailure, ExampleResult, OathResults } from './result.ts'
 export type { RunDiagnostic } from './run-diagnostics.ts'
 export { runResultDiagnostics } from './run-diagnostics.ts'

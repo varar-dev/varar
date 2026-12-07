@@ -7,8 +7,8 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 A custom parameter lets your prose speak your domain's notation — `£2.55`,
 `June 6, 2026`, `LHR` — while your steps receive real domain values. You declare it
-once, next to the state it belongs to, and every step expression in that file
-can use it as a `{name}` placeholder.
+once, and every step expression in the project can use it as a `{name}`
+placeholder (see [Scope](#scope)).
 
 <Tabs syncKey="lang">
   <TabItem label="TypeScript">
@@ -273,25 +273,63 @@ Custom parameter types are declared in a step file with `param`, alongside
 (Kotlin and Ruby), `param`/`Param` on the steps builder (Rust, C#, Go), or a
 `..param()` cascade on the `steps` value (Dart).
 
-Whether another step file's expressions can use that type depends on the
-language:
+A project has one set of parameter types, in every language:
 
-| Language | Visible to other step files? | Order |
-| --- | --- | --- |
-| TypeScript, Python, Ruby, Dart | Yes: every file's types share one registry. | Any order. All types are defined before any expression is compiled. |
-| C# | Yes: every step class registers into one registry. | The declaring class must register first. Step classes register in order of their full type name. |
-| Rust, Go | Yes, when your `build_registry` / `BuildRegistry` threads one registry through every file. | Declare the type before any step that uses it, in the same file or an earlier one. |
-| Java, Kotlin | No: each step class has its own types. | Declare the type before the steps that use it. A type name must still be unique across the project. |
+- A type declared in one step file is available by name to the expressions in
+  every step file.
+- Order does not matter. A type may be declared after the steps that use it,
+  in the same file or in a file that loads later. Expressions are compiled once
+  every step file has registered.
+- A name is declared once. Declaring it a second time, in the same file or in
+  another, is an error that names both declarations.
+- A custom type cannot take the name of a
+  [built-in](#built-in-parameter-types) such as `int` or `emph`.
+- An expression naming a type that no step file declares is an error. It names
+  the type, the step expression and where that step is defined.
 
-Inside a file, declare a type before the steps that use it. Some languages
-compile each expression as soon as it is registered.
+These errors are reported when the steps are loaded, once every step file has
+registered, not at the line that declares the type or the step.
 
-A shared type must still be declared in a file the [`steps` globs](/reference/configuration/#steps)
+In Rust and Go your own `build_registry` / `BuildRegistry` function decides
+which step files take part, so a type is shared among the files it registers.
+
+A type must be declared in a file the [`steps` globs](/reference/configuration/#steps)
 match. A type declared in a helper module that step files merely import works
 at run time but is invisible to the editor, and under vitest the run fails with
-`varar:steps-outside-globs`. Give shared types a step file of their own, such as
+`varar:steps-outside-globs`. Give a shared type a step file of its own, such as
 `date.steps.ts`.
 
-The editor treats parameter types as shared in every language. In Java and
-Kotlin it can therefore match a step that uses another class's type, which
-then fails when the tests run.
+### Typed arguments in TypeScript
+
+TypeScript infers a handler's argument types from the expression. For a type
+declared inline with `.param(name, regexp, parse, format)`, that inference
+covers the file that declares it. In any other file `{name}` still matches and
+parses, but the argument is typed `any`.
+
+To have the type in several files, declare it with the top-level `param`
+function, which returns the definition as a value, and pass that value to
+`.param()` in each file that uses it:
+
+```ts
+// people.steps.ts
+import { param } from '@varar/varar'
+
+export const person = param('person', /[A-Z][a-z]+/, (name) => personNamed(name))
+```
+
+```ts
+// jobs.steps.ts
+import { steps } from '@varar/varar'
+import { person } from './people.steps.ts'
+
+const { stimulus } = steps(() => ({ jobs: [] })).param(person)
+
+stimulus('{person} starts a job', (state, owner) => {
+  // owner is a Person
+})
+```
+
+The top-level `param` takes the same arguments as the inline form and declares
+the type for the whole project. Passing the definition to `.param()` declares
+nothing further: it types `{person}` in that file's handlers. The same
+definition may be passed in any number of files.

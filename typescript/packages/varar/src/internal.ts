@@ -1,7 +1,5 @@
 import {
-  addStep,
-  createRegistry,
-  defineParameterType as defineParameterTypeCore,
+  buildRegistry as buildRegistryCore,
   type Registry,
   type StepHandler,
   type StepKind,
@@ -20,6 +18,9 @@ type CustomTypeDef = {
   readonly regexp: RegExp | ReadonlyArray<RegExp>
   readonly parse?: (...captures: string[]) => unknown
   readonly format?: (value: unknown) => string
+  // Where it was declared, for the duplicate-name error.
+  readonly sourceFile: string
+  readonly sourceLine: number
 }
 
 let stepEntries: Entry[] = []
@@ -28,6 +29,8 @@ let stepEntries: Entry[] = []
 // stepfiles never see each other's context.
 const contextFactoriesByFile = new Map<string, () => unknown | Promise<unknown>>()
 let customTypes: CustomTypeDef[] = []
+// Files that called the top-level param(), which need not call steps().
+const paramFiles = new Set<string>()
 
 function registerStep(expression: string, handler: StepHandler, kind: StepKind): void {
   const { sourceFile, sourceLine } = callerLocation()
@@ -145,6 +148,13 @@ type SensorFn<C = unknown, Custom = Record<never, never>> = <E extends string, R
 // type AND widens `Custom` at the type level, so a later `{name}` in a stimulus
 // or sensor expression resolves to that type without an annotation.
 //
+// `param` has two forms. Inline — `.param(name, regexp, parse, format)` —
+// declares a type used by this file alone. Shared — `.param(definition)` —
+// takes a definition the top-level `param()` made, so a type is declared ONCE
+// and each file that uses it imports it. Parameter types live in one registry
+// for the whole project either way: a `{name}` resolves in every step file,
+// and declaring the same name twice is an error.
+//
 // `param` is CHAINABLE: each call returns a `Steps` whose `Custom` gained this
 // type, so `stimulus`/`sensor` read off the accumulated map. Declaring params
 // via a returned-and-reassigned chain (rather than an up-front object) is what
@@ -160,12 +170,38 @@ type SensorFn<C = unknown, Custom = Record<never, never>> = <E extends string, R
 // mismatch. Because `param` is generic per call, `format`'s value is typed `T`
 // — the exact return of this call's `parse` — so an unannotated `format: (m) =>
 // …` is contextually typed and the parse/format pairing is checked.
+// What declares a parameter type, wherever it is declared — inline on a
+// builder or with the top-level `param()`. `parse` is varargs over the capture
+// groups; omitted, the value stays the matched text. `format` is its inverse,
+// typed by what `parse` returns.
+type ParamDeclaration<Name extends string, T> = [
+  name: Name,
+  regexp: RegExp | ReadonlyArray<RegExp>,
+  parse?: (...captures: string[]) => T,
+  format?: (value: T) => string,
+]
+
+declare const paramValue: unique symbol
+
+// A parameter type as a value: what the top-level `param()` returns. `Name` and
+// `T` (the type `parse` produces) ride along at the type level so a builder
+// handed this definition can type `{name}` in its expressions.
+export interface Param<Name extends string = string, T = unknown> {
+  readonly name: Name
+  // Type-only carrier for `T`, never present at runtime.
+  readonly [paramValue]?: T
+}
+
 export interface Steps<C = Record<string, never>, Custom = Record<never, never>> {
   param<const Name extends string, T = string>(
-    name: Name,
-    regexp: RegExp | ReadonlyArray<RegExp>,
-    parse?: (...captures: string[]) => T,
-    format?: (value: T) => string,
+    ...declaration: ParamDeclaration<Name, T>
+  ): Steps<C, Custom & Record<Name, T>>
+  // The shared form: a definition made by the top-level `param()`, usually
+  // imported from the step file that declares it. Registers nothing new — the
+  // definition is already in the project's one registry — but brings its type
+  // into THIS file's inference, and the import says where `{name}` comes from.
+  param<const Name extends string, T>(
+    definition: Param<Name, T>,
   ): Steps<C, Custom & Record<Name, T>>
   readonly stimulus: StimulusFn<C, Custom>
   readonly sensor: SensorFn<C, Custom>
@@ -179,8 +215,8 @@ export interface Steps<C = Record<string, never>, Custom = Record<never, never>>
 // inference.
 interface StepsRuntime {
   param(
-    name: string,
-    regexp: RegExp | ReadonlyArray<RegExp>,
+    nameOrDefinition: string | CustomTypeDef,
+    regexp?: RegExp | ReadonlyArray<RegExp>,
     parse?: (...captures: string[]) => unknown,
     format?: (value: unknown) => string,
   ): StepsRuntime
@@ -199,13 +235,17 @@ export function steps<C = Record<string, never>>(factory?: () => C | Promise<C>)
   }
   contextFactoriesByFile.set(sourceFile, (factory ?? (() => ({}))) as () => unknown)
   const self: StepsRuntime = {
-    param(name, regexp, parse, format) {
-      customTypes.push({
-        name,
-        regexp,
-        ...(parse ? { parse } : {}),
-        ...(format ? { format } : {}),
-      })
+    param(nameOrDefinition, regexp, parse, format) {
+      if (typeof nameOrDefinition === 'string') {
+        if (regexp === undefined) {
+          throw new Error(`parameter type "${nameOrDefinition}" needs a regexp`)
+        }
+        customTypes.push(customType(nameOrDefinition, regexp, parse, format))
+      } else if (!customTypes.includes(nameOrDefinition)) {
+        // Already registered by the top-level param() that made it — unless
+        // the builder was reset since (a test harness re-running step code).
+        customTypes.push(nameOrDefinition)
+      }
       return self
     },
     stimulus(expression, handler) {
@@ -218,6 +258,42 @@ export function steps<C = Record<string, never>>(factory?: () => C | Promise<C>)
   return self as unknown as Steps<C>
 }
 
+function customType(
+  name: string,
+  regexp: RegExp | ReadonlyArray<RegExp>,
+  parse?: (...captures: string[]) => unknown,
+  format?: (value: unknown) => string,
+): CustomTypeDef {
+  // Called only from the two author-facing `param`s, both in this module, so
+  // the first frame outside it is the declaring step file.
+  return {
+    name,
+    regexp,
+    ...(parse ? { parse } : {}),
+    ...(format ? { format } : {}),
+    ...callerLocation(),
+  }
+}
+
+// Declare a parameter type ONCE, as a value, for several step files to share.
+// It joins the project's one registry here, so `{name}` resolves in every step
+// file whatever order they load in; a file passes the returned definition to
+// its builder — `steps(factory).param(definition)` — to have `{name}` typed
+// in its handlers. Call it from a file the `steps` globs match, like steps().
+export function param<const Name extends string, T = string>(
+  ...[name, regexp, parse, format]: ParamDeclaration<Name, T>
+): Param<Name, T> {
+  const definition = customType(
+    name,
+    regexp,
+    parse as ((...captures: string[]) => unknown) | undefined,
+    format as ((value: unknown) => string) | undefined,
+  )
+  customTypes.push(definition)
+  paramFiles.add(definition.sourceFile)
+  return definition as unknown as Param<Name, T>
+}
+
 export function contextFactory(): (stepFile: string) => unknown | Promise<unknown> {
   return (stepFile: string) => {
     const f = contextFactoriesByFile.get(stepFile)
@@ -225,35 +301,33 @@ export function contextFactory(): (stepFile: string) => unknown | Promise<unknow
   }
 }
 
-// The files that called steps(), as their stack frames name them. An adapter
+// The files that called steps() or param(), as their stack frames name them. An adapter
 // that plans before any step code runs (the vitest plugin scans only the files
-// its `steps` globs match) compares these against that set: a steps() call from
+// its `steps` globs match) compares these against that set: a call from
 // anywhere else registered steps or parameter types the build-time plan could
 // not see.
 export function stepFilesCalled(): ReadonlyArray<string> {
-  return [...contextFactoriesByFile.keys()]
+  return [...new Set([...contextFactoriesByFile.keys(), ...paramFiles])]
 }
 
 export function buildRegistry(): Registry {
-  let r = createRegistry()
-  for (const t of customTypes) {
-    r = defineParameterTypeCore(r, {
+  return buildRegistryCore({
+    parameterTypes: customTypes.map((t) => ({
       name: t.name,
       regexp: t.regexp as RegExp | ReadonlyArray<RegExp>,
       ...(t.parse ? { parse: t.parse } : {}),
       ...(t.format ? { format: t.format } : {}),
-    })
-  }
-  for (const e of stepEntries) {
-    r = addStep(r, {
+      sourceFile: t.sourceFile,
+      sourceLine: t.sourceLine,
+    })),
+    steps: stepEntries.map((e) => ({
       expression: e.expression,
       expressionSourceFile: e.sourceFile,
       expressionSourceLine: e.sourceLine,
       handler: e.handler,
       kind: e.kind,
-    })
-  }
-  return r
+    })),
+  })
 }
 
 // Conformance-harness accessor: the custom parameter types accumulated by
@@ -280,6 +354,7 @@ export function _resetBuilder(): void {
   stepEntries = []
   contextFactoriesByFile.clear()
   customTypes = []
+  paramFiles.clear()
 }
 
 // Parse one stack frame into its file path and line, stripping the engine's
