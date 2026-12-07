@@ -1,9 +1,9 @@
 ---
 name: varar-analyze
-description: Adopt Varar in a codebase that already exists - survey the code, interview the user about the rules it is meant to follow, and write the first oaths from their answers. Use when a project with existing code and tests is about to get its first oaths, when the user asks what Varar should cover, or straight after varar-setup in a project that is not new.
+description: Find the oaths in code that already exists - survey the code, interview the user about the rules it is meant to follow, and write the oaths from their answers. Use when a project with existing code and tests is about to get its first oaths, when a prototype or spike was built ahead of its specification and is about to be kept, when the user asks what Varar should cover, or straight after varar-setup in a project that is not new.
 ---
 
-# Find the first oaths in an existing codebase
+# Find the oaths in code that already exists
 
 A codebase that already works has rules nobody wrote down as rules. They sit in
 conditionals, doc comments, decision records and people's heads, and those sources
@@ -15,6 +15,12 @@ code says what the system does today, and a decision record says what someone me
 the day it was written. Either may have drifted from what the user wants now, and only
 the user can say. Expect about one rule in three to come back different from what you
 read.
+
+The same holds for a **prototype**. Code built to explore an idea, by a person or an
+agent, made dozens of decisions nobody was asked about. Before it is merged and kept,
+run this skill over what it added: the survey is the diff, the interview is short, and
+the oaths that come out are what the team agrees to keep. Skip step 7 when the project
+already has its Varar section.
 
 Work in this order. Do not write an oath before the interview for its area is done.
 
@@ -90,6 +96,11 @@ While interviewing:
   a different question than the one you asked, say so and ask yours again.
 - **Do not argue for the code.** If the user's rule differs from today's behaviour, that
   is a finding, not a misunderstanding.
+- **Ask whose rule it is.** The person in front of you may not be the one who decides:
+  a pricing rule belongs to whoever owns pricing, a privacy rule to whoever answers for
+  it. Offer "not mine to decide" as an option. Record that rule as an open question
+  with the name of the person who can answer it, and do not answer it yourself. An
+  agent that settles such a question has replaced a conversation between two people.
 - **Ask what else.** End the areas with a multiple-choice question listing the ones you
   did not interview, and let the user choose. Their not choosing an area is an answer.
 
@@ -112,7 +123,8 @@ A few questions about how the oaths read, asked once:
 ## 5. Report before writing
 
 Show the user the whole record, grouped by area: each decided rule in one line, each
-drift marked, each area left out. Then settle two things.
+drift marked, each open question with the person it is waiting for, each area left out.
+Open questions get no oath yet. Then settle two things.
 
 **Where the decisions are recorded.** They must outlive the conversation: an issue, a
 decision record, or the oaths themselves. Ask which.
@@ -187,4 +199,9 @@ Add a `## Varar` section to the project's `AGENTS.md` or `CLAUDE.md`, short, hol
 ## 8. Wrap up
 
 Tell the user what was written, file by file, which rules got an oath, which are
-waiting in the backlog for a fix, and which areas were left out on purpose.
+waiting in the backlog for a fix, which are waiting for an answer and from whom, and
+which areas were left out on purpose.
+
+The oaths now hold rules that until today lived in one conversation. Suggest that a
+colleague who was not part of it reads them before they are merged: an oath is short
+enough to read in full, and a rule only one person has seen is not yet the team's.
