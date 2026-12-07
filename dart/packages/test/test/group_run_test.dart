@@ -40,7 +40,7 @@ void main() {
   test('a group that selects nothing still records every example, skipped', () async {
     final result = await Process.run(
       Platform.resolvedExecutable,
-      ['test', 'test/fixtures/group_run.dart'],
+      ['test', '--reporter', 'expanded', 'test/fixtures/group_run.dart'],
       environment: {'VARAR_FIXTURE_ROOT': root.path, 'VARAR_GROUP': 'nobody'},
     );
     expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
