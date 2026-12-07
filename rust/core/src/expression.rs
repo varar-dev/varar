@@ -4,15 +4,14 @@
 //! rest: regex generation with one named group per parameter, built-in + custom
 //! parameter types, argument extraction, and `parameter_type_names`.
 //!
-//! Deviation from the `cucumber-expressions` 20.0.0 line every other port pins
+//! Deviation from the `cucumber-expressions` 20.x line every other port pins
 //! (recorded in ADR 0006, `doc/adr/0006-rust-port.md`): there is no official
-//! Rust port, so this crate hand-writes the regex generation, and only the
-//! `{int}`, `{word}`, and `{string}` built-ins exist. All other 20.0.0
-//! built-ins — `{float}`, `{double}`, `{byte}`, `{short}`, `{long}`,
-//! `{biginteger}`, `{bigdecimal}`, and the anonymous `{}` — are omitted: the
-//! numeric ones need lookahead the `regex` crate lacks, and none is used by the
-//! conformance corpus. Using one fails loudly at registration
-//! ("Undefined parameter type {double}"), never silently misparses.
+//! Rust port, so this crate hand-writes the regex generation. The built-ins are
+//! the reference's own — `{int}`, `{float}`, `{word}`, `{string}`, the
+//! anonymous `{}`, `{double}`, `{bigdecimal}`, `{byte}`, `{short}`, `{long}`
+//! and `{biginteger}` — with its 20.2 regexps (lookahead-free since 20.2, so
+//! the `regex` crate takes them as they are) and its transforms, plus Varar's
+//! `{emph}`. The `builtin-name-*` cases in `conformance/registry/cases` pin the set.
 
 use crate::value::Value;
 use cucumber_expressions::Expression;
@@ -55,6 +54,7 @@ struct ParameterTypeDef {
 #[derive(Clone)]
 enum Transform {
     Int,
+    Float,
     Word,
     QuotedString,
     Custom(ParseFn),
@@ -63,6 +63,8 @@ enum Transform {
 // Built-in regexps, mirroring cucumber-expressions 20.0.0 (via the crate's own
 // expansion). Each is wrapped in one named group per parameter at compile time.
 const INT_RE: &str = r"(?:-?\d+)|(?:\d+)";
+const FLOAT_RE: &str = r"[-+]?(?:\d+(?:\.\d+)?|\.\d+)(?:[E][+-]?\d+)?";
+const ANONYMOUS_RE: &str = r".*";
 const WORD_RE: &str = r"[^\s]+";
 const STRING_RE: &str = r#""[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*'"#;
 // Markdown emphasis, the built-in `{emph}` type. Six alternation branches,
@@ -85,31 +87,31 @@ fn emph_transform() -> ParseFn {
 }
 
 impl ParameterTypeRegistry {
-    /// A fresh registry with the built-in `{int}`, `{word}`, `{string}`,
-    /// `{emph}` types.
+    /// A fresh registry with the reference's built-in types — integers
+    /// (`{int}`, `{byte}`, `{short}`, `{long}`, `{biginteger}`), numbers with a
+    /// fraction (`{float}`, `{double}`), `{bigdecimal}` (kept as text, as the
+    /// reference does), `{word}`, `{string}`, the anonymous `{}` — and Varar's
+    /// `{emph}`.
     pub fn new() -> ParameterTypeRegistry {
+        let builtin = |name: &str, regexp_source: &str, transform: Transform| ParameterTypeDef {
+            name: name.to_string(),
+            regexp_source: regexp_source.to_string(),
+            transform,
+        };
         ParameterTypeRegistry {
             types: vec![
-                ParameterTypeDef {
-                    name: "int".to_string(),
-                    regexp_source: INT_RE.to_string(),
-                    transform: Transform::Int,
-                },
-                ParameterTypeDef {
-                    name: "word".to_string(),
-                    regexp_source: WORD_RE.to_string(),
-                    transform: Transform::Word,
-                },
-                ParameterTypeDef {
-                    name: "string".to_string(),
-                    regexp_source: STRING_RE.to_string(),
-                    transform: Transform::QuotedString,
-                },
-                ParameterTypeDef {
-                    name: "emph".to_string(),
-                    regexp_source: EMPH_RE.to_string(),
-                    transform: Transform::Custom(emph_transform()),
-                },
+                builtin("int", INT_RE, Transform::Int),
+                builtin("float", FLOAT_RE, Transform::Float),
+                builtin("word", WORD_RE, Transform::Word),
+                builtin("string", STRING_RE, Transform::QuotedString),
+                builtin("", ANONYMOUS_RE, Transform::Word),
+                builtin("double", FLOAT_RE, Transform::Float),
+                builtin("bigdecimal", FLOAT_RE, Transform::Word),
+                builtin("byte", INT_RE, Transform::Int),
+                builtin("short", INT_RE, Transform::Int),
+                builtin("long", INT_RE, Transform::Int),
+                builtin("biginteger", INT_RE, Transform::Int),
+                builtin("emph", EMPH_RE, Transform::Custom(emph_transform())),
             ],
         }
     }
@@ -294,6 +296,7 @@ impl CompiledExpression {
 fn apply_transform(transform: &Transform, text: &str) -> Value {
     match transform {
         Transform::Int => text.parse::<i64>().map_or(Value::Null, Value::Int),
+        Transform::Float => text.parse::<f64>().map_or(Value::Null, Value::Float),
         Transform::Word => Value::String(text.to_string()),
         Transform::QuotedString => Value::String(dequote(text)),
         Transform::Custom(f) => f(&[text]),
