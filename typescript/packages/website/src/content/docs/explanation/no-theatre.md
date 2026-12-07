@@ -75,4 +75,6 @@ Every one of these changes the Markdown, which is why the human review unit in
 Varar is the **oath diff**, not the code diff. The tooling shrinks the review
 problem to a readable document written in your language — it doesn't remove it.
 [Drive a feature with Varar and an agent](/how-to/drive-a-feature-with-an-agent/)
-turns this boundary into a working loop.
+turns this boundary into a working loop, and
+[Oaths are where a team meets](/explanation/where-a-team-meets/) is about who
+does that reading.

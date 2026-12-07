@@ -125,6 +125,7 @@ export default defineConfig({
             'explanation/thin-steps',
             'explanation/markup-is-yours',
             'explanation/no-theatre',
+            'explanation/where-a-team-meets',
             'explanation/varar-for-cucumber-users',
           ],
         },
