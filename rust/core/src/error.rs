@@ -138,4 +138,26 @@ pub enum RegistryError {
     DuplicateStep(String),
     /// The cucumber expression failed to compile (e.g. undefined parameter type).
     Expression(String),
+    /// A parameter type declared twice (or under a built-in's name); the message
+    /// lists both source positions.
+    DuplicateParameterType(String),
 }
+
+impl RegistryError {
+    /// The human-readable message, whichever the variant.
+    pub fn message(&self) -> &str {
+        match self {
+            RegistryError::DuplicateStep(m)
+            | RegistryError::Expression(m)
+            | RegistryError::DuplicateParameterType(m) => m,
+        }
+    }
+}
+
+impl std::fmt::Display for RegistryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.message())
+    }
+}
+
+impl std::error::Error for RegistryError {}

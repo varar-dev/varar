@@ -1,0 +1,4 @@
+{
+  "docs": { "include": ["oaths/**/*.md"], "exclude": [] },
+  "steps": ["dev.varar.kotest.fixtures.shared.*"]
+}

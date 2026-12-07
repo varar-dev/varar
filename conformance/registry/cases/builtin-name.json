@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [
+    {
+      "name": "int",
+      "regexp": "\\d+",
+      "sourceFile": "varar/numbers.steps",
+      "sourceLine": 2
+    }
+  ],
+  "steps": [],
+  "error": "parameter type {int} at varar/numbers.steps:2 redeclares a built-in parameter type"
+}

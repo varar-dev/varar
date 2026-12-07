@@ -17,7 +17,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,8 +25,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 /**
  * The Milestone 2 conformance gate: for every bundle under the shared, language-neutral
  * {@code conformance/bundles/} corpus, loads that bundle's Java step-definition fixture
- * (see {@link #loadFixture}), registers it against a fresh {@link Steps},
- * projects the resulting {@link Registry} via {@link Conformance#toRegistryArtifact},
+ * (see {@link #loadFixture}) — or fixtures, for a bundle with several step files — registers
+ * each against a fresh {@link Steps}, merges them, projects the resulting {@link Registry} via {@link Conformance#toRegistryArtifact},
  * normalizes with {@link JsonValue#normalize(Object)}, and asserts deep equality with the parsed
  * {@code golden/registry.json}.
  *
@@ -103,12 +102,6 @@ class ConformanceTest {
     }
 
     /**
-     * Maps a bundle directory name to a fresh instance of its Java step-definition
-     * fixture. A static switch (rather than reflective classloading by a computed
-     * class name) keeps the bundle-to-fixture mapping explicit and compiler-checked —
-     * every case is a real, statically resolved constructor call.
-     */
-    /**
      * A bundle is one oath ({@code example.md}) plus, for a bundle that exercises reference blocks
      * (ADR 0016), the other oaths it links to — every other {@code .md} in the bundle directory.
      * They are parsed under their bare file names, so {@code ./shared.md} resolves the same way in
@@ -134,47 +127,65 @@ class ConformanceTest {
                 .orElseThrow(() -> new IllegalStateException("bundle has no example.md"));
     }
 
-    private static StepDefinitions loadFixture(String bundleName) {
+    /**
+     * Maps a bundle directory name to fresh instances of its Java step-definition
+     * fixtures — one per step file, in step-file name order, the order every port loads a
+     * bundle's step files in. A static switch (rather than reflective classloading by a
+     * computed class name) keeps the bundle-to-fixture mapping explicit and
+     * compiler-checked — every case is a real, statically resolved constructor call.
+     */
+    private static List<StepDefinitions<?>> loadFixture(String bundleName) {
         return switch (bundleName) {
-            case "01-roman-numerals" -> new dev.varar.conformance.bundle01.NumeralsSteps();
-            case "02-context-isolation" -> new dev.varar.conformance.bundle02.CounterSteps();
-            case "03-expected-failure" -> new dev.varar.conformance.bundle03.DivisionSteps();
-            case "04-tables-and-docstrings" -> new dev.varar.conformance.bundle04.EchoSteps();
-            case "05-ambiguous-match" -> new dev.varar.conformance.bundle05.CukesSteps();
-            case "06-doc-string-mismatch" -> new dev.varar.conformance.bundle06.EchoSteps();
-            case "07-row-check-mismatch" -> new dev.varar.conformance.bundle07.ReportSteps();
-            case "08-string-capture" -> new dev.varar.conformance.bundle08.GreetSteps();
-            case "09-expected-message-mismatch" -> new dev.varar.conformance.bundle09.BoomSteps();
-            case "10-error-fence-without-step" -> new dev.varar.conformance.bundle10.CukesSteps();
-            case "11-emoji-offsets" -> new dev.varar.conformance.bundle11.GreetSteps();
-            case "12-combining-marks" -> new dev.varar.conformance.bundle12.GreetSteps();
-            case "13-custom-parameter-type" -> new dev.varar.conformance.bundle13.AirportsSteps();
-            case "14-stateless-steps" -> new dev.varar.conformance.bundle14.SquaresSteps();
-            case "15-custom-parameter-format" -> new dev.varar.conformance.bundle15.MoneySteps();
-            case "16-stimulus-state-replacement" -> new dev.varar.conformance.bundle16.ReplaceSteps();
-            case "17-unexpected-pass" -> new dev.varar.conformance.bundle17.QuietSteps();
-            case "18-multi-table-example" -> new dev.varar.conformance.bundle18.BasketSteps();
-            case "19-emphasis-parameter" -> new dev.varar.conformance.bundle19.MentionSteps();
-            case "20-reference-splice" -> new dev.varar.conformance.bundle20.LibrarySteps();
-            case "25-reference-param-mismatch" -> new dev.varar.conformance.bundle25.LibrarySteps();
-            case "21-reference-consumed" -> new dev.varar.conformance.bundle21.LibrarySteps();
-            case "23-reference-only-example" -> new dev.varar.conformance.bundle23.LibrarySteps();
-            case "22-reference-ambiguous-anchor" -> new dev.varar.conformance.bundle22.LibrarySteps();
-            case "24-matching-boundaries" -> new dev.varar.conformance.bundle24.BoundariesSteps();
-            case "26-partial-table-records" -> new dev.varar.conformance.bundle26.MatchingSteps();
-            case "27-stimulus-returns-nothing" -> new dev.varar.conformance.bundle27.NothingSteps();
+            case "01-roman-numerals" -> List.of(new dev.varar.conformance.bundle01.NumeralsSteps());
+            case "02-context-isolation" -> List.of(new dev.varar.conformance.bundle02.CounterSteps());
+            case "03-expected-failure" -> List.of(new dev.varar.conformance.bundle03.DivisionSteps());
+            case "04-tables-and-docstrings" -> List.of(new dev.varar.conformance.bundle04.EchoSteps());
+            case "05-ambiguous-match" -> List.of(new dev.varar.conformance.bundle05.CukesSteps());
+            case "06-doc-string-mismatch" -> List.of(new dev.varar.conformance.bundle06.EchoSteps());
+            case "07-row-check-mismatch" -> List.of(new dev.varar.conformance.bundle07.ReportSteps());
+            case "08-string-capture" -> List.of(new dev.varar.conformance.bundle08.GreetSteps());
+            case "09-expected-message-mismatch" -> List.of(new dev.varar.conformance.bundle09.BoomSteps());
+            case "10-error-fence-without-step" -> List.of(new dev.varar.conformance.bundle10.CukesSteps());
+            case "11-emoji-offsets" -> List.of(new dev.varar.conformance.bundle11.GreetSteps());
+            case "12-combining-marks" -> List.of(new dev.varar.conformance.bundle12.GreetSteps());
+            case "13-custom-parameter-type" -> List.of(new dev.varar.conformance.bundle13.AirportsSteps());
+            case "14-stateless-steps" -> List.of(new dev.varar.conformance.bundle14.SquaresSteps());
+            case "15-custom-parameter-format" -> List.of(new dev.varar.conformance.bundle15.MoneySteps());
+            case "16-stimulus-state-replacement" -> List.of(new dev.varar.conformance.bundle16.ReplaceSteps());
+            case "17-unexpected-pass" -> List.of(new dev.varar.conformance.bundle17.QuietSteps());
+            case "18-multi-table-example" -> List.of(new dev.varar.conformance.bundle18.BasketSteps());
+            case "19-emphasis-parameter" -> List.of(new dev.varar.conformance.bundle19.MentionSteps());
+            case "20-reference-splice" -> List.of(new dev.varar.conformance.bundle20.LibrarySteps());
+            case "25-reference-param-mismatch" -> List.of(new dev.varar.conformance.bundle25.LibrarySteps());
+            case "21-reference-consumed" -> List.of(new dev.varar.conformance.bundle21.LibrarySteps());
+            case "23-reference-only-example" -> List.of(new dev.varar.conformance.bundle23.LibrarySteps());
+            case "22-reference-ambiguous-anchor" -> List.of(new dev.varar.conformance.bundle22.LibrarySteps());
+            case "24-matching-boundaries" -> List.of(new dev.varar.conformance.bundle24.BoundariesSteps());
+            case "26-partial-table-records" -> List.of(new dev.varar.conformance.bundle26.MatchingSteps());
+            case "27-stimulus-returns-nothing" -> List.of(new dev.varar.conformance.bundle27.NothingSteps());
+            // Two step classes, in step-file name order (flights before places): the
+            // first USES {airport}, the second DECLARES it.
+            case "29-shared-parameter-type" ->
+                List.of(
+                        new dev.varar.conformance.bundle29.FlightsSteps(),
+                        new dev.varar.conformance.bundle29.PlacesSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
+    }
+
+    /**
+     * Binds every fixture, then merges them into the bundle's one registry ({@link
+     * Steps#merge}) — the same two steps the runner takes for a project's step classes.
+     */
+    private static Steps.Merged load(String bundleName) {
+        return Steps.merge(loadFixture(bundleName).stream().map(Steps::bind).toList());
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("bundleDirs")
     void registryMatchesGolden(Path bundle) throws IOException {
         String bundleName = bundle.getFileName().toString();
-        StepDefinitions fixture = loadFixture(bundleName);
-
-        Steps.Bound bound = Steps.bind(fixture);
-        Registry registry = bound.registry();
+        Registry registry = load(bundleName).registry();
 
         var artifact = Conformance.toRegistryArtifact(registry);
         Object actual = JsonValue.normalize(artifact);
@@ -196,10 +207,7 @@ class ConformanceTest {
     @MethodSource("bundleDirs")
     void planMatchesGolden(Path bundle) throws IOException {
         String bundleName = bundle.getFileName().toString();
-        StepDefinitions fixture = loadFixture(bundleName);
-
-        Steps.Bound bound = Steps.bind(fixture);
-        Registry registry = bound.registry();
+        Registry registry = load(bundleName).registry();
 
         List<Ast.Doc> docs = bundleDocs(bundle);
         Ast.Doc doc = exampleDoc(docs);
@@ -214,9 +222,9 @@ class ConformanceTest {
 
     /**
      * The Milestone 4 conformance gate — the final one: parses each bundle's {@code
-     * example.md}, builds its {@link Registry} and initial-state {@link Supplier} from its Java
-     * step-definition fixture (as {@link #planMatchesGolden} does, plus {@link
-     * Steps.Bound#stateFactory()}), runs the whole plan via {@link
+     * example.md}, builds its {@link Registry} and per-step-file initial states from its Java
+     * step-definition fixtures (as {@link #planMatchesGolden} does, plus {@link
+     * Steps.Merged#createContext()}), runs the whole plan via {@link
      * Conformance#runConformance}, and asserts byte-for-byte equality of the {@code trace}
      * artifact with the committed {@code golden/trace.json}. Port of the trace stage of {@code
      * typescript/packages/varar/tests/conformance.test.ts} and {@code python/packages/varar/tests/
@@ -232,17 +240,14 @@ class ConformanceTest {
     @MethodSource("bundleDirs")
     void traceMatchesGolden(Path bundle) throws IOException {
         String bundleName = bundle.getFileName().toString();
-        StepDefinitions fixture = loadFixture(bundleName);
-
-        Steps.Bound bound = Steps.bind(fixture);
-        Registry registry = bound.registry();
-        Supplier<? extends State> contextFactory = bound.stateFactory();
+        Steps.Merged merged = load(bundleName);
+        Registry registry = merged.registry();
 
         List<Ast.Doc> docs = bundleDocs(bundle);
         Ast.Doc doc = exampleDoc(docs);
 
         Conformance.BundleArtifacts artifacts =
-                Conformance.runConformance(doc, registry, contextFactory, Reference.buildWorkspace(docs));
+                Conformance.runConformance(doc, registry, merged.createContext(), Reference.buildWorkspace(docs));
 
         Object actual = JsonValue.normalize(artifacts.trace());
         Object expected = JsonValue.normalize(JsonValue.parse(

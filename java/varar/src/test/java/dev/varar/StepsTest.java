@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.varar.core.Registry;
 import dev.varar.core.StepKind;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
@@ -14,7 +15,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Proves the REAL {@link Steps} — {@link Steps}, not the {@code
  * RecordingRegistrar} test double {@link AuthorApiTest} uses to pin the author-API shape
- * — actually builds a varar-core {@link Registry} via {@link Registry#addStep}: correct
+ * — actually builds a varar-core {@link Registry} via {@link Registry#build}: correct
  * {@link StepKind}, source location captured via {@code StackWalker}, and a genuinely
  * compiled, working cucumber expression (not just a recorded string).
  */
@@ -95,10 +96,92 @@ class StepsTest {
         Steps<Empty> s = new Steps<>();
         s.state(Empty::new);
         s.stimulus("I do a thing", (Empty state) -> state);
+        // Registering only collects; the duplicate surfaces when the registry is built.
+        s.sensor("I do a thing", (Empty state) -> "x");
 
-        IllegalArgumentException ex =
-                assertThrows(IllegalArgumentException.class, () -> s.sensor("I do a thing", (Empty state) -> "x"));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, s::registry);
         assertTrue(ex.getMessage().contains("duplicate step definition"));
+    }
+
+    @Test
+    void aParameterTypeMayBeDeclaredAfterTheStepThatUsesIt() {
+        record Empty() implements State {}
+        Steps<Empty> s = new Steps<>();
+        s.sensor("I fly to {airport}", (Empty state, String code) -> code);
+        s.param("airport", Pattern.compile("[A-Z]{3}"), groups -> groups[0].toLowerCase());
+
+        var match = s.registry().steps().get(0).compiled().match("I fly to LHR");
+        assertEquals("lhr", match.orElseThrow().get(0).getValue());
+    }
+
+    // The cross-class cases use the bundle 29 conformance fixtures: merging keys state
+    // factories by source file, so the classes must live in files of their own.
+
+    @Test
+    void aParameterTypeDeclaredInOneClassIsUsableInAClassRegisteredEarlier() {
+        Steps.Merged merged = Steps.merge(List.of(
+                Steps.bind(new dev.varar.conformance.bundle29.FlightsSteps()),
+                Steps.bind(new dev.varar.conformance.bundle29.PlacesSteps())));
+
+        var fly = merged.registry().steps().get(0);
+        assertEquals("I fly to {airport}", fly.expression());
+        // PlacesSteps' lowercasing parse runs for FlightsSteps' step.
+        assertEquals(
+                "osl", fly.compiled().match("I fly to OSL").orElseThrow().get(0).getValue());
+        assertEquals(
+                List.of("airport"),
+                merged.registry().customParameterTypes().stream()
+                        .map(Registry.CustomParameterType::name)
+                        .toList());
+        assertNotNull(merged.createContext().apply("FlightsSteps.java"));
+        assertNotNull(merged.createContext().apply("PlacesSteps.java"));
+    }
+
+    @Test
+    void theSameParameterTypeNameDeclaredInTwoClassesIsRejectedNamingBoth() {
+        List<Steps.Bound> bounds = List.of(
+                Steps.bind(new dev.varar.conformance.bundle13.AirportsSteps()),
+                Steps.bind(new dev.varar.conformance.bundle29.PlacesSteps()));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> Steps.merge(bounds));
+        assertTrue(ex.getMessage().contains("duplicate parameter type {airport} at "), ex.getMessage());
+        assertTrue(ex.getMessage().contains("AirportsSteps.java:"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("PlacesSteps.java:"), ex.getMessage());
+    }
+
+    @Test
+    void theSameParameterTypeNameDeclaredTwiceInOneClassIsRejected() {
+        record Empty() implements State {}
+        Steps<Empty> s = new Steps<>();
+        s.param("airport", Pattern.compile("[A-Z]{3}"));
+        s.param("airport", Pattern.compile("[a-z]{3}"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, s::registry);
+        assertTrue(ex.getMessage().contains("duplicate parameter type {airport} at "), ex.getMessage());
+        assertTrue(ex.getMessage().matches("(?s).*StepsTest\\.java:\\d+ and StepsTest\\.java:\\d+.*"), ex.getMessage());
+    }
+
+    @Test
+    void aParameterTypeUnderABuiltInNameIsRejectedNamingItsSourceLocation() {
+        record Empty() implements State {}
+        Steps<Empty> s = new Steps<>();
+        s.param("int", Pattern.compile("[A-Z]{3}"));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, s::registry);
+        assertTrue(ex.getMessage().contains("parameter type {int} at "), ex.getMessage());
+        assertTrue(ex.getMessage().contains("redeclares a built-in parameter type"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("StepsTest.java:"), ex.getMessage());
+    }
+
+    @Test
+    void aParameterTypeNoClassDeclaresIsRejectedNamingTheStepAndItsSourceLocation() {
+        // FlightsSteps alone: nothing declares {airport}.
+        List<Steps.Bound> bounds = List.of(Steps.bind(new dev.varar.conformance.bundle29.FlightsSteps()));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> Steps.merge(bounds));
+        assertTrue(ex.getMessage().contains("Undefined parameter type {airport}"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("\"I fly to {airport}\""), ex.getMessage());
+        assertTrue(ex.getMessage().contains("FlightsSteps.java:"), ex.getMessage());
     }
 
     @Test

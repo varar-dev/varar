@@ -9,6 +9,10 @@
 //! exposes `register(&mut Steps)` and `state() -> Value` (the
 //! per-example initial state). The bundle→fixture map is an explicit,
 //! compiler-checked `match`, like Java's `loadFixture` switch.
+//!
+//! A bundle may have several step files. They register in name order — the
+//! order every port loads them in — on ONE builder, each with its own context
+//! type (`bundle!(first, second)`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -81,19 +85,51 @@ mod b25;
 mod b26;
 #[path = "../../../conformance/bundles/27-stimulus-returns-nothing/nothing.steps.rs"]
 mod b27;
+#[path = "../../../conformance/bundles/29-shared-parameter-type/flights.steps.rs"]
+mod b29_flights;
+#[path = "../../../conformance/bundles/29-shared-parameter-type/places.steps.rs"]
+mod b29_places;
 
-// Each bundle now has its OWN context type, so the fixtures cannot share one
-// function-pointer type. This macro erases that difference: it builds the
-// bundle's registry with its own `Steps<Ctx>` and boxes its state factory, so
-// every arm yields the same `(Registry, ContextFactory)` pair.
-type ContextFactory = Box<dyn Fn() -> Rc<dyn Any>>;
+// Each step file has its OWN context type, so the fixtures cannot share one
+// function-pointer type. This macro erases that difference: it registers the
+// bundle's step files — in the order given, which is name order — on one
+// builder, re-typed per file with `with_state`, and boxes a state factory that
+// hands each step file its own state. Every arm yields the same
+// `(Registry, ContextFactory)` pair.
+type ContextFactory = Box<dyn Fn(&str) -> Rc<dyn Any>>;
+
+/// Whether `source_file` (a registration's `file!()`-style path) is the step
+/// file `<stem>.steps.rs`.
+fn is_step_file(source_file: &str, stem: &str) -> bool {
+    Path::new(source_file)
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy() == format!("{stem}.steps.rs"))
+}
 
 macro_rules! bundle {
     ($m:ident) => {{
         let mut s = Steps::new();
         $m::register(&mut s);
-        let factory: ContextFactory = Box::new(|| Rc::new($m::state()) as Rc<dyn Any>);
+        let factory: ContextFactory = Box::new(|_| Rc::new($m::state()) as Rc<dyn Any>);
         (s.into_registry(), factory)
+    }};
+    // Two step files: `first` registers before `second`. The stems name the
+    // files, so the factory can tell whose state is being asked for.
+    ($first:ident as $first_stem:literal, $second:ident as $second_stem:literal) => {{
+        let mut first = Steps::new();
+        $first::register(&mut first);
+        let mut second = first.with_state();
+        $second::register(&mut second);
+        let factory: ContextFactory = Box::new(|file| {
+            if is_step_file(file, $first_stem) {
+                Rc::new($first::state()) as Rc<dyn Any>
+            } else if is_step_file(file, $second_stem) {
+                Rc::new($second::state()) as Rc<dyn Any>
+            } else {
+                panic!("no state for step file {file}")
+            }
+        });
+        (second.into_registry(), factory)
     }};
 }
 
@@ -126,6 +162,9 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "24-matching-boundaries" => bundle!(b24),
         "26-partial-table-records" => bundle!(b26),
         "27-stimulus-returns-nothing" => bundle!(b27),
+        "29-shared-parameter-type" => {
+            bundle!(b29_flights as "flights", b29_places as "places")
+        }
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }
@@ -236,7 +275,7 @@ fn trace_matches_golden() {
         let name = name_of(&dir);
         let (registry, state) = fixture(&name);
         let (doc, workspace) = bundle_docs(&dir);
-        let artifacts = run_conformance(&doc, &registry, &|| state(), &workspace);
+        let artifacts = run_conformance(&doc, &registry, &state, &workspace);
         // By CONTENT, not bytes — see the note in core's doc gate.
         let expected = parse_json_value(&golden(&dir, "trace.json")).expect("golden is valid JSON");
         if artifacts.trace != expected {

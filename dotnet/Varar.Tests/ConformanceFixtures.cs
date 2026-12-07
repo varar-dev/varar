@@ -4,8 +4,8 @@ using Xunit;
 namespace Varar.Tests;
 
 /// <summary>
-/// Maps each conformance bundle to its C# step fixture (the injected-Registrar <c>Register</c> and
-/// the initial-state factory). Explicit rather than reflective so the bundle→fixture wiring is
+/// Maps each conformance bundle to its C# step fixture (the injected-Registrar <c>Register</c> — or
+/// several, for a bundle with more than one step file — and the initial-state factory). Explicit rather than reflective so the bundle→fixture wiring is
 /// obvious and deterministic. Used by the registry/plan/trace gates.
 /// </summary>
 public static class ConformanceFixtures
@@ -41,6 +41,20 @@ public static class ConformanceFixtures
             ["23-reference-only-example"] = Corpus.B23.LibrarySteps.Register,
             ["22-reference-ambiguous-anchor"] = Corpus.B22.LibrarySteps.Register,
             ["24-matching-boundaries"] = Corpus.B24.BoundariesSteps.Register,
+
+            // Two step files, registered in name order as every port loads them: flights USES
+            // {airport} and registers first, places DECLARES it.
+            ["29-shared-parameter-type"] = InOrder(Corpus.B29.FlightsSteps.Register, Corpus.B29.PlacesSteps.Register),
+        };
+
+    /// <summary>A bundle with several step files: one registrar folding each into the same builder, in the order given.</summary>
+    private static Action<Steps> InOrder(params Action<Steps>[] registrars) =>
+        s =>
+        {
+            foreach (var register in registrars)
+            {
+                register(s);
+            }
         };
 
     /// <summary>Locate the shared corpus directory by walking up from the test binary.</summary>
@@ -83,46 +97,76 @@ public static class ConformanceFixtures
             throw new InvalidOperationException($"no C# step fixture registered for bundle {bundle}");
         }
 
-        var s = Steps.From(Registry.Create());
+        var s = new Steps();
         register(s);
         return s.ToRegistry();
     }
 
-    public static readonly IReadOnlyDictionary<string, Func<Value>> State =
-        new Dictionary<string, Func<Value>>(StringComparer.Ordinal)
+    public static readonly IReadOnlyDictionary<string, Func<string, Value>> State =
+        new Dictionary<string, Func<string, Value>>(StringComparer.Ordinal)
         {
-            ["01-roman-numerals"] = Corpus.B01.NumeralsSteps.State,
-            ["02-context-isolation"] = Corpus.B02.CounterSteps.State,
-            ["03-expected-failure"] = Corpus.B03.DivisionSteps.State,
-            ["04-tables-and-docstrings"] = Corpus.B04.EchoSteps.State,
-            ["05-ambiguous-match"] = Corpus.B05.CukesSteps.State,
-            ["06-doc-string-mismatch"] = Corpus.B06.EchoSteps.State,
-            ["07-row-check-mismatch"] = Corpus.B07.ReportSteps.State,
-            ["08-string-capture"] = Corpus.B08.GreetSteps.State,
-            ["09-expected-message-mismatch"] = Corpus.B09.BoomSteps.State,
-            ["10-error-fence-without-step"] = Corpus.B10.CukesSteps.State,
-            ["11-emoji-offsets"] = Corpus.B11.GreetSteps.State,
-            ["12-combining-marks"] = Corpus.B12.GreetSteps.State,
-            ["13-custom-parameter-type"] = Corpus.B13.AirportsSteps.State,
-            ["14-stateless-steps"] = Corpus.B14.SquaresSteps.State,
-            ["15-custom-parameter-format"] = Corpus.B15.MoneySteps.State,
-            ["16-stimulus-state-replacement"] = Corpus.B16.ReplaceSteps.State,
-            ["17-unexpected-pass"] = Corpus.B17.QuietSteps.State,
-            ["18-multi-table-example"] = Corpus.B18.BasketSteps.State,
-            ["19-emphasis-parameter"] = Corpus.B19.MentionSteps.State,
-            ["20-reference-splice"] = Corpus.B20.LibrarySteps.State,
-            ["25-reference-param-mismatch"] = Corpus.B25.LibrarySteps.State,
-            ["26-partial-table-records"] = Corpus.B26.MatchingSteps.State,
-            ["27-stimulus-returns-nothing"] = Corpus.B27.NothingSteps.State,
-            ["28-stimulus-returns-non-state"] = Corpus.B28.NumberSteps.State,
-            ["21-reference-consumed"] = Corpus.B21.LibrarySteps.State,
-            ["23-reference-only-example"] = Corpus.B23.LibrarySteps.State,
-            ["22-reference-ambiguous-anchor"] = Corpus.B22.LibrarySteps.State,
-            ["24-matching-boundaries"] = Corpus.B24.BoundariesSteps.State,
+            ["01-roman-numerals"] = One(Corpus.B01.NumeralsSteps.State),
+            ["02-context-isolation"] = One(Corpus.B02.CounterSteps.State),
+            ["03-expected-failure"] = One(Corpus.B03.DivisionSteps.State),
+            ["04-tables-and-docstrings"] = One(Corpus.B04.EchoSteps.State),
+            ["05-ambiguous-match"] = One(Corpus.B05.CukesSteps.State),
+            ["06-doc-string-mismatch"] = One(Corpus.B06.EchoSteps.State),
+            ["07-row-check-mismatch"] = One(Corpus.B07.ReportSteps.State),
+            ["08-string-capture"] = One(Corpus.B08.GreetSteps.State),
+            ["09-expected-message-mismatch"] = One(Corpus.B09.BoomSteps.State),
+            ["10-error-fence-without-step"] = One(Corpus.B10.CukesSteps.State),
+            ["11-emoji-offsets"] = One(Corpus.B11.GreetSteps.State),
+            ["12-combining-marks"] = One(Corpus.B12.GreetSteps.State),
+            ["13-custom-parameter-type"] = One(Corpus.B13.AirportsSteps.State),
+            ["14-stateless-steps"] = One(Corpus.B14.SquaresSteps.State),
+            ["15-custom-parameter-format"] = One(Corpus.B15.MoneySteps.State),
+            ["16-stimulus-state-replacement"] = One(Corpus.B16.ReplaceSteps.State),
+            ["17-unexpected-pass"] = One(Corpus.B17.QuietSteps.State),
+            ["18-multi-table-example"] = One(Corpus.B18.BasketSteps.State),
+            ["19-emphasis-parameter"] = One(Corpus.B19.MentionSteps.State),
+            ["20-reference-splice"] = One(Corpus.B20.LibrarySteps.State),
+            ["25-reference-param-mismatch"] = One(Corpus.B25.LibrarySteps.State),
+            ["26-partial-table-records"] = One(Corpus.B26.MatchingSteps.State),
+            ["27-stimulus-returns-nothing"] = One(Corpus.B27.NothingSteps.State),
+            ["28-stimulus-returns-non-state"] = One(Corpus.B28.NumberSteps.State),
+            ["21-reference-consumed"] = One(Corpus.B21.LibrarySteps.State),
+            ["23-reference-only-example"] = One(Corpus.B23.LibrarySteps.State),
+            ["22-reference-ambiguous-anchor"] = One(Corpus.B22.LibrarySteps.State),
+            ["24-matching-boundaries"] = One(Corpus.B24.BoundariesSteps.State),
+
+            // Each step file has its OWN state, as in the TypeScript fixtures.
+            ["29-shared-parameter-type"] = ByStepFile(
+                ("flights.steps", Corpus.B29.FlightsSteps.State),
+                ("places.steps", Corpus.B29.PlacesSteps.State)),
         };
 
-    /// <summary>The bundle's initial-state factory, or a loud failure if none is wired.</summary>
-    public static Func<Value> StateFor(string bundle) =>
+    /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>
+    private static Func<string, Value> One(Func<Value> factory) => _ => factory();
+
+    /// <summary>
+    /// A bundle with several step files: each file's own factory, chosen by the stem of the step
+    /// file the executor asks for (its cross-port <c>stepFile</c>). An unknown file fails loudly.
+    /// </summary>
+    private static Func<string, Value> ByStepFile(params (string Stem, Func<Value> Factory)[] factories) =>
+        file =>
+        {
+            var stem = Path.GetFileNameWithoutExtension(file);
+            foreach (var (candidate, factory) in factories)
+            {
+                if (candidate == stem)
+                {
+                    return factory();
+                }
+            }
+
+            throw new InvalidOperationException($"no C# state fixture registered for step file {stem}");
+        };
+
+    /// <summary>
+    /// The bundle's initial-state factory, taking the step file whose state is wanted, or a loud
+    /// failure if none is wired.
+    /// </summary>
+    public static Func<string, Value> StateFor(string bundle) =>
         State.TryGetValue(bundle, out var factory)
             ? factory
             : throw new InvalidOperationException($"no C# state fixture registered for bundle {bundle}");

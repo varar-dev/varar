@@ -1,6 +1,15 @@
 //! Step registry — port of `registry.ts` / `Registry.java`. Wraps the owned
 //! [`crate::expression`] layer. Persistent-value semantics: `add_step` /
 //! `define_parameter_type` return a new [`Registry`]; the argument is unchanged.
+//!
+//! Two layers. [`Definitions`] is what step files *declare* — parameter types
+//! and steps as plain data, nothing compiled — and [`build_registry`] turns the
+//! whole set into a [`Registry`] at once: every parameter type first, then
+//! every step expression against all of them. That is what makes parameter
+//! types one project-wide registry: a `{name}` resolves in every step file,
+//! whatever order the files registered in. The lower-level [`add_step`] /
+//! [`define_parameter_type`] compile eagerly, so with those a type must be
+//! defined before the steps that use it.
 
 use crate::error::RegistryError;
 use crate::expression::{CompiledExpression, ParameterTypeRegistry};
@@ -154,4 +163,151 @@ pub fn define_parameter_type_with_format(
     let mut next = define_parameter_type(registry, name, regexp, parse);
     next.formats.insert(name.to_string(), format);
     next
+}
+
+/// A custom parameter type as declared, before any expression is compiled
+/// against it. The source position is where it was declared (reported when the
+/// name is declared twice).
+#[derive(Clone)]
+pub struct ParameterTypeDefinition {
+    pub name: String,
+    pub regexp: String,
+    pub parse: ParseFn,
+    pub format: Option<FormatFn>,
+    pub source_file: String,
+    pub source_line: usize,
+}
+
+/// A step as declared: its expression is still text, compiled by
+/// [`build_registry`] once every parameter type is known.
+#[derive(Clone)]
+pub struct StepDefinition {
+    pub expression: String,
+    pub source_file: String,
+    pub source_line: usize,
+    pub handler: Handler,
+    pub kind: Option<StepKind>,
+}
+
+/// Everything a project's step files declared, in declaration order. Plain
+/// data: adding to it never fails, and nothing is resolved until
+/// [`build_registry`].
+#[derive(Clone, Default)]
+pub struct Definitions {
+    pub parameter_types: Vec<ParameterTypeDefinition>,
+    pub steps: Vec<StepDefinition>,
+}
+
+impl Definitions {
+    /// No parameter types, no steps.
+    pub fn new() -> Definitions {
+        Definitions::default()
+    }
+
+    /// A new [`Definitions`] that also declares `parameter_type`.
+    pub fn with_parameter_type(&self, parameter_type: ParameterTypeDefinition) -> Definitions {
+        let mut next = self.clone();
+        next.parameter_types.push(parameter_type);
+        next
+    }
+
+    /// A new [`Definitions`] that also declares `step`.
+    pub fn with_step(&self, step: StepDefinition) -> Definitions {
+        let mut next = self.clone();
+        next.steps.push(step);
+        next
+    }
+}
+
+/// Builds the [`Registry`] for a whole set of [`Definitions`]: all parameter
+/// types are defined first, then every step is compiled against all of them, so
+/// a step may name a type declared after it (in the same file or a later one).
+/// Steps keep their declaration order.
+///
+/// Errors on a parameter-type name declared twice (or one that takes a
+/// built-in's name), a duplicate step expression, or an expression that does
+/// not compile — including one naming a parameter type nobody declared; that
+/// message carries the step's source position. Parameter-type errors are
+/// reported before step errors. The messages are a cross-port contract, pinned
+/// word for word by `conformance/registry/cases/`.
+pub fn build_registry(definitions: &Definitions) -> Result<Registry, RegistryError> {
+    extend_registry(&create_registry(), definitions)
+}
+
+/// As [`build_registry`], on top of an already built `base` registry: `base`'s
+/// parameter types are visible to the new steps, and names must be unique
+/// across both.
+pub fn extend_registry(
+    base: &Registry,
+    definitions: &Definitions,
+) -> Result<Registry, RegistryError> {
+    let mut declared: HashMap<&str, &ParameterTypeDefinition> = HashMap::new();
+    let mut registry = base.clone();
+    let builtins = ParameterTypeRegistry::new();
+    for parameter_type in &definitions.parameter_types {
+        let name = parameter_type.name.as_str();
+        let here = format!("{}:{}", parameter_type.source_file, parameter_type.source_line);
+        if let Some(first) = declared.get(name) {
+            return Err(RegistryError::DuplicateParameterType(format!(
+                "duplicate parameter type {{{name}}} at {}:{} and {here}: \
+                 a parameter type is declared once for the whole project",
+                first.source_file, first.source_line
+            )));
+        }
+        if builtins.contains(name) {
+            return Err(RegistryError::DuplicateParameterType(format!(
+                "parameter type {{{name}}} at {here} redeclares a built-in parameter type"
+            )));
+        }
+        // Declared by `base` itself, whose declaration site is no longer known.
+        if registry.parameter_types.contains(name) {
+            return Err(RegistryError::DuplicateParameterType(format!(
+                "duplicate parameter type {{{name}}} at {here}: \
+                 a parameter type is declared once for the whole project"
+            )));
+        }
+        declared.insert(name, parameter_type);
+        registry = match &parameter_type.format {
+            Some(format) => define_parameter_type_with_format(
+                &registry,
+                name,
+                &parameter_type.regexp,
+                parameter_type.parse.clone(),
+                format.clone(),
+            ),
+            None => define_parameter_type(
+                &registry,
+                name,
+                &parameter_type.regexp,
+                parameter_type.parse.clone(),
+            ),
+        };
+    }
+    for step in &definitions.steps {
+        registry = add_step(
+            &registry,
+            &step.expression,
+            &step.source_file,
+            step.source_line,
+            step.handler.clone(),
+            step.kind,
+        )
+        .map_err(|error| match error {
+            RegistryError::Expression(message) => {
+                // The one expression error a project fixes somewhere else: by
+                // declaring the type, in any step file.
+                let hint = if message.starts_with("Undefined parameter type ") {
+                    ": no step file declares it"
+                } else {
+                    ""
+                };
+                RegistryError::Expression(format!(
+                    "{message} in step \"{}\" at {}:{}{hint}",
+                    step.expression, step.source_file, step.source_line
+                ))
+            }
+            other => other,
+        })?;
+    }
+    Ok(registry)
 }

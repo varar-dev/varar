@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'json'
+require 'tmpdir'
 require 'varar/runner'
 
 module Varar
@@ -23,6 +24,84 @@ module Varar
         root = Dir.pwd
         expect(described_class.match_oath?(File.join(root, 'a.md'), ['*.md'], [], root)).to be(true)
         expect(described_class.match_oath?(File.join(root, 'README.md'), ['*.md'], ['README.md'], root)).to be(false)
+      end
+    end
+
+    # Parameter types live in one registry for the whole project (conformance
+    # bundle 29-shared-parameter-type): a type declared in any step file is
+    # usable by name in every other, whatever order the files load in.
+    describe '.load_steps — parameter types are shared across step files' do
+      uses_airport = <<~RUBY
+        require 'varar'
+        steps { stimulus('I fly to {airport}') { |_state, dest| { dest: dest } } }
+      RUBY
+      declares_airport = <<~RUBY
+        require 'varar'
+        steps { param('airport', '[A-Z]{3}', parse: ->(code) { code.downcase }) }
+      RUBY
+
+      it 'resolves a type declared in a file loaded later than the step using it' do
+        Dir.mktmpdir do |root|
+          # Files load in sorted order: a (the user) before b (the declarer).
+          File.write(File.join(root, 'a.steps.rb'), uses_airport)
+          File.write(File.join(root, 'b.steps.rb'), declares_airport)
+          loaded = described_class.load_steps(['*.steps.rb'], root)
+          step = loaded.registry.steps.fetch(0)
+          expect(step.expression).to eq('I fly to {airport}')
+          # The parse function declared in b runs for the step in a.
+          args = step.compiled.match('I fly to OSL')
+          expect(args.map { |arg| arg.value(nil) }).to eq(['osl'])
+        end
+      end
+
+      # Every fixture makes its declaration on line 2.
+      declared_once = 'a parameter type is declared once for the whole project'
+
+      it 'rejects the same type name declared in two files, naming both declarations' do
+        Dir.mktmpdir do |root|
+          a = File.join(root, 'a.steps.rb')
+          b = File.join(root, 'b.steps.rb')
+          File.write(a, declares_airport)
+          File.write(b, declares_airport)
+          expect { described_class.load_steps(['*.steps.rb'], root) }
+            .to raise_error("duplicate parameter type {airport} at #{a}:2 and #{b}:2: #{declared_once}")
+        end
+      end
+
+      it 'rejects the same type name declared twice in one file, naming both declarations' do
+        Dir.mktmpdir do |root|
+          a = File.join(root, 'a.steps.rb')
+          File.write(a, <<~RUBY)
+            require 'varar'
+            steps do
+              param('airport', '[A-Z]{3}')
+              param('airport', '[a-z]{3}')
+            end
+          RUBY
+          expect { described_class.load_steps(['*.steps.rb'], root) }
+            .to raise_error("duplicate parameter type {airport} at #{a}:3 and #{a}:4: #{declared_once}")
+        end
+      end
+
+      %w[int float word string emph double bigdecimal].each do |builtin|
+        it "rejects a type declared under the built-in name #{builtin}" do
+          Dir.mktmpdir do |root|
+            a = File.join(root, 'a.steps.rb')
+            File.write(a, declares_airport.sub('airport', builtin))
+            expect { described_class.load_steps(['*.steps.rb'], root) }
+              .to raise_error("parameter type {#{builtin}} at #{a}:2 redeclares a built-in parameter type")
+          end
+        end
+      end
+
+      it 'rejects a step naming a type nobody declares, naming the type, the step and its location' do
+        Dir.mktmpdir do |root|
+          a = File.join(root, 'a.steps.rb')
+          File.write(a, uses_airport)
+          expect { described_class.load_steps(['*.steps.rb'], root) }.to raise_error(
+            "Undefined parameter type {airport} in step \"I fly to {airport}\" at #{a}:2: no step file declares it"
+          )
+        end
       end
     end
 
