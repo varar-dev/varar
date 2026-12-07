@@ -6,7 +6,7 @@ use std::rc::Rc;
 use varar_core::error::RegistryError;
 use varar_core::handler::Handler;
 use varar_core::registry::{
-    CustomParameterType, Definitions, ParameterTypeDefinition, StepDefinition, add_step,
+    CustomParameterType, Definitions, ParameterTypeDefinition, ParseFn, StepDefinition, add_step,
     build_registry, create_registry, define_parameter_type,
 };
 use varar_core::step_kind::StepKind;
@@ -31,7 +31,8 @@ fn add_step_returns_a_new_registry_original_is_unchanged() {
 fn define_parameter_type_makes_a_custom_type_available_to_subsequent_step_compilations() {
     let r = create_registry();
     let with_type =
-        define_parameter_type(&r, "airport", "[A-Z]{3}", Rc::new(|g: &[&str]| Value::from(g[0])));
+        define_parameter_type(&r, "airport", "[A-Z]{3}", Rc::new(|g: &[&str]| Value::from(g[0])))
+            .unwrap();
     assert!(
         add_step(&with_type, "I fly to {airport}", "steps.ts", 1, Handler::noop(), None).is_ok()
     );
@@ -45,7 +46,8 @@ fn define_parameter_type_returned_step_actually_matches_the_regex_at_runtime() {
         "airport",
         "[A-Z]{3}",
         Rc::new(|g: &[&str]| Value::from(g[0].to_lowercase())),
-    );
+    )
+    .unwrap();
     let r = add_step(&r, "I fly to {airport}", "steps.ts", 1, Handler::noop(), None).unwrap();
     let matched = r.steps[0].compiled.match_whole("I fly to LHR");
     assert!(matched.is_some());
@@ -95,7 +97,8 @@ fn define_parameter_type_records_the_custom_type_immutably() {
     let r0 = create_registry();
     assert_eq!(Vec::<CustomParameterType>::new(), r0.custom_parameter_types);
     let r1 =
-        define_parameter_type(&r0, "airport", "[A-Z]{3}", Rc::new(|g: &[&str]| Value::from(g[0])));
+        define_parameter_type(&r0, "airport", "[A-Z]{3}", Rc::new(|g: &[&str]| Value::from(g[0])))
+            .unwrap();
     assert_eq!(vec![CustomParameterType::new("airport", "[A-Z]{3}")], r1.custom_parameter_types);
     // The original registry value is untouched.
     assert_eq!(Vec::<CustomParameterType>::new(), r0.custom_parameter_types);
@@ -187,4 +190,31 @@ fn build_registry_still_rejects_a_duplicate_step_expression() {
         panic!("expected a duplicate step error");
     };
     assert!(msg.contains("a.steps.rs:3") && msg.contains("b.steps.rs:9"), "{msg}");
+}
+
+#[test]
+fn define_parameter_type_rejects_a_built_in_name() {
+    let Err(error) = define_parameter_type(
+        &create_registry(),
+        "int",
+        r"\d+",
+        Rc::new(|g: &[&str]| Value::from(g[0])),
+    ) else {
+        panic!("expected an error");
+    };
+    assert_eq!("parameter type {int} redeclares a built-in parameter type", error.to_string());
+}
+
+#[test]
+fn define_parameter_type_rejects_a_name_already_defined() {
+    let parse: ParseFn = Rc::new(|g: &[&str]| Value::from(g[0]));
+    let r =
+        define_parameter_type(&create_registry(), "airport", "[A-Z]{3}", parse.clone()).unwrap();
+    let Err(error) = define_parameter_type(&r, "airport", "[a-z]{3}", parse) else {
+        panic!("expected an error");
+    };
+    assert_eq!(
+        "duplicate parameter type {airport}: a parameter type is declared once for the whole project",
+        error.to_string()
+    );
 }

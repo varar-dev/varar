@@ -173,7 +173,8 @@ fn find_hits_finds_the_same_hits_with_the_index_as_by_trying_every_step() {
         "airport",
         "[A-Z]{3}",
         Rc::new(|groups: &[&str]| Value::from(groups[0])),
-    );
+    )
+    .unwrap();
     for (i, expression) in EXPRESSIONS.iter().enumerate() {
         registry =
             add_step(&registry, expression, "steps.rs", i + 1, Handler::noop(), None).unwrap();

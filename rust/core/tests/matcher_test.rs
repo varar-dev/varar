@@ -140,7 +140,8 @@ fn a_custom_type_with_capture_groups_passes_each_group_to_parse() {
         Rc::new(|groups: &[&str]| {
             Value::list(groups.iter().map(|g| Value::from(*g)).collect::<Vec<_>>())
         }),
-    );
+    )
+    .unwrap();
     let r = add_step(&r, "the range is {range}", "s.rs", 1, Handler::noop(), None).unwrap();
     let hits = find_hits("the range is 10-20", &r);
     assert_eq!(1, hits.len());
@@ -159,7 +160,8 @@ fn a_custom_type_without_groups_still_receives_the_whole_match() {
             assert_eq!(1, groups.len());
             Value::from(groups[0].to_lowercase())
         }),
-    );
+    )
+    .unwrap();
     let r = add_step(&r, "I fly to {airport}", "s.rs", 1, Handler::noop(), None).unwrap();
     let hits = find_hits("I fly to LHR", &r);
     assert_eq!(vec![Value::from("lhr")], hits[0].args);
