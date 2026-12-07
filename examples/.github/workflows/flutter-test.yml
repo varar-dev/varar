@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v7
 
       # The Flutter version is never written here — it comes from the repo-root
-      # .tool-versions (asdf spells it `3.38.5-stable`; the action wants the
+      # .tool-versions (asdf spells it `3.50.2-stable`; the action wants the
       # bare version).
       - name: Toolchain pin
         id: pin

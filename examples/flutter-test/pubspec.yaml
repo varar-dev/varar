@@ -3,10 +3,13 @@ description: A sample Flutter project that runs Markdown oaths as widget tests w
 publish_to: none
 environment:
   sdk: ^3.7.0
-  flutter: ">=3.29.0"
+  flutter: ">=3.47.0"
 dependencies:
   flutter:
     sdk: flutter
+  # Material moved out of the Flutter SDK into its own package in 3.47;
+  # `package:flutter/material.dart` is deprecated from there on.
+  material_ui: ^1.12.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
