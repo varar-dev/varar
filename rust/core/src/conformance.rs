@@ -3,8 +3,8 @@
 //! Covers all four projections (var-doc, registry, plan, trace).
 
 use crate::ast::{
-    Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset,
-    Table, TableOrFence, ThematicBreak,
+    Block, Blockquote, Comment, Doc, Example, Fence, Heading, ListItem, Paragraph, Row,
+    SegmentOffset, Table, TableOrFence, TagComment, TagTarget, ThematicBreak,
 };
 use crate::diagnostics::{Diagnostic, Severity};
 use crate::error::{StepError, StepFailure};
@@ -56,6 +56,9 @@ pub fn to_doc_artifact(doc: &Doc) -> Value {
             Value::List(doc.orphan_attachments.iter().map(table_or_fence).collect()),
         ),
         ("headings", Value::List(doc.headings.iter().map(heading).collect())),
+        // The tag comments and what each tags (ADR 0020). Pinned so a port that
+        // parses comments but attaches tags differently goes red.
+        ("tagComments", Value::List(doc.tag_comments.iter().map(tag_comment).collect())),
     ])
 }
 
@@ -153,6 +156,30 @@ fn thematic_break(t: &ThematicBreak) -> Value {
     ])
 }
 
+fn comment(c: &Comment) -> Value {
+    obj(vec![
+        ("kind", Value::from("comment")),
+        ("text", Value::from(c.text.as_str())),
+        ("span", span(c.span)),
+    ])
+}
+
+fn strings(list: &[String]) -> Value {
+    Value::List(list.iter().map(|s| Value::from(s.as_str())).collect())
+}
+
+fn tag_comment(c: &TagComment) -> Value {
+    let mut pairs = vec![
+        ("tags", strings(&c.tags)),
+        ("span", span(c.span)),
+        ("target", Value::from(c.target.as_str())),
+    ];
+    if let TagTarget::Example(i) = c.target {
+        pairs.push(("example", vint(i)));
+    }
+    obj(pairs)
+}
+
 fn block(b: &Block) -> Value {
     match b {
         Block::Heading(h) => heading(h),
@@ -162,6 +189,7 @@ fn block(b: &Block) -> Value {
         Block::Table(t) => table(t),
         Block::Fence(f) => fence(f),
         Block::ThematicBreak(t) => thematic_break(t),
+        Block::Comment(c) => comment(c),
     }
 }
 
@@ -186,6 +214,7 @@ fn example(e: &Example) -> Value {
         ("span", span(e.span)),
         ("body", Value::List(e.body.iter().map(block).collect())),
         ("precededByDelimiter", Value::Bool(e.preceded_by_delimiter)),
+        ("tags", strings(&e.tags)),
     ])
 }
 
@@ -264,6 +293,7 @@ fn planned_example(source: &str, ex: &PlannedExample) -> Value {
             ),
         ),
         ("span", span(ex.span)),
+        ("tags", strings(&ex.tags)),
         ("expectedOutcome", Value::from(ex.expected_outcome.as_deref().unwrap_or("pass"))),
     ];
     if let Some(msg) = &ex.expected_error_message {

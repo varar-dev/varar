@@ -30,12 +30,42 @@ func ToDocArtifact(doc Doc) Value {
 	for i, h := range doc.Headings {
 		headings[i] = headingValue(h)
 	}
+	tagComments := make([]Value, len(doc.TagComments))
+	for i, c := range doc.TagComments {
+		tagComments[i] = tagCommentValue(c)
+	}
 	return obj(
 		kv("path", StrValue(doc.Path)),
 		kv("examples", ListOf(examples)),
 		kv("orphanAttachments", ListOf(orphans)),
 		kv("headings", ListOf(headings)),
+		// The tag comments and what each tags (ADR 0020). Pinned so a port
+		// that parses comments but attaches tags differently goes red.
+		kv("tagComments", ListOf(tagComments)),
 	)
+}
+
+// tagsValue projects a tag list; nil projects as the empty list.
+func tagsValue(tags []string) Value {
+	out := make([]Value, len(tags))
+	for i, t := range tags {
+		out[i] = StrValue(t)
+	}
+	return ListOf(out)
+}
+
+// tagCommentValue projects a tag comment; `example` is present only when the
+// comment tags an example.
+func tagCommentValue(c TagComment) Value {
+	m := map[string]Value{
+		"tags":   tagsValue(c.Tags),
+		"span":   spanValue(c.Span),
+		"target": StrValue(string(c.Target)),
+	}
+	if c.Example != nil {
+		m["example"] = vint(*c.Example)
+	}
+	return Value{Kind: KindMap, Map: m}
 }
 
 func spanValue(s Span) Value {
@@ -164,6 +194,12 @@ func blockValue(b Block) Value {
 		return fenceValue(v)
 	case ThematicBreak:
 		return thematicBreakValue(v)
+	case Comment:
+		return obj(
+			kv("kind", StrValue("comment")),
+			kv("text", StrValue(v.Text)),
+			kv("span", spanValue(v.Span)),
+		)
 	}
 	panic("unknown block type")
 }
@@ -468,6 +504,7 @@ func plannedExampleValue(source string, ex PlannedExample) Value {
 		"key":             StrValue(ex.Key),
 		"scopeStack":      ListOf(scope),
 		"span":            spanValue(ex.Span),
+		"tags":            tagsValue(ex.Tags),
 		"expectedOutcome": StrValue(outcome),
 	}
 	if ex.ExpectedErrorMessage != nil {
@@ -553,6 +590,10 @@ func diagnosticCodeString(code DiagnosticCode) string {
 		return "reference-cycle"
 	case CodeAmbiguousAnchor:
 		return "ambiguous-anchor"
+	case CodeTagAttachesToNothing:
+		return "tag-attaches-to-nothing"
+	case CodeTagMergesIntoExample:
+		return "tag-merges-into-example"
 	}
 	return ""
 }
@@ -583,5 +624,6 @@ func exampleValue(e Example) Value {
 		kv("span", spanValue(e.Span)),
 		kv("body", ListOf(body)),
 		kv("precededByDelimiter", BoolValue(e.PrecededByDelimiter)),
+		kv("tags", tagsValue(e.Tags)),
 	)
 }

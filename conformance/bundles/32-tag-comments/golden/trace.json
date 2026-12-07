@@ -1,0 +1,318 @@
+{
+  "examples": [
+    {
+      "name": "Tag comments",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Tag comments",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Tag comments",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 1"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Tag comments",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Tag comments",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 1"
+        }
+      ]
+    },
+    {
+      "name": "A tagged section",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A tagged section",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A tagged section",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 2"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A tagged section",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A tagged section",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 2"
+        }
+      ]
+    },
+    {
+      "name": "A subsection inherits its section's tags › I add 3",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A subsection inherits its section's tags › I add 3",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A subsection inherits its section's tags › I add 3",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 3"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A subsection inherits its section's tags › I add 3",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A subsection inherits its section's tags › I add 3",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 3"
+        }
+      ]
+    },
+    {
+      "name": "A subsection inherits its section's tags › I add 4",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A subsection inherits its section's tags › I add 4",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A subsection inherits its section's tags › I add 4",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 4"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A subsection inherits its section's tags › I add 4",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A subsection inherits its section's tags › I add 4",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 4"
+        }
+      ]
+    },
+    {
+      "name": "A section with no tags of its own › I add 5",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 5",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 5",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 5"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 5",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 5",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 5"
+        }
+      ]
+    },
+    {
+      "name": "A section with no tags of its own › I add 6",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 6",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 6",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 6"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 6",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 6",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 6"
+        }
+      ]
+    },
+    {
+      "name": "A section with no tags of its own › I add 7",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 7",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 7",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 7"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A section with no tags of its own › I add 7",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A section with no tags of its own › I add 7",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 7"
+        }
+      ]
+    },
+    {
+      "name": "A comment is not a delimiter",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A comment is not a delimiter",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A comment is not a delimiter",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 8"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A comment is not a delimiter",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A comment is not a delimiter",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 8"
+        }
+      ]
+    },
+    {
+      "name": "A comment inside a line stays text",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A comment inside a line stays text",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A comment inside a line stays text",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 9"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A comment inside a line stays text",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A comment inside a line stays text",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 9"
+        }
+      ]
+    },
+    {
+      "name": "10 / 10",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "10 / 10",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "10 / 10",
+          "matchedExpression": "I add amount and expect total",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add amount and expect total"
+        }
+      ]
+    },
+    {
+      "name": "11 / 11",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "11 / 11",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "11 / 11",
+          "matchedExpression": "I add amount and expect total",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add amount and expect total"
+        }
+      ]
+    },
+    {
+      "name": "A referenced section lends its steps, not its tags",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A referenced section lends its steps, not its tags",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A referenced section lends its steps, not its tags",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 12"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A referenced section lends its steps, not its tags",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "A referenced section lends its steps, not its tags",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 12"
+        }
+      ]
+    }
+  ]
+}

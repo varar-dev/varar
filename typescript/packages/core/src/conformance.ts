@@ -1,5 +1,5 @@
 import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber-expressions'
-import type { Doc, Fence, Heading, Table } from './ast.ts'
+import type { Doc, Fence, Heading, Table, TagComment } from './ast.ts'
 import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
 import type { DiagnosticCode, Severity } from './diagnostics.ts'
 import {
@@ -24,6 +24,7 @@ export type DocArtifact = {
   // The outline (ADR 0016). Pinned so a port whose structurer drops or
   // misreads a heading goes red before its reference resolution does.
   readonly headings: ReadonlyArray<Heading>
+  readonly tagComments: ReadonlyArray<TagComment>
 }
 
 export type RegistryArtifact = {
@@ -42,6 +43,7 @@ export type PlanArtifact = {
     readonly key: string
     readonly scopeStack: ReadonlyArray<string>
     readonly span: Span
+    readonly tags: ReadonlyArray<string>
     readonly expectedOutcome: 'pass' | 'fail'
     readonly expectedErrorMessage?: string
     readonly steps: ReadonlyArray<{
@@ -186,6 +188,9 @@ export function toDocArtifact(doc: Doc): DocArtifact {
     examples: doc.examples,
     orphanAttachments: doc.orphanAttachments,
     headings: doc.headings,
+    // The tag comments and what each tags (ADR 0020). Pinned so a port that
+    // parses comments but attaches tags differently goes red.
+    tagComments: doc.tagComments,
   }
 }
 
@@ -209,6 +214,7 @@ export function toPlanArtifact(plan: ExecutionPlan): PlanArtifact {
       key: ex.key,
       scopeStack: ex.scopeStack,
       span: ex.span,
+      tags: ex.tags,
       expectedOutcome: ex.expectedOutcome ?? 'pass',
       ...(ex.expectedErrorMessage ? { expectedErrorMessage: ex.expectedErrorMessage } : {}),
       steps: ex.steps.map((step) => {

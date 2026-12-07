@@ -95,6 +95,8 @@ mod b30;
 mod b31_garden;
 #[path = "../../../conformance/bundles/31-state-release/house.steps.rs"]
 mod b31_house;
+#[path = "../../../conformance/bundles/32-tag-comments/total.steps.rs"]
+mod b32;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -197,6 +199,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         }
         "30-float-parameter" => bundle!(b30),
         "31-state-release" => bundle!(b31_garden as "garden", b31_house as "house"),
+        "32-tag-comments" => bundle!(b32),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

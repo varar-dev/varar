@@ -109,7 +109,8 @@
         "startCol": 1,
         "startLine": 3,
         "startOffset": 37
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -202,7 +203,8 @@
         "startCol": 1,
         "startLine": 9,
         "startOffset": 136
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -236,7 +238,8 @@
         "startCol": 1,
         "startLine": 15,
         "startOffset": 213
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -270,7 +273,8 @@
         "startCol": 1,
         "startLine": 17,
         "startOffset": 259
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -304,7 +308,8 @@
         "startCol": 1,
         "startLine": 19,
         "startOffset": 335
-      }
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -323,5 +328,6 @@
     }
   ],
   "orphanAttachments": [],
-  "path": "example.md"
+  "path": "example.md",
+  "tagComments": []
 }

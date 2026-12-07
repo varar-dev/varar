@@ -8,6 +8,8 @@ import {
   referenceCycle,
   referenceEmpty,
   referenceNotFound,
+  tagAttachesToNothing,
+  tagMergesIntoExample,
 } from './diagnostics.ts'
 import { findHits, type Hit, resolveHits } from './matcher.ts'
 import {
@@ -47,6 +49,10 @@ export type PlannedExample = {
   readonly scopeStack: ReadonlyArray<string>
   readonly span: Span
   readonly steps: ReadonlyArray<PlannedStep>
+  // The example's tags (ADR 0020): those of the paragraphs it is made of, of
+  // the sections enclosing it and of the oath — sorted, de-duplicated. Not part
+  // of its name or key: adding or removing a tag is never drift.
+  readonly tags: ReadonlyArray<string>
   // Present when this example is one row of a header-bound table. It describes
   // the binding paragraph above the table (shared by every row of that table)
   // so editor tooling can highlight the paragraph and its header-cell words
@@ -126,8 +132,18 @@ export function plan(
 
   // Phase 1: plan each candidate paragraph independently into a "unit".
   const units = doc.examples
-    .filter((ex) => !consumed(ex))
-    .map((ex) => planCandidate(ex, doc, ctx, diagnostics))
+    .map((ex, index) => ({ ex, index }))
+    .filter(({ ex }) => !consumed(ex))
+    .map(({ ex, index }) => ({ ...planCandidate(ex, doc, ctx, diagnostics), index }))
+
+  // ADR 0020: the candidates a tag comment sits directly above, and that
+  // comment's span, to report a tag that ends up tagging nothing or merging
+  // into the example before it.
+  const taggedBy = new Map<number, Span>()
+  for (const c of doc.tagComments) {
+    if (c.target === 'nothing') diagnostics.push(tagAttachesToNothing({ span: c.span }))
+    if (c.target === 'example' && c.example !== undefined) taggedBy.set(c.example, c.span)
+  }
 
   // Phase 2: group adjacent candidates into examples. A matching candidate
   // continues the open example when no delimiter (heading / `---`) precedes it;
@@ -141,6 +157,7 @@ export function plan(
     open = undefined
   }
   for (const unit of units) {
+    const tagComment = taggedBy.get(unit.index)
     if (unit.kind === 'header-bound') {
       flush()
       examples.push(...unit.rows)
@@ -159,6 +176,11 @@ export function plan(
         let current: MergedExample
         if (open && (i > 0 || !unit.precededByDelimiter)) {
           mergeInto(open, spliced, true)
+          if (i === 0) {
+            // The reference block's own tags join the open example.
+            open.tags = union(open.tags, unit.tags)
+            if (tagComment) diagnostics.push(tagMergesIntoExample({ span: tagComment }))
+          }
           current = open
         } else {
           flush()
@@ -170,6 +192,8 @@ export function plan(
           current.keyFromReference = true
           current.scopeStack = unit.scopeStack
           current.startOffset = unit.span.startOffset
+          // A referenced section lends its steps, not its tags.
+          current.tags = unit.tags
           open = current
         }
         // A spliced unit's span is in the referenced document; the example's
@@ -180,12 +204,15 @@ export function plan(
       continue
     }
     if (!unit.matched) {
-      // Prose paragraph — a delimiter. Drop it and end the open example.
+      // Prose paragraph — a delimiter. Drop it and end the open example. A tag
+      // comment above it tags nothing.
+      if (tagComment) diagnostics.push(tagAttachesToNothing({ span: tagComment }))
       flush()
       continue
     }
     if (open && !unit.precededByDelimiter) {
       mergeInto(open, unit)
+      if (tagComment) diagnostics.push(tagMergesIntoExample({ span: tagComment }))
     } else {
       flush()
       open = startMerged(unit)
@@ -363,6 +390,7 @@ type MergedExample = {
   startOffset: number
   endOffset: number
   steps: PlannedStep[]
+  tags: ReadonlyArray<string>
   expectedOutcome?: 'fail'
   expectedErrorMessage?: string
 }
@@ -381,6 +409,7 @@ type CandidateUnit =
       // an example this reference opens belongs here, not to the section.
       readonly scopeStack: ReadonlyArray<string>
       readonly span: Span
+      readonly tags: ReadonlyArray<string>
     }
   | {
       readonly kind: 'steps'
@@ -390,9 +419,14 @@ type CandidateUnit =
       readonly scopeStack: ReadonlyArray<string>
       readonly span: Span
       readonly steps: ReadonlyArray<PlannedStep>
+      readonly tags: ReadonlyArray<string>
       readonly expectedOutcome?: 'fail'
       readonly expectedErrorMessage?: string
     }
+
+function union(a: ReadonlyArray<string>, b: ReadonlyArray<string>): ReadonlyArray<string> {
+  return [...new Set([...a, ...b])].sort()
+}
 
 function startMerged(unit: Extract<CandidateUnit, { kind: 'steps' }>): MergedExample {
   return {
@@ -401,6 +435,7 @@ function startMerged(unit: Extract<CandidateUnit, { kind: 'steps' }>): MergedExa
     startOffset: unit.span.startOffset,
     endOffset: unit.span.endOffset,
     steps: [...unit.steps],
+    tags: unit.tags,
     ...(unit.expectedOutcome ? { expectedOutcome: unit.expectedOutcome } : {}),
     ...(unit.expectedErrorMessage ? { expectedErrorMessage: unit.expectedErrorMessage } : {}),
   }
@@ -418,6 +453,8 @@ function mergeInto(
   }
   open.endOffset = unit.span.endOffset
   open.steps.push(...unit.steps)
+  // A spliced paragraph's tags belong to the section it was written in.
+  if (!fromReference) open.tags = union(open.tags, unit.tags)
   // Any error fence in a merged part marks the whole example expected-to-fail;
   // keep the first message we see.
   if (unit.expectedOutcome === 'fail') {
@@ -437,6 +474,7 @@ function finishMerged(open: MergedExample, lines: LineIndex): PlannedExample {
     scopeStack: open.scopeStack,
     span,
     steps: open.steps,
+    tags: open.tags,
     ...(open.expectedOutcome ? { expectedOutcome: open.expectedOutcome } : {}),
     ...(open.expectedErrorMessage ? { expectedErrorMessage: open.expectedErrorMessage } : {}),
   }
@@ -463,6 +501,7 @@ function planCandidate(
         precededByDelimiter: ex.precededByDelimiter,
         scopeStack: ex.scopeStack,
         span: ex.span,
+        tags: ex.tags,
       }
     }
   }
@@ -539,6 +578,8 @@ function planCandidate(
         scopeStack: [...ex.scopeStack, bound.step.text],
         span: row.span,
         steps: [rowStep],
+        // Every row carries its binding paragraph's tags.
+        tags: ex.tags,
         headerBinding,
         rowChecks,
       }
@@ -605,6 +646,7 @@ function planCandidate(
     scopeStack: ex.scopeStack,
     span: ex.span,
     steps: runnableSteps,
+    tags: ex.tags,
     ...(errorFence
       ? {
           expectedOutcome: 'fail' as const,

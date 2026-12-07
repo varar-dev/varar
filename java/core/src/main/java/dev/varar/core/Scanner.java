@@ -44,6 +44,10 @@ public final class Scanner {
     private static final Pattern DELIM_RE = Pattern.compile("^\\|\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|\\s*$");
     private static final Pattern HEADING_RE = Pattern.compile("^(#{1,6})\\s+(.*?)(?:\\s+#+)?\\s*$");
     private static final Pattern HEADING_PREFIX_RE = Pattern.compile("^#{1,6}\\s+");
+    // ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line starting with
+    // `<!--` (up to three spaces in), may interrupt a paragraph, and ends on the line holding
+    // `-->` (the end of the source when none does).
+    private static final Pattern COMMENT_RE = Pattern.compile("^ {0,3}<!--");
 
     /** Scans {@code source} into an immutable-content list of {@link Block} nodes. */
     public static List<Block> scan(String source) {
@@ -70,6 +74,12 @@ public final class Scanner {
             if (fence != null) {
                 blocks.add(fence.fence());
                 i = fence.next();
+                continue;
+            }
+            CommentResult comment = tryComment(source, lineStarts, lines, i);
+            if (comment != null) {
+                blocks.add(comment.comment());
+                i = comment.next();
                 continue;
             }
             TableResult tableResult = tryTable(lineStarts, lines, i);
@@ -223,6 +233,7 @@ public final class Scanner {
             if (FENCE_RE.matcher(candidate.text()).find()) break;
             if (ROW_RE.matcher(candidate.text()).find()) break;
             if (THEMATIC_RE.matcher(candidate.text()).find()) break;
+            if (COMMENT_RE.matcher(candidate.text()).find()) break;
             endIdx++;
         }
         RawLine last = lines.get(endIdx);
@@ -233,6 +244,35 @@ public final class Scanner {
                 Span.spanAt(lineStarts, startOffset, endOffset),
                 List.of(new SegmentOffset(0, startOffset)));
         return new ParagraphResult(paragraph, endIdx + 1);
+    }
+
+    private record CommentResult(Ast.Comment comment, int next) {}
+
+    private static CommentResult tryComment(
+            String source, Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
+        RawLine start = lines.get(startIdx);
+        if (!COMMENT_RE.matcher(start.text()).find()) return null;
+        int open = start.startOffset() + start.text().indexOf("<!--") + 4;
+        int i = startIdx;
+        int close = -1;
+        while (i < lines.size()) {
+            RawLine ln = lines.get(i);
+            int from = i == startIdx ? open - ln.startOffset() : 0;
+            int at = ln.text().indexOf("-->", from);
+            if (at >= 0) {
+                close = ln.startOffset() + at;
+                break;
+            }
+            i++;
+        }
+        RawLine last = lines.get(Math.min(i, lines.size() - 1));
+        // Anything after `-->` on its line still belongs to the block; it makes the content more
+        // than tags, so the text keeps it.
+        String text = close >= 0
+                ? source.substring(open, close) + source.substring(close + 3, last.endOffset())
+                : source.substring(open, last.endOffset());
+        Ast.Comment comment = new Ast.Comment(text, Span.spanAt(lineStarts, start.startOffset(), last.endOffset()));
+        return new CommentResult(comment, i + 1);
     }
 
     private record FenceResult(Ast.Fence fence, int next) {}

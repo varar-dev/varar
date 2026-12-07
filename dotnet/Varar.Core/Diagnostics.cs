@@ -22,6 +22,10 @@ public enum DiagnosticCode
     ReferenceEmpty,
     ReferenceCycle,
     AmbiguousAnchor,
+
+    /// <summary>Tag comments (ADR 0020): one that tags nothing, or merges into the open example.</summary>
+    TagAttachesToNothing,
+    TagMergesIntoExample,
 }
 
 /// <summary>A diagnostic on the shared rail. Port of <c>diagnostics.ts</c>.</summary>
@@ -47,6 +51,8 @@ public static class Diagnostics
         DiagnosticCode.ReferenceEmpty => "reference-empty",
         DiagnosticCode.ReferenceCycle => "reference-cycle",
         DiagnosticCode.AmbiguousAnchor => "ambiguous-anchor",
+        DiagnosticCode.TagAttachesToNothing => "tag-attaches-to-nothing",
+        DiagnosticCode.TagMergesIntoExample => "tag-merges-into-example",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
@@ -65,6 +71,29 @@ public static class Diagnostics
         DiagnosticCode.Drift,
         $"This paragraph was an example and no longer matches any step (drift): \"{name}\".\n" +
         "Fix the step so it matches again, or accept it as prose (run in update mode).",
+        span);
+
+    /// <summary>
+    /// A tag comment (ADR 0020) whose next block is not a heading or a paragraph that belongs to an
+    /// example: it tags nothing. An error, because a selection by tag would quietly shrink by the
+    /// examples its author meant to tag.
+    /// </summary>
+    public static Diagnostic TagAttachesToNothing(Span span) => new(
+        Severity.Error,
+        DiagnosticCode.TagAttachesToNothing,
+        "This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an example.",
+        span);
+
+    /// <summary>
+    /// A tag comment above a paragraph that joins the example already open — a comment is not a
+    /// delimiter, so the two paragraphs are one example. The tags still apply to that whole
+    /// example; the author most likely forgot a <c>---</c>.
+    /// </summary>
+    public static Diagnostic TagMergesIntoExample(Span span) => new(
+        Severity.Warning,
+        DiagnosticCode.TagMergesIntoExample,
+        "This tag comment is above a paragraph that continues the example before it, so it tags that " +
+        "whole example. Add a `---` or a heading above the comment to start a new example.",
         span);
 
     public static Diagnostic ErrorFenceWithoutStep(Span span) => new(

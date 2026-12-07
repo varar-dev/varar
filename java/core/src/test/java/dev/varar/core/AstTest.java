@@ -162,8 +162,8 @@ class AstTest {
     }
 
     @Test
-    void blockPermitsExactlySevenVariants() {
-        assertEquals(7, Ast.Block.class.getPermittedSubclasses().length);
+    void blockPermitsExactlyEightVariants() {
+        assertEquals(8, Ast.Block.class.getPermittedSubclasses().length);
     }
 
     @Test

@@ -55,7 +55,8 @@
           ],
           "text": "The square of 2 is 4."
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -128,7 +129,8 @@
           ],
           "text": "The square of 7 is 49."
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -201,7 +203,8 @@
           ],
           "text": "The square of 3 is 9."
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -274,7 +277,8 @@
           ],
           "text": "The square of 4 is 16."
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -347,7 +351,8 @@
           ],
           "text": "The square of 4 is 16."
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

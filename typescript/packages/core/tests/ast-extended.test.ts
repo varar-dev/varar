@@ -2,6 +2,7 @@ import { expectTypeOf, test } from 'vitest'
 import type {
   Block,
   Blockquote,
+  Comment,
   Fence,
   Heading,
   ListItem,
@@ -13,7 +14,7 @@ import type {
 
 test('Block includes all v1 block kinds', () => {
   expectTypeOf<Block>().toEqualTypeOf<
-    Heading | Paragraph | ListItem | Blockquote | Table | Fence | ThematicBreak
+    Heading | Paragraph | ListItem | Blockquote | Table | Fence | ThematicBreak | Comment
   >()
 })
 

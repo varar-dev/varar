@@ -34,10 +34,15 @@ type PlannedExample struct {
 	Name string
 	// Key is the example's identity: its first paragraph's normalised text (see
 	// deriveExampleKey). Stable under heading edits and renumbering.
-	Key                  string
-	ScopeStack           []string
-	Span                 Span
-	Steps                []PlannedStep
+	Key        string
+	ScopeStack []string
+	Span       Span
+	Steps      []PlannedStep
+	// Tags are the example's tags (ADR 0020): those of the paragraphs it is
+	// made of, of the sections enclosing it and of the oath — sorted,
+	// de-duplicated. Not part of its name or key: adding or removing a tag is
+	// never drift.
+	Tags                 []string
 	HeaderBinding        *HeaderBinding
 	RowChecks            []RowCheck // nil = not a row-bound example
 	ExpectedOutcome      *string
@@ -106,12 +111,27 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 	// Phase 1: plan each candidate paragraph independently.
 	units := make([]candidateUnit, 0, len(doc.Examples))
 	consumedSpans := []Span{}
-	for _, ex := range doc.Examples {
+	for index, ex := range doc.Examples {
 		if consumed(ex) {
 			consumedSpans = append(consumedSpans, ex.Span)
 			continue
 		}
-		units = append(units, planCandidate(ex, doc, ctx, &diagnostics))
+		unit := planCandidate(ex, doc, ctx, &diagnostics)
+		unit.index = index
+		units = append(units, unit)
+	}
+
+	// ADR 0020: the candidates a tag comment sits directly above, and that
+	// comment's span, to report a tag that ends up tagging nothing or merging
+	// into the example before it.
+	taggedBy := map[int]Span{}
+	for _, c := range doc.TagComments {
+		if c.Target == TagTargetNothing {
+			diagnostics = append(diagnostics, tagAttachesToNothing(c.Span))
+		}
+		if c.Target == TagTargetExample && c.Example != nil {
+			taggedBy[*c.Example] = c.Span
+		}
 	}
 
 	// Phase 2: group adjacent candidates into examples.
@@ -124,6 +144,7 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		}
 	}
 	for _, unit := range units {
+		tagSpan, tagged := taggedBy[unit.index]
 		if unit.headerBound {
 			flush()
 			examples = append(examples, unit.rows...)
@@ -138,6 +159,13 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 				var current *mergedExample
 				if open != nil && (i > 0 || !unit.precededByDelimiter) {
 					mergeInto(open, spliced, true)
+					if i == 0 {
+						// The reference block's own tags join the open example.
+						open.tags = unionTags(open.tags, unit.tags)
+						if tagged {
+							diagnostics = append(diagnostics, tagMergesIntoExample(tagSpan))
+						}
+					}
 					current = open
 				} else {
 					flush()
@@ -149,6 +177,8 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 					current.keyFromReference = true
 					current.scopeStack = unit.scopeStack
 					current.startOffset = unit.span.StartOffset
+					// A referenced section lends its steps, not its tags.
+					current.tags = unit.tags
 					open = current
 				}
 				// A spliced unit's span is in the referenced document; the
@@ -161,11 +191,18 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		}
 		if !unit.matched {
 			// Prose paragraph — a delimiter. Drop it and end the open example.
+			// A tag comment above it tags nothing.
+			if tagged {
+				diagnostics = append(diagnostics, tagAttachesToNothing(tagSpan))
+			}
 			flush()
 			continue
 		}
 		if open != nil && !unit.precededByDelimiter {
 			mergeInto(open, unit, false)
+			if tagged {
+				diagnostics = append(diagnostics, tagMergesIntoExample(tagSpan))
+			}
 		} else {
 			flush()
 			open = startMerged(unit)
@@ -282,6 +319,7 @@ type mergedExample struct {
 	startOffset          int
 	endOffset            int
 	steps                []PlannedStep
+	tags                 []string
 	expectedOutcome      *string
 	expectedErrorMessage *string
 	// keyFromReference is true while the key came from a spliced (referenced)
@@ -302,6 +340,11 @@ type candidateUnit struct {
 	// does not close the open example.
 	reference *Reference
 
+	// index is the candidate's position in Doc.Examples, which a tag comment's
+	// TagComment.Example names.
+	index int
+	tags  []string
+
 	matched              bool
 	precededByDelimiter  bool
 	key                  string
@@ -319,6 +362,7 @@ func startMerged(unit candidateUnit) *mergedExample {
 		startOffset: unit.span.StartOffset,
 		endOffset:   unit.span.EndOffset,
 		steps:       append([]PlannedStep{}, unit.steps...),
+		tags:        unit.tags,
 	}
 	if unit.expectedOutcome != nil {
 		v := *unit.expectedOutcome
@@ -339,6 +383,10 @@ func mergeInto(open *mergedExample, unit candidateUnit, fromReference bool) {
 	}
 	open.endOffset = unit.span.EndOffset
 	open.steps = append(open.steps, unit.steps...)
+	// A spliced paragraph's tags belong to the section it was written in.
+	if !fromReference {
+		open.tags = unionTags(open.tags, unit.tags)
+	}
 	// Any error fence in a merged part marks the whole example expected-to-fail;
 	// keep the first message we see.
 	if unit.expectedOutcome != nil && *unit.expectedOutcome == "fail" {
@@ -359,6 +407,7 @@ func finishMerged(open *mergedExample, idx *sourceIndex) PlannedExample {
 		ScopeStack:           open.scopeStack,
 		Span:                 idx.spanAt(open.startOffset, open.endOffset),
 		Steps:                open.steps,
+		Tags:                 open.tags,
 		ExpectedOutcome:      open.expectedOutcome,
 		ExpectedErrorMessage: open.expectedErrorMessage,
 	}
@@ -459,6 +508,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				precededByDelimiter: ex.PrecededByDelimiter,
 				scopeStack:          ex.ScopeStack,
 				span:                ex.Span,
+				tags:                ex.Tags,
 			}
 		}
 	}
@@ -544,6 +594,8 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				ScopeStack: nestedScope,
 				Span:       row.Span,
 				Steps:      []PlannedStep{rowStep},
+				// Every row carries its binding paragraph's tags.
+				Tags: ex.Tags,
 				HeaderBinding: &HeaderBinding{
 					MatchSpan:  bound.step.MatchSpan,
 					ParamSpans: bound.headerSpans,
@@ -646,6 +698,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 		scopeStack:           ex.ScopeStack,
 		span:                 ex.Span,
 		steps:                runnableSteps,
+		tags:                 ex.Tags,
 		expectedOutcome:      expectedOutcome,
 		expectedErrorMessage: expectedErrorMessage,
 	}

@@ -68,8 +68,18 @@ type ThematicBreak struct {
 	Span Span
 }
 
+// Comment is an HTML comment block (ADR 0020): a line that starts with `<!--`
+// (after up to three spaces) opens it, and the line holding `-->` ends it, as
+// in CommonMark. It is not prose, not a delimiter, and never part of a
+// neighbouring paragraph. Text is what sits between `<!--` and `-->` (plus
+// anything after `-->` on its line).
+type Comment struct {
+	Text string
+	Span Span
+}
+
 // Block is a markdown block node — the closed union the structurer matches over.
-// Only the seven types in this file implement it.
+// Only the eight types in this file implement it.
 type Block interface {
 	blockSpan() Span
 }
@@ -81,6 +91,7 @@ func (b Blockquote) blockSpan() Span    { return b.Span }
 func (t Table) blockSpan() Span         { return t.Span }
 func (f Fence) blockSpan() Span         { return f.Span }
 func (t ThematicBreak) blockSpan() Span { return t.Span }
+func (c Comment) blockSpan() Span       { return c.Span }
 
 // blockSpanOf returns a block's source span.
 func blockSpanOf(b Block) Span { return b.blockSpan() }
@@ -97,6 +108,35 @@ type Example struct {
 	// decide grouping: a matching candidate with this false merges into the open
 	// example rather than starting a new one. See ADR 0012.
 	PrecededByDelimiter bool
+	// Tags are the tags this candidate carries (ADR 0020): its own tag
+	// comment's, its enclosing sections' and the oath's — sorted, de-duplicated.
+	Tags []string
+}
+
+// TagTarget is what a tag comment tags (ADR 0020).
+type TagTarget string
+
+const (
+	// TagTargetOath: it sits above the oath's first heading, so every example
+	// carries it.
+	TagTargetOath TagTarget = "oath"
+	// TagTargetSection: the heading after it, with its subsections.
+	TagTargetSection TagTarget = "section"
+	// TagTargetExample: the candidate after it (TagComment.Example).
+	TagTargetExample TagTarget = "example"
+	// TagTargetNothing: anything else followed it, or nothing did.
+	TagTargetNothing TagTarget = "nothing"
+)
+
+// TagComment is a comment whose whole content is `@name` tokens (ADR 0020),
+// and what the block after it made it tag. Example is the index in
+// Doc.Examples of the candidate it tags, set only when Target is
+// TagTargetExample.
+type TagComment struct {
+	Tags    []string
+	Span    Span
+	Target  TagTarget
+	Example *int
 }
 
 // Doc is a parsed source file: its matched examples plus unattached
@@ -110,4 +150,6 @@ type Doc struct {
 	Examples          []Example
 	OrphanAttachments []Block
 	Headings          []Heading
+	// TagComments is every tag comment, in order, with what it tags (ADR 0020).
+	TagComments []TagComment
 }

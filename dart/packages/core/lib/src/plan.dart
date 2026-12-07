@@ -32,6 +32,7 @@ final class PlannedExample {
     required this.scopeStack,
     required this.span,
     required this.steps,
+    required this.tags,
     this.headerBinding,
     this.rowChecks,
     this.expectedFail = false,
@@ -48,6 +49,11 @@ final class PlannedExample {
   final List<String> scopeStack;
   final Span span;
   final List<PlannedStep> steps;
+
+  /// The example's tags (ADR 0020): those of the paragraphs it is made of, of
+  /// the sections enclosing it and of the oath — sorted, de-duplicated. Not
+  /// part of its name or key: adding or removing a tag is never drift.
+  final List<String> tags;
 
   /// Present when this example is one row of a header-bound table.
   final HeaderBinding? headerBinding;
@@ -67,6 +73,7 @@ final class PlannedExample {
     scopeStack: scopeStack,
     span: span,
     steps: steps,
+    tags: tags,
     headerBinding: headerBinding,
     rowChecks: rowChecks,
     expectedFail: expectedFail,
@@ -161,9 +168,20 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
 
   // Phase 1: plan each candidate paragraph independently into a "unit".
   final units = [
-    for (final ex in doc.examples)
-      if (!consumed(ex)) _planCandidate(ex, doc, ctx, diagnostics),
+    for (var index = 0; index < doc.examples.length; index++)
+      if (!consumed(doc.examples[index]))
+        (index, _planCandidate(doc.examples[index], doc, ctx, diagnostics)),
   ];
+
+  // ADR 0020: the candidates a tag comment sits directly above, and that
+  // comment's span, to report a tag that ends up tagging nothing or merging
+  // into the example before it.
+  final taggedBy = <int, Span>{};
+  for (final c in doc.tagComments) {
+    if (c.target == TagTarget.nothing) diagnostics.add(tagAttachesToNothing(span: c.span));
+    final example = c.example;
+    if (c.target == TagTarget.example && example != null) taggedBy[example] = c.span;
+  }
 
   // Phase 2: group adjacent candidates into examples. A matching candidate
   // continues the open example when no delimiter precedes it; otherwise it
@@ -177,7 +195,8 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
     open = null;
   }
 
-  for (final unit in units) {
+  for (final (index, unit) in units) {
+    final tagComment = taggedBy[index];
     switch (unit) {
       case _HeaderBoundUnit():
         flush();
@@ -192,6 +211,11 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
           var current = open;
           if (current != null && (i > 0 || !unit.precededByDelimiter)) {
             current.merge(spliced, fromReference: true);
+            if (i == 0) {
+              // The reference block's own tags join the open example.
+              current.tags = _union([current.tags, unit.tags]);
+              if (tagComment != null) diagnostics.add(tagMergesIntoExample(span: tagComment));
+            }
           } else {
             flush();
             // An example that OPENS with a reference is keyed by its own first
@@ -201,7 +225,9 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
                 _Merged.start(spliced)
                   ..keyFromReference = true
                   ..scopeStack = unit.scopeStack
-                  ..startOffset = unit.span.startOffset;
+                  ..startOffset = unit.span.startOffset
+                  // A referenced section lends its steps, not its tags.
+                  ..tags = unit.tags;
             open = current;
           }
           // A spliced unit's span is in the referenced document; the example's
@@ -210,10 +236,13 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
         }
       case _StepsUnit():
         if (!unit.matched) {
-          // Prose paragraph — a delimiter. Drop it and end the open example.
+          // Prose paragraph — a delimiter. Drop it and end the open example. A
+          // tag comment above it tags nothing.
+          if (tagComment != null) diagnostics.add(tagAttachesToNothing(span: tagComment));
           flush();
         } else if (open != null && !unit.precededByDelimiter) {
           open!.merge(unit);
+          if (tagComment != null) diagnostics.add(tagMergesIntoExample(span: tagComment));
         } else {
           flush();
           open = _Merged.start(unit);
@@ -361,6 +390,7 @@ final class _Merged {
       startOffset = unit.span.startOffset,
       endOffset = unit.span.endOffset,
       steps = [...unit.steps],
+      tags = unit.tags,
       expectedFail = unit.expectedFail,
       expectedErrorMessage = unit.expectedErrorMessage;
 
@@ -372,6 +402,7 @@ final class _Merged {
   int startOffset;
   int endOffset;
   final List<PlannedStep> steps;
+  List<String> tags;
   bool expectedFail;
   String? expectedErrorMessage;
 
@@ -383,6 +414,8 @@ final class _Merged {
     }
     endOffset = unit.span.endOffset;
     steps.addAll(unit.steps);
+    // A spliced paragraph's tags belong to the section it was written in.
+    if (!fromReference) tags = _union([tags, unit.tags]);
     // Any error fence in a merged part marks the whole example
     // expected-to-fail; keep the first message we see.
     if (unit.expectedFail) {
@@ -398,10 +431,14 @@ final class _Merged {
     scopeStack: scopeStack,
     span: spanAt(lines, startOffset, endOffset),
     steps: steps,
+    tags: tags,
     expectedFail: expectedFail,
     expectedErrorMessage: expectedErrorMessage,
   );
 }
+
+List<String> _union(Iterable<List<String>> lists) =>
+    List.unmodifiable({for (final l in lists) ...l}.toList()..sort());
 
 // One candidate paragraph, planned in isolation.
 sealed class _Unit {}
@@ -414,11 +451,12 @@ final class _HeaderBoundUnit extends _Unit {
 // A reference block: its whole text is a link to an oath section, whose steps
 // are spliced in here (ADR 0016). Never prose.
 final class _ReferenceUnit extends _Unit {
-  _ReferenceUnit(this.reference, this.precededByDelimiter, this.scopeStack, this.span);
+  _ReferenceUnit(this.reference, this.precededByDelimiter, this.scopeStack, this.span, this.tags);
   final Reference reference;
   final bool precededByDelimiter;
   final List<String> scopeStack;
   final Span span;
+  final List<String> tags;
 }
 
 final class _StepsUnit extends _Unit {
@@ -429,6 +467,7 @@ final class _StepsUnit extends _Unit {
     required this.scopeStack,
     required this.span,
     required this.steps,
+    required this.tags,
     required this.expectedFail,
     required this.expectedErrorMessage,
   });
@@ -438,6 +477,7 @@ final class _StepsUnit extends _Unit {
   final List<String> scopeStack;
   final Span span;
   final List<PlannedStep> steps;
+  final List<String> tags;
   final bool expectedFail;
   final String? expectedErrorMessage;
 
@@ -453,6 +493,7 @@ final class _StepsUnit extends _Unit {
       scopeStack: scopeStack,
       span: span,
       steps: [for (final step in steps) step._with(docPath: docPath)],
+      tags: tags,
       expectedFail: expectedFail,
       expectedErrorMessage: expectedErrorMessage,
     );
@@ -469,7 +510,7 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
   if (primary is TextBlock) {
     final reference = referenceOf(primary.text, doc.path);
     if (reference != null) {
-      return _ReferenceUnit(reference, ex.precededByDelimiter, ex.scopeStack, ex.span);
+      return _ReferenceUnit(reference, ex.precededByDelimiter, ex.scopeStack, ex.span, ex.tags);
     }
   }
 
@@ -535,6 +576,8 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
           // Nest the rows under the binding paragraph as an extra scope.
           scopeStack: [...ex.scopeStack, step.text],
           span: row.span,
+          // Every row carries its binding paragraph's tags.
+          tags: ex.tags,
           steps: [
             step._with(
               matchSpan: row.span,
@@ -609,6 +652,7 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
     scopeStack: ex.scopeStack,
     span: ex.span,
     steps: runnableSteps,
+    tags: ex.tags,
     expectedFail: errorFence != null,
     expectedErrorMessage: expectedMessage.isEmpty ? null : expectedMessage,
   );

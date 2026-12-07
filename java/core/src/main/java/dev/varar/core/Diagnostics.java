@@ -43,7 +43,11 @@ public final class Diagnostics {
         REFERENCE_EMPTY,
         REFERENCE_CYCLE,
         /** The anchor a reference names belongs to more than one heading in the target document. */
-        AMBIGUOUS_ANCHOR
+        AMBIGUOUS_ANCHOR,
+        /** A tag comment (ADR 0020) that tags nothing. */
+        TAG_ATTACHES_TO_NOTHING,
+        /** A tag comment above a paragraph that merges into the example before it (ADR 0020). */
+        TAG_MERGES_INTO_EXAMPLE
     }
 
     /**
@@ -132,5 +136,33 @@ public final class Diagnostics {
                         + " headings with the anchor \"#" + slug + "\" (lines "
                         + headingLines.stream().map(String::valueOf).collect(Collectors.joining(", "))
                         + ").\nRename the headings so each has an anchor of its own.");
+    }
+
+    /**
+     * A tag comment (ADR 0020) whose next block is not a heading or a paragraph that belongs to an
+     * example: it tags nothing. An error, because a selection by tag would quietly shrink by the
+     * examples its author meant to tag.
+     */
+    public static Diagnostic tagAttachesToNothing(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.TAG_ATTACHES_TO_NOTHING,
+                Severity.ERROR,
+                span,
+                "This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an "
+                        + "example.");
+    }
+
+    /**
+     * A tag comment above a paragraph that joins the example already open — a comment is not a
+     * delimiter, so the two paragraphs are one example. The tags still apply to that whole example;
+     * the author most likely forgot a {@code ---}.
+     */
+    public static Diagnostic tagMergesIntoExample(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.TAG_MERGES_INTO_EXAMPLE,
+                Severity.WARNING,
+                span,
+                "This tag comment is above a paragraph that continues the example before it, so it tags that whole "
+                        + "example. Add a `---` or a heading above the comment to start a new example.");
     }
 }

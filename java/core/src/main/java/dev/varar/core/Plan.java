@@ -64,6 +64,10 @@ public final class Plan {
      * first sentence} when several examples share it, numbered when still equal — presentation
      * only, never an identity. {@code key} is the example's identity: its first paragraph's
      * normalised text ({@link #deriveExampleKey}), stable under heading edits and renumbering.
+     *
+     * <p>{@code tags} are the example's tags (ADR 0020): those of the paragraphs it is made of, of
+     * the sections enclosing it and of the oath — sorted, de-duplicated. Not part of its name or
+     * key: adding or removing a tag is never drift.
      */
     public record PlannedExample(
             String name,
@@ -71,6 +75,7 @@ public final class Plan {
             List<String> scopeStack,
             Span span,
             List<PlannedStep> steps,
+            List<String> tags,
             HeaderBinding headerBinding,
             List<?> rowChecks,
             String expectedOutcome,
@@ -78,6 +83,7 @@ public final class Plan {
         public PlannedExample {
             scopeStack = List.copyOf(scopeStack);
             steps = List.copyOf(steps);
+            tags = List.copyOf(tags);
             if (rowChecks != null) rowChecks = List.copyOf(rowChecks);
         }
     }
@@ -145,13 +151,25 @@ public final class Plan {
         // oath references stops being a standalone example: it runs where it is referenced, not
         // here (ADR 0016).
         List<CandidateUnit> units = new ArrayList<>(doc.examples().size());
+        // Each unit's candidate index in doc.examples(), parallel to units.
+        List<Integer> unitIndex = new ArrayList<>(doc.examples().size());
         List<Span> consumedSpans = new ArrayList<>();
-        for (Ast.Example ex : doc.examples()) {
+        for (int index = 0; index < doc.examples().size(); index++) {
+            Ast.Example ex = doc.examples().get(index);
             if (consumed(ex, doc, workspace)) {
                 consumedSpans.add(ex.span());
                 continue;
             }
             units.add(planCandidate(ex, doc, ctx, diagnostics));
+            unitIndex.add(index);
+        }
+
+        // ADR 0020: the candidates a tag comment sits directly above, and that comment's span, to
+        // report a tag that ends up tagging nothing or merging into the example before it.
+        Map<Integer, Span> taggedBy = new HashMap<>();
+        for (Ast.TagComment c : doc.tagComments()) {
+            if (c.target() == Ast.TagTarget.NOTHING) diagnostics.add(Diagnostics.tagAttachesToNothing(c.span()));
+            if (c.target() == Ast.TagTarget.EXAMPLE && c.example() != null) taggedBy.put(c.example(), c.span());
         }
 
         // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
@@ -161,7 +179,9 @@ public final class Plan {
         // ADR 0012.
         List<PlannedExample> examples = new ArrayList<>();
         MergedExample open = null;
-        for (CandidateUnit unit : units) {
+        for (int u = 0; u < units.size(); u++) {
+            CandidateUnit unit = units.get(u);
+            Span tagComment = taggedBy.get(unitIndex.get(u));
             if (unit instanceof HeaderBoundUnit hb) {
                 if (open != null) {
                     examples.add(finishMerged(open, ctx.linesOf(doc)));
@@ -180,6 +200,11 @@ public final class Plan {
                     MergedExample current;
                     if (open != null && (i > 0 || !ru.precededByDelimiter())) {
                         mergeInto(open, spliced, true);
+                        if (i == 0) {
+                            // The reference block's own tags join the open example.
+                            open.tags = Structurer.union(open.tags, ru.tags());
+                            if (tagComment != null) diagnostics.add(Diagnostics.tagMergesIntoExample(tagComment));
+                        }
                         current = open;
                     } else {
                         if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
@@ -190,6 +215,8 @@ public final class Plan {
                         current.keyFromReference = true;
                         current.scopeStack = ru.scopeStack();
                         current.startOffset = ru.span().startOffset();
+                        // A referenced section lends its steps, not its tags.
+                        current.tags = ru.tags();
                         open = current;
                     }
                     // A spliced unit's span is in the referenced document; the example's span is in
@@ -201,7 +228,9 @@ public final class Plan {
             }
             StepsUnit su = (StepsUnit) unit;
             if (!su.matched()) {
-                // Prose paragraph — a delimiter. Drop it and end the open example.
+                // Prose paragraph — a delimiter. Drop it and end the open example. A tag comment
+                // above it tags nothing.
+                if (tagComment != null) diagnostics.add(Diagnostics.tagAttachesToNothing(tagComment));
                 if (open != null) {
                     examples.add(finishMerged(open, ctx.linesOf(doc)));
                     open = null;
@@ -210,6 +239,7 @@ public final class Plan {
             }
             if (open != null && !su.precededByDelimiter()) {
                 mergeInto(open, su, false);
+                if (tagComment != null) diagnostics.add(Diagnostics.tagMergesIntoExample(tagComment));
             } else {
                 if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
                 open = startMerged(su);
@@ -247,6 +277,7 @@ public final class Plan {
                     ex.scopeStack(),
                     ex.span(),
                     ex.steps(),
+                    ex.tags(),
                     ex.headerBinding(),
                     ex.rowChecks(),
                     ex.expectedOutcome(),
@@ -323,7 +354,7 @@ public final class Plan {
      * belongs here, not to the section.
      */
     private record ReferenceUnit(
-            Reference.Ref reference, boolean precededByDelimiter, List<String> scopeStack, Span span)
+            Reference.Ref reference, boolean precededByDelimiter, List<String> scopeStack, Span span, List<String> tags)
             implements CandidateUnit {}
 
     /** A header-bound table candidate — standalone, one planned example per data row. */
@@ -337,6 +368,7 @@ public final class Plan {
             List<String> scopeStack,
             Span span,
             List<PlannedStep> steps,
+            List<String> tags,
             String expectedOutcome,
             String expectedErrorMessage)
             implements CandidateUnit {}
@@ -352,6 +384,7 @@ public final class Plan {
         int startOffset;
         int endOffset;
         List<PlannedStep> steps;
+        List<String> tags;
         String expectedOutcome; // null or "fail"
         String expectedErrorMessage; // null when absent
 
@@ -369,6 +402,7 @@ public final class Plan {
         m.startOffset = unit.span().startOffset();
         m.endOffset = unit.span().endOffset();
         m.steps = new ArrayList<>(unit.steps());
+        m.tags = unit.tags();
         m.expectedOutcome = unit.expectedOutcome();
         m.expectedErrorMessage = unit.expectedErrorMessage();
         return m;
@@ -382,6 +416,8 @@ public final class Plan {
         }
         open.endOffset = unit.span().endOffset();
         open.steps.addAll(unit.steps());
+        // A spliced paragraph's tags belong to the section it was written in.
+        if (!fromReference) open.tags = Structurer.union(open.tags, unit.tags());
         // Any error fence in a merged part marks the whole example expected-to-fail; keep the first
         // message we see.
         if ("fail".equals(unit.expectedOutcome())) {
@@ -400,6 +436,7 @@ public final class Plan {
                 open.scopeStack,
                 span,
                 open.steps,
+                open.tags,
                 null,
                 null,
                 open.expectedOutcome,
@@ -497,6 +534,7 @@ public final class Plan {
                 unit.scopeStack(),
                 unit.span(),
                 tagged,
+                unit.tags(),
                 unit.expectedOutcome(),
                 unit.expectedErrorMessage());
     }
@@ -511,7 +549,7 @@ public final class Plan {
             if (primaryText != null) {
                 Reference.Ref ref = Reference.referenceOf(primaryText, doc.path());
                 if (ref != null) {
-                    return new ReferenceUnit(ref, ex.precededByDelimiter(), ex.scopeStack(), ex.span());
+                    return new ReferenceUnit(ref, ex.precededByDelimiter(), ex.scopeStack(), ex.span(), ex.tags());
                 }
             }
         }
@@ -602,8 +640,18 @@ public final class Plan {
                 List<String> nestedScope = new ArrayList<>(ex.scopeStack());
                 nestedScope.add(bound.step().text());
                 String cells = String.join(" / ", row.cells());
+                // Every row carries its binding paragraph's tags.
                 rows.add(new PlannedExample(
-                        cells, cells, nestedScope, row.span(), List.of(rowStep), headerBinding, rowChecks, null, null));
+                        cells,
+                        cells,
+                        nestedScope,
+                        row.span(),
+                        List.of(rowStep),
+                        ex.tags(),
+                        headerBinding,
+                        rowChecks,
+                        null,
+                        null));
             }
             return new HeaderBoundUnit(rows);
         }
@@ -682,6 +730,7 @@ public final class Plan {
                 ex.scopeStack(),
                 ex.span(),
                 runnableSteps,
+                ex.tags(),
                 expectedOutcome,
                 expectedErrorMessage);
     }
@@ -888,6 +937,7 @@ public final class Plan {
             case Ast.Table t -> t.span();
             case Ast.Fence f -> f.span();
             case Ast.ThematicBreak t -> t.span();
+            case Ast.Comment c -> c.span();
         };
     }
 }

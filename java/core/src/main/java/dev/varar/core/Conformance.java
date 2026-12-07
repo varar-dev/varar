@@ -45,6 +45,11 @@ public final class Conformance {
                 "orphanAttachments",
                 doc.orphanAttachments().stream().map(Conformance::tableOrFence).toList());
         out.put("headings", doc.headings().stream().map(Conformance::heading).toList());
+        // The tag comments and what each tags (ADR 0020). Pinned so a port that parses comments
+        // but attaches tags differently goes red.
+        out.put(
+                "tagComments",
+                doc.tagComments().stream().map(Conformance::tagComment).toList());
         return out;
     }
 
@@ -373,6 +378,7 @@ public final class Conformance {
         out.put("key", ex.key());
         out.put("scopeStack", List.copyOf(ex.scopeStack()));
         out.put("span", span(ex.span()));
+        out.put("tags", List.copyOf(ex.tags()));
         out.put("expectedOutcome", ex.expectedOutcome() != null ? ex.expectedOutcome() : "pass");
         if (ex.expectedErrorMessage() != null) {
             out.put("expectedErrorMessage", ex.expectedErrorMessage());
@@ -435,6 +441,8 @@ public final class Conformance {
             case REFERENCE_EMPTY -> "reference-empty";
             case REFERENCE_CYCLE -> "reference-cycle";
             case AMBIGUOUS_ANCHOR -> "ambiguous-anchor";
+            case TAG_ATTACHES_TO_NOTHING -> "tag-attaches-to-nothing";
+            case TAG_MERGES_INTO_EXAMPLE -> "tag-merges-into-example";
             case ERROR_FENCE_WITHOUT_STEP -> "error-fence-without-step";
             case DRIFT -> "drift";
         };
@@ -514,6 +522,17 @@ public final class Conformance {
         out.put("span", span(example.span()));
         out.put("body", example.body().stream().map(Conformance::block).toList());
         out.put("precededByDelimiter", example.precededByDelimiter());
+        out.put("tags", List.copyOf(example.tags()));
+        return out;
+    }
+
+    private static Map<String, Object> tagComment(Ast.TagComment c) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("tags", List.copyOf(c.tags()));
+        out.put("span", span(c.span()));
+        out.put("target", c.target().name().toLowerCase(java.util.Locale.ROOT));
+        // Present only when the comment tags an example: that candidate's index.
+        if (c.example() != null) out.put("example", c.example());
         return out;
     }
 
@@ -527,6 +546,7 @@ public final class Conformance {
             case Ast.Table t -> table(t);
             case Ast.Fence f -> fence(f);
             case Ast.ThematicBreak t -> thematicBreak(t);
+            case Ast.Comment c -> comment(c);
         };
     }
 
@@ -599,6 +619,14 @@ public final class Conformance {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("kind", "thematic_break");
         out.put("span", span(t.span()));
+        return out;
+    }
+
+    private static Map<String, Object> comment(Ast.Comment c) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("kind", "comment");
+        out.put("text", c.text());
+        out.put("span", span(c.span()));
         return out;
     }
 

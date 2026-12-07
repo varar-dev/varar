@@ -38,6 +38,7 @@ import dev.varar.kotlin.conformance.bundle29.placesSteps
 import dev.varar.kotlin.conformance.bundle30.steps as bundle30Steps
 import dev.varar.kotlin.conformance.bundle31.gardenSteps
 import dev.varar.kotlin.conformance.bundle31.houseSteps
+import dev.varar.kotlin.conformance.bundle32.steps as bundle32Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -201,6 +202,7 @@ class ConformanceTest {
                 // Two step files, in name order (garden before house).
                 "31-state-release" -> listOf(gardenSteps, houseSteps)
                 "30-float-parameter" -> listOf(bundle30Steps)
+                "32-tag-comments" -> listOf(bundle32Steps)
                 else ->
                     throw IllegalStateException(
                         "No Kotlin step fixture registered for bundle $bundleName"

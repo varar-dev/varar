@@ -295,7 +295,8 @@
           "paramSpans": [],
           "text": "Each pair below is judged on its days alone:"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedErrorMessage": "unknown column \"verdcit\"",
@@ -424,7 +425,8 @@
           "paramSpans": [],
           "text": "Each pair below is judged with a typo:"
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

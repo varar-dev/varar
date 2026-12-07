@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Union
+from typing import Literal, Union
 
 from varar_core.span import Span
 
@@ -118,7 +118,39 @@ class ThematicBreak:
             raise TypeError("span is required")
 
 
-Block = Union[Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak]
+# An HTML comment block (ADR 0020): a line that starts with `<!--` (after up
+# to three spaces) opens it, and the line holding `-->` ends it, as in
+# CommonMark. It is not prose, not a delimiter, and never part of a
+# neighbouring paragraph. `text` is what sits between `<!--` and `-->`.
+@dataclass(frozen=True, slots=True)
+class Comment:
+    kind: str = "comment"
+    text: str = ""
+    span: Span | None = None
+
+    def __post_init__(self) -> None:
+        if self.span is None:
+            raise TypeError("span is required")
+
+
+Block = Union[Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak, Comment]
+
+
+# A comment whose whole content is `@name` tokens (ADR 0020), and what the
+# block after it made it tag:
+# - `oath`: it sits above the oath's first heading, so every example carries it;
+# - `section`: the heading after it, with its subsections;
+# - `example`: the candidate after it — `example` is its index in `examples`;
+# - `nothing`: anything else followed it, or nothing did.
+TagTarget = Literal["oath", "section", "example", "nothing"]
+
+
+@dataclass(frozen=True, slots=True)
+class TagComment:
+    tags: tuple[str, ...]
+    span: Span
+    target: TagTarget
+    example: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +164,9 @@ class Example:
     # candidate with this false merges into the open example rather than starting
     # a new one. See ADR 0012.
     preceded_by_delimiter: bool = True
+    # The tags this candidate carries (ADR 0020): its own tag comment's, its
+    # enclosing sections', and the oath's — sorted, de-duplicated.
+    tags: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if self.span is None:
@@ -148,3 +183,5 @@ class Doc:
     # scanner produced. The planner reads them to tell whether a reference's
     # anchor names exactly one heading (ADR 0016).
     headings: tuple[Heading, ...] = ()
+    # Every tag comment, in order, with what it tags (ADR 0020).
+    tag_comments: tuple[TagComment, ...] = ()

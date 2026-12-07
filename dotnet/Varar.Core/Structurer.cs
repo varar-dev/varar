@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 
 namespace Varar.Core;
 
@@ -13,16 +14,79 @@ namespace Varar.Core;
 /// the planner groups adjacent matching candidates into examples using that flag plus which
 /// candidates match a step. See ADR 0012.
 /// </para>
+/// <para>
+/// A tag comment (ADR 0020) settles on the block after it: the oath (above the first heading), a
+/// section (a heading), an example (a candidate), or nothing.
+/// </para>
 /// </summary>
-public static class Structurer
+public static partial class Structurer
 {
+    // A tag name (ADR 0020): lower-case letters, digits and hyphens, not starting with a hyphen.
+    // The same rule names a group.
+    [GeneratedRegex(@"^@([a-z0-9][a-z0-9-]*)$")]
+    private static partial Regex TagToken();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Whitespace();
+
+    /// <summary>
+    /// The tags of a comment whose WHOLE content is <c>@name</c> tokens separated by whitespace, or
+    /// null for any other comment — which is simply ignored.
+    /// </summary>
+    public static ImmutableArray<string>? TagsOf(string commentText)
+    {
+        var trimmed = commentText.Trim();
+        if (trimmed.Length == 0)
+        {
+            return null;
+        }
+
+        var tags = ImmutableArray.CreateBuilder<string>();
+        foreach (var token in Whitespace().Split(trimmed))
+        {
+            var m = TagToken().Match(token);
+            if (!m.Success)
+            {
+                return null;
+            }
+
+            tags.Add(m.Groups[1].Value);
+        }
+
+        return tags.ToImmutable();
+    }
+
+    /// <summary>The sorted (ordinal), de-duplicated union of tag lists.</summary>
+    public static ImmutableArray<string> Union(params IEnumerable<string>[] lists) =>
+        [.. lists.SelectMany(l => l).Distinct(StringComparer.Ordinal).OrderBy(t => t, StringComparer.Ordinal)];
+
     public static Doc Structure(string path, string source, ImmutableArray<Block> blocks, LineIndex? lines = null)
     {
         lines ??= LineIndex.Of(source);
         var examples = new List<Example>();
         var orphanAttachments = ImmutableArray.CreateBuilder<Block>();
         var headings = ImmutableArray.CreateBuilder<Heading>();
-        var scopeStack = new List<(int Level, string Text)>();
+        var scopeStack = new List<(int Level, string Text, ImmutableArray<string> Tags)>();
+        var tagComments = ImmutableArray.CreateBuilder<TagComment>();
+
+        // Tags on the whole oath: a tag comment above its first heading.
+        ImmutableArray<string> oathTags = [];
+
+        // A tag comment waiting for the block after it to say what it tags.
+        (ImmutableArray<string> Tags, Span Span)? pending = null;
+
+        ImmutableArray<string> Settle(string target, int? example = null)
+        {
+            if (pending is not { } p)
+            {
+                return [];
+            }
+
+            pending = null;
+            tagComments.Add(new TagComment(p.Tags, p.Span, target, example));
+            return p.Tags;
+        }
+
         int lastExampleIdx = -1;
         bool attachmentOpen = false;
 
@@ -33,16 +97,50 @@ public static class Structurer
 
         foreach (var block in blocks)
         {
+            // A tag comment followed by a table, a fence or a `---` tags nothing.
+            if (block is Table or Fence or ThematicBreak)
+            {
+                Settle("nothing");
+            }
+
             switch (block)
             {
+                case Comment comment:
+                    // Not prose, not a delimiter: it leaves the open example and any attachment
+                    // window as they were. Only a tag comment means anything.
+                    if (pending is not null)
+                    {
+                        Settle("nothing");
+                    }
+
+                    if (TagsOf(comment.Text) is { } tags)
+                    {
+                        pending = (tags, comment.Span);
+                    }
+
+                    break;
+
                 case Heading heading:
+                    ImmutableArray<string> sectionTags = [];
+                    if (pending is not null)
+                    {
+                        if (headings.Count == 0)
+                        {
+                            oathTags = Union(oathTags, Settle("oath"));
+                        }
+                        else
+                        {
+                            sectionTags = Settle("section");
+                        }
+                    }
+
                     headings.Add(heading);
                     while (scopeStack.Count > 0 && scopeStack[^1].Level >= heading.Level)
                     {
                         scopeStack.RemoveAt(scopeStack.Count - 1);
                     }
 
-                    scopeStack.Add((heading.Level, heading.Text));
+                    scopeStack.Add((heading.Level, heading.Text, sectionTags));
                     attachmentOpen = false;
                     delimiterPending = true;
                     break;
@@ -50,11 +148,13 @@ public static class Structurer
                 case Paragraph:
                 case ListItem:
                 case Blockquote:
+                    var own = Settle("example", examples.Count);
                     examples.Add(new Example(
                         [.. scopeStack.Select(s => s.Text)],
                         block.Span,
                         [block],
-                        delimiterPending));
+                        delimiterPending,
+                        Union([oathTags, .. scopeStack.Select(s => (IEnumerable<string>)s.Tags), own])));
                     lastExampleIdx = examples.Count - 1;
                     attachmentOpen = true;
                     delimiterPending = false;
@@ -80,6 +180,19 @@ public static class Structurer
             }
         }
 
-        return new Doc(path, source, [.. examples], orphanAttachments.ToImmutable(), headings.ToImmutable());
+        Settle("nothing");
+
+        // A tag comment above the first heading tags the whole oath, including the candidates
+        // already seen above it.
+        var tagged = oathTags.IsEmpty
+            ? examples
+            : examples.Select(ex => ex with { Tags = Union(ex.Tags, oathTags) });
+        return new Doc(
+            path,
+            source,
+            [.. tagged],
+            orphanAttachments.ToImmutable(),
+            headings.ToImmutable(),
+            tagComments.ToImmutable());
     }
 }

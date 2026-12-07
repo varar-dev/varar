@@ -313,6 +313,7 @@ class ScannerTest {
             case Table t -> "table";
             case Fence f -> "fence";
             case ThematicBreak t -> "thematic_break";
+            case Ast.Comment c -> "comment";
         };
     }
 

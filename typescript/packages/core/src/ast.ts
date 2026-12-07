@@ -65,7 +65,38 @@ export type ThematicBreak = {
   readonly span: Span
 }
 
-export type Block = Heading | Paragraph | ListItem | Blockquote | Table | Fence | ThematicBreak
+// An HTML comment block (ADR 0020): a line that starts with `<!--` (after up
+// to three spaces) opens it, and the line holding `-->` ends it, as in
+// CommonMark. It is not prose, not a delimiter, and never part of a
+// neighbouring paragraph. `text` is what sits between `<!--` and `-->`.
+export type Comment = {
+  readonly kind: 'comment'
+  readonly text: string
+  readonly span: Span
+}
+
+export type Block =
+  | Heading
+  | Paragraph
+  | ListItem
+  | Blockquote
+  | Table
+  | Fence
+  | ThematicBreak
+  | Comment
+
+// A comment whose whole content is `@name` tokens (ADR 0020), and what the
+// block after it made it tag:
+// - `oath`: it sits above the oath's first heading, so every example carries it;
+// - `section`: the heading after it, with its subsections;
+// - `example`: the candidate after it — `example` is its index in `examples`;
+// - `nothing`: anything else followed it, or nothing did.
+export type TagComment = {
+  readonly tags: ReadonlyArray<string>
+  readonly span: Span
+  readonly target: 'oath' | 'section' | 'example' | 'nothing'
+  readonly example?: number
+}
 
 export type Example = {
   // The chain of heading texts above this block, outer→inner. An example
@@ -84,6 +115,9 @@ export type Example = {
   // candidate with this false merges into the open example rather than starting
   // a new one. See ADR 0012.
   readonly precededByDelimiter: boolean
+  // The tags this candidate carries (ADR 0020): its own tag comment's, its
+  // enclosing sections', and the oath's — sorted, de-duplicated.
+  readonly tags: ReadonlyArray<string>
 }
 
 export type Doc = {
@@ -96,4 +130,6 @@ export type Doc = {
   // above them in `scopeStack`; this is the list itself, so the planner can
   // tell that two headings slug identically — which the chain cannot.
   readonly headings: ReadonlyArray<Heading>
+  // Every tag comment, in order, with what it tags (ADR 0020).
+  readonly tagComments: ReadonlyArray<TagComment>
 }

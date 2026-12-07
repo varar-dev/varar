@@ -33,6 +33,9 @@ public static partial class Scanner
     [GeneratedRegex(@"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$")]
     private static partial Regex DelimRe();
 
+    [GeneratedRegex(@"^ {0,3}<!--")]
+    private static partial Regex CommentRe();
+
     [GeneratedRegex(@"^#{1,6}\s+")]
     private static partial Regex HeadingStartRe();
 
@@ -63,6 +66,14 @@ public static partial class Scanner
             {
                 blocks.Add(fence.Block);
                 i = fence.Next;
+                continue;
+            }
+
+            var comment = TryComment(source, index, lines, i);
+            if (comment is not null)
+            {
+                blocks.Add(comment.Block);
+                i = comment.Next;
                 continue;
             }
 
@@ -282,6 +293,11 @@ public static partial class Scanner
                 break;
             }
 
+            if (CommentRe().IsMatch(candidate.Text))
+            {
+                break;
+            }
+
             endIdx++;
         }
 
@@ -293,6 +309,44 @@ public static partial class Scanner
             Span.At(index, startOffset, endOffset),
             [new SegmentOffset(0, startOffset)]);
         return (paragraph, endIdx + 1);
+    }
+
+    // ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line starting with
+    // `<!--` (up to three spaces in), may interrupt a paragraph, and ends on the line holding `-->`
+    // (the end of the source when none does).
+    private static BlockMatch? TryComment(string source, LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)
+    {
+        var start = lines[startIdx];
+        if (!CommentRe().IsMatch(start.Text))
+        {
+            return null;
+        }
+
+        int open = start.StartOffset + start.Text.IndexOf("<!--", StringComparison.Ordinal) + 4;
+        int i = startIdx;
+        int close = -1;
+        while (i < lines.Count)
+        {
+            var ln = lines[i];
+            int from = i == startIdx ? open - ln.StartOffset : 0;
+            int at = ln.Text.IndexOf("-->", from, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                close = ln.StartOffset + at;
+                break;
+            }
+
+            i++;
+        }
+
+        var last = lines[Math.Min(i, lines.Count - 1)];
+
+        // Anything after `-->` on its line still belongs to the block; it makes the content more
+        // than tags, so the text keeps it.
+        string text = close >= 0
+            ? Slice(source, open, close) + Slice(source, close + 3, last.EndOffset)
+            : Slice(source, open, last.EndOffset);
+        return new BlockMatch(new Comment(text, Span.At(index, start.StartOffset, last.EndOffset)), i + 1);
     }
 
     private static BlockMatch? TryFence(string source, LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)

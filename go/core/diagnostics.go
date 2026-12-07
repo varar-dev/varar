@@ -33,6 +33,10 @@ const (
 	CodeReferenceEmpty
 	CodeReferenceCycle
 	CodeAmbiguousAnchor
+	// Tag comments (ADR 0020): one that tags nothing, and one above a
+	// paragraph that merges into the example before it.
+	CodeTagAttachesToNothing
+	CodeTagMergesIntoExample
 )
 
 // Diagnostic is one diagnostic: its code, severity, the human-readable message
@@ -123,5 +127,27 @@ func ambiguousAnchor(text, path, slug string, headingLines []int, span Span) Dia
 		Message: fmt.Sprintf("Reference to \"%s\" is ambiguous: \"%s\" has %d headings with the anchor \"#%s\" (lines %s).\n",
 			text, path, len(headingLines), slug, strings.Join(lines, ", ")) +
 			"Rename the headings so each has an anchor of its own.",
+	}
+}
+
+// tagAttachesToNothing: a tag comment (ADR 0020) whose next block is not a
+// heading or a paragraph that belongs to an example. An error, because a
+// selection by tag would quietly shrink by the examples its author meant to tag.
+func tagAttachesToNothing(span Span) Diagnostic {
+	return Diagnostic{
+		Code: CodeTagAttachesToNothing, Severity: SeverityError, Span: span,
+		Message: "This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an example.",
+	}
+}
+
+// tagMergesIntoExample: a tag comment above a paragraph that joins the example
+// already open — a comment is not a delimiter, so the two paragraphs are one
+// example. The tags still apply to that whole example; the author most likely
+// forgot a `---`.
+func tagMergesIntoExample(span Span) Diagnostic {
+	return Diagnostic{
+		Code: CodeTagMergesIntoExample, Severity: SeverityWarning, Span: span,
+		Message: "This tag comment is above a paragraph that continues the example before it, so it tags that whole example. " +
+			"Add a `---` or a heading above the comment to start a new example.",
 	}
 }

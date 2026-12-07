@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from varar_core.ast import (
     Block,
     Blockquote,
+    Comment,
     Fence,
     Heading,
     ListItem,
@@ -49,6 +50,10 @@ BQ_RE = re.compile(r"^>\s?(.*)$")
 FENCE_RE = re.compile(r"^(`{3,})\s*(\S*)\s*$")
 ROW_RE = re.compile(r"^\|(.+)\|\s*$")
 DELIM_RE = re.compile(r"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$")
+# ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
+# starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
+# ends on the line holding `-->` (the end of the source when none does).
+COMMENT_RE = re.compile(r"^ {0,3}<!--")
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -72,6 +77,12 @@ def scan(source: str, idx: SourceIndex | None = None) -> tuple[Block, ...]:
         if fence_result is not None:
             blocks.append(fence_result[0])
             i = fence_result[1]
+            continue
+
+        comment_result = try_comment(idx, lines, i)
+        if comment_result is not None:
+            blocks.append(comment_result[0])
+            i = comment_result[1]
             continue
 
         table_result = try_table(idx, lines, i)
@@ -277,6 +288,8 @@ def consume_paragraph(
             break
         if THEMATIC_RE.match(candidate.text):
             break
+        if COMMENT_RE.match(candidate.text):
+            break
         end_idx += 1
 
     if end_idx >= len(lines):
@@ -294,6 +307,45 @@ def consume_paragraph(
             segment_map=(SegmentOffset(text_offset=0, source_offset=start_offset),),
         ),
         end_idx + 1,
+    )
+
+
+def try_comment(
+    idx: SourceIndex,
+    lines: tuple[RawLine, ...],
+    start_idx: int,
+) -> tuple[Block, int] | None:
+    if start_idx >= len(lines):
+        return None
+    start = lines[start_idx]
+    if not COMMENT_RE.match(start.text):
+        return None
+    # Code-point index in the opening line just past `<!--`; offsets below
+    # are converted to UTF-16 before they touch the source.
+    open_cp = start.text.find("<!--") + 4
+    open_offset = start.start_offset + to_utf16_offset(start.text, open_cp)
+    i = start_idx
+    close = -1
+    while i < len(lines):
+        ln = lines[i]
+        at = ln.text.find("-->", open_cp if i == start_idx else 0)
+        if at >= 0:
+            close = ln.start_offset + to_utf16_offset(ln.text, at)
+            break
+        i += 1
+    last = lines[min(i, len(lines) - 1)]
+    # Anything after `-->` on its line still belongs to the block; it makes the
+    # content more than tags, so the text keeps it.
+    if close >= 0:
+        text = slice_at(idx, open_offset, close) + slice_at(idx, close + 3, last.end_offset)
+    else:
+        text = slice_at(idx, open_offset, last.end_offset)
+    return (
+        Comment(
+            text=text,
+            span=span_at(idx, start.start_offset, last.end_offset),
+        ),
+        i + 1,
     )
 
 

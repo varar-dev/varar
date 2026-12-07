@@ -1,0 +1,934 @@
+{
+  "diagnostics": [
+    {
+      "code": "tag-attaches-to-nothing",
+      "severity": "error",
+      "span": {
+        "endCol": 25,
+        "endLine": 68,
+        "endOffset": 1299,
+        "startCol": 1,
+        "startLine": 68,
+        "startOffset": 1275
+      }
+    },
+    {
+      "code": "tag-attaches-to-nothing",
+      "severity": "error",
+      "span": {
+        "endCol": 25,
+        "endLine": 73,
+        "endOffset": 1343,
+        "startCol": 1,
+        "startLine": 73,
+        "startOffset": 1319
+      }
+    },
+    {
+      "code": "tag-attaches-to-nothing",
+      "severity": "error",
+      "span": {
+        "endCol": 21,
+        "endLine": 79,
+        "endOffset": 1438,
+        "startCol": 1,
+        "startLine": 79,
+        "startOffset": 1418
+      }
+    },
+    {
+      "code": "tag-merges-into-example",
+      "severity": "warning",
+      "span": {
+        "endCol": 15,
+        "endLine": 42,
+        "endOffset": 800,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 786
+      }
+    },
+    {
+      "code": "tag-attaches-to-nothing",
+      "severity": "error",
+      "span": {
+        "endCol": 23,
+        "endLine": 76,
+        "endOffset": 1371,
+        "startCol": 1,
+        "startLine": 76,
+        "startOffset": 1349
+      }
+    }
+  ],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 1. The total is 1",
+      "name": "Tag comments",
+      "scopeStack": [
+        "Tag comments"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 9,
+        "endOffset": 365,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 341
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 9,
+            "endOffset": 348,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 341
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 9,
+              "endOffset": 348,
+              "startCol": 7,
+              "startLine": 9,
+              "startOffset": 347
+            }
+          ],
+          "text": "I add 1"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 9,
+            "endOffset": 364,
+            "startCol": 10,
+            "startLine": 9,
+            "startOffset": 350
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 9,
+              "endOffset": 364,
+              "startCol": 23,
+              "startLine": 9,
+              "startOffset": 363
+            }
+          ],
+          "text": "The total is 1"
+        }
+      ],
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 2. The total is 2",
+      "name": "A tagged section",
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 14,
+        "endOffset": 436,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 412
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 14,
+            "endOffset": 419,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 412
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 14,
+              "endOffset": 419,
+              "startCol": 7,
+              "startLine": 14,
+              "startOffset": 418
+            }
+          ],
+          "text": "I add 2"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 14,
+            "endOffset": 435,
+            "startCol": 10,
+            "startLine": 14,
+            "startOffset": 421
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 14,
+              "endOffset": 435,
+              "startCol": 23,
+              "startLine": 14,
+              "startOffset": 434
+            }
+          ],
+          "text": "The total is 2"
+        }
+      ],
+      "tags": [
+        "browser",
+        "library",
+        "slow"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 3. The total is 3",
+      "name": "A subsection inherits its section's tags › I add 3",
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section",
+        "A subsection inherits its section's tags"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 18,
+        "endOffset": 508,
+        "startCol": 1,
+        "startLine": 18,
+        "startOffset": 484
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 18,
+            "endOffset": 491,
+            "startCol": 1,
+            "startLine": 18,
+            "startOffset": 484
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 18,
+              "endOffset": 491,
+              "startCol": 7,
+              "startLine": 18,
+              "startOffset": 490
+            }
+          ],
+          "text": "I add 3"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 18,
+            "endOffset": 507,
+            "startCol": 10,
+            "startLine": 18,
+            "startOffset": 493
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 18,
+              "endOffset": 507,
+              "startCol": 23,
+              "startLine": 18,
+              "startOffset": 506
+            }
+          ],
+          "text": "The total is 3"
+        }
+      ],
+      "tags": [
+        "browser",
+        "library",
+        "slow"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 4. The total is 4",
+      "name": "A subsection inherits its section's tags › I add 4",
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section",
+        "A subsection inherits its section's tags"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 23,
+        "endOffset": 555,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 531
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 23,
+            "endOffset": 538,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 531
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 23,
+              "endOffset": 538,
+              "startCol": 7,
+              "startLine": 23,
+              "startOffset": 537
+            }
+          ],
+          "text": "I add 4"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 23,
+            "endOffset": 554,
+            "startCol": 10,
+            "startLine": 23,
+            "startOffset": 540
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 23,
+              "endOffset": 554,
+              "startCol": 23,
+              "startLine": 23,
+              "startOffset": 553
+            }
+          ],
+          "text": "The total is 4"
+        }
+      ],
+      "tags": [
+        "browser",
+        "library",
+        "slow",
+        "smoke"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 5. The total is 5",
+      "name": "A section with no tags of its own › I add 5",
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 27,
+        "endOffset": 619,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 595
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "5"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 27,
+            "endOffset": 602,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 595
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 27,
+              "endOffset": 602,
+              "startCol": 7,
+              "startLine": 27,
+              "startOffset": 601
+            }
+          ],
+          "text": "I add 5"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "5"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 27,
+            "endOffset": 618,
+            "startCol": 10,
+            "startLine": 27,
+            "startOffset": 604
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 27,
+              "endOffset": 618,
+              "startCol": 23,
+              "startLine": 27,
+              "startOffset": 617
+            }
+          ],
+          "text": "The total is 5"
+        }
+      ],
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 6. The total is 6",
+      "name": "A section with no tags of its own › I add 6",
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 32,
+        "endOffset": 688,
+        "startCol": 1,
+        "startLine": 32,
+        "startOffset": 664
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "6"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 32,
+            "endOffset": 671,
+            "startCol": 1,
+            "startLine": 32,
+            "startOffset": 664
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 32,
+              "endOffset": 671,
+              "startCol": 7,
+              "startLine": 32,
+              "startOffset": 670
+            }
+          ],
+          "text": "I add 6"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "6"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 32,
+            "endOffset": 687,
+            "startCol": 10,
+            "startLine": 32,
+            "startOffset": 673
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 32,
+              "endOffset": 687,
+              "startCol": 23,
+              "startLine": 32,
+              "startOffset": 686
+            }
+          ],
+          "text": "The total is 6"
+        }
+      ],
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 7. The total is 7",
+      "name": "A section with no tags of its own › I add 7",
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 37,
+        "endOffset": 742,
+        "startCol": 1,
+        "startLine": 37,
+        "startOffset": 718
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "7"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 37,
+            "endOffset": 725,
+            "startCol": 1,
+            "startLine": 37,
+            "startOffset": 718
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 37,
+              "endOffset": 725,
+              "startCol": 7,
+              "startLine": 37,
+              "startOffset": 724
+            }
+          ],
+          "text": "I add 7"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "7"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 37,
+            "endOffset": 741,
+            "startCol": 10,
+            "startLine": 37,
+            "startOffset": 727
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 37,
+              "endOffset": 741,
+              "startCol": 23,
+              "startLine": 37,
+              "startOffset": 740
+            }
+          ],
+          "text": "The total is 7"
+        }
+      ],
+      "tags": [
+        "library",
+        "smoke"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 8",
+      "name": "A comment is not a delimiter",
+      "scopeStack": [
+        "Tag comments",
+        "A comment is not a delimiter"
+      ],
+      "span": {
+        "endCol": 16,
+        "endLine": 43,
+        "endOffset": 816,
+        "startCol": 1,
+        "startLine": 41,
+        "startOffset": 777
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "8"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 41,
+            "endOffset": 784,
+            "startCol": 1,
+            "startLine": 41,
+            "startOffset": 777
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 41,
+              "endOffset": 784,
+              "startCol": 7,
+              "startLine": 41,
+              "startOffset": 783
+            }
+          ],
+          "text": "I add 8"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "8"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 15,
+            "endLine": 43,
+            "endOffset": 815,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 801
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 15,
+              "endLine": 43,
+              "endOffset": 815,
+              "startCol": 14,
+              "startLine": 43,
+              "startOffset": 814
+            }
+          ],
+          "text": "The total is 8"
+        }
+      ],
+      "tags": [
+        "late",
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 9. The total is 9. A note <!-- nine --> in the text stays in the key",
+      "name": "A comment inside a line stays text",
+      "scopeStack": [
+        "Tag comments",
+        "A comment inside a line stays text"
+      ],
+      "span": {
+        "endCol": 76,
+        "endLine": 47,
+        "endOffset": 932,
+        "startCol": 1,
+        "startLine": 47,
+        "startOffset": 857
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "9"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 47,
+            "endOffset": 864,
+            "startCol": 1,
+            "startLine": 47,
+            "startOffset": 857
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 47,
+              "endOffset": 864,
+              "startCol": 7,
+              "startLine": 47,
+              "startOffset": 863
+            }
+          ],
+          "text": "I add 9"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "9"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 47,
+            "endOffset": 880,
+            "startCol": 10,
+            "startLine": 47,
+            "startOffset": 866
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 47,
+              "endOffset": 880,
+              "startCol": 23,
+              "startLine": 47,
+              "startOffset": 879
+            }
+          ],
+          "text": "The total is 9"
+        }
+      ],
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "10 / 10",
+      "name": "10 / 10",
+      "scopeStack": [
+        "Tag comments",
+        "Every row of a header-bound table carries its paragraph's tags",
+        "I add amount and expect total"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 56,
+        "endOffset": 1104,
+        "startCol": 1,
+        "startLine": 56,
+        "startOffset": 1086
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 19,
+            "endLine": 56,
+            "endOffset": 1104,
+            "startCol": 1,
+            "startLine": 56,
+            "startOffset": 1086
+          },
+          "matchedExpression": "I add amount and expect total",
+          "paramSpans": [],
+          "text": "I add amount and expect total"
+        }
+      ],
+      "tags": [
+        "library",
+        "rows"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "11 / 11",
+      "name": "11 / 11",
+      "scopeStack": [
+        "Tag comments",
+        "Every row of a header-bound table carries its paragraph's tags",
+        "I add amount and expect total"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 57,
+        "endOffset": 1123,
+        "startCol": 1,
+        "startLine": 57,
+        "startOffset": 1105
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 19,
+            "endLine": 57,
+            "endOffset": 1123,
+            "startCol": 1,
+            "startLine": 57,
+            "startOffset": 1105
+          },
+          "matchedExpression": "I add amount and expect total",
+          "paramSpans": [],
+          "text": "I add amount and expect total"
+        }
+      ],
+      "tags": [
+        "library",
+        "rows"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The total is 12",
+      "name": "A referenced section lends its steps, not its tags",
+      "scopeStack": [
+        "Tag comments",
+        "A referenced section lends its steps, not its tags"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 64,
+        "endOffset": 1247,
+        "startCol": 1,
+        "startLine": 62,
+        "startOffset": 1195
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "12"
+            }
+          ],
+          "docPath": "shared.md",
+          "matchSpan": {
+            "endCol": 9,
+            "endLine": 7,
+            "endOffset": 68,
+            "startCol": 1,
+            "startLine": 7,
+            "startOffset": 60
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 9,
+              "endLine": 7,
+              "endOffset": 68,
+              "startCol": 7,
+              "startLine": 7,
+              "startOffset": 66
+            }
+          ],
+          "text": "I add 12"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "12"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 64,
+            "endOffset": 1246,
+            "startCol": 1,
+            "startLine": 64,
+            "startOffset": 1231
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 16,
+              "endLine": 64,
+              "endOffset": 1246,
+              "startCol": 14,
+              "startLine": 64,
+              "startOffset": 1244
+            }
+          ],
+          "text": "The total is 12"
+        }
+      ],
+      "tags": [
+        "here",
+        "library"
+      ]
+    }
+  ]
+}

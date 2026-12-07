@@ -47,6 +47,7 @@ import 'bundles/29-shared-parameter-type/places.steps.dart' as b29places;
 import 'bundles/31-state-release/garden.steps.dart' as b31garden;
 import 'bundles/31-state-release/house.steps.dart' as b31house;
 import 'bundles/30-float-parameter/halves.steps.dart' as b30;
+import 'bundles/32-tag-comments/total.steps.dart' as b32;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
 // top-level initializer, which must run when the bundle is asked for. A bundle
@@ -83,6 +84,7 @@ final fixtures = <String, List<Steps<Object?>> Function()>{
   '29-shared-parameter-type': () => [b29flights.fixture, b29places.fixture],
   '31-state-release': () => [b31garden.fixture, b31house.fixture],
   '30-float-parameter': () => [b30.fixture],
+  '32-tag-comments': () => [b32.fixture],
 };
 
 final bundlesDir = Directory('test/bundles');

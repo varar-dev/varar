@@ -50,7 +50,16 @@ public sealed record PlannedExample(
     HeaderBinding? HeaderBinding = null,
     ImmutableArray<RowCheck> RowChecks = default,
     bool ExpectedFail = false,
-    string? ExpectedErrorMessage = null);
+    string? ExpectedErrorMessage = null,
+    ImmutableArray<string> Tags = default)
+{
+    /// <summary>
+    /// The example's tags (ADR 0020): those of the paragraphs it is made of, of the sections
+    /// enclosing it and of the oath — sorted, de-duplicated. Not part of its name or key: adding or
+    /// removing a tag is never drift.
+    /// </summary>
+    public ImmutableArray<string> Tags { get; init; } = Tags.IsDefault ? [] : Tags;
+}
 
 public sealed record ExecutionPlan(
     Doc Doc,
@@ -77,9 +86,26 @@ public static class Plan
 
         // Phase 1: plan each candidate paragraph independently into a "unit".
         var units = doc.Examples
-            .Where(ex => !Consumed(ex))
-            .Select(ex => PlanCandidate(ex, doc, ctx, diagnostics))
+            .Select((ex, index) => (ex, index))
+            .Where(c => !Consumed(c.ex))
+            .Select(c => (Unit: PlanCandidate(c.ex, doc, ctx, diagnostics), Index: c.index))
             .ToList();
+
+        // ADR 0020: the candidates a tag comment sits directly above, and that comment's span, to
+        // report a tag that ends up tagging nothing or merging into the example before it.
+        var taggedBy = new Dictionary<int, Span>();
+        foreach (var c in doc.TagComments)
+        {
+            if (c.Target == "nothing")
+            {
+                diagnostics.Add(Varar.Core.Diagnostics.TagAttachesToNothing(c.Span));
+            }
+
+            if (c.Target == "example" && c.Example is { } example)
+            {
+                taggedBy[example] = c.Span;
+            }
+        }
 
         // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
         // example when no delimiter (heading / `---`) precedes it; otherwise it starts a new one. A
@@ -99,8 +125,9 @@ public static class Plan
             open = null;
         }
 
-        foreach (var unit in units)
+        foreach (var (unit, index) in units)
         {
+            Span? tagComment = taggedBy.TryGetValue(index, out var tagSpan) ? tagSpan : null;
             switch (unit)
             {
                 case HeaderBoundUnit hb:
@@ -121,6 +148,16 @@ public static class Plan
                             if (open is not null && (i > 0 || !ru.PrecededByDelimiter))
                             {
                                 MergeInto(open, resolved[i], fromReference: true);
+                                if (i == 0)
+                                {
+                                    // The reference block's own tags join the open example.
+                                    open.Tags = Structurer.Union(open.Tags, ru.Tags);
+                                    if (tagComment is { } span)
+                                    {
+                                        diagnostics.Add(Varar.Core.Diagnostics.TagMergesIntoExample(span));
+                                    }
+                                }
+
                                 current = open;
                             }
                             else
@@ -134,6 +171,9 @@ public static class Plan
                                 current.KeyFromReference = true;
                                 current.ScopeStack = ru.ScopeStack;
                                 current.StartOffset = ru.Span.StartOffset;
+
+                                // A referenced section lends its steps, not its tags.
+                                current.Tags = ru.Tags;
                                 open = current;
                             }
 
@@ -147,12 +187,23 @@ public static class Plan
                     }
 
                 case StepsUnit { Matched: false }:
-                    // Prose paragraph — a delimiter. Drop it and end the open example.
+                    // Prose paragraph — a delimiter. Drop it and end the open example. A tag
+                    // comment above it tags nothing.
+                    if (tagComment is { } proseTag)
+                    {
+                        diagnostics.Add(Varar.Core.Diagnostics.TagAttachesToNothing(proseTag));
+                    }
+
                     Flush();
                     break;
 
                 case StepsUnit su when open is not null && !su.PrecededByDelimiter:
                     MergeInto(open, su, fromReference: false);
+                    if (tagComment is { } mergedTag)
+                    {
+                        diagnostics.Add(Varar.Core.Diagnostics.TagMergesIntoExample(mergedTag));
+                    }
+
                     break;
 
                 case StepsUnit su:
@@ -256,6 +307,8 @@ public static class Plan
 
         public required List<PlannedStep> Steps { get; init; }
 
+        public required ImmutableArray<string> Tags { get; set; }
+
         public bool ExpectedFail { get; set; }
 
         public string? ExpectedErrorMessage { get; set; }
@@ -278,7 +331,8 @@ public static class Plan
         Reference Reference,
         bool PrecededByDelimiter,
         Span Span,
-        ImmutableArray<string> ScopeStack) : CandidateUnit;
+        ImmutableArray<string> ScopeStack,
+        ImmutableArray<string> Tags) : CandidateUnit;
 
     private sealed record StepsUnit(
         bool Matched,
@@ -288,7 +342,8 @@ public static class Plan
         Span Span,
         ImmutableArray<PlannedStep> Steps,
         bool ExpectedFail,
-        string? ExpectedErrorMessage) : CandidateUnit;
+        string? ExpectedErrorMessage,
+        ImmutableArray<string> Tags) : CandidateUnit;
 
     private static MergedExample StartMerged(StepsUnit unit) => new()
     {
@@ -297,6 +352,7 @@ public static class Plan
         StartOffset = unit.Span.StartOffset,
         EndOffset = unit.Span.EndOffset,
         Steps = [.. unit.Steps],
+        Tags = unit.Tags,
         ExpectedFail = unit.ExpectedFail,
         ExpectedErrorMessage = unit.ExpectedErrorMessage,
     };
@@ -312,6 +368,12 @@ public static class Plan
 
         open.EndOffset = unit.Span.EndOffset;
         open.Steps.AddRange(unit.Steps);
+
+        // A spliced paragraph's tags belong to the section it was written in.
+        if (!fromReference)
+        {
+            open.Tags = Structurer.Union(open.Tags, unit.Tags);
+        }
 
         // Any error fence in a merged part marks the whole example expected-to-fail; keep the first
         // message we see.
@@ -332,7 +394,8 @@ public static class Plan
         Span.At(lines, open.StartOffset, open.EndOffset),
         [.. open.Steps],
         ExpectedFail: open.ExpectedFail,
-        ExpectedErrorMessage: open.ExpectedErrorMessage);
+        ExpectedErrorMessage: open.ExpectedErrorMessage,
+        Tags: open.Tags);
 
     // Plan a single candidate paragraph (plus its attached tables/fences) in isolation. Emits
     // ambiguity / error-fence diagnostics into <paramref name="diagnostics"/>.
@@ -434,7 +497,7 @@ public static class Plan
             && Reference_.TextOf(ex.Body[0]) is { } primaryText
             && Reference_.ReferenceOf(primaryText, doc.Path) is { } reference)
         {
-            return new ReferenceUnit(reference, ex.PrecededByDelimiter, ex.Span, ex.ScopeStack);
+            return new ReferenceUnit(reference, ex.PrecededByDelimiter, ex.Span, ex.ScopeStack, ex.Tags);
         }
 
         bool hadAmbiguous = false;
@@ -511,7 +574,8 @@ public static class Plan
                     row.Span,
                     [rowStep],
                     headerBinding,
-                    rowChecks));
+                    rowChecks,
+                    Tags: ex.Tags)); // every row carries its binding paragraph's tags
             }
 
             return new HeaderBoundUnit(rows.ToImmutable());
@@ -583,7 +647,8 @@ public static class Plan
             Span: ex.Span,
             Steps: runnableSteps,
             ExpectedFail: expectedFail,
-            ExpectedErrorMessage: expectedErrorMessage);
+            ExpectedErrorMessage: expectedErrorMessage,
+            Tags: ex.Tags);
     }
 
     private sealed record BlockPlan(ImmutableArray<Hit> Steps, ImmutableArray<AmbiguityCollision> Ambiguities);

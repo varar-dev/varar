@@ -20,6 +20,8 @@ DiagnosticCode = Literal[
     "reference-empty",
     "reference-cycle",
     "ambiguous-anchor",
+    "tag-attaches-to-nothing",
+    "tag-merges-into-example",
 ]
 
 
@@ -43,6 +45,43 @@ class AmbiguousInput:
     text: str
     span: Span
     candidates: tuple[Candidate, ...]
+
+
+def tag_attaches_to_nothing(span: Span) -> Diagnostic:
+    """Mirror tagAttachesToNothing() from diagnostics.ts.
+
+    A tag comment (ADR 0020) whose next block is not a heading or a paragraph
+    that belongs to an example: it tags nothing. An error, because a selection
+    by tag would quietly shrink by the examples its author meant to tag.
+    """
+    return Diagnostic(
+        severity="error",
+        code="tag-attaches-to-nothing",
+        message=(
+            "This tag comment tags nothing: put it directly above a heading, "
+            "or above a paragraph that is an example."
+        ),
+        span=span,
+    )
+
+
+def tag_merges_into_example(span: Span) -> Diagnostic:
+    """Mirror tagMergesIntoExample() from diagnostics.ts.
+
+    A tag comment above a paragraph that joins the example already open — a
+    comment is not a delimiter, so the two paragraphs are one example. The tags
+    still apply to that whole example; the author most likely forgot a `---`.
+    """
+    return Diagnostic(
+        severity="warning",
+        code="tag-merges-into-example",
+        message=(
+            "This tag comment is above a paragraph that continues the example "
+            "before it, so it tags that whole example. Add a `---` or a heading "
+            "above the comment to start a new example."
+        ),
+        span=span,
+    )
 
 
 def ambiguous_match(input: AmbiguousInput) -> Diagnostic:
