@@ -1,4 +1,4 @@
-//! Rust sibling of `garden.steps.ts` (bundle `30-state-release`).
+//! Rust sibling of `garden.steps.ts` (bundle `31-state-release`).
 //!
 //! A second step file, created after the house in its example, so released
 //! before it. Its gate jams, and the order of the example's release failures

@@ -38,7 +38,7 @@ existing engine.
 and the `vargotest` adapter, laid out as packages of a single Go module
 `github.com/varar-dev/varar/go` rooted at `go/`. Correctness is proven by
 reproducing `conformance/bundles/*/golden/*.json` byte-for-byte (all four
-artifacts, all 15 bundles) and `conformance/config/cases/*` for the config
+artifacts, every bundle) and `conformance/config/cases/*` for the config
 reader; drift is unit-gated against the shared FNV-1a / lockfile vectors.
 
 ### Author-API fork points (recorded per the skill)
@@ -168,6 +168,18 @@ This honours "use the official library, don't re-implement the grammar" as far a
 the ecosystem allows, and is proven correct by the shared goldens. Only `{int}`,
 `{word}`, `{string}` and author-defined custom types are exercised by the corpus.
 
+**Amendment (2026-12-07).** The premise was wrong, or became wrong unnoticed:
+upstream had moved the Go implementation to
+`github.com/cucumber/cucumber-expressions/go/vN`, and the 20.x line was
+published there. Nothing flagged it, because neither `go get -u` nor Renovate
+follows a module that changes path. v6.2.0 lacked `{double}`, `{byte}`,
+`{short}`, `{long}`, `{biginteger}` and `{bigdecimal}`, its `{float}` regexp
+needed a decimal point, and our transform gave `{float}` no value (#187). Go now
+depends on `github.com/cucumber/cucumber-expressions/go/v20`, the same line as
+every other port, and applies the reference's transform for every built-in.
+`release/check-cucumber-expressions.sh` now fails the build when a port's
+cucumber-expressions version differs from the reference's.
+
 ## Consequences
 
 - Go joins the shared conformance matrix with no changes to the corpus goldens —
@@ -177,6 +189,5 @@ the ecosystem allows, and is proven correct by the shared goldens. Only `{int}`,
   separately in [ADR 0011](0011-go-test-integration.md).
 - Registry publishing (Go modules via a `go/vN` tag on the module path) is scoped
   with the repo/release integration; like Rust and C#, it may be parked initially.
-- The stale cucumber-expressions dependency is a watch item: if a 20.0.0-line Go
-  release appears, migrating to it should be transparent (the built-ins already
-  match) and is preferred.
+- The stale cucumber-expressions dependency was a watch item; it is resolved by
+  the 2026-12-07 amendment above.

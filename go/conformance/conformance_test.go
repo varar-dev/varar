@@ -49,6 +49,7 @@ import (
 	b28 "github.com/varar-dev/varar/go/conformance/b28"
 	b29 "github.com/varar-dev/varar/go/conformance/b29"
 	b30 "github.com/varar-dev/varar/go/conformance/b30"
+	b31 "github.com/varar-dev/varar/go/conformance/b31"
 )
 
 type fixture struct {
@@ -90,7 +91,8 @@ var fixtures = map[string]fixture{
 	"27-stimulus-returns-nothing":   {register: b27.Register, state: oneState(b27.State)},
 	"28-stimulus-returns-non-state": {register: b28.Register, state: oneState(b28.State)},
 	"29-shared-parameter-type":      {register: registerB29, state: stateB29},
-	"30-state-release":              {register: registerB30, states: varar.States(stateB30)},
+	"30-float-parameter":            {register: b30.Register, state: oneState(b30.State)},
+	"31-state-release":              {register: registerB31, states: varar.States(stateB31)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file
@@ -121,23 +123,23 @@ func stateB29(stepFile string) any {
 	panic("bundle 29: no state for step file " + stepFile)
 }
 
-// Bundle 30 has two step files whose states acquire things to release (ADR
+// Bundle 31 has two step files whose states acquire things to release (ADR
 // 0021), registered in file-name order: garden before house.
-func registerB30(s *varar.Steps[varar.Value]) {
-	b30.RegisterGarden(varar.Rebind[b30.Garden](s))
-	b30.RegisterHouse(varar.Rebind[b30.House](s))
+func registerB31(s *varar.Steps[varar.Value]) {
+	b31.RegisterGarden(varar.Rebind[b31.Garden](s))
+	b31.RegisterHouse(varar.Rebind[b31.House](s))
 }
 
-// stateB30 is bundle 30's StateFactory: it hands the example's run context to
+// stateB31 is bundle 30's StateFactory: it hands the example's run context to
 // the factory of the step file that asks.
-func stateB30(stepFile string, run *varar.RunContext) (any, error) {
+func stateB31(stepFile string, run *varar.RunContext) (any, error) {
 	switch filepath.Base(stepFile) {
 	case "garden.steps.go":
-		return b30.GardenState(run)
+		return b31.GardenState(run)
 	case "house.steps.go":
-		return b30.HouseState(run)
+		return b31.HouseState(run)
 	}
-	panic("bundle 30: no state for step file " + stepFile)
+	panic("bundle 31: no state for step file " + stepFile)
 }
 
 func bundlesDir() string { return filepath.Join("..", "..", "conformance", "bundles") }
@@ -216,8 +218,8 @@ func TestTraceMatchesGolden(t *testing.T) {
 			doc, workspace := bundleDocs(t, name)
 			var artifacts core.BundleArtifacts
 			if f.states != nil {
-				// Bundle 30's log outlives its examples; start it afresh.
-				b30.Reset()
+				// Bundle 31's log outlives its examples; start it afresh.
+				b31.Reset()
 				artifacts = core.RunConformanceWithStates(doc, s.Registry(), f.states, workspace)
 			} else {
 				artifacts = core.RunConformancePerStepFile(doc, s.Registry(), f.state, workspace)

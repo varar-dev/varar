@@ -1,10 +1,10 @@
 @file:JvmName("HouseSteps")
 
-// Kotlin sibling of house.steps.ts / HouseSteps.java (bundle 30-state-release). The state is a
+// Kotlin sibling of house.steps.ts / HouseSteps.java (bundle 31-state-release). The state is a
 // data class that implements AutoCloseable: Varar closes the last state when the example ends,
 // and the state reads what failed the example from the run context its factory was given
 // (ADR 0021).
-package dev.varar.kotlin.conformance.bundle30
+package dev.varar.kotlin.conformance.bundle31
 
 import dev.varar.kotlin.RunContext
 import dev.varar.kotlin.sensor

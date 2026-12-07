@@ -12,7 +12,7 @@ namespace Varar.TestAdapter.Tests;
 /// The adapter disposes each example's state when it ends (ADR 0021), and reports a release error
 /// beside the example's own failure — an <see cref="AggregateException"/>, the example's failure
 /// first — never instead of it. A passed example whose release failed fails. Both land in the run
-/// result as <c>releaseFailures</c>. The cross-port counterpart is bundle <c>30-state-release</c>.
+/// result as <c>releaseFailures</c>. The cross-port counterpart is bundle <c>31-state-release</c>.
 /// </summary>
 public class StateReleaseTests
 {

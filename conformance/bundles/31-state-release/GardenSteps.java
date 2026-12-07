@@ -1,11 +1,11 @@
-package dev.varar.conformance.bundle30;
+package dev.varar.conformance.bundle31;
 
 import dev.varar.State;
 import dev.varar.StepDefinitions;
 import dev.varar.Steps;
 
 /**
- * Java sibling of {@code garden.steps.ts} (bundle {@code 30-state-release}): a second step file,
+ * Java sibling of {@code garden.steps.ts} (bundle {@code 31-state-release}): a second step file,
  * created after the house in its example, so released before it. Its gate jams, and the order of
  * the example's release failures shows which was released first.
  */

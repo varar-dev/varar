@@ -3,7 +3,7 @@ package core
 import (
 	"fmt"
 
-	ce "github.com/cucumber/cucumber-expressions-go"
+	ce "github.com/cucumber/cucumber-expressions/go/v20"
 )
 
 // Building a registry from collected registrations.
@@ -38,9 +38,8 @@ type StepDefinition struct {
 	Kind       *StepKind
 }
 
-// BuildRegistry folds collected registrations onto base (usually
-// CreateRegistry()): every parameter type first, then every step, each in the
-// order given. Because all the parameter types are defined before the first
+// BuildRegistry folds collected registrations onto CreateRegistry(): every
+// parameter type first, then every step, each in the order given. Because all the parameter types are defined before the first
 // expression is compiled, a step may name a type that was declared after it —
 // in the same step file or in one registered later.
 //
@@ -49,15 +48,10 @@ type StepDefinition struct {
 //   - a duplicate step expression;
 //   - an expression that does not compile — notably one naming a parameter
 //     type nobody declares.
-//
-// Steps already compiled into base keep the parameter types they were compiled
-// with; only the steps passed here see the parameter types passed here.
-func BuildRegistry(base Registry, parameterTypes []ParameterTypeDefinition, steps []StepDefinition) (Registry, error) {
+func BuildRegistry(parameterTypes []ParameterTypeDefinition, steps []StepDefinition) (Registry, error) {
+	base := CreateRegistry()
 	registry := base
-	declaredAt := make(map[string]string, len(base.CustomParameterTypes)+len(parameterTypes))
-	for _, existing := range base.CustomParameterTypes {
-		declaredAt[existing.Name] = ""
-	}
+	declaredAt := make(map[string]string, len(parameterTypes))
 	for _, pt := range parameterTypes {
 		at := sourceLocation(pt.SourceFile, pt.SourceLine)
 		if isBuiltinParameterType(pt.Name) {
@@ -76,10 +70,14 @@ func BuildRegistry(base Registry, parameterTypes []ParameterTypeDefinition, step
 			}
 		}
 		declaredAt[pt.Name] = at
+		var err error
 		if pt.Format != nil {
-			registry = DefineParameterTypeWithFormat(registry, pt.Name, pt.Regexp, pt.Parse, pt.Format)
+			registry, err = DefineParameterTypeWithFormat(registry, pt.Name, pt.Regexp, pt.Parse, pt.Format)
 		} else {
-			registry = DefineParameterType(registry, pt.Name, pt.Regexp, pt.Parse)
+			registry, err = DefineParameterType(registry, pt.Name, pt.Regexp, pt.Parse)
+		}
+		if err != nil {
+			return base, err
 		}
 	}
 	for _, step := range steps {

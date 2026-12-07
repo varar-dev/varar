@@ -1,4 +1,4 @@
-// C# sibling of house.steps.ts (bundle 30-state-release).
+// C# sibling of house.steps.ts (bundle 31-state-release).
 //
 // C# releases a state the type's own way (ADR 0021): the state is a record deriving from Value that
 // implements IDisposable, and Varar disposes the LAST state — the one the last stimulus returned —
@@ -7,7 +7,7 @@
 using Varar;
 using Varar.Core;
 
-namespace Varar.Corpus.B30;
+namespace Varar.Corpus.B31;
 
 public static class HouseSteps
 {

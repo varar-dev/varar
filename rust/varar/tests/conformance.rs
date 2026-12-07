@@ -12,7 +12,7 @@
 //!
 //! A bundle may have several step files. They register in name order — the
 //! order every port loads them in — on ONE builder, each with its own context
-//! type (`bundle!(first, second)`).
+//! type (`bundle!(a as "a", b as "b", …)`, any number of them).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -89,10 +89,12 @@ mod b27;
 mod b29_flights;
 #[path = "../../../conformance/bundles/29-shared-parameter-type/places.steps.rs"]
 mod b29_places;
-#[path = "../../../conformance/bundles/30-state-release/garden.steps.rs"]
-mod b30_garden;
-#[path = "../../../conformance/bundles/30-state-release/house.steps.rs"]
-mod b30_house;
+#[path = "../../../conformance/bundles/30-float-parameter/halves.steps.rs"]
+mod b30;
+#[path = "../../../conformance/bundles/31-state-release/garden.steps.rs"]
+mod b31_garden;
+#[path = "../../../conformance/bundles/31-state-release/house.steps.rs"]
+mod b31_house;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -140,23 +142,24 @@ macro_rules! bundle {
         let factory: ContextFactory = Box::new(|_, run| make_state($m::state, run));
         (s.into_registry(), factory)
     }};
-    // Two step files: `first` registers before `second`. The stems name the
-    // files, so the factory can tell whose state is being asked for.
-    ($first:ident as $first_stem:literal, $second:ident as $second_stem:literal) => {{
-        let mut first = Steps::new();
-        $first::register(&mut first);
-        let mut second = first.with_state();
-        $second::register(&mut second);
+    // Several step files, registered in the order given (name order) on one
+    // builder, re-typed per file with `with_state`. The stems name the files,
+    // so the factory can tell whose state is being asked for.
+    ($($m:ident as $stem:literal),+ $(,)?) => {{
+        let s = Steps::<()>::new();
+        $(
+            let mut s = s.with_state();
+            $m::register(&mut s);
+        )+
         let factory: ContextFactory = Box::new(|file, run| {
-            if is_step_file(file, $first_stem) {
-                make_state($first::state, run)
-            } else if is_step_file(file, $second_stem) {
-                make_state($second::state, run)
-            } else {
-                panic!("no state for step file {file}")
-            }
+            $(
+                if is_step_file(file, $stem) {
+                    return make_state($m::state, run);
+                }
+            )+
+            panic!("no state for step file {file}")
         });
-        (second.into_registry(), factory)
+        (s.into_registry(), factory)
     }};
 }
 
@@ -192,7 +195,8 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "29-shared-parameter-type" => {
             bundle!(b29_flights as "flights", b29_places as "places")
         }
-        "30-state-release" => bundle!(b30_garden as "garden", b30_house as "house"),
+        "30-float-parameter" => bundle!(b30),
+        "31-state-release" => bundle!(b31_garden as "garden", b31_house as "house"),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

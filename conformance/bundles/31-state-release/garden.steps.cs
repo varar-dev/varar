@@ -1,11 +1,11 @@
-// C# sibling of garden.steps.ts (bundle 30-state-release).
+// C# sibling of garden.steps.ts (bundle 31-state-release).
 //
 // A second step file, created after the house in its example, so released before it. Its gate
 // jams, and the order of the example's release failures shows which was released first.
 using Varar;
 using Varar.Core;
 
-namespace Varar.Corpus.B30;
+namespace Varar.Corpus.B31;
 
 public static class GardenSteps
 {

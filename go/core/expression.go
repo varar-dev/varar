@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	ce "github.com/cucumber/cucumber-expressions-go"
+	ce "github.com/cucumber/cucumber-expressions/go/v20"
 )
 
 // Cucumber-expression matching — the owned layer over the official
@@ -14,13 +14,12 @@ import (
 // tree (values + byte offsets); we own the small, corpus-pinned rest: applying
 // our own value transforms, argument extraction, and parameterTypeNames.
 //
-// Rationale (recorded in ADR 0010): the official Go library is stale at
-// v6.2.0 rather than the 20.0.0 line every other port pins, but its built-in
-// {int}/{word}/{string} regexps are byte-identical to the reference's, so it
-// reproduces the goldens once we apply the reference's own transforms (a bare
-// `Group.Value()` for the built-ins, the inner capture groups for a custom
-// type). Only {int}, {word}, {string} and author-defined custom types are
-// exercised by the corpus.
+// The library is the official github.com/cucumber/cucumber-expressions/go/v20,
+// the same 20.x line every other port pins (ADR 0010), so the built-ins and
+// their regexps are the reference's. We apply the reference's own transforms:
+// a number for {int}/{byte}/{short}/{long}/{biginteger} and {float}/{double},
+// the text for {word}/{bigdecimal}/{}, and the inner capture groups for a
+// custom type.
 
 // ParseFn is a parameter-type transform. It receives the type's regexp capture
 // groups in order (a group that did not participate arrives as ""); a regexp
@@ -43,6 +42,7 @@ type transformKind int
 
 const (
 	tInt transformKind = iota
+	tFloat
 	tWord
 	tQuotedString
 	tEmph
@@ -59,9 +59,13 @@ const EmphRegexp = `\*\*\*([^*]+)\*\*\*|___([^_]+)___|\*\*([^*]+)\*\*|__([^_]+)_
 // (tCustom, false) if name is not a built-in.
 func builtinKind(name string) (transformKind, bool) {
 	switch name {
-	case "int":
+	case "int", "byte", "short", "long", "biginteger":
 		return tInt, true
-	case "word":
+	case "float", "double":
+		return tFloat, true
+	case "word", "bigdecimal", "":
+		// {bigdecimal} keeps its text, as the reference does; the anonymous {}
+		// is the matched text.
 		return tWord, true
 	case "string":
 		return tQuotedString, true
@@ -96,7 +100,7 @@ func compileExpression(source string, customTypes []CustomParameterType, customP
 	// the registry's CustomParameterTypes — {emph} is a built-in and must not
 	// surface in the conformance registry artifact's parameterTypes.
 	if emphRe, err := regexp.Compile(EmphRegexp); err == nil {
-		if pt, err := ce.NewParameterType("emph", []*regexp.Regexp{emphRe}, "", func(...*string) interface{} { return nil }, false, false); err == nil {
+		if pt, err := ce.NewParameterType("emph", []*regexp.Regexp{emphRe}, "", func(...*string) interface{} { return nil }, false, false, false); err == nil {
 			libReg.DefineParameterType(pt)
 		}
 	}
@@ -105,16 +109,17 @@ func compileExpression(source string, customTypes []CustomParameterType, customP
 		if err != nil {
 			return nil, &RegistryError{Kind: ErrExpression, Message: "failed to compile parameter type regexp: " + err.Error()}
 		}
-		pt, err := ce.NewParameterType(ct.Name, []*regexp.Regexp{re}, "", func(...*string) interface{} { return nil }, false, false)
+		pt, err := ce.NewParameterType(ct.Name, []*regexp.Regexp{re}, "", func(...*string) interface{} { return nil }, false, false, false)
 		if err != nil {
 			return nil, &RegistryError{Kind: ErrExpression, Message: err.Error()}
 		}
 		libReg.DefineParameterType(pt)
 	}
-	libExpr, err := ce.NewCucumberExpression(source, libReg)
+	expr, err := ce.NewCucumberExpression(source, libReg)
 	if err != nil {
 		return nil, &RegistryError{Kind: ErrExpression, Message: err.Error()}
 	}
+	libExpr := expr.(*ce.CucumberExpression)
 
 	names := ParameterTypeNames(source)
 	params := make([]paramRef, len(names))
@@ -153,6 +158,8 @@ func (c *compiledExpression) matchWhole(text string) []argument {
 		switch p.kind {
 		case tInt:
 			val = parseIntValue(*g.Value())
+		case tFloat:
+			val = parseFloatValue(*g.Value())
 		case tWord:
 			val = StrValue(*g.Value())
 		case tQuotedString:
@@ -212,6 +219,14 @@ func parseIntValue(text string) Value {
 		return NullValue
 	}
 	return IntValue(n)
+}
+
+func parseFloatValue(text string) Value {
+	f, err := strconv.ParseFloat(text, 64)
+	if err != nil {
+		return NullValue
+	}
+	return FloatValue(f)
 }
 
 // dequote strips a {string} token's surrounding quotes and unescapes \X → X.

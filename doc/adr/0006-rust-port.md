@@ -63,6 +63,11 @@ already implements, matching the JVM ports rather than the dynamic ones:
   regexp generation and argument extraction; `{float}` is omitted (needs
   lookahead the `regex` crate lacks; unused by the corpus). The
   `registry`/`plan` golden gates are the acceptance test for this deviation.
+  **Amended (2026-12-07):** every built-in of the reference now exists in Rust
+  (#187). cucumber-expressions 20.2 dropped the lookahead from its `{float}`
+  regexp, so the `regex` crate takes it as it is. The `builtin-name-*` and
+  `every-builtin-is-usable` registry cases and bundle `30-float-parameter` pin
+  the set, so it cannot drift again.
 - The `regex` crate has **no lookahead**, so custom parameter types authored with
   lookahead (e.g. the `library` sample's money type) must use a lookahead-free
   equivalent. Recorded here so it is not mistaken for a bug.

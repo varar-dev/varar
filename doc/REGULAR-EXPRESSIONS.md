@@ -13,8 +13,8 @@ on which languages can have a port at all:
 | Port | Library | State |
 |---|---|---|
 | TypeScript, Python, Java/Kotlin, Ruby, .NET | official, 20.x line | fine |
-| Go | official `cucumber-expressions-go` | stale at v6.2.0; `{emph}` seeded by hand (ADR 0010) |
-| Rust | community `cucumber-expressions` 0.5, AST only | regex generation hand-written; `{float}` etc. omitted (ADR 0006) |
+| Go | official `cucumber-expressions/go/v20` | 20.x line since 2026-12-07; `{emph}` seeded by hand (ADR 0010) |
+| Rust | community `cucumber-expressions` 0.5, AST only | regex generation hand-written; every reference built-in since 2026-12-07 (ADR 0006) |
 | Dart, PHP, Swift, Elixir, Zig, … | none | **no port possible under the current rule** |
 
 Two of seven ports already had to bend the rule, and both did the same thing:

@@ -95,6 +95,25 @@ public sealed class ParameterTypeRegistry : IParameterTypeRegistry
             typeof(double),
             ParseFloat));
 
+        // The rest of the reference's built-ins, which the .NET library leaves to its callers:
+        // sized integers are integers, and {bigdecimal} keeps its text, as in the reference.
+        foreach (var name in new[] { "byte", "short", "long", "biginteger" })
+        {
+            registry.Define(new VararParameterType(
+                name,
+                ParameterTypeConstants.IntParameterRegexps,
+                typeof(long),
+                groups => Value.Of(long.Parse(groups[0]!, CultureInfo.InvariantCulture)),
+                useForSnippets: false));
+        }
+
+        registry.Define(new VararParameterType(
+            "bigdecimal",
+            ParameterTypeConstants.FloatParameterRegexps,
+            typeof(string),
+            groups => Value.Of(groups[0] ?? string.Empty),
+            useForSnippets: false));
+
         registry.Define(new VararParameterType(
             ParameterTypeConstants.WordParameterName,
             ParameterTypeConstants.WordParameterRegexps,

@@ -1,0 +1,43 @@
+{
+  "examples": [
+    {
+      "name": "Halving",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Halving",
+            "stepFile": "halves.steps"
+          },
+          "exampleName": "Halving",
+          "matchedExpression": "Half of {float} is {float}.",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "Half of 3 is 1.5."
+        },
+        {
+          "contextKey": {
+            "exampleName": "Halving",
+            "stepFile": "halves.steps"
+          },
+          "exampleName": "Halving",
+          "matchedExpression": "Half of {float} is {float}.",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "Half of -0.5 is -0.25."
+        },
+        {
+          "contextKey": {
+            "exampleName": "Halving",
+            "stepFile": "halves.steps"
+          },
+          "exampleName": "Halving",
+          "matchedExpression": "Half of {float} is {float}.",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "Half of 1E2 is 50."
+        }
+      ]
+    }
+  ]
+}

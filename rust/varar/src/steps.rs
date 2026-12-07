@@ -28,8 +28,7 @@ use varar_core::error::HandlerError;
 use varar_core::error::RegistryError;
 use varar_core::handler::{Handler, StepOutput};
 use varar_core::registry::{
-    Definitions, FormatFn, ParameterTypeDefinition, Registry, StepDefinition, create_registry,
-    extend_registry,
+    Definitions, FormatFn, ParameterTypeDefinition, Registry, StepDefinition, build_registry,
 };
 use varar_core::step_kind::StepKind;
 use varar_core::value::Value;
@@ -189,7 +188,6 @@ pub type Format<T> = Box<dyn Fn(&T) -> String>;
 /// step file is usable by name in every other, whatever order the files
 /// register in.
 pub struct Steps<C> {
-    base: Registry,
     definitions: Definitions,
     _context: std::marker::PhantomData<C>,
 }
@@ -197,17 +195,7 @@ pub struct Steps<C> {
 impl<C: Clone + 'static> Steps<C> {
     /// A builder over a fresh registry.
     pub fn new() -> Steps<C> {
-        Steps::from_registry(create_registry())
-    }
-
-    /// A builder that continues on top of an already built registry. The
-    /// registry's parameter types are usable by the steps added here, but its
-    /// own steps are already compiled, so they cannot use a type declared here.
-    /// To share one builder between step files with different context types,
-    /// use [`Steps::with_state`] instead — it keeps everything unresolved.
-    pub fn from_registry(registry: Registry) -> Steps<C> {
         Steps {
-            base: registry,
             definitions: Definitions::new(),
             _context: std::marker::PhantomData,
         }
@@ -226,7 +214,6 @@ impl<C: Clone + 'static> Steps<C> {
     /// ```
     pub fn with_state<D: Clone + 'static>(self) -> Steps<D> {
         Steps {
-            base: self.base,
             definitions: self.definitions,
             _context: std::marker::PhantomData,
         }
@@ -326,7 +313,7 @@ impl<C: Clone + 'static> Steps<C> {
 
     /// As [`Steps::into_registry`], returning the error instead of panicking.
     pub fn try_into_registry(self) -> Result<Registry, RegistryError> {
-        extend_registry(&self.base, &self.definitions)
+        build_registry(&self.definitions)
     }
 }
 

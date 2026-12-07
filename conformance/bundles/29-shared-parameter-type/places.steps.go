@@ -24,6 +24,12 @@ func RegisterPlaces(s *varar.Steps[Places]) {
 	s.Stimulus("I check in at {airport}", func(state Places, checkedInAt string) (Places, error) {
 		return Places{CheckedInAt: checkedInAt}, nil
 	})
+	// Runs after flights.steps.go has written its own state. Each step file has
+	// its own state, so this one still holds the check-in; a harness that shared
+	// one state between step files would have lost it, and this sensor fails.
+	s.Sensor("I checked in at {airport}", func(state Places, expected string) (string, error) {
+		return state.CheckedInAt, nil
+	})
 }
 
 // PlacesState is the fresh initial state of this step file.

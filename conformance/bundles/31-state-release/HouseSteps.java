@@ -1,4 +1,4 @@
-package dev.varar.conformance.bundle30;
+package dev.varar.conformance.bundle31;
 
 import dev.varar.RunContext;
 import dev.varar.State;
@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Java sibling of {@code house.steps.ts} (bundle {@code 30-state-release}). The state is a record
+ * Java sibling of {@code house.steps.ts} (bundle {@code 31-state-release}). The state is a record
  * that implements {@link AutoCloseable}: Varar closes the last state when the example ends, and
  * the state reads what failed the example from the run context its factory was given (ADR 0021).
  */

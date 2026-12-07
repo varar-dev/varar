@@ -170,10 +170,11 @@ class ConformanceTest {
                         new dev.varar.conformance.bundle29.FlightsSteps(),
                         new dev.varar.conformance.bundle29.PlacesSteps());
             // Two step classes, in step-file name order (garden before house).
-            case "30-state-release" ->
+            case "31-state-release" ->
                 List.of(
-                        new dev.varar.conformance.bundle30.GardenSteps(),
-                        new dev.varar.conformance.bundle30.HouseSteps());
+                        new dev.varar.conformance.bundle31.GardenSteps(),
+                        new dev.varar.conformance.bundle31.HouseSteps());
+            case "30-float-parameter" -> List.of(new dev.varar.conformance.bundle30.HalvesSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }

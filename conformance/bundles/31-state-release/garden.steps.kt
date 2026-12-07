@@ -1,9 +1,9 @@
 @file:JvmName("GardenSteps")
 
-// Kotlin sibling of garden.steps.ts / GardenSteps.java (bundle 30-state-release): a second step
+// Kotlin sibling of garden.steps.ts / GardenSteps.java (bundle 31-state-release): a second step
 // file, created after the house in its example, so released before it. Its gate jams, and the
 // order of the example's release failures shows which was released first.
-package dev.varar.kotlin.conformance.bundle30
+package dev.varar.kotlin.conformance.bundle31
 
 import dev.varar.kotlin.steps
 

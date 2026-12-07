@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [
+    {
+      "name": "string",
+      "regexp": "\\w+",
+      "sourceFile": "varar/types.steps",
+      "sourceLine": 3
+    }
+  ],
+  "steps": [],
+  "error": "parameter type {string} at varar/types.steps:3 redeclares a built-in parameter type"
+}

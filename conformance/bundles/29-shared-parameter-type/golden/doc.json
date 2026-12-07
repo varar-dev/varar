@@ -11,14 +11,14 @@
             }
           ],
           "span": {
-            "endCol": 62,
+            "endCol": 83,
             "endLine": 5,
-            "endOffset": 106,
+            "endOffset": 127,
             "startCol": 1,
             "startLine": 5,
             "startOffset": 45
           },
-          "text": "I check in at LHR. I fly to OSL. The destination code is osl."
+          "text": "I check in at LHR. I fly to OSL. The destination code is osl. I checked in at LHR."
         }
       ],
       "precededByDelimiter": true,
@@ -27,9 +27,9 @@
         "Flying to Oslo"
       ],
       "span": {
-        "endCol": 62,
+        "endCol": 83,
         "endLine": 5,
-        "endOffset": 106,
+        "endOffset": 127,
         "startCol": 1,
         "startLine": 5,
         "startOffset": 45

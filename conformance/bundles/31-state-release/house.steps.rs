@@ -1,4 +1,4 @@
-//! Rust sibling of `house.steps.ts` (bundle `30-state-release`).
+//! Rust sibling of `house.steps.ts` (bundle `31-state-release`).
 //!
 //! Rust releases a state the language's own way, with `Drop` (ADR 0021): every
 //! opening implements it, and when the example ends Varar drops the house, which

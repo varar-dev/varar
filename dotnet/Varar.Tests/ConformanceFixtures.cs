@@ -47,7 +47,8 @@ public static class ConformanceFixtures
             ["29-shared-parameter-type"] = InOrder(Corpus.B29.FlightsSteps.Register, Corpus.B29.PlacesSteps.Register),
 
             // Two step files again, in name order: the garden, then the house.
-            ["30-state-release"] = InOrder(Corpus.B30.GardenSteps.Register, Corpus.B30.HouseSteps.Register),
+            ["31-state-release"] = InOrder(Corpus.B31.GardenSteps.Register, Corpus.B31.HouseSteps.Register),
+            ["30-float-parameter"] = Corpus.B30.HalvesSteps.Register,
         };
 
     /// <summary>
@@ -57,7 +58,7 @@ public static class ConformanceFixtures
     /// </summary>
     public static readonly IReadOnlySet<string> StatesFromRegistry = new HashSet<string>(StringComparer.Ordinal)
     {
-        "30-state-release",
+        "31-state-release",
     };
 
     /// <summary>
@@ -166,6 +167,7 @@ public static class ConformanceFixtures
             ["29-shared-parameter-type"] = ByStepFile(
                 ("flights.steps", Corpus.B29.FlightsSteps.State),
                 ("places.steps", Corpus.B29.PlacesSteps.State)),
+            ["30-float-parameter"] = One(Corpus.B30.HalvesSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>

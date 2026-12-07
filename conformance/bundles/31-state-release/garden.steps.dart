@@ -1,4 +1,4 @@
-// Dart sibling of garden.steps.ts (bundle 30-state-release).
+// Dart sibling of garden.steps.ts (bundle 31-state-release).
 import 'package:varar/varar.dart';
 
 // A second step file, created after the house in its example, so released
