@@ -270,3 +270,22 @@ def test_each_example_releases_only_its_own_state() -> None:
     # Released once: a second release has nothing left.
     assert _release(contexts, file, first) == []
     assert released == [2, 1]
+
+
+def test_the_factory_sees_the_picked_group_and_none_when_no_group_was_picked() -> None:
+    seen: list[Any] = []
+
+    def factory(run):
+        seen.append(run.group)
+        return {}
+
+    steps(factory)
+    file = factory.__code__.co_filename
+    context_factory("browser").create_context(file, ExampleScope())
+    context_factory().create_context(file, ExampleScope())
+    assert seen == ["browser", None]
+
+
+def test_the_run_context_group_is_read_only() -> None:
+    with pytest.raises(AttributeError):
+        RunContext("browser").group = "other"  # type: ignore[misc]

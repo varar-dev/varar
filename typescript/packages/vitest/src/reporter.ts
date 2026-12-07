@@ -14,6 +14,7 @@ import {
 import {
   buildOathResults,
   createFileBaselineStore,
+  groupFromEnv,
   toOathPath,
   writeOathResults,
 } from '@varar/runner'
@@ -162,7 +163,15 @@ export class VararResultsReporter implements Reporter {
       const source = readFileSync(filepath, 'utf8')
       writeOathResults(
         this.cwd,
-        buildOathResults(oathPath, source, examples, documentsByFile.get(filepath)),
+        buildOathResults(
+          oathPath,
+          source,
+          examples,
+          documentsByFile.get(filepath),
+          // The group this run picked (ADR 0020): its results go under
+          // .varar/<group>/, beside the full run's rather than over them.
+          groupFromEnv(),
+        ),
       )
     }
   }

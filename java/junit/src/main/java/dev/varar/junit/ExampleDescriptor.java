@@ -67,19 +67,39 @@ final class ExampleDescriptor extends AbstractTestDescriptor implements Node<Oat
         return example;
     }
 
+    /**
+     * An example outside the group the run picked (ADR 0020) is skipped with the platform's own
+     * skip — so the count of what didn't run is on screen — and recorded as {@code skipped}.
+     */
+    @Override
+    public SkipResult shouldBeSkipped(OathEngineExecutionContext context) {
+        OathFileDescriptor fileDescriptor = fileDescriptor();
+        if (fileDescriptor.isSelected(example)) {
+            return SkipResult.doNotSkip();
+        }
+        fileDescriptor.recordResult(new Result.ExampleResult(example.name(), Result.Status.SKIPPED, lines(), null));
+        return SkipResult.skip("not in the group picked with VARAR_GROUP");
+    }
+
+    /**
+     * Lines in THIS oath. A step a reference block spliced in from another oath (ADR 0016)
+     * contributes none: its line belongs to that document, and a line-wash renderer would decorate
+     * an unrelated sentence here.
+     */
+    private List<Integer> lines() {
+        return example.steps().stream()
+                .filter(step -> step.docPath() == null)
+                .map(step -> step.matchSpan().startLine())
+                .distinct()
+                .toList();
+    }
+
     @Override
     public OathEngineExecutionContext execute(
             OathEngineExecutionContext context, DynamicTestExecutor dynamicTestExecutor) throws Exception {
         OathFileDescriptor fileDescriptor = fileDescriptor();
         Runnable run = fileDescriptor.runFor(example);
-        // Lines in THIS oath. A step a reference block spliced in from another oath (ADR 0016)
-        // contributes none: its line belongs to that document, and a line-wash renderer would
-        // decorate an unrelated sentence here.
-        List<Integer> lines = example.steps().stream()
-                .filter(step -> step.docPath() == null)
-                .map(step -> step.matchSpan().startLine())
-                .distinct()
-                .toList();
+        List<Integer> lines = lines();
         int firstLine = lines.isEmpty() ? 0 : lines.get(0);
         try {
             run.run();

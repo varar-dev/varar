@@ -1,8 +1,21 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findFiles, loadConfig, toOathPath } from '@varar/config'
-import { type OathBaseline, parseLockFile } from '@varar/core'
-import { legacyLockPath, lockPath as projectLockPath, readLockText } from '@varar/runner'
+import {
+  type OathBaseline,
+  parseLockFile,
+  type ResolvedSelector,
+  selectExamples,
+} from '@varar/core'
+import {
+  groupFromEnv,
+  legacyLockPath,
+  lockPath as projectLockPath,
+  readLockText,
+  resolveGroup,
+  selectionFileShare,
+  strayLines,
+} from '@varar/runner'
 import type { Plugin } from 'vite'
 import { configDefaults } from 'vitest/config'
 import { discoverStaticExamples, type StaticExample } from './static-examples.ts'
@@ -40,6 +53,12 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
   let configJsonPath: string | undefined
   // Absolute path to the committed drift baseline (varar.lock).
   const lockPath = projectLockPath(cwd)
+  // The group VARAR_GROUP picked (ADR 0020), and its selector resolved against
+  // the project. Read here, in the main process, and inlined into every oath
+  // module like `update`: the oaths may run where the environment is not seen.
+  const oathPaths = (): ReadonlyArray<string> => [...oathFiles].map((f) => toOathPath(cwd, f))
+  let group: string | undefined
+  let selector: ResolvedSelector | undefined
   return {
     name: '@varar/vitest',
     // Keep oath modules out of vitest's on-disk module cache (fsModuleCache).
@@ -82,6 +101,14 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
       oathFiles = new Set(findFiles(cwd, cfg.docs.include, cfg.docs.exclude))
       const abs = resolve(cwd, 'varar.config.json')
       configJsonPath = existsSync(abs) ? abs : undefined
+      group = groupFromEnv()
+      // An undeclared group, a missing selection file, or a selection file
+      // line naming no discovered oath fails the run here, before any example
+      // runs. Lines naming a discovered oath are checked when that oath plans.
+      selector = group === undefined ? undefined : resolveGroup(cwd, cfg, group, oathPaths())
+      if (selector?.select === 'file') {
+        selectExamples({ ...selector, text: strayLines(selector.text, oathPaths()) }, [])
+      }
     },
     async load(id) {
       if (!isVararOathId(id, oathFiles)) return null
@@ -114,6 +141,15 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
       const baseline = lock?.oaths[oathPath] ?? null
       return generateVirtualModule({
         oathPath,
+        ...(group !== undefined && selector !== undefined
+          ? {
+              group,
+              selector:
+                selector.select === 'file'
+                  ? { ...selector, text: selectionFileShare(selector.text, oathPath) }
+                  : selector,
+            }
+          : {}),
         stepImports: stepFiles,
         stepGlobs,
         update: updateRequested(),
@@ -130,6 +166,10 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
 
 export type GenerateInput = {
   readonly oathPath: string
+  // The group this run picked and its resolved selector (ADR 0020). A file
+  // selector carries only this oath's share of the selection file.
+  readonly group?: string
+  readonly selector?: ResolvedSelector
   readonly stepImports: ReadonlyArray<string>
   // The `steps` globs the imports came from, quoted by the runtime when a
   // steps() call arrives from a file they do not match.
@@ -191,7 +231,7 @@ export function generateVirtualModule(input: GenerateInput): string {
     // collectVararExamples, so the only `test(...)` callsites in this module
     // are the real per-example ones below — static AST discovery sees an
     // exact test tree.
-    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, update: ${input.update === true} })`,
+    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, update: ${input.update === true}, group: ${JSON.stringify(input.group ?? null)}, selector: ${JSON.stringify(input.selector ?? null)} })`,
   ]
   // Every section of this oath is consumed by a reference elsewhere, so it
   // holds no standalone example. It is still a discovered oath: it plans, and

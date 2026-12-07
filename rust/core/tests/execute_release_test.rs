@@ -61,6 +61,7 @@ fn run_one(
         .collect();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(move |file: &str, _run: &RunContext| {
             if factory_panics {
                 panic!("factory failed");
@@ -252,6 +253,7 @@ fn without_a_release_port_each_state_is_dropped_last_created_first_seeing_the_fa
     let factory_log = log.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(move |file: &str, run: &RunContext| {
             let name = if file == "a.rs" { "a" } else { "b" };
             Rc::new(Resource {
@@ -287,6 +289,7 @@ fn a_state_a_stimulus_replaced_is_dropped_then_and_a_panic_there_is_a_release_er
     let factory_log = log.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(move |_: &str, _: &RunContext| {
             Rc::new(Resource {
                 name: "old",
@@ -314,6 +317,7 @@ fn the_run_context_has_no_failure_while_the_example_runs() {
     let (factory_runs, factory_seen) = (runs.clone(), seen.clone());
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(move |_: &str, run: &RunContext| {
             factory_seen.borrow_mut().push(run.failure_message());
             factory_runs.borrow_mut().push(run.clone());

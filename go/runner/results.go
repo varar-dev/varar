@@ -18,8 +18,14 @@ import (
 // and cannot drift from the TypeScript reporter this is a port of.
 
 // ResultFilePath is <root>/.varar/<oathPath>.json — the file the LSP watches.
-func ResultFilePath(root, oathPath string) string {
-	return filepath.Join(root, ".varar", filepath.FromSlash(oathPath)+".json")
+// A run that picked a group (ADR 0020) writes under <root>/.varar/<group>/
+// instead, so it never overwrites the full run's result and each level's
+// verdict can be read side by side. An empty group is no group.
+func ResultFilePath(root, group, oathPath string) string {
+	if group == "" {
+		return filepath.Join(root, ".varar", filepath.FromSlash(oathPath)+".json")
+	}
+	return filepath.Join(root, ".varar", group, filepath.FromSlash(oathPath)+".json")
 }
 
 // WriteOathResults writes one oath's results: 2-space indent plus a trailing
@@ -27,7 +33,7 @@ func ResultFilePath(root, oathPath string) string {
 // SetEscapeHTML(false) is what keeps <, > and & raw the way JSON.stringify
 // leaves them; the struct tags in core/result.go fix the field names and order.
 func WriteOathResults(root string, results core.OathResults) (string, error) {
-	out := ResultFilePath(root, results.OathPath)
+	out := ResultFilePath(root, results.Group, results.OathPath)
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return "", err
 	}
@@ -69,6 +75,8 @@ func (w *sliceWriter) Write(p []byte) (int, error) {
 // oath's examples are all in. Passing oaths are written too: a stale file would
 // keep a diagnostic on screen that the run has just cleared.
 type Results struct {
+	// The group the run picked (ADR 0020), or empty when it ran everything.
+	group    string
 	order    []string
 	sources  map[string]string
 	examples map[string][]core.ExampleResult
@@ -77,9 +85,17 @@ type Results struct {
 	documents map[string]map[string]string
 }
 
-// NewResults is an empty collector.
+// NewResults is an empty collector for a run that picked no group.
 func NewResults() *Results {
+	return NewGroupResults("")
+}
+
+// NewGroupResults is an empty collector for a run that picked group (ADR
+// 0020): every record it writes names the group and goes under
+// .varar/<group>/. An empty group is no group.
+func NewGroupResults(group string) *Results {
 	return &Results{
+		group:     group,
 		sources:   map[string]string{},
 		examples:  map[string][]core.ExampleResult{},
 		documents: map[string]map[string]string{},
@@ -122,6 +138,7 @@ func (r *Results) FlushAll(root string) {
 		sort.Slice(documents, func(i, j int) bool { return documents[i].Path < documents[j].Path })
 		_, _ = WriteOathResults(root, core.OathResults{
 			Version:    core.ResultsVersion,
+			Group:      r.group,
 			OathPath:   oathPath,
 			SourceHash: core.HashSource(r.sources[oathPath]),
 			Documents:  documents,

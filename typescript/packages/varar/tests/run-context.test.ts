@@ -65,3 +65,8 @@ test('the run context is read-only', () => {
     ;(run.context as { failure?: unknown }).failure = 'x'
   }).toThrow()
 })
+
+test('the run context carries the picked group, and none when no group was picked', () => {
+  expect(new ExampleRun('browser').context.group).toBe('browser')
+  expect('group' in new ExampleRun().context).toBe(false)
+})

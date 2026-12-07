@@ -17,8 +17,8 @@ module Varar
       Internal.build_registry
     end
 
-    def context_factory
-      Internal.context_factory
+    def context_factory(group = nil)
+      Internal.context_factory(group)
     end
 
     def custom_parameter_types

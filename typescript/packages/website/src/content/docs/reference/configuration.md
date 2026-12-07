@@ -20,7 +20,10 @@ the worst failure mode this file has.
     "exclude": ["varar/drafts/**"]
   },
   "steps": ["src/varar/**/*.steps.ts"],
-  "snippets": {}
+  "snippets": {},
+  "groups": {
+    "smoke": { "select": "tag", "tags": ["smoke"] }
+  }
 }
 ```
 
@@ -65,6 +68,86 @@ An object mapping a language id (e.g. `typescript`) to a step-definition
 template, used by the editor's **Generate Step Definition** action. Omit it to
 use the built-in template for each language. See
 [Editor support](/reference/editor-support/).
+
+## `groups`
+
+An object mapping a **group** name to one **selector**. A group is a named set
+of examples; `VARAR_GROUP` picks one for a run, and only its examples run. The
+rest are reported as skipped. See [Groups](#groups-and-varar_group) below.
+
+```json
+"groups": {
+  "sql":     { "select": "glob", "include": ["varar/persistence/**"], "exclude": [] },
+  "browser": { "select": "file", "path": "varar/browser.select" },
+  "smoke":   { "select": "tag",  "tags": ["smoke", "browser"] }
+}
+```
+
+- A group name is lower-case letters, digits and hyphens, not starting with a
+  hyphen.
+- `groups` defaults to `{}`.
+- Each group has **exactly one** selector. To combine, say, a directory and a
+  tag, declare two groups and run both.
+- An example may be in any number of groups.
+
+An unknown `select`, a missing field, or a field that belongs to another
+selector is an error.
+
+### `"select": "glob"`
+
+`include` (required) and `exclude` (default `[]`), plain globs with the same
+meaning as in [`docs`](#docs). The group is every example in the oaths they
+match. An oath `docs` does not discover is in no group.
+
+### `"select": "file"`
+
+`path` names a **selection file**, committed beside your oaths. Its lines have
+the shape of `varar.lock`'s, so a line can be copied from the lock:
+
+```
+# varar/browser.select
+varar/library.md	Maya borrowed *Emma*, due back on June 1, 2026. She returns it on June 6, 2026 and owes a £2.50 late fee — 50p for each day overdue.
+varar/yahtzee.md
+```
+
+- `path<TAB>key` selects the example whose key is that text.
+- A path alone selects every example in that oath.
+- Blank lines and lines starting with `#` are ignored. Order and duplicates
+  don't matter, so `*.select merge=union` in `.gitattributes` is safe.
+- A line that selects nothing is an **error** naming the file and line, so a
+  selection can't shrink quietly when an example is reworded or deleted. Copy
+  the example's new line from `varar.lock` to fix it.
+- A missing selection file is an error too.
+
+### `"select": "tag"`
+
+`tags` lists tag names, without the `@`. An example is in the group when it
+carries at least one of them. Tags are written in the oath as
+[tag comments](/reference/examples/#tags).
+
+### Groups and `VARAR_GROUP`
+
+Set `VARAR_GROUP` to a group name when you run your test command:
+
+```sh
+VARAR_GROUP=smoke npx vitest run
+```
+
+- **Unset or empty**: every example runs.
+- **A declared group**: only its examples run. Every other example is
+  reported with the test framework's own skip, and as `skipped` in the
+  [run results](/reference/run-results/).
+- **Anything else**: the run fails before any example runs, naming the groups
+  the config declares.
+
+The variable works the same in every port. Planning, diagnostics and drift
+detection still cover every example, whatever the group: `varar.lock` never
+depends on `VARAR_GROUP`.
+
+Each example's state factory receives the group on its run context, as
+`group` (absent when none was picked), so one switch can choose both which
+examples run and which driver they run against. See
+[Run the same oaths at several levels](/how-to/run-oaths-at-several-levels/).
 
 ## `$schema`
 

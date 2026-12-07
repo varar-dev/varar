@@ -113,11 +113,17 @@ func walk(dir string, out *[]string) {
 // FindOaths returns files under root matching any docs.include glob and no
 // docs.exclude glob, sorted.
 func FindOaths(cfg config.Config, root string) []string {
+	return findFiles(root, cfg.DocsInclude, cfg.DocsExclude)
+}
+
+// findFiles returns files under root matching any include glob and no exclude
+// glob, sorted — the docs semantics, shared by a glob group (ADR 0020).
+func findFiles(root string, include, exclude []string) []string {
 	var files []string
 	walk(root, &files)
 	var kept []string
 	for _, p := range files {
-		if MatchOath(p, cfg.DocsInclude, cfg.DocsExclude, root) {
+		if MatchOath(p, include, exclude, root) {
 			kept = append(kept, p)
 		}
 	}

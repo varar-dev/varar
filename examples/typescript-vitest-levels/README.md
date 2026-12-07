@@ -5,7 +5,8 @@ two levels** of one system with [Varar](https://varar.dev) and vitest: directly
 against the domain, and through an HTTP API.
 
 The oaths and the step definitions are the same at both levels. Only the
-**driver** the steps talk to changes, and an environment variable picks it.
+**driver** the steps talk to changes. A Varar **group**, picked with
+`VARAR_GROUP`, chooses both the level and which examples run at it.
 The guide is [Run the same oaths at several levels](https://varar.dev/how-to/run-oaths-at-several-levels/).
 
 ## Run it
@@ -16,8 +17,10 @@ pnpm test        # direct: calls the domain in process
 pnpm test:http   # http: starts the API and goes through it
 ```
 
-`pnpm test:http` is `LIBRARY_DRIVER=http vitest run`. An unknown driver name
-fails every example instead of quietly running the default.
+`pnpm test:http` is `VARAR_GROUP=http vitest run`. `varar.config.json`
+declares the `http` group as the examples tagged `@http`: `varar/library.md`
+is tagged as a whole, so the HTTP run skips `varar/deep-thought.md`. An
+undeclared group fails the run before any example runs.
 
 ## How it fits together
 
@@ -30,10 +33,10 @@ fails every example instead of quietly running the default.
   turns each call into an HTTP request, and **`src/server.ts`** turns the
   request back into the same call. Neither driver nor the server holds any
   logic: they only translate, in opposite directions.
-- **`src/drivers/index.ts`** reads `LIBRARY_DRIVER` and opens the driver.
-- **`src/varar/library.steps.ts`** puts the driver in the example's state, and
-  hands it to `use` so Varar disposes it when the example ends. The steps call
-  it and never ask which one it is.
+- **`src/drivers/index.ts`** opens the driver the group names.
+- **`src/varar/library.steps.ts`** receives the group from Varar, puts the
+  driver in the example's state, and hands it to `use` so Varar disposes it
+  when the example ends. The steps call it and never ask which one it is.
 
 `varar/deep-thought.md` is not part of the technique. Every sample project
 carries it, because the monorepo's adapter smoke test probes it.

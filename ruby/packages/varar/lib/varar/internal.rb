@@ -57,13 +57,15 @@ module Varar
       # file's factory ({} if none), handing it the example's RunContext when it
       # takes an argument — a factory written `-> { ... }` keeps working.
       # +release_context+ runs the release blocks that factory registered with
-      # `use`. `scope` tells one example's run from another's.
-      def context_factory
+      # `use`. `scope` tells one example's run from another's. +group+ is the
+      # group picked for the run (ADR 0020); every factory sees it on its run
+      # context.
+      def context_factory(group = nil)
         factories = @context_factories_by_file.dup
         runs = {}.compare_by_identity
         lock = Mutex.new
         create = lambda do |step_file, scope|
-          run = ExampleRun.new
+          run = ExampleRun.new(group)
           lock.synchronize { (runs[scope] ||= {})[step_file] = run }
           factory = factories[step_file]
           next {} unless factory

@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.junit.platform.engine.TestSource;
 import org.junit.platform.engine.UniqueId;
@@ -58,7 +59,11 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
     /** Where this oath's run results are written when its examples are done (ADR 0014). */
     private final Path root;
 
-    private final Results results = new Results();
+    /** Writes under {@code .varar/<group>/} when the run picked a group (ADR 0020). */
+    private final Results results;
+
+    /** The keys of the examples the run's group selects (ADR 0020); {@code null}: every one. */
+    private final Set<String> selected;
 
     /** Populated once by {@link #before}, before any child's {@code execute()} runs. */
     private List<Run.ExampleRun> exampleRuns;
@@ -70,13 +75,22 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
             String content,
             StepLoader.LoadedSteps loadedSteps,
             Plan.ExecutionPlan plan,
-            Path root) {
+            Path root,
+            String group,
+            Set<String> selected) {
         super(uniqueId, oathPath, source);
         this.oathPath = oathPath;
         this.content = content;
         this.loadedSteps = loadedSteps;
         this.plan = plan;
         this.root = root;
+        this.results = new Results(group);
+        this.selected = selected == null ? null : Set.copyOf(selected);
+    }
+
+    /** Whether {@code example} runs: the run picked no group, or the group selects it. */
+    boolean isSelected(Plan.PlannedExample example) {
+        return selected == null || selected.contains(example.key());
     }
 
     /**

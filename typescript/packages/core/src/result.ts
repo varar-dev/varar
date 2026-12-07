@@ -35,7 +35,9 @@ export type FailurePayload = {
 export type ExampleResult = {
   readonly name: string
   // `failed` when the example has a `failure` or any `releaseFailures`.
-  readonly status: 'passed' | 'failed'
+  // `skipped` when the run picked a group the example is not in (ADR 0020):
+  // it did not run, and has neither.
+  readonly status: 'passed' | 'failed' | 'skipped'
   // 1-based source lines of this example's steps (the line-wash anchors).
   readonly lines: ReadonlyArray<number>
   // What failed in the example's steps. Absent when they passed — also when
@@ -50,6 +52,9 @@ export type ExampleResult = {
 // serialized OathResults.
 export type OathResults = {
   readonly version: 3
+  // The group the run picked with VARAR_GROUP (ADR 0020). Absent when it ran
+  // every example.
+  readonly group?: string
   readonly oathPath: string // POSIX separators, relative to cwd
   readonly sourceHash: string // hashSource(oath source) at run time
   // Every OTHER document this run's steps came from — the oaths a reference

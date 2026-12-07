@@ -66,6 +66,9 @@ pub struct ExecutePorts<'a> {
     pub create_context: Option<ContextFactory<'a>>,
     pub release_context: Option<ContextReleaser<'a>>,
     pub observer: Option<Observer<'a>>,
+    /// The group this run picked with `VARAR_GROUP` (ADR 0020), handed to
+    /// every factory on its [`RunContext`]. `None` when it picked none.
+    pub group: Option<String>,
 }
 
 /// Receives every diagnostic collected during planning.
@@ -93,6 +96,7 @@ impl<'a> ExecutePorts<'a> {
     pub fn new(reporter: Box<dyn Fn(&Diagnostic) + 'a>) -> ExecutePorts<'a> {
         ExecutePorts {
             reporter,
+            group: None,
             create_context: None,
             release_context: None,
             observer: None,
@@ -167,7 +171,7 @@ fn run_example(
 
     // One run context per example run: what its factories receive, and where
     // the verdict is put before release (ADR 0021).
-    let run = RunContext::new();
+    let run = RunContext::in_group(ports.group.as_deref());
     // A release error recorded outside any example belongs to none.
     take_pending();
     let mut state_by_file: HashMap<String, Rc<dyn Any>> = HashMap::new();

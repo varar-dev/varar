@@ -11,6 +11,8 @@ const EXPECTED = resolve(import.meta.dirname, '../../../../conformance/run-resul
 
 const results: OathResults = {
   version: 3,
+  // The run picked a group (ADR 0020). Absent from a run that ran everything.
+  group: 'browser',
   oathPath: 'varar/library.md',
   sourceHash: 'fnv1a:1622dfca',
   documents: [{ path: 'varar/shared/loans.md', sourceHash: 'fnv1a:2f0e1d3c' }],
@@ -71,6 +73,13 @@ const results: OathResults = {
         { line: 28, message: 'the page did not close', stack: '<stack>' },
         { line: 28, message: 'the server did not stop', stack: '<stack>' },
       ],
+    },
+    {
+      // Not in the picked group (ADR 0020): it did not run, so it has neither
+      // `failure` nor `releaseFailures`.
+      name: 'Lea borrowed *Persuasion*',
+      status: 'skipped',
+      lines: [31, 32],
     },
   ],
 }

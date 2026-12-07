@@ -12,6 +12,7 @@ use varar_core::result::{
 fn results() -> OathResults {
     OathResults {
         version: 3,
+        group: Some("browser".to_string()),
         oath_path: "varar/library.md".to_string(),
         source_hash: "fnv1a:1622dfca".to_string(),
         documents: vec![ReferencedDocument {
@@ -98,6 +99,15 @@ fn results() -> OathResults {
                     release_failure(28, "the page did not close"),
                     release_failure(28, "the server did not stop"),
                 ],
+            },
+            // Not in the group the run picked (ADR 0020): it did not run, so it
+            // has neither `failure` nor `releaseFailures`.
+            ExampleResult {
+                name: "Lea borrowed *Persuasion*".to_string(),
+                status: Status::Skipped,
+                lines: vec![31, 32],
+                failure: None,
+                release_failures: Vec::new(),
             },
         ],
     }

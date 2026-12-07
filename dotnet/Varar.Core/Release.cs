@@ -22,6 +22,13 @@ public sealed class RunContext
     /// the verdict. Only the shell sets it.
     /// </summary>
     public Exception? Failure { get; internal set; }
+
+    /// <summary>
+    /// The group picked for this run with <c>VARAR_GROUP</c> (ADR 0020), or null when none was:
+    /// every example runs. One switch can then drive both which examples run and which driver the
+    /// state is assembled from. Only the shell sets it.
+    /// </summary>
+    public string? Group { get; internal init; }
 }
 
 /// <summary>Produces a fresh initial state for one step file, given the example's run context.</summary>

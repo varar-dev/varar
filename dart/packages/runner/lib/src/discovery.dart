@@ -78,12 +78,17 @@ void _walk(Directory dir, List<String> out) {
 
 /// Every file under [root] matching a `docs.include` glob and no
 /// `docs.exclude` glob, sorted by oath path.
-List<String> findOaths(Config config, String root) {
+List<String> findOaths(Config config, String root) =>
+    findFiles(root, config.docsInclude, config.docsExclude);
+
+/// Every file under [root] matching an [include] glob and no [exclude] glob,
+/// sorted by oath path — how `docs` and a group's `glob` selector are matched.
+List<String> findFiles(String root, List<String> include, List<String> exclude) {
   final files = <String>[];
   _walk(Directory(root), files);
   final kept = [
     for (final p in files)
-      if (matchOath(p, config.docsInclude, config.docsExclude, root)) p,
+      if (matchOath(p, include, exclude, root)) p,
   ];
   return kept..sort((a, b) => toOathPath(root, a).compareTo(toOathPath(root, b)));
 }

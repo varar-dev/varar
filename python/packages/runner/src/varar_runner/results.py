@@ -21,16 +21,20 @@ from varar_core.result import (
 )
 
 
-def result_file_path(root: Path, oath_path: str) -> Path:
-    """``<root>/.varar/<oath_path>.json`` — the file the LSP watches."""
-    return root / ".varar" / f"{oath_path}.json"
+def result_file_path(root: Path, oath_path: str, group: str | None = None) -> Path:
+    """``<root>/.varar/<oath_path>.json`` — the file the LSP watches. A run that
+    picked a group (ADR 0020) writes under ``.varar/<group>/`` instead, so it
+    never overwrites the full run's result and each level's verdict can be read
+    side by side."""
+    base = root / ".varar" if group is None else root / ".varar" / group
+    return base / f"{oath_path}.json"
 
 
 def write_oath_results(root: Path, results: OathResults) -> Path:
     """Write one oath's results. 2-space indent + trailing newline, matching
     ``JSON.stringify(results, null, 2)`` in the TypeScript port byte-for-byte —
     including leaving non-ASCII unescaped."""
-    out = result_file_path(root, results.oath_path)
+    out = result_file_path(root, results.oath_path, results.group)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(
         json.dumps(to_wire(results), indent=2, ensure_ascii=False) + "\n",
@@ -60,7 +64,9 @@ class ResultsCollector:
     already-fixed diagnostic on screen.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, group: str | None = None) -> None:
+        # The group the run picked (ADR 0020), or None when it ran everything.
+        self._group = group
         self._sources: dict[str, str] = {}
         self._examples: dict[str, list[ExampleResult]] = {}
         # Per oath: the OTHER documents its steps were spliced in from (ADR
@@ -92,6 +98,7 @@ class ResultsCollector:
                     ReferencedDocument(path=path, source_hash=hash_source(text))
                     for path, text in sorted(self._documents.get(oath_path, {}).items())
                 ),
+                group=self._group,
             )
             written.append(write_oath_results(root, results))
         return written

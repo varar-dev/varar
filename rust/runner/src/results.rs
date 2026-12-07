@@ -1,6 +1,6 @@
 //! Persists run results for the language server (ADR 0014) — the shell half of
 //! the contract the core builds the payload for. Writes
-//! `<root>/.varar/<oath_path>.json`, which the (language-neutral) LSP reads to
+//! `<root>/.varar/<oath_path>.json` (`.varar/<group>/…` for a group run), which the (language-neutral) LSP reads to
 //! turn a failure into an editor diagnostic.
 //!
 //! Lives in the runner so every adapter in this port feeds the same collector
@@ -11,15 +11,22 @@ use std::path::{Path, PathBuf};
 use varar_core::hash::hash_source;
 use varar_core::result::{ExampleResult, OathResults, ReferencedDocument, to_wire_json};
 
-/// `<root>/.varar/<oath_path>.json` — the file the LSP watches.
-pub fn result_file_path(root: &Path, oath_path: &str) -> PathBuf {
-    root.join(".varar").join(format!("{oath_path}.json"))
+/// `<root>/.varar/<oath_path>.json` — the file the LSP watches. A run that
+/// picked a group (ADR 0020) writes under `.varar/<group>/` instead, so it never
+/// overwrites the full run's result and each level's verdict can be read side
+/// by side.
+pub fn result_file_path(root: &Path, oath_path: &str, group: Option<&str>) -> PathBuf {
+    let dir = root.join(".varar");
+    match group {
+        None => dir.join(format!("{oath_path}.json")),
+        Some(group) => dir.join(group).join(format!("{oath_path}.json")),
+    }
 }
 
 /// Writes one oath's results: 2-space indent plus a trailing newline, matching
 /// `JSON.stringify(results, null, 2)` in the TypeScript port.
 pub fn write_oath_results(root: &Path, results: &OathResults) -> std::io::Result<PathBuf> {
-    let out = result_file_path(root, &results.oath_path);
+    let out = result_file_path(root, &results.oath_path, results.group.as_deref());
     if let Some(parent) = out.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -49,6 +56,8 @@ fn document_order(examples: &mut [ExampleResult]) {
 /// stale file would keep a diagnostic on screen that the run has just cleared.
 #[derive(Default)]
 pub struct Results {
+    /// The group the run picked (ADR 0020), or `None` when it ran everything.
+    group: Option<String>,
     sources: BTreeMap<String, String>,
     examples: BTreeMap<String, Vec<ExampleResult>>,
     /// Per oath: the other documents its steps were spliced in from (ADR 0016),
@@ -59,6 +68,15 @@ pub struct Results {
 impl Results {
     pub fn new() -> Results {
         Results::default()
+    }
+
+    /// Results of a run that picked `group` with `VARAR_GROUP` (ADR 0020):
+    /// written under `.varar/<group>/`, each naming the group.
+    pub fn in_group(group: Option<String>) -> Results {
+        Results {
+            group,
+            ..Results::default()
+        }
     }
 
     /// Accumulates one example's outcome. `referenced_sources` carries the OTHER
@@ -114,6 +132,7 @@ impl Results {
                 .unwrap_or_default();
             let results = OathResults {
                 version: 3,
+                group: self.group.clone(),
                 oath_path: oath_path.clone(),
                 source_hash: hash_source(source),
                 documents,

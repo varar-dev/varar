@@ -75,8 +75,13 @@ class RunResultsWireTest {
                                 new Result.ExampleFailure(28, "expected the library to agree", "<stack>", null),
                                 List.of(
                                         new Result.ExampleFailure(28, "the page did not close", "<stack>", null),
-                                        new Result.ExampleFailure(28, "the server did not stop", "<stack>", null)))),
-                List.of(new Result.ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")));
+                                        new Result.ExampleFailure(28, "the server did not stop", "<stack>", null))),
+                        // The run picked a group this example is not in (ADR 0020): skipped,
+                        // with neither failure nor releaseFailures.
+                        new Result.ExampleResult(
+                                "Lea borrowed *Persuasion*", Result.Status.SKIPPED, List.of(31, 32), null)),
+                List.of(new Result.ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")),
+                "browser");
     }
 
     @Test

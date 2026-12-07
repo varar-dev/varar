@@ -5,6 +5,13 @@ export {
   readLockText,
 } from './baseline-store.ts'
 export {
+  groupFromEnv,
+  resolveGroup,
+  selectionFileShare,
+  strayLines,
+  unknownGroupMessage,
+} from './group.ts'
+export {
   buildOathResults,
   resultFilePath,
   toOathPath,

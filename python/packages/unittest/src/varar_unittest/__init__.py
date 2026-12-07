@@ -33,8 +33,10 @@ from varar_core.failure import to_example_failures
 from varar_core.parse import parse
 from varar_core.reference import OathWorkspace, build_workspace
 from varar_core.result import ExampleResult
+from varar_core.select import SelectionError
 from varar_runner.baseline_store import create_file_baseline_store
 from varar_runner.discovery import find_oaths
+from varar_runner.group import SKIP_REASON, PickedGroup, pick_group, selected_keys
 from varar_runner.render import render_failure
 from varar_runner.results import ResultsCollector
 from varar_runner.run import (
@@ -62,10 +64,16 @@ def generate_tests(namespace: dict[str, Any], root: str | Path | None = None) ->
         root = Path(namespace["__file__"]).parent
     root = Path(os.path.abspath(root))
     cfg = read_config(root)
-    loaded = load_steps(cfg.steps, root)
+    oaths = find_oaths(cfg.docs_include, cfg.docs_exclude, root)
+    # The group VARAR_GROUP picked (ADR 0020). An undeclared group, a missing
+    # selection file, or a selection file line naming no discovered oath raises
+    # here, while the test module imports — before any example runs, and with
+    # no test generated, so unittest reports the module as failing to load.
+    picked = pick_group(root, cfg, [_rel_of(p, root) for p in oaths])
+    group = picked.name if picked is not None else None
+    loaded = load_steps(cfg.steps, root, group)
     store = create_file_baseline_store(root)
     module_name = namespace.get("__name__")
-    oaths = find_oaths(cfg.docs_include, cfg.docs_exclude, root)
 
     # Drop baselines for oaths the config no longer discovers. Reconciliation is
     # per-oath and never sees a path that has gone, so the lock would otherwise
@@ -80,8 +88,9 @@ def generate_tests(namespace: dict[str, Any], root: str | Path | None = None) ->
 
     # unittest has no end-of-run hook, so the collector flushes at process exit
     # (ADR 0014). Only the examples that actually ran are written, which is what
-    # a filtered run (`-k`) should leave behind.
-    results = ResultsCollector()
+    # a filtered run (`-k`) should leave behind. A group run's go under
+    # .varar/<group>/, beside the full run's.
+    results = ResultsCollector(group)
     atexit.register(results.write_all, root)
 
     # Whether a section is a standalone example depends on whether another oath
@@ -91,7 +100,9 @@ def generate_tests(namespace: dict[str, Any], root: str | Path | None = None) ->
     workspace = _project_workspace(oaths, root)
 
     for oath_path in oaths:
-        cls = _oath_test_case(oath_path, root, loaded, module_name, store, results, workspace)
+        cls = _oath_test_case(
+            oath_path, root, loaded, module_name, store, results, workspace, picked
+        )
         namespace[cls.__name__] = cls
 
 
@@ -119,6 +130,7 @@ def _oath_test_case(
     store: Any,
     results: ResultsCollector,
     workspace: OathWorkspace,
+    picked: PickedGroup | None = None,
 ) -> type[unittest.TestCase]:
     """Build one TestCase subclass for *oath_path*, one method per example."""
     # walk_up: an oath outside the config root (matched via a ../ glob) still
@@ -148,6 +160,14 @@ def _oath_test_case(
     }
 
     methods: dict[str, Any] = {"__doc__": rel}
+    # The examples the picked group selects (ADR 0020); every other one still
+    # gets its method, which skips. A selection file line of this oath that
+    # selects nothing fails the oath with one method, the way a diagnostic does.
+    try:
+        selected = selected_keys(picked, rel, execution_plan.examples)
+    except SelectionError as error:
+        methods["test_varar_selection"] = _make_diagnostic_method("varar:selection", str(error))
+        selected = frozenset()
     seen: dict[str, int] = {}
     seen_names: dict[str, int] = {}
     for example, run in pairs:
@@ -165,7 +185,14 @@ def _oath_test_case(
         seen[stem] = idx + 1
         method_name = f"test_{stem}" if idx == 0 else f"test_{stem}_{idx}"
         methods[method_name] = _make_test_method(
-            run, display, source, rel, example, results, referenced
+            run,
+            display,
+            source,
+            rel,
+            example,
+            results,
+            referenced,
+            selected is None or example.key in selected,
         )
 
     # Every error-severity plan diagnostic — an ambiguous step, a broken
@@ -218,6 +245,7 @@ def _make_test_method(
     example: Any,
     results: ResultsCollector,
     referenced_sources: dict[str, str],
+    selected: bool = True,
 ) -> Callable[[Any], None]:
     # Lines in THIS oath. A step a reference block spliced in from another oath
     # (ADR 0016) contributes none: its line belongs to that document, and a
@@ -243,6 +271,11 @@ def _make_test_method(
         )
 
     def test(self: unittest.TestCase) -> None:
+        if not selected:
+            # Outside the picked group: recorded as skipped, reported with
+            # unittest's own skip, and never run.
+            record("skipped")
+            self.skipTest(SKIP_REASON)
         try:
             run()
         except Exception as err:

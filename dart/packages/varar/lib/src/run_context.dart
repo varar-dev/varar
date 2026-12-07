@@ -31,10 +31,19 @@ abstract interface class RunContext {
   /// any release runs, so a release can capture evidence (a screenshot, a
   /// server log). Read-only: looking cannot change the verdict.
   Object? get failure;
+
+  /// The group picked for this run with `VARAR_GROUP` (ADR 0020), or null
+  /// when none was: every example runs. One switch can then drive both which
+  /// examples run and which driver the state is assembled from.
+  String? get group;
 }
 
 /// The shell's side of one example's run context for one step file.
 final class ExampleRun {
+  /// [group] is the group picked for the run (ADR 0020), handed to the
+  /// factory on the run context.
+  ExampleRun({this.group});
+  final String? group;
   late final RunContext context = _Context(this);
   final _releases = <Future<void> Function()>[];
   Object? _failure;
@@ -73,4 +82,7 @@ final class _Context implements RunContext {
 
   @override
   Object? get failure => _run._failure;
+
+  @override
+  String? get group => _run.group;
 }

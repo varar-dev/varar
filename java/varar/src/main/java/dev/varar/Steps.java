@@ -333,6 +333,15 @@ public final class Steps<C extends State> {
      *     Steps} per step-definition file — the file is what keys a state factory)
      */
     public static Merged merge(List<Bound> bounds) {
+        return merge(bounds, null);
+    }
+
+    /**
+     * As {@link #merge(List)}, for a run that picked {@code group} with {@code VARAR_GROUP} (ADR
+     * 0020): every state factory receives it on its {@link RunContext#group()}. {@code null} when
+     * the run picked none.
+     */
+    public static Merged merge(List<Bound> bounds, String group) {
         List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
         List<Registry.StepDeclaration> steps = new ArrayList<>();
         for (Bound bound : bounds) {
@@ -369,7 +378,7 @@ public final class Steps<C extends State> {
                 throw new IllegalStateException(
                         "no state factory registered for step-definition file \"" + file + "\"");
             }
-            ExampleRunContext run = new ExampleRunContext();
+            ExampleRunContext run = new ExampleRunContext(group);
             runs.computeIfAbsent(scope, k -> new HashMap<>()).put(file, run);
             return factory.apply(run);
         };
@@ -403,11 +412,21 @@ public final class Steps<C extends State> {
 
     /** The shell's side of one example's run context for one step file. */
     private static final class ExampleRunContext implements RunContext {
+        private final Optional<String> group;
         private volatile Throwable failure;
+
+        ExampleRunContext(String group) {
+            this.group = Optional.ofNullable(group);
+        }
 
         @Override
         public Optional<Throwable> failure() {
             return Optional.ofNullable(failure);
+        }
+
+        @Override
+        public Optional<String> group() {
+            return group;
         }
     }
 

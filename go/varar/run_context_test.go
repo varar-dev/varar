@@ -145,6 +145,24 @@ func TestFailureIsAFailureError(t *testing.T) {
 	}
 }
 
+func TestTheFactoryReceivesTheGroupPickedForTheRun(t *testing.T) {
+	var seen []string
+	factory := func(file string, run *RunContext) (any, error) {
+		seen = append(seen, run.Group())
+		return file, nil
+	}
+	if _, err := GroupStates(factory, "browser")().Create("x"); err != nil {
+		t.Fatal(err)
+	}
+	// No group picked: every example runs, and the factory sees none.
+	if _, err := States(factory)().Create("x"); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(seen, []string{"browser", ""}) {
+		t.Errorf("seen %q", seen)
+	}
+}
+
 type closerFunc func() error
 
 func (f closerFunc) Close() error { return f() }

@@ -335,3 +335,105 @@ mod plan_diagnostics {
         let _ = std::fs::remove_dir_all(&root);
     }
 }
+
+// Groups (ADR 0020): VARAR_GROUP picks a group, the examples outside it are
+// `cargo test`'s own ignored trials and recorded as skipped, and a group the
+// config does not declare fails before any example runs. The end-to-end
+// counterpart is the smoke contract's group-skips and unknown-group-fails.
+mod groups {
+    use super::{build_registry, context};
+    use std::path::PathBuf;
+    use std::sync::{Arc, Mutex};
+    use varar_cargotest::trials_in_group;
+    use varar_runner::Results;
+
+    fn project(name: &str, selection: Option<&str>) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("varar-cargotest-groups-{name}"));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("varar.config.json"),
+            r#"{"docs":{"include":["*.md"],"exclude":[]},"steps":[],
+               "groups":{"smoke":{"select":"tag","tags":["smoke"]},
+                         "picked":{"select":"file","path":"picked.select"}}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("q.md"),
+            "# Q\n\n<!-- @smoke -->\nthe answer is 42.\n\n---\n\nthe answer is 43.\n",
+        )
+        .unwrap();
+        if let Some(text) = selection {
+            std::fs::write(root.join("picked.select"), text).unwrap();
+        }
+        root
+    }
+
+    fn ignored(trials: &[libtest_mimic::Trial]) -> Vec<(&str, bool)> {
+        trials
+            .iter()
+            .map(|t| (t.name(), t.has_ignored_flag()))
+            .collect()
+    }
+
+    #[test]
+    fn an_example_outside_the_group_is_an_ignored_trial_recorded_as_skipped() {
+        let root = project("tag", None);
+        let results = Arc::new(Mutex::new(Results::in_group(Some("smoke".to_string()))));
+        let (trials, _) =
+            trials_in_group(&root, build_registry, context, Some("smoke"), &results).unwrap();
+        assert_eq!(
+            ignored(&trials),
+            vec![
+                ("q.md::Q › the answer is 42", false),
+                ("q.md::Q › the answer is 43", true)
+            ]
+        );
+        results.lock().unwrap().flush_all(&root);
+        let written = std::fs::read_to_string(root.join(".varar/smoke/q.md.json")).unwrap();
+        assert!(written.contains(r#""group": "smoke""#), "{written}");
+        assert!(written.contains(r#""status": "skipped""#), "{written}");
+        assert!(!root.join(".varar/q.md.json").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn no_group_runs_every_example() {
+        let root = project("none", None);
+        let results = Arc::new(Mutex::new(Results::new()));
+        let (trials, _) = trials_in_group(&root, build_registry, context, None, &results).unwrap();
+        assert!(ignored(&trials).iter().all(|(_, ignored)| !ignored));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_undeclared_group_fails_before_any_example_runs() {
+        let root = project("unknown", None);
+        let results = Arc::new(Mutex::new(Results::new()));
+        let err = trials_in_group(&root, build_registry, context, Some("nope"), &results)
+            .err()
+            .unwrap();
+        assert_eq!(
+            err,
+            "VARAR_GROUP=nope names no group in varar.config.json (declared: picked, smoke)"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_missing_selection_file_or_a_line_selecting_nothing_fails_the_run() {
+        let root = project("missing", None);
+        let results = Arc::new(Mutex::new(Results::new()));
+        let err = trials_in_group(&root, build_registry, context, Some("picked"), &results)
+            .err()
+            .unwrap();
+        assert_eq!(err, "picked.select: the selection file of group \"picked\" does not exist");
+
+        let root = project("stray", Some("q.md\ngone.md\n"));
+        let err = trials_in_group(&root, build_registry, context, Some("picked"), &results)
+            .err()
+            .unwrap();
+        assert_eq!(err, "picked.select:2: no example is in gone.md");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+}

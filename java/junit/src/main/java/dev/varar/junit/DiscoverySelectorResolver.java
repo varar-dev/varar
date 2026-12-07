@@ -1,6 +1,7 @@
 package dev.varar.junit;
 
 import dev.varar.config.Config;
+import dev.varar.core.Select;
 import dev.varar.runner.StepLoader;
 import java.nio.file.Path;
 import org.junit.platform.commons.io.ResourceFilter;
@@ -63,8 +64,18 @@ final class DiscoverySelectorResolver {
 
     private final EngineDiscoveryRequestResolver<OathEngineDescriptor> resolver;
 
-    DiscoverySelectorResolver(Config config, Path root, StepLoader.LoadedSteps loadedSteps) {
-        OathFileSelectorResolver fileSelectorResolver = new OathFileSelectorResolver(config, root, loadedSteps);
+    /**
+     * {@code group} is the group the run picked (ADR 0020), whose resolved {@code selector} decides
+     * which examples run; both {@code null} when the run picked none.
+     */
+    DiscoverySelectorResolver(
+            Config config,
+            Path root,
+            StepLoader.LoadedSteps loadedSteps,
+            String group,
+            Select.ResolvedSelector selector) {
+        OathFileSelectorResolver fileSelectorResolver =
+                new OathFileSelectorResolver(config, root, loadedSteps, group, selector);
         this.resolver = EngineDiscoveryRequestResolver.<OathEngineDescriptor>builder()
                 .addResourceContainerSelectorResolver(
                         ResourceFilter.of(resource -> fileSelectorResolver.matchesOath(resource.getName())))

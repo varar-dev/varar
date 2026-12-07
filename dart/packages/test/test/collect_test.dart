@@ -31,8 +31,8 @@ void main() {
   });
   tearDown(() => root.deleteSync(recursive: true));
 
-  List<VararCase> collect(Steps<Object?> s, {bool update = false}) =>
-      collectVarar([s], root: root.path, update: update, notices: notices);
+  List<VararCase> collect(Steps<Object?> s, {bool update = false, String? group}) =>
+      collectVarar([s], root: root.path, update: update, notices: notices, group: group);
 
   String? lock() {
     final file = File('${root.path}/varar.lock');
@@ -164,5 +164,73 @@ void main() {
       renderFailure(failed),
       endsWith("Releasing the example's state also failed:\n  - the door jammed"),
     );
+  });
+
+  group('VARAR_GROUP (ADR 0020)', () {
+    const tagGroupConfig =
+        '{"docs": {"include": ["varar/**/*.md"], "exclude": []}, '
+        '"groups": {"smoke": {"select": "tag", "tags": ["smoke"]}, '
+        '"picked": {"select": "file", "path": "picked.txt"}}}';
+    const bank = '# Bank\n\n<!-- @smoke -->\nI withdraw 40.\n\n---\n\nI withdraw 10.\n';
+
+    test('examples outside the group are collected unselected; the lock still covers them', () {
+      write('varar.config.json', tagGroupConfig);
+      write('varar/bank.md', bank);
+      collect(withdraw);
+      final full = lock();
+      final cases = collect(withdraw, group: 'smoke');
+      expect(
+        [for (final c in cases) (c.exampleName, c.selected)],
+        [('Bank › I withdraw 40', true), ('Bank › I withdraw 10', false)],
+      );
+      expect(lock(), full);
+      expect(collect(withdraw).every((c) => c.selected), isTrue);
+    });
+
+    test('the factory receives the group', () async {
+      write('varar.config.json', tagGroupConfig);
+      write('varar/bank.md', bank);
+      String? seen = 'never ran';
+      final s = steps<Object?>((RunContext run) => seen = run.group)
+        ..stimulus('I withdraw {int}', () {});
+      await collect(s, group: 'smoke').first.run!();
+      expect(seen, 'smoke');
+      await collect(s).first.run!();
+      expect(seen, isNull);
+    });
+
+    test('an unknown group fails before anything is written', () {
+      write('varar.config.json', tagGroupConfig);
+      write('varar/bank.md', bank);
+      expect(
+        () => collect(withdraw, group: 'nope'),
+        throwsA(
+          isA<SelectionError>().having(
+            (e) => e.message,
+            'message',
+            'VARAR_GROUP=nope names no group in varar.config.json (declared: picked, smoke)',
+          ),
+        ),
+      );
+      expect(lock(), isNull);
+    });
+
+    test('a selection file line that selects nothing fails the run', () {
+      write('varar.config.json', tagGroupConfig);
+      write('varar/bank.md', bank);
+      write('picked.txt', 'varar/bank.md\tI withdraw 10\nvarar/gone.md\n');
+      expect(
+        () => collect(withdraw, group: 'picked'),
+        throwsA(
+          isA<SelectionError>().having(
+            (e) => e.message,
+            'message',
+            'picked.txt:2: no example is in varar/gone.md',
+          ),
+        ),
+      );
+      write('picked.txt', 'varar/bank.md\tI withdraw 10\n');
+      expect([for (final c in collect(withdraw, group: 'picked')) c.selected], [false, true]);
+    });
   });
 }

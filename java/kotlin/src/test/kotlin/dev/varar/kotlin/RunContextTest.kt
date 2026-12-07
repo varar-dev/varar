@@ -87,4 +87,19 @@ class RunContextTest {
     fun `a state that is not closeable has nothing to release`() {
         assertNull(run("# X\n\nnothing happens.\n", plainSteps()))
     }
+
+    data class Grouped(val group: String?)
+
+    @Test
+    fun `the factory receives the group picked for the run, and null without one`() {
+        val definitions =
+            steps({ run: RunContext -> Grouped(run.group) }) {
+                stimulus("nothing happens") { this }
+            }
+        val file = "RunContextTest.kt"
+        val picked = Steps.merge(listOf(Steps.bind(definitions)), "browser").createContext()
+        val none = Steps.merge(listOf(Steps.bind(definitions))).createContext()
+        assertEquals(Grouped("browser"), (picked.apply(file) as StateBox<*>).value)
+        assertEquals(Grouped(null), (none.apply(file) as StateBox<*>).value)
+    }
 }

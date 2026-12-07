@@ -14,7 +14,9 @@ from varar_core.result import ExampleResult
 from varar_runner.baseline_store import create_file_baseline_store
 from varar_core.parse import parse
 from varar_core.reference import OathWorkspace, build_workspace
+from varar_core.select import SelectionError
 from varar_runner.discovery import find_oaths, match_oath
+from varar_runner.group import SKIP_REASON, PickedGroup, pick_group, selected_keys
 from varar_runner.results import ResultsCollector
 from varar_runner.run import (
     RecordingReporter,
@@ -31,6 +33,8 @@ _STASH: dict = {}  # keyed by config id → (Config, LoadedSteps, root, store, r
 # gathered at collection and printed in the terminal summary: output written
 # during collection is captured and shown only when collection fails.
 _NOTICES: dict[int, list[str]] = {}
+# keyed by config id → the group VARAR_GROUP picked (ADR 0020), or None.
+_GROUPS: dict[int, PickedGroup | None] = {}
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
@@ -51,18 +55,30 @@ def _update_mode(config: pytest.Config) -> bool:
 def pytest_configure(config: pytest.Config) -> None:
     root = Path(config.rootpath)
     cfg = read_config(root)
-    loaded = load_steps(cfg.steps, root)
+    oaths = find_oaths(cfg.docs_include, cfg.docs_exclude, root)
+    oath_paths = [p.relative_to(root).as_posix() for p in oaths]
+    # The group VARAR_GROUP picked (ADR 0020). An undeclared group, a missing
+    # selection file, or a selection file line naming no discovered oath fails
+    # the run here, before any example runs. Lines naming a discovered oath are
+    # checked when that oath is collected.
+    try:
+        picked = pick_group(root, cfg, oath_paths)
+    except (ValueError, SelectionError) as error:
+        raise pytest.UsageError(str(error)) from None
+    _GROUPS[id(config)] = picked
+    loaded = load_steps(cfg.steps, root, picked.name if picked is not None else None)
     wrapped_registry = wrap_registry_for_fixtures(loaded.registry, get_active_request)
     loaded = dataclasses.replace(loaded, registry=wrapped_registry)
     store = create_file_baseline_store(root)
-    oaths = find_oaths(cfg.docs_include, cfg.docs_exclude, root)
     # Whether a section is a standalone example depends on whether another oath
     # references it (ADR 0016) — whole-project knowledge, built here from the
     # config globs for the same reason baseline pruning is: `pytest one_dir/`
     # is a filtered view, and planning against it would run a consumed section
     # as an example of its own.
     workspace = _project_workspace(oaths, root)
-    _STASH[id(config)] = (cfg, loaded, root, store, ResultsCollector(), workspace)
+    # A group run's results go under .varar/<group>/, beside the full run's.
+    results = ResultsCollector(picked.name if picked is not None else None)
+    _STASH[id(config)] = (cfg, loaded, root, store, results, workspace)
 
     # Drop baselines for oaths the config no longer discovers. Reconciliation is
     # per-oath and never sees a path that has gone, so the lock would otherwise
@@ -72,7 +88,7 @@ def pytest_configure(config: pytest.Config) -> None:
     # pruning against it would delete live baselines.
     prune_baselines(
         store,
-        [p.relative_to(root).as_posix() for p in oaths],
+        oath_paths,
         update=_update_mode(config),
     )
 
@@ -113,6 +129,7 @@ def pytest_terminal_summary(terminalreporter, exitstatus, config: pytest.Config)
 def pytest_unconfigure(config: pytest.Config) -> None:
     _STASH.pop(id(config), None)
     _NOTICES.pop(id(config), None)
+    _GROUPS.pop(id(config), None)
 
 
 def _referenced_sources(execution_plan, workspace) -> dict[str, str]:
@@ -156,6 +173,21 @@ class OathFile(pytest.File):
         pairs = examples_with_runs(
             execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
         )
+        # The examples the picked group selects (ADR 0020); every other one is
+        # collected all the same and reported with pytest's own skip. A
+        # selection file line of this oath that selects nothing fails the oath
+        # with one item, the way a diagnostic does.
+        try:
+            selected = selected_keys(
+                _GROUPS.get(id(self.config)),
+                _oath_path(self.path, root),
+                execution_plan.examples,
+            )
+        except SelectionError as error:
+            yield DiagnosticItem.from_parent(
+                self, name="varar:selection", message=str(error), line=1
+            )
+            selected = frozenset()
         seen: dict[str, int] = {}
         for example, run in pairs:
             # The example's name is the item name (ADR 0017): its innermost
@@ -175,6 +207,7 @@ class OathFile(pytest.File):
                 oath_path=_oath_path(self.path, root),
                 results=results,
                 referenced_sources=_referenced_sources(execution_plan, workspace),
+                selected=selected is None or example.key in selected,
             )
 
         # Every error-severity plan diagnostic — an ambiguous step, a broken
@@ -243,9 +276,20 @@ class DiagnosticItem(DriftItem):
 
 class OathItem(pytest.Item):
     def __init__(
-        self, *, example, run, source, oath_path, results, referenced_sources=None, **kw
+        self,
+        *,
+        example,
+        run,
+        source,
+        oath_path,
+        results,
+        referenced_sources=None,
+        selected=True,
+        **kw,
     ):
         super().__init__(**kw)
+        # False when the run picked a group this example is not in (ADR 0020).
+        self._selected = selected
         self._example = example
         self._run = run
         self._source = source
@@ -281,6 +325,16 @@ class OathItem(pytest.Item):
                 if s.doc_path is None
             )
         )
+        if not self._selected:
+            # Outside the picked group: recorded as skipped, reported with
+            # pytest's own skip, and never run.
+            self._results.record(
+                self._oath_path,
+                self._source,
+                ExampleResult(name=self._example.name, status="skipped", lines=lines),
+                self._referenced_sources,
+            )
+            pytest.skip(SKIP_REASON)
         try:
             self._run()
         except BaseException as error:

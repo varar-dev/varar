@@ -7,9 +7,15 @@ import 'package:varar_core/varar_core.dart';
 // the contract the core builds the payload for. Lives in the runner so every
 // Dart adapter feeds the same writer.
 
-/// `<root>/.varar/<oathPath>.json` — the file the language server watches.
-String resultFilePath(String root, String oathPath) =>
-    [root, '.varar', ...'$oathPath.json'.split('/')].join(Platform.pathSeparator);
+/// `<root>/.varar/<oathPath>.json` — the file the language server watches. A
+/// run that picked a [group] (ADR 0020) writes under `.varar/<group>/`, so it
+/// never overwrites the full run's result.
+String resultFilePath(String root, String oathPath, [String? group]) => [
+  root,
+  '.varar',
+  if (group != null) group,
+  ...'$oathPath.json'.split('/'),
+].join(Platform.pathSeparator);
 
 /// One oath's results, examples in DOCUMENT order. A test framework's own
 /// order is whatever it scheduled; the file is a cross-port contract read by
@@ -19,6 +25,8 @@ OathResults buildOathResults(
   String source,
   List<ExampleResult> examples, [
   Map<String, String> referencedSources = const {},
+  // The group this run picked (ADR 0020), or null when it ran everything.
+  String? group,
 ]) {
   final ordered = [...examples]..sort((a, b) {
     final byLine = (a.lines.isEmpty ? 0 : a.lines.first) - (b.lines.isEmpty ? 0 : b.lines.first);
@@ -33,13 +41,14 @@ OathResults buildOathResults(
     sourceHash: hashSource(source),
     documents: documents,
     examples: ordered,
+    group: group,
   );
 }
 
 /// Write one oath's results: 2-space indent plus a trailing newline. Returns
 /// the path written.
 String writeOathResults(String root, OathResults results) {
-  final out = File(resultFilePath(root, results.oathPath));
+  final out = File(resultFilePath(root, results.oathPath, results.group));
   out.parent.createSync(recursive: true);
   out.writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(results.toJson())}\n');
   return out.path;
@@ -49,6 +58,10 @@ String writeOathResults(String root, OathResults results) {
 /// Passing oaths are written too: a stale file would keep a diagnostic on
 /// screen that the run has just cleared.
 final class ResultsCollector {
+  /// [group] is the group the run picked (ADR 0020): every result is written
+  /// under `.varar/<group>/` and names it.
+  ResultsCollector({this.group});
+  final String? group;
   final _sources = <String, String>{};
   final _examples = <String, List<ExampleResult>>{};
   final _documents = <String, Map<String, String>>{};
@@ -77,6 +90,7 @@ final class ResultsCollector {
             _sources[oathPath]!,
             _examples[oathPath]!,
             _documents[oathPath] ?? const {},
+            group,
           ),
         );
       } on FileSystemException {

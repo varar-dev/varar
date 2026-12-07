@@ -6,6 +6,7 @@ library;
 
 export 'src/baseline_store.dart';
 export 'src/discovery.dart';
+export 'src/group.dart';
 export 'src/render.dart';
 export 'src/results.dart';
 export 'src/run.dart';

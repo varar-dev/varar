@@ -77,6 +77,7 @@ fn run(source: &str) -> (Result<(), StepFailure>, Vec<String>) {
     let factory_log = log.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         // What the author writes as `fn state(run: &RunContext) -> Ctx`.
         create_context: Some(Box::new(move |_: &str, run: &RunContext| {
             let server = |name| {
@@ -159,4 +160,46 @@ fn a_release_error_is_reported_beside_the_examples_own_failure() {
     let failure = result.unwrap_err();
     assert_eq!(failure.error.message(), "it broke");
     assert_eq!(failure.release_failures, vec![HandlerError::new("db did not stop")]);
+}
+
+/// The group a run picked with `VARAR_GROUP` (ADR 0020), as a factory sees it
+/// on its run context — `None` when no group was picked.
+fn group_seen(group: Option<&str>) -> Option<String> {
+    let seen: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let registry = registry();
+    let p = plan(&parse("x.md", "# X\n\nI visit.\n"), &registry, &empty_workspace());
+    let factory_seen = seen.clone();
+    let ports = ExecutePorts {
+        reporter: Box::new(|_| {}),
+        group: group.map(str::to_string),
+        create_context: Some(Box::new(move |_: &str, run: &RunContext| {
+            *factory_seen.borrow_mut() = run.group().map(str::to_string);
+            let log: Log = Rc::new(RefCell::new(Vec::new()));
+            let server = |name| {
+                Rc::new(Server {
+                    name,
+                    log: log.clone(),
+                    run: run.clone(),
+                    jammed: Cell::new(false),
+                })
+            };
+            Rc::new(Ctx {
+                web: server("web"),
+                db: server("db"),
+                visits: 0,
+            }) as Rc<dyn Any>
+        })),
+        release_context: None,
+        observer: None,
+    };
+    collect_examples(&p, &ports)[0].run().unwrap();
+    seen.take()
+}
+
+#[test]
+fn the_run_context_carries_the_picked_group_and_none_when_no_group_was_picked() {
+    assert_eq!(group_seen(Some("browser")), Some("browser".to_string()));
+    assert_eq!(group_seen(None), None);
+    assert_eq!(RunContext::in_group(Some("browser")).group(), Some("browser"));
+    assert_eq!(RunContext::new().group(), None);
 }

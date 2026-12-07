@@ -40,6 +40,8 @@ tasks.test {
         .withPropertyName("vararBaseline")
         .withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property("vararUpdate", providers.environmentVariable("VARAR_UPDATE").orElse(""))
+    // The group a run picks decides which examples run, so picking another re-runs the suite.
+    inputs.property("vararGroup", providers.environmentVariable("VARAR_GROUP").orElse(""))
     // The run rewrites varar.lock as it reconciles, so the task is not a pure function of
     // its inputs and its result must never be restored from the build cache: a cached PASS
     // recorded while the baseline was being re-recorded would hide real drift on a later run.

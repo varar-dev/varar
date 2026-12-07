@@ -12,7 +12,7 @@ namespace Varar.Runner;
 /// Lives in the runner so every adapter in this port feeds the same collector and cannot drift
 /// from the TypeScript reporter this is a port of.
 /// </remarks>
-public sealed class Results
+public sealed class Results(string? group = null)
 {
     private readonly Dictionary<string, string> sources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<ExampleResult>> examples = new(StringComparer.Ordinal);
@@ -21,9 +21,18 @@ public sealed class Results
     private readonly Dictionary<string, Dictionary<string, string>> documents =
         new(StringComparer.Ordinal);
 
-    /// <summary><c>&lt;root&gt;/.varar/&lt;oathPath&gt;.json</c> — the file the LSP watches.</summary>
-    public static string ResultFilePath(string root, string oathPath) =>
-        Path.Combine(root, ".varar", oathPath.Replace('/', Path.DirectorySeparatorChar) + ".json");
+    /// <summary>
+    /// <c>&lt;root&gt;/.varar/&lt;oathPath&gt;.json</c> — the file the LSP watches. A run that picked a
+    /// group (ADR 0020) writes under <c>.varar/&lt;group&gt;/</c> instead, so it never overwrites the
+    /// full run's result and each level's verdict can be read side by side.
+    /// </summary>
+    public static string ResultFilePath(string root, string oathPath, string? group = null)
+    {
+        var file = oathPath.Replace('/', Path.DirectorySeparatorChar) + ".json";
+        return group is null
+            ? Path.Combine(root, ".varar", file)
+            : Path.Combine(root, ".varar", group, file);
+    }
 
     /// <summary>
     /// Writes one oath's results: 2-space indent plus a trailing newline, matching
@@ -31,7 +40,7 @@ public sealed class Results
     /// </summary>
     public static string Write(string root, OathResults results)
     {
-        var out_ = ResultFilePath(root, results.OathPath);
+        var out_ = ResultFilePath(root, results.OathPath, results.Group);
         Directory.CreateDirectory(Path.GetDirectoryName(out_)!);
         File.WriteAllText(out_, ResultJson.ToWireJson(results) + "\n");
         return out_;
@@ -93,7 +102,8 @@ public sealed class Results
                     oathPath,
                     Hash.HashSource(sources[oathPath]),
                     [.. recorded],
-                    docs));
+                    docs,
+                    group));
         }
 
         examples.Clear();

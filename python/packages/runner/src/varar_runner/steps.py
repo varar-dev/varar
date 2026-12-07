@@ -25,14 +25,18 @@ def _import_file(path: Path, module_name: str) -> None:
     spec.loader.exec_module(mod)
 
 
-def load_steps(step_globs: Sequence[str], root: Path) -> LoadedSteps:
+def load_steps(
+    step_globs: Sequence[str], root: Path, group: str | None = None
+) -> LoadedSteps:
+    """Import the step files *step_globs* match. ``group`` is the group the run
+    picked (ADR 0020), handed to every state factory on its run context."""
     _reset_builder()
     files: set[Path] = set()
     for g in step_globs:
         files.update(p for p in root.glob(g) if p.is_file())
     for i, path in enumerate(sorted(files)):
         _import_file(path, f"_var_steps_{i}_{path.stem}")
-    contexts = context_factory()
+    contexts = context_factory(group)
     return LoadedSteps(
         registry=build_registry(),
         create_context=contexts.create_context,

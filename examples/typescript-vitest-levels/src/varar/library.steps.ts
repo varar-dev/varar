@@ -2,9 +2,10 @@ import { steps } from '@varar/varar'
 import { openDriver } from '../drivers/index.ts'
 import { GBP, type Money } from '../library.ts'
 
-// `use` has Varar dispose the driver when the example ends, whatever happened.
-const { stimulus, sensor } = steps(async ({ use }) => ({
-  library: use(await openDriver()),
+// `group` is the group VARAR_GROUP picked, which names the level. `use` has
+// Varar dispose the driver when the example ends, whatever happened.
+const { stimulus, sensor } = steps(async ({ use, group }) => ({
+  library: use(await openDriver(group)),
   fee: GBP(0),
   granted: false,
 }))

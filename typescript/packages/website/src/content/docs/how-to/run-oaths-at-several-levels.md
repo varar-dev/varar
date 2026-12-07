@@ -1,6 +1,6 @@
 ---
 title: Run the same oaths at several levels
-description: Run one set of oaths against the domain, an HTTP API or a browser by putting a driver between the steps and the system, and choosing it with an environment variable.
+description: Run one set of oaths against the domain, an HTTP API or a browser by putting a driver between the steps and the system, and choosing the level with a Varar group.
 ---
 
 This guide shows you how to run the same oaths against more than one level of
@@ -14,8 +14,8 @@ versus a SQL database, or a fake payment gateway versus a sandbox one.
 The code is TypeScript with vitest, and is taken from the
 [`typescript-vitest-levels`](https://github.com/varar-dev/varar/tree/main/examples/typescript-vitest-levels)
 example project, which you can clone and run. The technique is the same in every
-port: it uses only the state factory you already pass to `steps` (or
-`Steps.state`).
+port: it uses the state factory you already pass to `steps` (or `Steps.state`)
+and a [group](/reference/configuration/#groups) in `varar.config.json`.
 
 ## Before you start
 
@@ -60,8 +60,8 @@ import { steps } from '@varar/varar'
 import { openDriver } from '../drivers/index.ts'
 import { GBP } from '../library.ts'
 
-const { stimulus, sensor } = steps(async ({ use }) => ({
-  library: use(await openDriver()),
+const { stimulus, sensor } = steps(async ({ use, group }) => ({
+  library: use(await openDriver(group)),
   fee: GBP(0),
   granted: false,
 }))
@@ -80,8 +80,9 @@ sensor('owes a {money} late fee', (state) => state.fee)
 sensor('{money} for each day overdue', (state) => state.library.feePerDay())
 ```
 
-The factory runs once per example, so every example gets a fresh driver, and
-`use` has Varar dispose it when the example ends (step 5). A
+The factory runs once per example, so every example gets a fresh driver.
+`group` says which level to open (step 4), and `use` has Varar dispose the
+driver when the example ends (step 5). A
 stimulus whose effect lives entirely in the system returns nothing, which leaves
 the state as it was. A sensor may return the driver's promise directly: Varar
 awaits it before comparing.
@@ -192,9 +193,30 @@ Two rules keep the levels honest:
 [Why the same oath passes at every level](/explanation/one-oath-many-levels/)
 explains what makes this work, and what a failure at only one level tells you.
 
-## 4. Choose the driver with an environment variable
+## 4. Choose the level with a group
 
-One function reads the variable and creates the driver:
+Declare one [group](/reference/configuration/#groups) per slow level in
+`varar.config.json`. A group says which examples run at that level; here, the
+ones tagged `@http`:
+
+```json
+{
+  "groups": {
+    "http": { "select": "tag", "tags": ["http"] }
+  }
+}
+```
+
+Tag what must run through HTTP with a [tag comment](/reference/examples/#tags).
+Above the first heading, it tags the whole oath:
+
+```markdown
+<!-- @http -->
+# The library
+```
+
+`VARAR_GROUP` picks the group for a run, and Varar hands its name to the state
+factory as `group`. One function turns it into a driver:
 
 ```ts
 // src/drivers/index.ts
@@ -207,20 +229,19 @@ const drivers: Record<string, () => LibraryDriver | Promise<LibraryDriver>> = {
   http: httpDriver,
 }
 
-export async function openDriver(): Promise<LibraryDriver> {
-  const name = process.env.LIBRARY_DRIVER ?? 'direct'
-  const create = drivers[name]
-  if (!create) {
-    throw new Error(`LIBRARY_DRIVER=${name}: expected one of ${Object.keys(drivers).join(', ')}`)
-  }
+export async function openDriver(group: string | undefined): Promise<LibraryDriver> {
+  const create = (group !== undefined ? drivers[group] : undefined) ?? directDriver
   return create()
 }
 ```
 
-Default to the fastest driver, so a plain test run is the quick one. Fail on an
-unknown name: a typo must not quietly run the default.
+A run without a group gets the fastest driver, so a plain test run is the
+quick one. A group that is not a level, such as a `smoke` group, gets it too.
+You don't need to guard against typos: Varar fails the run before any example
+runs when `VARAR_GROUP` names a group the config does not declare.
 
-The variable is yours. Varar doesn't read it, so name it after your system.
+The examples outside the group are skipped, and reported as skipped by your
+test framework, so the slow level runs only what you tagged for it.
 
 ## 5. Close the driver after each example
 
@@ -248,8 +269,8 @@ restart it.
 ## 6. Run each level
 
 ```bash
-npx vitest run                        # direct
-LIBRARY_DRIVER=http npx vitest run    # through the HTTP API
+npx vitest run                     # direct: every example
+VARAR_GROUP=http npx vitest run    # through the HTTP API: the @http examples
 ```
 
 Give each level a script, and run the slow ones as separate CI jobs so the fast
@@ -259,16 +280,16 @@ one reports first:
 {
   "scripts": {
     "test": "vitest run",
-    "test:http": "LIBRARY_DRIVER=http vitest run"
+    "test:http": "VARAR_GROUP=http vitest run"
   }
 }
 ```
 
 ## What to expect
 
-- **Every level runs every oath.** The driver decides *how* an example runs, not
-  *whether* it runs. To keep a slow level short today, point its script at a
-  subset of oath files (`vitest run varar/checkout.md`).
+- **A level runs its group.** The group decides *whether* an example runs at a
+  level, and the driver *how*. An example outside the group is reported as
+  skipped, never as passed.
 - **The slow levels find different bugs.** The direct level checks the business
   rules. A slower level mostly checks that its own layer is wired correctly:
   routing, serialisation, markup. A value that survives the domain can still
@@ -276,5 +297,7 @@ one reports first:
   carefully.
 - **A failure reads the same at every level.** The mismatch is reported against
   the same sentence of the same oath, whichever driver produced it.
-- **Run results are overwritten.** Each run writes `.varar/<oath>.json`, so your
-  editor shows the level you ran last.
+- **Each level keeps its own run results.** A run without a group writes
+  `.varar/<oath>.json`, and a group run writes `.varar/<group>/<oath>.json`, so
+  the HTTP run doesn't overwrite the direct one. Your editor shows the run that
+  finished last.

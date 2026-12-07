@@ -1,7 +1,8 @@
 package core
 
 // Run-result records — port of result.ts / result.rs / result.py. The
-// persisted .varar/<oathPath>.json file is a serialized OathResults, read by
+// persisted .varar/<oathPath>.json file (.varar/<group>/<oathPath>.json for a
+// run that picked a group) is a serialized OathResults, read by
 // the language server to place run diagnostics in the editor (ADR 0014).
 //
 // The JSON tags are the contract: they match the TypeScript field names
@@ -32,6 +33,9 @@ type ExampleStatus string
 const (
 	StatusPassed ExampleStatus = "passed"
 	StatusFailed ExampleStatus = "failed"
+	// StatusSkipped: the run picked a group this example is not in (ADR 0020).
+	// It did not run, and has neither Failure nor ReleaseFailures.
+	StatusSkipped ExampleStatus = "skipped"
 )
 
 // ExampleFailure is the failure payload of a failed ExampleResult. Cells and
@@ -85,7 +89,10 @@ const ResultsVersion = 3
 // HashSource over the oath as it was run, so a reader can tell whether the
 // offsets still apply to the buffer in front of it.
 type OathResults struct {
-	Version    int    `json:"version"`
+	Version int `json:"version"`
+	// Group is the group the run picked with VARAR_GROUP (ADR 0020). Empty —
+	// and absent from the JSON — when the run ran every example.
+	Group      string `json:"group,omitempty"`
 	OathPath   string `json:"oathPath"`
 	SourceHash string `json:"sourceHash"`
 	// Documents holds every OTHER document this run's steps came from — the

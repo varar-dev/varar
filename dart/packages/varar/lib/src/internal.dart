@@ -142,8 +142,10 @@ final class LoadedSteps {
   final ReleaseContext releaseContext;
 }
 
-/// Build the registry for a run from every step file's [Steps].
-LoadedSteps loadSteps(Iterable<Steps<Object?>> all) {
+/// Build the registry for a run from every step file's [Steps]. [group] is the
+/// group picked for the run (ADR 0020); every factory receives it on its run
+/// context.
+LoadedSteps loadSteps(Iterable<Steps<Object?>> all, {String? group}) {
   final byFile = <String, Steps<Object?>>{};
   for (final s in all) {
     final other = byFile[s._file];
@@ -178,7 +180,7 @@ LoadedSteps loadSteps(Iterable<Steps<Object?>> all) {
   return LoadedSteps(
     registry,
     (file, scope) {
-      final run = ExampleRun();
+      final run = ExampleRun(group: group);
       (runs[scope] ??= {})[file] = run;
       return switch (byFile[file]?._factory) {
         null => null,

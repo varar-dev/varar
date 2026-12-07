@@ -30,4 +30,15 @@ public interface RunContext {
      * capture evidence (a screenshot, a server log). Read-only: looking cannot change the verdict.
      */
     Optional<Throwable> failure();
+
+    /**
+     * The group picked for this run with {@code VARAR_GROUP} (ADR 0020), or empty when none was:
+     * every example runs. One switch can then drive both which examples run and which driver the
+     * state is assembled from:
+     *
+     * <pre>{@code
+     * s.state(run -> new Library(openDriver(run.group().orElse("direct"))));
+     * }</pre>
+     */
+    Optional<String> group();
 }

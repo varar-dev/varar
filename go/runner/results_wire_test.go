@@ -15,7 +15,9 @@ import (
 
 func wireResults() core.OathResults {
 	return core.OathResults{
-		Version:    core.ResultsVersion,
+		Version: core.ResultsVersion,
+		// The run picked a group (ADR 0020). Absent from a run that ran everything.
+		Group:      "browser",
 		OathPath:   "varar/library.md",
 		SourceHash: "fnv1a:1622dfca",
 		Documents: []core.ReferencedDocument{
@@ -90,6 +92,13 @@ func wireResults() core.OathResults {
 					{Line: 28, Message: "the server did not stop", Stack: "<stack>"},
 				},
 			},
+			{
+				// Not in the picked group (ADR 0020): it did not run, so it has
+				// neither failure nor releaseFailures.
+				Name:   "Lea borrowed *Persuasion*",
+				Status: core.StatusSkipped,
+				Lines:  []int{31, 32},
+			},
 		},
 	}
 }
@@ -99,7 +108,7 @@ func TestWireFormatMatchesTheCrossPortFixture(t *testing.T) {
 	if _, err := WriteOathResults(root, wireResults()); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	written, err := os.ReadFile(ResultFilePath(root, "varar/library.md"))
+	written, err := os.ReadFile(ResultFilePath(root, "browser", "varar/library.md"))
 	if err != nil {
 		t.Fatalf("read back: %v", err)
 	}

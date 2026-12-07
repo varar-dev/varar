@@ -291,5 +291,63 @@ module Varar
         end
       end
     end
+
+    # ADR 0020: VARAR_GROUP picks a group; examples outside it are skipped
+    # with Minitest's own skip, and the factory sees the group.
+    describe 'groups' do
+      let(:oath) do
+        "# G\n\n## tagged\n\n<!-- @smoke -->\nI note the group.\n\n## untagged\n\nI note the group again.\n"
+      end
+
+      let(:step_file) do
+        <<~RUBY
+          # frozen_string_literal: true
+          require 'varar'
+          steps(->(run) { { group: run.group } }) do
+            stimulus('I note the group( again)') do |state|
+              $varar_groups_seen << state[:group]
+              nil
+            end
+          end
+        RUBY
+      end
+
+      def project(tmp, group)
+        FileUtils.mkdir_p(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"],' \
+                   '"groups":{"smoke":{"select":"tag","tags":["smoke"]}}}')
+        File.write(File.join(tmp, 'g.md'), oath)
+        File.write(File.join(tmp, 'steps', 'g.steps.rb'), step_file)
+        ENV['VARAR_GROUP'] = group
+      end
+
+      around do |example|
+        $varar_groups_seen = [] # rubocop:disable Style/GlobalVars
+        example.run
+      ensure
+        ENV.delete('VARAR_GROUP')
+      end
+
+      it 'runs the selected examples and skips the others' do
+        Dir.mktmpdir do |tmp|
+          project(tmp, 'smoke')
+          namespace = Module.new
+          described_class.generate_tests(namespace, root: tmp)
+          klass = namespace.constants.map { |c| namespace.const_get(c) }.first
+          expect { klass.new('test_tagged').test_tagged }.not_to raise_error
+          expect { klass.new('test_untagged').test_untagged }.to raise_error(::Minitest::Skip, /VARAR_GROUP=smoke/)
+          expect($varar_groups_seen).to eq(['smoke']) # rubocop:disable Style/GlobalVars
+        end
+      end
+
+      it 'fails an undeclared group before any example runs' do
+        Dir.mktmpdir do |tmp|
+          project(tmp, 'nope')
+          expect { described_class.generate_tests(Module.new, root: tmp) }
+            .to raise_error(ArgumentError, /\AVARAR_GROUP=nope names no group in varar.config.json/)
+        end
+      end
+    end
   end
 end

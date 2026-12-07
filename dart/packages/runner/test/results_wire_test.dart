@@ -19,6 +19,7 @@ File expectedFixture() {
 }
 
 const wireResults = OathResults(
+  group: 'browser',
   oathPath: 'varar/library.md',
   sourceHash: 'fnv1a:1622dfca',
   documents: [ReferencedDocument(path: 'varar/shared/loans.md', sourceHash: 'fnv1a:2f0e1d3c')],
@@ -83,6 +84,8 @@ const wireResults = OathResults(
         ExampleFailure(line: 28, message: 'the server did not stop', stack: '<stack>'),
       ],
     ),
+    // The run picked a group this example is not in (ADR 0020).
+    ExampleResult.skipped(name: 'Lea borrowed *Persuasion*', lines: [31, 32]),
   ],
 );
 
@@ -93,11 +96,19 @@ void main() {
 
   test('the written file matches the cross-port fixture', () {
     final written = File(writeOathResults(root.path, wireResults));
-    expect(written.path, resultFilePath(root.path, 'varar/library.md'));
+    // A group run writes beside the full run's results, not over them.
+    expect(written.path, resultFilePath(root.path, 'varar/library.md', 'browser'));
+    expect(
+      written.path,
+      endsWith(['', '.varar', 'browser', 'varar', 'library.md.json'].join(Platform.pathSeparator)),
+    );
     final text = written.readAsStringSync();
     expect(jsonDecode(text), jsonDecode(expectedFixture().readAsStringSync()));
     // What the reference writer produces: 2-space indent, one trailing newline.
-    expect(text, startsWith('{\n  "version": 3,\n  "oathPath": "varar/library.md",'));
+    expect(
+      text,
+      startsWith('{\n  "version": 3,\n  "group": "browser",\n  "oathPath": "varar/library.md",'),
+    );
     expect(text, endsWith('\n}\n'));
   });
 
@@ -113,6 +124,8 @@ void main() {
       {'z.md': 'abc', 'shared.md': '# Title\n'},
     );
     expect(results.sourceHash, 'fnv1a:4f9f2cab');
+    expect(results.group, isNull);
+    expect(results.toJson().containsKey('group'), isFalse);
     expect([for (final e in results.examples) e.name], ['a', 'b', 'second']);
     expect(
       [for (final d in results.documents) (d.path, d.sourceHash)],

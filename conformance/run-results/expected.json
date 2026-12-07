@@ -1,5 +1,6 @@
 {
   "version": 3,
+  "group": "browser",
   "oathPath": "varar/library.md",
   "sourceHash": "fnv1a:1622dfca",
   "documents": [
@@ -115,6 +116,14 @@
           "message": "the server did not stop",
           "stack": "<stack>"
         }
+      ]
+    },
+    {
+      "name": "Lea borrowed *Persuasion*",
+      "status": "skipped",
+      "lines": [
+        31,
+        32
       ]
     }
   ]

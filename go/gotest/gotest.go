@@ -55,6 +55,13 @@ type Case struct {
 	// The other documents this example's steps were spliced in from (ADR 0016),
 	// as path→source, for the run record's hashes.
 	referenced map[string]string
+	// Skipped is true when the run picked a group (ADR 0020) this example is
+	// not in: it never runs, is reported with go test's own skip, and is
+	// recorded as skipped.
+	Skipped bool
+	// The example's identity and tags, as a group's selector sees them.
+	key  string
+	tags []string
 }
 
 // Collect enumerates every example (and any drift) matched by varar.config.json
@@ -70,13 +77,39 @@ func Collect[F varar.Factory](root string, build BuildRegistry, ctx F, update bo
 // CollectTo is Collect with the new-example notices (#120) written to notices
 // instead of stderr.
 func CollectTo[F varar.Factory](root string, build BuildRegistry, ctx F, update bool, notices io.Writer) ([]Case, error) {
-	states := varar.States(ctx)
+	return CollectGroupTo(root, build, ctx, update, "", notices)
+}
+
+// CollectGroupTo is CollectTo for a run that picked group with VARAR_GROUP
+// (ADR 0020); "" picks none. Every example is still planned, and drift and
+// diagnostics still cover them all — varar.lock never depends on the group —
+// but an example outside the group is a Skipped case, and the factory receives
+// the group on its run context. An undeclared group, a missing selection file
+// or a selection file line that selects nothing is an error: the run fails
+// before any example runs.
+func CollectGroupTo[F varar.Factory](root string, build BuildRegistry, ctx F, update bool, group string, notices io.Writer) ([]Case, error) {
+	states := varar.GroupStates(ctx, group)
 	cfg, err := config.ReadConfig(root)
 	if err != nil {
 		return nil, err
 	}
 	var cases []Case
 	oaths := runner.FindOaths(cfg, root)
+
+	var selector core.ResolvedSelector
+	if group != "" {
+		oathPaths := make([]string, 0, len(oaths))
+		for _, oathPath := range oaths {
+			rel, relErr := filepath.Rel(root, oathPath)
+			if relErr != nil {
+				rel = filepath.Base(oathPath)
+			}
+			oathPaths = append(oathPaths, filepath.ToSlash(rel))
+		}
+		if selector, err = runner.ResolveGroup(root, cfg, group, oathPaths); err != nil {
+			return nil, err
+		}
+	}
 
 	// Drop baselines for oaths the config no longer discovers. Reconciliation is
 	// per-oath and never sees a path that has gone, so the lock would otherwise
@@ -154,6 +187,8 @@ func CollectTo[F varar.Factory](root string, build BuildRegistry, ctx F, update 
 				ExampleName: example.Name,
 				Lines:       lines,
 				referenced:  refs,
+				key:         example.Key,
+				tags:        example.Tags,
 			})
 		}
 
@@ -175,7 +210,45 @@ func CollectTo[F varar.Factory](root string, build BuildRegistry, ctx F, update 
 			})
 		}
 	}
+	if selector != nil {
+		if err := markSkipped(cases, selector); err != nil {
+			return nil, err
+		}
+	}
 	return cases, nil
+}
+
+// selectableCase is an example case as a group's selector sees it.
+type selectableCase struct {
+	at      int
+	example core.SelectableExample
+}
+
+func (c selectableCase) Selectable() core.SelectableExample { return c.example }
+
+// markSkipped skips every example case the selector does not pick. `go test`
+// plans the whole project at once, so the selector sees every example in one
+// call: a selection file line that selects nothing is an error for the run.
+func markSkipped(cases []Case, selector core.ResolvedSelector) error {
+	var examples []selectableCase
+	for i, c := range cases {
+		if c.run == nil {
+			continue
+		}
+		examples = append(examples, selectableCase{at: i, example: core.SelectableExample{OathPath: c.Rel, Key: c.key, Tags: c.tags}})
+	}
+	selected, err := core.SelectExamples(selector, examples)
+	if err != nil {
+		return err
+	}
+	picked := map[int]bool{}
+	for _, ex := range selected {
+		picked[ex.at] = true
+	}
+	for _, ex := range examples {
+		cases[ex.at].Skipped = !picked[ex.at]
+	}
+	return nil
 }
 
 // Run enumerates the oaths under root and reports one Go subtest per example
@@ -187,14 +260,16 @@ func CollectTo[F varar.Factory](root string, build BuildRegistry, ctx F, update 
 func Run[F varar.Factory](t *testing.T, root string, build BuildRegistry, ctx F) {
 	t.Helper()
 	update := isUpdate()
-	cases, err := Collect(root, build, ctx, update)
+	// The group VARAR_GROUP picked (ADR 0020), or "" for every example.
+	group := runner.GroupFromEnv(os.Getenv)
+	cases, err := CollectGroupTo(root, build, ctx, update, group, os.Stderr)
 	if err != nil {
 		t.Fatalf("var: %v", err)
 	}
 	// Run results for the language server (ADR 0014). `go test` has no end-of-run
 	// hook, so the collector is flushed once every subtest has finished — t.Run
 	// with a non-parallel subtest returns only after it completes.
-	results := runner.NewResults()
+	results := runner.NewGroupResults(group)
 	for _, c := range cases {
 		c := c
 		t.Run(c.Name, func(t *testing.T) {
@@ -206,6 +281,13 @@ func Run[F varar.Factory](t *testing.T, root string, build BuildRegistry, ctx F)
 			if c.DiagnosticMessage != "" {
 				t.Error(c.DiagnosticMessage)
 				return
+			}
+			if c.Skipped {
+				// Recorded before t.Skip, which ends the subtest.
+				results.Record(c.Rel, c.Source, core.ExampleResult{
+					Name: c.ExampleName, Status: core.StatusSkipped, Lines: c.Lines,
+				}, c.referenced)
+				t.Skip("not in the group picked with VARAR_GROUP=" + group)
 			}
 			for _, message := range runExample(c, results) {
 				t.Error(message)

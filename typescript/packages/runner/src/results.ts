@@ -21,9 +21,15 @@ export function toOathPath(filepath: string, cwd: string): string {
   return rel.split(sep).join('/')
 }
 
-/** Oath path → its result file under `.varar/`. */
-export function resultFilePath(oathPath: string, cwd: string): string {
-  return join(cwd, '.varar', `${oathPath}.json`)
+/**
+ * Oath path → its result file under `.varar/`. A run that picked a group
+ * (ADR 0020) writes under `.varar/<group>/`, so it never overwrites the full
+ * run's result and each level's verdict can be read side by side.
+ */
+export function resultFilePath(oathPath: string, cwd: string, group?: string): string {
+  return group === undefined
+    ? join(cwd, '.varar', `${oathPath}.json`)
+    : join(cwd, '.varar', group, `${oathPath}.json`)
 }
 
 // Examples in document order.
@@ -49,12 +55,15 @@ export function buildOathResults(
   // same way `sourceHash` does for the oath itself. Empty in a project that
   // uses no reference blocks.
   referencedSources: ReadonlyMap<string, string> = new Map(),
+  // The group this run picked (ADR 0020), or undefined when it ran everything.
+  group?: string,
 ): OathResults {
   const documents = [...referencedSources]
     .map(([path, referencedSource]) => ({ path, sourceHash: hashSource(referencedSource) }))
     .sort((a, b) => a.path.localeCompare(b.path))
   return {
     version: 3,
+    ...(group !== undefined ? { group } : {}),
     oathPath,
     sourceHash: hashSource(source),
     ...(documents.length > 0 ? { documents } : {}),
@@ -68,7 +77,7 @@ export function buildOathResults(
  * the run has just cleared.
  */
 export function writeOathResults(cwd: string, results: OathResults): string {
-  const out = resultFilePath(results.oathPath, cwd)
+  const out = resultFilePath(results.oathPath, cwd, results.group)
   mkdirSync(dirname(out), { recursive: true })
   writeFileSync(out, `${JSON.stringify(results, null, 2)}\n`)
   return out

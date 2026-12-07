@@ -72,7 +72,9 @@ class ExampleResult:
 
     name: str
     # ``failed`` when the example has a ``failure`` or any ``release_failures``.
-    status: Literal["passed", "failed"]
+    # ``skipped`` when the run picked a group the example is not in (ADR
+    # 0020): it did not run, and has neither.
+    status: Literal["passed", "failed", "skipped"]
     lines: tuple[int, ...]
     # What failed in the example's steps. None when they passed — also when
     # only releasing the state failed.
@@ -90,7 +92,8 @@ RESULTS_VERSION = 3
 
 @dataclass(frozen=True, slots=True)
 class OathResults:
-    """The persisted run result for one oath file (.varar/<oath>.json)."""
+    """The persisted run result for one oath file (.varar/<oath>.json, or
+    .varar/<group>/<oath>.json for a run that picked a group)."""
 
     version: int  # always RESULTS_VERSION
     oath_path: str  # POSIX separators, relative to cwd
@@ -100,6 +103,9 @@ class OathResults:
     # block pulled steps in from (ADR 0016), with their hashes as run. Empty
     # when no step was spliced in, which is the common case.
     documents: tuple[ReferencedDocument, ...] = ()
+    # The group the run picked with VARAR_GROUP (ADR 0020). None when it ran
+    # every example (and then absent from the wire).
+    group: str | None = None
 
 
 def to_wire(results: OathResults) -> dict:
@@ -132,8 +138,10 @@ def to_wire(results: OathResults) -> dict:
             out["releaseFailures"] = [failure(f) for f in e.release_failures]
         return out
 
-    out: dict = {
-        "version": results.version,
+    out: dict = {"version": results.version}
+    if results.group is not None:
+        out["group"] = results.group
+    out |= {
         "oathPath": results.oath_path,
         "sourceHash": results.source_hash,
     }

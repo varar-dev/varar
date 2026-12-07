@@ -30,6 +30,12 @@ public static class ResultJson
         {
             writer.WriteStartObject();
             writer.WriteNumber("version", results.Version);
+            // Present only when the run picked a group (ADR 0020).
+            if (results.Group is not null)
+            {
+                writer.WriteString("group", results.Group);
+            }
+
             writer.WriteString("oathPath", results.OathPath);
             writer.WriteString("sourceHash", results.SourceHash);
             if (!results.Documents.IsDefaultOrEmpty)
@@ -63,7 +69,12 @@ public static class ResultJson
     {
         writer.WriteStartObject();
         writer.WriteString("name", example.Name);
-        writer.WriteString("status", example.Status == ExampleStatus.Passed ? "passed" : "failed");
+        writer.WriteString("status", example.Status switch
+        {
+            ExampleStatus.Passed => "passed",
+            ExampleStatus.Skipped => "skipped",
+            _ => "failed",
+        });
         writer.WriteStartArray("lines");
         foreach (var line in example.Lines)
         {

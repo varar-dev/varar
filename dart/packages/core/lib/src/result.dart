@@ -55,8 +55,20 @@ final class ExampleResult {
     required this.lines,
     this.failure,
     this.releaseFailures = const [],
-  });
+  }) : skipped = false;
+
+  /// An example the run did not run: it picked a group (ADR 0020) the example
+  /// is not in. It has neither a failure nor release failures.
+  const ExampleResult.skipped({required this.name, required this.lines})
+    : passed = false,
+      skipped = true,
+      failure = null,
+      releaseFailures = const [];
+
   final String name;
+
+  /// Whether the example was skipped, being outside the run's group.
+  final bool skipped;
 
   /// Whether the example's steps passed. Its `status` is `failed` also when
   /// only releasing its state failed.
@@ -75,7 +87,12 @@ final class ExampleResult {
 
   Map<String, Object?> toJson() => {
     'name': name,
-    'status': passed && failure == null && releaseFailures.isEmpty ? 'passed' : 'failed',
+    'status':
+        skipped
+            ? 'skipped'
+            : passed && failure == null && releaseFailures.isEmpty
+            ? 'passed'
+            : 'failed',
     'lines': lines,
     if (failure != null) 'failure': failure!.toJson(),
     if (releaseFailures.isNotEmpty)
@@ -97,8 +114,13 @@ final class OathResults {
     required this.sourceHash,
     required this.examples,
     this.documents = const [],
+    this.group,
   });
   static const version = 3;
+
+  /// The group the run picked with `VARAR_GROUP` (ADR 0020). Null when it ran
+  /// every example.
+  final String? group;
 
   /// POSIX separators, relative to the project root.
   final String oathPath;
@@ -110,6 +132,7 @@ final class OathResults {
 
   Map<String, Object?> toJson() => {
     'version': version,
+    if (group != null) 'group': group,
     'oathPath': oathPath,
     'sourceHash': sourceHash,
     if (documents.isNotEmpty) 'documents': [for (final d in documents) d.toJson()],

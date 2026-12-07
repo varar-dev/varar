@@ -42,13 +42,22 @@ Six examples, one per branch of the writer:
    the example's first line and which has no `cells` or `anchor`.
 6. **failed a step and its release** — the step's `failure` stays, and the
    release errors sit beside it in `releaseFailures`, in release order.
+7. **skipped** (ADR 0020) — the run picked a group this example is not in:
+   `status: skipped`, with neither `failure` nor `releaseFailures`.
+
+The payload also carries the top-level `group` (ADR 0020): the group the run
+picked with `VARAR_GROUP`. A run that picked none has no `group` key, and
+writes to `.varar/<oath>.json`; a group run writes to
+`.varar/<group>/<oath>.json`.
 
 Number 4 was the reason for `version: 2`. A consumer that places a failure
 in the oath named by `oathPath` without checking `docPath` will underline
 whatever text happens to sit at those offsets — which is why the field is
 pinned here rather than left to each port. Numbers 5 and 6 are the reason for
 `version: 3`: a `failed` example without a `failure` is new, and a consumer
-that assumes one would drop the example.
+that assumes one would drop the example. Number 7 and `group` arrived in the
+same unreleased version: a consumer that knows only `passed` and `failed`
+would misread a skipped example as one of them.
 
 `stack` is fixed to `<stack>` here. On disk it is runtime-shaped (a V8 stack, a
 JVM trace, a rendered Rust location) and no consumer parses it — but it is part

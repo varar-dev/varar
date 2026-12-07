@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "test:http": "LIBRARY_DRIVER=http vitest run"
+    "test:http": "VARAR_GROUP=http vitest run"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

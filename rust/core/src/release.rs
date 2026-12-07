@@ -39,12 +39,29 @@ use std::rc::Rc;
 #[derive(Clone, Default)]
 pub struct RunContext {
     failure: Rc<RefCell<Option<StepFailure>>>,
+    group: Option<Rc<str>>,
 }
 
 impl RunContext {
-    /// A fresh context, for one example's run.
+    /// A fresh context, for one example's run, in a run that picked no group.
     pub fn new() -> RunContext {
         RunContext::default()
+    }
+
+    /// A fresh context, for one example's run in a run that picked `group`
+    /// with `VARAR_GROUP` (ADR 0020) — `None` when it picked none.
+    pub fn in_group(group: Option<&str>) -> RunContext {
+        RunContext {
+            group: group.map(Rc::from),
+            ..RunContext::default()
+        }
+    }
+
+    /// The group picked for this run with `VARAR_GROUP` (ADR 0020), or `None`
+    /// when none was: every example runs. One switch can then drive both which
+    /// examples run and which driver the state is assembled from.
+    pub fn group(&self) -> Option<&str> {
+        self.group.as_deref()
     }
 
     /// What failed the example — the panic or `Err` of a step, or the mismatch
@@ -72,6 +89,7 @@ impl std::fmt::Debug for RunContext {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RunContext")
             .field("failure", &self.failure_message())
+            .field("group", &self.group())
             .finish()
     }
 }

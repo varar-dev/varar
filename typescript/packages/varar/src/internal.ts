@@ -314,11 +314,13 @@ export type StateContexts = {
   ) => Promise<ReadonlyArray<unknown>>
 }
 
-export function contextFactory(): StateContexts {
+// `group` is the group picked for the run (ADR 0020); every factory receives it
+// on its run context.
+export function contextFactory(group?: string): StateContexts {
   const runs = new WeakMap<ExampleScope, Map<string, ExampleRun>>()
   return {
     createContext(stepFile, scope) {
-      const run = new ExampleRun()
+      const run = new ExampleRun(group)
       const byFile = runs.get(scope) ?? new Map<string, ExampleRun>()
       byFile.set(stepFile, run)
       runs.set(scope, byFile)

@@ -1,5 +1,6 @@
 # The library
 
+<!-- @smoke -->
 Maya borrowed *Emma*, due back on June 1, 2026.
 She returns it on June 6, 2026 and owes a £2.50 late fee — 50p for each day overdue.
 
