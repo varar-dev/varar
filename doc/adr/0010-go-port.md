@@ -38,7 +38,7 @@ existing engine.
 and the `vargotest` adapter, laid out as packages of a single Go module
 `github.com/varar-dev/varar/go` rooted at `go/`. Correctness is proven by
 reproducing `conformance/bundles/*/golden/*.json` byte-for-byte (all four
-artifacts, all 15 bundles) and `conformance/config/cases/*` for the config
+artifacts, every bundle) and `conformance/config/cases/*` for the config
 reader; drift is unit-gated against the shared FNV-1a / lockfile vectors.
 
 ### Author-API fork points (recorded per the skill)
