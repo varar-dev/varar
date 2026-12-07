@@ -104,16 +104,3 @@ fn into_registry_panics_with_the_same_message() {
     register_flights(&mut flights);
     let _ = flights.into_registry();
 }
-
-#[test]
-fn a_builder_over_a_built_registry_sees_that_registry_s_types() {
-    let mut places = Steps::<PlaceCtx>::new();
-    register_places(&mut places);
-    let mut flights = Steps::from_registry(places.into_registry());
-    register_flights(&mut flights);
-
-    let registry = flights
-        .try_into_registry()
-        .expect("the declarations add up");
-    assert_eq!(2, registry.steps.len());
-}

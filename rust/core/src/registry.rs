@@ -134,22 +134,38 @@ pub fn add_step(
 }
 
 /// Registers a custom parameter type and returns a new [`Registry`] recording it.
+///
+/// Errors when `name` is a built-in's or is already defined in `registry`, in
+/// the words [`build_registry`] uses, without the source position this fold
+/// does not know. Steps already in `registry` were compiled without the new
+/// type; to declare types and steps in any order, use [`build_registry`].
 pub fn define_parameter_type(
     registry: &Registry,
     name: &str,
     regexp: &str,
     parse: ParseFn,
-) -> Registry {
+) -> Result<Registry, RegistryError> {
+    if ParameterTypeRegistry::new().contains(name) {
+        return Err(RegistryError::DuplicateParameterType(format!(
+            "parameter type {{{name}}} redeclares a built-in parameter type"
+        )));
+    }
+    if registry.parameter_types.contains(name) {
+        return Err(RegistryError::DuplicateParameterType(format!(
+            "duplicate parameter type {{{name}}}: \
+             a parameter type is declared once for the whole project"
+        )));
+    }
     let mut parameter_types = registry.parameter_types.clone();
     parameter_types.define(name, regexp, parse);
     let mut custom_parameter_types = registry.custom_parameter_types.clone();
     custom_parameter_types.push(CustomParameterType::new(name, regexp));
-    Registry {
+    Ok(Registry {
         steps: registry.steps.clone(),
         parameter_types,
         custom_parameter_types,
         formats: registry.formats.clone(),
-    }
+    })
 }
 
 /// As [`define_parameter_type`], additionally retaining a display `format`.
@@ -159,10 +175,10 @@ pub fn define_parameter_type_with_format(
     regexp: &str,
     parse: ParseFn,
     format: FormatFn,
-) -> Registry {
-    let mut next = define_parameter_type(registry, name, regexp, parse);
+) -> Result<Registry, RegistryError> {
+    let mut next = define_parameter_type(registry, name, regexp, parse)?;
     next.formats.insert(name.to_string(), format);
-    next
+    Ok(next)
 }
 
 /// A custom parameter type as declared, before any expression is compiled
@@ -231,18 +247,8 @@ impl Definitions {
 /// reported before step errors. The messages are a cross-port contract, pinned
 /// word for word by `conformance/registry/cases/`.
 pub fn build_registry(definitions: &Definitions) -> Result<Registry, RegistryError> {
-    extend_registry(&create_registry(), definitions)
-}
-
-/// As [`build_registry`], on top of an already built `base` registry: `base`'s
-/// parameter types are visible to the new steps, and names must be unique
-/// across both.
-pub fn extend_registry(
-    base: &Registry,
-    definitions: &Definitions,
-) -> Result<Registry, RegistryError> {
     let mut declared: HashMap<&str, &ParameterTypeDefinition> = HashMap::new();
-    let mut registry = base.clone();
+    let mut registry = create_registry();
     let builtins = ParameterTypeRegistry::new();
     for parameter_type in &definitions.parameter_types {
         let name = parameter_type.name.as_str();
@@ -259,13 +265,6 @@ pub fn extend_registry(
                 "parameter type {{{name}}} at {here} redeclares a built-in parameter type"
             )));
         }
-        // Declared by `base` itself, whose declaration site is no longer known.
-        if registry.parameter_types.contains(name) {
-            return Err(RegistryError::DuplicateParameterType(format!(
-                "duplicate parameter type {{{name}}} at {here}: \
-                 a parameter type is declared once for the whole project"
-            )));
-        }
         declared.insert(name, parameter_type);
         registry = match &parameter_type.format {
             Some(format) => define_parameter_type_with_format(
@@ -274,13 +273,13 @@ pub fn extend_registry(
                 &parameter_type.regexp,
                 parameter_type.parse.clone(),
                 format.clone(),
-            ),
+            )?,
             None => define_parameter_type(
                 &registry,
                 name,
                 &parameter_type.regexp,
                 parameter_type.parse.clone(),
-            ),
+            )?,
         };
     }
     for step in &definitions.steps {

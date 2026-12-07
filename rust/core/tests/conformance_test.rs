@@ -86,7 +86,8 @@ fn registry_artifact_projects_custom_parameter_types() {
         "airport",
         "[A-Z]{3}",
         std::rc::Rc::new(|g: &[&str]| Value::from(g[0])),
-    );
+    )
+    .unwrap();
     let r = add_step(
         &r,
         "I fly to {airport}",
