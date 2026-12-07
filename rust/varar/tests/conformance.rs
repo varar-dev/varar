@@ -12,7 +12,7 @@
 //!
 //! A bundle may have several step files. They register in name order — the
 //! order every port loads them in — on ONE builder, each with its own context
-//! type (`bundle!(first, second)`).
+//! type (`bundle!(a as "a", b as "b", …)`, any number of them).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -113,23 +113,24 @@ macro_rules! bundle {
         let factory: ContextFactory = Box::new(|_| Rc::new($m::state()) as Rc<dyn Any>);
         (s.into_registry(), factory)
     }};
-    // Two step files: `first` registers before `second`. The stems name the
-    // files, so the factory can tell whose state is being asked for.
-    ($first:ident as $first_stem:literal, $second:ident as $second_stem:literal) => {{
-        let mut first = Steps::new();
-        $first::register(&mut first);
-        let mut second = first.with_state();
-        $second::register(&mut second);
+    // Several step files, registered in the order given (name order) on one
+    // builder, re-typed per file with `with_state`. The stems name the files,
+    // so the factory can tell whose state is being asked for.
+    ($($m:ident as $stem:literal),+ $(,)?) => {{
+        let s = Steps::<()>::new();
+        $(
+            let mut s = s.with_state();
+            $m::register(&mut s);
+        )+
         let factory: ContextFactory = Box::new(|file| {
-            if is_step_file(file, $first_stem) {
-                Rc::new($first::state()) as Rc<dyn Any>
-            } else if is_step_file(file, $second_stem) {
-                Rc::new($second::state()) as Rc<dyn Any>
-            } else {
-                panic!("no state for step file {file}")
-            }
+            $(
+                if is_step_file(file, $stem) {
+                    return Rc::new($m::state()) as Rc<dyn Any>;
+                }
+            )+
+            panic!("no state for step file {file}")
         });
-        (second.into_registry(), factory)
+        (s.into_registry(), factory)
     }};
 }
 
