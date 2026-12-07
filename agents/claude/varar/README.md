@@ -21,7 +21,8 @@ Then ask Claude to set Varar up, or run `/varar:varar-setup`.
 - **`/varar:varar-analyze`** brings Varar to a codebase that already exists. It
   surveys the code, interviews you about the rules it is meant to follow, and
   writes the first oaths from your answers, leaving the rules the code breaks
-  in your backlog.
+  in your backlog. It does the same for a prototype that was built ahead of
+  its specification, before the prototype is kept.
 - **The `varar` skill** teaches Claude how oaths behave: how a sentence matches
   a step, where an example begins and ends, drift, and how to write steps.
   Your project's taste wins: put a `## Varar style` section in `AGENTS.md` or
