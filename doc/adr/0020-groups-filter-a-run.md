@@ -1,6 +1,6 @@
 # ADR 0020 — Groups filter a run; `VARAR_GROUP` picks one
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-05
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, selection, config, parsing, run-result, cross-language
@@ -144,10 +144,9 @@ varar/yahtzee.md
   correct for it, and `varar init` writes that line for `*.select`.
 - A line that selects nothing is an **error** naming the file and line. A
   selection that quietly shrinks is the failure this mechanism must not have.
-- `VARAR_UPDATE=1` rewrites a line whose text no longer matches when drift
-  detection re-identifies the example (the lock's own rule: Jaccard ≥ 0.5), and
-  removes a line whose example or oath is gone. The selection then follows an
-  example through rewording the same way the baseline does.
+- Lines match exactly. `VARAR_UPDATE=1` does not rewrite them: a line whose
+  example was reworded or removed is the error above, and the fix is to copy
+  the new line from `varar.lock` (see open question 1, resolved).
 
 The groups are **not** stored in `varar.lock` itself: see Alternatives.
 
@@ -312,9 +311,26 @@ A concept no corpus pins drifts, so this lands with:
 
 1. **Fuzzy re-identification on `VARAR_UPDATE=1`** for selection files reuses
    the drift rule, but a wrong match here changes what runs, not just what the
-   baseline says. Exact match plus the dangling-line error may be enough.
+   baseline says. *Resolved: exact match plus the dangling-line error. Nothing
+   rewrites a selection file.*
 2. **The run-result location** `.varar/<group>/<oath>.json` assumes consumers
    want one result per level. If the editor only ever shows one, a single file
    with `group` in it would do.
 3. **A tag on a single header-bound row.** There is no place for a comment
    inside a GFM table. Unsupported until someone needs it.
+
+## Implementation notes
+
+- The run result's `version` stays `3`: ADR 0021 had already moved it to 3 in
+  the same unreleased version, and `group` and `skipped` arrived alongside.
+- The core's selector takes the oath paths a `glob` selector matched, not the
+  globs: each port resolves them with the code it uses for `docs`, so the core
+  reads no file. No corpus pins glob semantics across ports, as none does for
+  `docs`.
+- Tag diagnostics: `tag-attaches-to-nothing` is an error (a selection would
+  quietly shrink), `tag-merges-into-example` a warning (the tags still apply).
+- Adapters that plan the whole project at once (Go, Ruby, Rust, Dart) fail the
+  whole run on a selection file line that selects nothing; those that plan
+  per oath (vitest, pytest, unittest, JUnit, Kotest, vstest) fail that oath
+  with one `varar:selection` test. Both fail loudly, which is what §3 asks.
+- The "add to group" LSP code action and CLI command are not built yet.
