@@ -3,7 +3,7 @@ package core
 import (
 	"fmt"
 
-	ce "github.com/cucumber/cucumber-expressions-go"
+	ce "github.com/cucumber/cucumber-expressions/go/v20"
 )
 
 // Building a registry from collected registrations.
