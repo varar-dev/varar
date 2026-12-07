@@ -18,16 +18,16 @@ test('steps() sets a per-stepfile factory keyed by caller path', () => {
   const f = contextFactory()
   // `steps` was just called from THIS file, so look it up by our path.
   const here = new URL(import.meta.url).pathname
-  const c1 = f(here)
-  const c2 = f(here)
+  const c1 = f.createContext(here, {})
+  const c2 = f.createContext(here, {})
   expect(c1).toEqual({ balance: 0 })
   expect(c1).not.toBe(c2)
 })
 
 test('contextFactory() returns a default `{}` for a stepfile that did not call steps', () => {
   const here = new URL(import.meta.url).pathname
-  expect(contextFactory()(here)).toEqual({})
-  expect(contextFactory()('/some/other/file.steps.ts')).toEqual({})
+  expect(contextFactory().createContext(here, {})).toEqual({})
+  expect(contextFactory().createContext('/some/other/file.steps.ts', {})).toEqual({})
 })
 
 test('duplicate stimulus() calls throw at buildRegistry()', () => {
@@ -283,7 +283,7 @@ test('steps() without a factory registers steps against an empty state', () => {
   const r = buildRegistry()
   expect(r.steps).toHaveLength(2)
   const here = new URL(import.meta.url).pathname
-  expect(contextFactory()(here)).toEqual({})
+  expect(contextFactory().createContext(here, {})).toEqual({})
 })
 
 test('steps() without a factory still enforces once-per-file', () => {

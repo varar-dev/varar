@@ -5,6 +5,7 @@ require 'varar/core/plan'
 require 'varar/core/reference'
 require 'varar/core/execute'
 require 'varar/core/failure_anchor'
+require 'varar/core/release'
 
 module Varar
   module Core
@@ -211,19 +212,31 @@ module Varar
         end
       end
 
+      # The example's first line in this oath, as the run result has it: a step a
+      # reference block spliced in has its line in another document.
+      def first_line(planned)
+        step = planned.steps.find { |s| s.doc_path.nil? } || planned.steps.first
+        step ? step.match_span.start_line : 0
+      end
+
       # Run all examples and return the four-artifact bundle. Port of runConformance.
-      def run_conformance(doc, registry, create_context, parameter_types = [], workspace = nil)
+      # +release_context+ releases what each example's state acquired (ADR 0021).
+      def run_conformance(doc, registry, create_context, parameter_types = [], workspace = nil,
+                          release_context: nil)
         execution = Plan.plan(doc, registry, workspace || Reference.empty_workspace)
         observed = Hash.new { |h, k| h[k] = [] }
         observer = ->(o) { observed[o.example_index] << o }
-        queue = Execute.collect_examples(execution, create_context: create_context, observer: observer)
+        queue = Execute.collect_examples(execution, create_context: create_context,
+                                                    release_context: release_context, observer: observer)
 
         trace_examples = queue.each_with_index.map do |queued, k|
           outcome = 'pass'
+          released = []
           begin
             queued.run.call
-          rescue StandardError
+          rescue StandardError => e
             outcome = 'fail'
+            released = Release.read(e)
           end
 
           planned = execution.examples[k]
@@ -246,7 +259,14 @@ module Varar
             step_dict
           end
 
-          { 'name' => queued.name, 'outcome' => outcome, 'steps' => steps }
+          trace = { 'name' => queued.name, 'outcome' => outcome, 'steps' => steps }
+          unless released.empty?
+            line = first_line(planned)
+            trace['releaseFailures'] = released.map do |r|
+              { 'kind' => 'thrown', 'line' => line, 'message' => r.message }
+            end
+          end
+          trace
         end
 
         {

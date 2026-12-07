@@ -21,7 +21,7 @@ use varar_core::reference::build_workspace;
 use std::any::Any;
 use std::rc::Rc;
 
-use varar::{Registry, Steps};
+use varar::{Registry, RunContext, Steps};
 use varar_core::conformance::{run_conformance, to_plan_artifact, to_registry_artifact};
 use varar_core::json_value::parse_json_value;
 use varar_core::parse::parse;
@@ -91,6 +91,10 @@ mod b29_flights;
 mod b29_places;
 #[path = "../../../conformance/bundles/30-float-parameter/halves.steps.rs"]
 mod b30;
+#[path = "../../../conformance/bundles/31-state-release/garden.steps.rs"]
+mod b31_garden;
+#[path = "../../../conformance/bundles/31-state-release/house.steps.rs"]
+mod b31_house;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -98,7 +102,30 @@ mod b30;
 // builder, re-typed per file with `with_state`, and boxes a state factory that
 // hands each step file its own state. Every arm yields the same
 // `(Registry, ContextFactory)` pair.
-type ContextFactory = Box<dyn Fn(&str) -> Rc<dyn Any>>;
+type ContextFactory = Box<dyn Fn(&str, &RunContext) -> Rc<dyn Any>>;
+
+/// A fixture's `state` — `fn() -> Ctx`, or `fn(&RunContext) -> Ctx` for one
+/// that releases something and wants to see the example's failure (ADR 0021).
+/// `M` only tells the two shapes apart.
+trait StateFn<C, M> {
+    fn make(&self, run: &RunContext) -> C;
+}
+
+impl<C, F: Fn() -> C> StateFn<C, ()> for F {
+    fn make(&self, _run: &RunContext) -> C {
+        self()
+    }
+}
+
+impl<C, F: Fn(&RunContext) -> C> StateFn<C, RunContext> for F {
+    fn make(&self, run: &RunContext) -> C {
+        self(run)
+    }
+}
+
+fn make_state<C: 'static, M>(state: impl StateFn<C, M>, run: &RunContext) -> Rc<dyn Any> {
+    Rc::new(state.make(run))
+}
 
 /// Whether `source_file` (a registration's `file!()`-style path) is the step
 /// file `<stem>.steps.rs`.
@@ -112,7 +139,7 @@ macro_rules! bundle {
     ($m:ident) => {{
         let mut s = Steps::new();
         $m::register(&mut s);
-        let factory: ContextFactory = Box::new(|_| Rc::new($m::state()) as Rc<dyn Any>);
+        let factory: ContextFactory = Box::new(|_, run| make_state($m::state, run));
         (s.into_registry(), factory)
     }};
     // Several step files, registered in the order given (name order) on one
@@ -124,10 +151,10 @@ macro_rules! bundle {
             let mut s = s.with_state();
             $m::register(&mut s);
         )+
-        let factory: ContextFactory = Box::new(|file| {
+        let factory: ContextFactory = Box::new(|file, run| {
             $(
                 if is_step_file(file, $stem) {
-                    return Rc::new($m::state()) as Rc<dyn Any>;
+                    return make_state($m::state, run);
                 }
             )+
             panic!("no state for step file {file}")
@@ -169,6 +196,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
             bundle!(b29_flights as "flights", b29_places as "places")
         }
         "30-float-parameter" => bundle!(b30),
+        "31-state-release" => bundle!(b31_garden as "garden", b31_house as "house"),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

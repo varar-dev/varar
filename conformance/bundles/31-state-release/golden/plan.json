@@ -1,0 +1,426 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house. The house has 2 openings",
+      "name": "A passing example releases what its factory acquired",
+      "scopeStack": [
+        "State release",
+        "A passing example releases what its factory acquired"
+      ],
+      "span": {
+        "endCol": 43,
+        "endLine": 15,
+        "endOffset": 705,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 663
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 15,
+            "endOffset": 678,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 663
+          },
+          "matchedExpression": "I build a house",
+          "paramSpans": [],
+          "text": "I build a house"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 42,
+            "endLine": 15,
+            "endOffset": 704,
+            "startCol": 18,
+            "startLine": 15,
+            "startOffset": 680
+          },
+          "matchedExpression": "The house has {int} openings",
+          "paramSpans": [
+            {
+              "endCol": 33,
+              "endLine": 15,
+              "endOffset": 695,
+              "startCol": 32,
+              "startLine": 15,
+              "startOffset": 694
+            }
+          ],
+          "text": "The house has 2 openings"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house. The roof falls in",
+      "name": "A failing step does not stop the release, which sees the failure",
+      "scopeStack": [
+        "State release",
+        "A failing step does not stop the release, which sees the failure"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 19,
+        "endOffset": 811,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 776
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 19,
+            "endOffset": 791,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 776
+          },
+          "matchedExpression": "I build a house",
+          "paramSpans": [],
+          "text": "I build a house"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 19,
+            "endOffset": 810,
+            "startCol": 18,
+            "startLine": 19,
+            "startOffset": 793
+          },
+          "matchedExpression": "The roof falls in",
+          "paramSpans": [],
+          "text": "The roof falls in"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house. I paint the house. The house has 2 openings",
+      "name": "A stimulus that replaces the state does not lose what was acquired",
+      "scopeStack": [
+        "State release",
+        "A stimulus that replaces the state does not lose what was acquired"
+      ],
+      "span": {
+        "endCol": 62,
+        "endLine": 23,
+        "endOffset": 945,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 884
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 23,
+            "endOffset": 899,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 884
+          },
+          "matchedExpression": "I build a house",
+          "paramSpans": [],
+          "text": "I build a house"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 23,
+            "endOffset": 918,
+            "startCol": 18,
+            "startLine": 23,
+            "startOffset": 901
+          },
+          "matchedExpression": "I paint the house",
+          "paramSpans": [],
+          "text": "I paint the house"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 61,
+            "endLine": 23,
+            "endOffset": 944,
+            "startCol": 37,
+            "startLine": 23,
+            "startOffset": 920
+          },
+          "matchedExpression": "The house has {int} openings",
+          "paramSpans": [
+            {
+              "endCol": 52,
+              "endLine": 23,
+              "endOffset": 935,
+              "startCol": 51,
+              "startLine": 23,
+              "startOffset": 934
+            }
+          ],
+          "text": "The house has 2 openings"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The next house falls down while it is built",
+      "name": "A factory that throws still releases what it acquired before throwing › The next house falls down while it is built",
+      "scopeStack": [
+        "State release",
+        "A factory that throws still releases what it acquired before throwing"
+      ],
+      "span": {
+        "endCol": 45,
+        "endLine": 27,
+        "endOffset": 1065,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 1021
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 44,
+            "endLine": 27,
+            "endOffset": 1064,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 1021
+          },
+          "matchedExpression": "The next house falls down while it is built",
+          "paramSpans": [],
+          "text": "The next house falls down while it is built"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house",
+      "name": "A factory that throws still releases what it acquired before throwing › I build a house",
+      "scopeStack": [
+        "State release",
+        "A factory that throws still releases what it acquired before throwing"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 31,
+        "endOffset": 1088,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 1072
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 31,
+            "endOffset": 1087,
+            "startCol": 1,
+            "startLine": 31,
+            "startOffset": 1072
+          },
+          "matchedExpression": "I build a house",
+          "paramSpans": [],
+          "text": "I build a house"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house with a jammed door and a jammed window. I plant a garden with a jammed gate",
+      "name": "Step files are released in reverse order of creation, and every release runs",
+      "scopeStack": [
+        "State release",
+        "Step files are released in reverse order of creation, and every release runs"
+      ],
+      "span": {
+        "endCol": 37,
+        "endLine": 36,
+        "endOffset": 1263,
+        "startCol": 1,
+        "startLine": 35,
+        "startOffset": 1171
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 55,
+            "endLine": 35,
+            "endOffset": 1225,
+            "startCol": 1,
+            "startLine": 35,
+            "startOffset": 1171
+          },
+          "matchedExpression": "I build a house with a jammed door and a jammed window",
+          "paramSpans": [],
+          "text": "I build a house with a jammed door and a jammed window"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 36,
+            "endLine": 36,
+            "endOffset": 1262,
+            "startCol": 1,
+            "startLine": 36,
+            "startOffset": 1227
+          },
+          "matchedExpression": "I plant a garden with a jammed gate",
+          "paramSpans": [],
+          "text": "I plant a garden with a jammed gate"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house with a jammed door",
+      "name": "A release that throws fails a passing example",
+      "scopeStack": [
+        "State release",
+        "A release that throws fails a passing example"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 40,
+        "endOffset": 1350,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 1315
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 40,
+            "endOffset": 1349,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 1315
+          },
+          "matchedExpression": "I build a house with a jammed door",
+          "paramSpans": [],
+          "text": "I build a house with a jammed door"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I build a house with a jammed door. The roof falls in",
+      "name": "A release that throws is reported beside the example's own failure",
+      "scopeStack": [
+        "State release",
+        "A release that throws is reported beside the example's own failure"
+      ],
+      "span": {
+        "endCol": 55,
+        "endLine": 44,
+        "endOffset": 1477,
+        "startCol": 1,
+        "startLine": 44,
+        "startOffset": 1423
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 44,
+            "endOffset": 1457,
+            "startCol": 1,
+            "startLine": 44,
+            "startOffset": 1423
+          },
+          "matchedExpression": "I build a house with a jammed door",
+          "paramSpans": [],
+          "text": "I build a house with a jammed door"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 54,
+            "endLine": 44,
+            "endOffset": 1476,
+            "startCol": 37,
+            "startLine": 44,
+            "startOffset": 1459
+          },
+          "matchedExpression": "The roof falls in",
+          "paramSpans": [],
+          "text": "The roof falls in"
+        }
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The log reads:",
+      "name": "The log",
+      "scopeStack": [
+        "State release",
+        "The log"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 83,
+        "endOffset": 2383,
+        "startCol": 1,
+        "startLine": 48,
+        "startOffset": 1491
+      },
+      "steps": [
+        {
+          "args": [],
+          "docString": {
+            "content": "house 1: acquire door\nhouse 1: acquire window\nhouse 1: release window\nhouse 1: release door\nhouse 2: acquire door\nhouse 2: acquire window\nhouse 2: release window, seeing: the roof fell in\nhouse 2: release door, seeing: the roof fell in\nhouse 3: acquire door\nhouse 3: acquire window\nhouse 3: release window\nhouse 3: release door\nhouse 4: acquire door\nhouse 4: acquire window\nhouse 4: release window\nhouse 4: release door\nhouse 5: acquire door\nhouse 5: release door, seeing: house 5 fell down\nhouse 6: acquire door\nhouse 6: acquire window\nhouse 6: release window\nhouse 6: release door\nhouse 7: acquire door\nhouse 7: acquire window\nhouse 7: release window\nhouse 7: release door\nhouse 8: acquire door\nhouse 8: acquire window\nhouse 8: release window, seeing: the roof fell in\nhouse 8: release door, seeing: the roof fell in\nhouse 9: acquire door\nhouse 9: acquire window\n",
+            "contentType": "text",
+            "span": {
+              "endCol": 1,
+              "endLine": 83,
+              "endOffset": 2380,
+              "startCol": 1,
+              "startLine": 51,
+              "startOffset": 1515
+            }
+          },
+          "matchSpan": {
+            "endCol": 15,
+            "endLine": 48,
+            "endOffset": 1505,
+            "startCol": 1,
+            "startLine": 48,
+            "startOffset": 1491
+          },
+          "matchedExpression": "The log reads:",
+          "paramSpans": [],
+          "text": "The log reads:"
+        }
+      ]
+    }
+  ]
+}

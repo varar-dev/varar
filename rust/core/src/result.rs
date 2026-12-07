@@ -72,9 +72,19 @@ pub struct ReferencedDocument {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExampleResult {
     pub name: String,
+    /// [`Status::Failed`] when the example has a `failure` or any
+    /// `release_failures`.
     pub status: Status,
     pub lines: Vec<usize>,
+    /// What failed in the example's steps. `None` when they passed — also when
+    /// only releasing the state failed.
     pub failure: Option<ExampleFailure>,
+    /// Errors raised while releasing the example's state (ADR 0021), reported
+    /// in addition to `failure`, never instead of it. Written as
+    /// `releaseFailures`, absent when empty. A release error has no step, so
+    /// its `line` is the example's first line and it has no `cells`, `anchor`
+    /// or `doc_path`.
+    pub release_failures: Vec<ExampleFailure>,
 }
 
 /// The persisted run result for one oath file.
@@ -148,16 +158,28 @@ fn write_examples(out: &mut String, examples: &[ExampleResult], depth: usize) {
         indent(out, depth + 2);
         out.push_str("\"lines\": ");
         write_ints(out, &example.lines, depth + 2);
-        match &example.failure {
-            Some(failure) => {
-                out.push_str(",\n");
-                indent(out, depth + 2);
-                out.push_str("\"failure\": ");
-                write_failure(out, failure, depth + 2);
+        if let Some(failure) = &example.failure {
+            out.push_str(",\n");
+            indent(out, depth + 2);
+            out.push_str("\"failure\": ");
+            write_failure(out, failure, depth + 2);
+        }
+        if !example.release_failures.is_empty() {
+            out.push_str(",\n");
+            indent(out, depth + 2);
+            out.push_str("\"releaseFailures\": [\n");
+            for (k, failure) in example.release_failures.iter().enumerate() {
+                indent(out, depth + 3);
+                write_failure(out, failure, depth + 3);
+                if k + 1 < example.release_failures.len() {
+                    out.push(',');
+                }
                 out.push('\n');
             }
-            None => out.push('\n'),
+            indent(out, depth + 2);
+            out.push(']');
         }
+        out.push('\n');
         indent(out, depth + 1);
         out.push('}');
         if i + 1 < examples.len() {

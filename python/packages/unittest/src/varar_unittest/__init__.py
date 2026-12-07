@@ -29,7 +29,7 @@ from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
 from varar_core.diagnostics import drift_detected
 from varar_core.drift import new_example_notice, prune_baselines, reconcile_drift
 from varar_core.execute import is_unexpected_pass_error
-from varar_core.failure import to_failure
+from varar_core.failure import to_example_failures
 from varar_core.parse import parse
 from varar_core.reference import OathWorkspace, build_workspace
 from varar_core.result import ExampleResult
@@ -42,6 +42,7 @@ from varar_runner.run import (
     diagnostic_failures,
     examples_with_runs,
     plan_oath,
+    with_release_failures,
 )
 from varar_runner.steps import LoadedSteps, load_steps
 
@@ -128,7 +129,9 @@ def _oath_test_case(
     # a relative reference resolves alike and two same-named oaths in different
     # directories stay distinct (ADR 0016).
     execution_plan = plan_oath(rel, source, loaded.registry, workspace)
-    pairs = examples_with_runs(execution_plan, loaded.create_context, RecordingReporter())
+    pairs = examples_with_runs(
+        execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
+    )
 
     # The sources of every oath this one's steps were spliced in from (ADR
     # 0016). Their hashes go in the run record, so a consumer can tell a stale
@@ -225,11 +228,17 @@ def _make_test_method(
         )
     )
 
-    def record(status: str, failure: Any = None) -> None:
+    def record(status: str, failure: Any = None, released: tuple = ()) -> None:
         results.record(
             rel_path,
             source,
-            ExampleResult(name=example.name, status=status, lines=lines, failure=failure),
+            ExampleResult(
+                name=example.name,
+                status=status,
+                lines=lines,
+                failure=failure,
+                release_failures=released,
+            ),
             referenced_sources,
         )
 
@@ -239,15 +248,22 @@ def _make_test_method(
         except Exception as err:
             # Recorded here, where the exception is still in hand: to_failure
             # reads the anchor the executor attached to it.
-            record("failed", to_failure(err, rel_path, lines[0] if lines else 0))
+            record("failed", *to_example_failures(err, rel_path, lines[0] if lines else 0))
             if _is_var_diff_error(err):
                 # A markdown/return mismatch is a test *failure* (not an
                 # error): re-raise as failureException with the rendered,
-                # span-anchored message. Other exceptions propagate as
+                # span-anchored message — which lists any release errors
+                # after it (ADR 0021). Other exceptions propagate as
                 # errors with their traceback (including the "at <step>
                 # (<path>:<line>:<col>)" note the core attaches).
                 raise self.failureException(render_failure(err, source, rel_path)) from err
-            raise
+            # When releasing the example's state failed too (ADR 0021), every
+            # release error is raised beside the example's own failure, in
+            # one exception group.
+            reported = with_release_failures(err)
+            if reported is err:
+                raise
+            raise reported from None
         record("passed")
 
     # First docstring line is unittest's shortDescription — verbose output

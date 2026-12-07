@@ -85,7 +85,7 @@ public final class Results {
         write(
                 root,
                 new Result.OathResults(
-                        2, oathPath, Hash.hashSource(sources.get(oathPath)), List.copyOf(recorded), docs));
+                        Result.VERSION, oathPath, Hash.hashSource(sources.get(oathPath)), List.copyOf(recorded), docs));
     }
 
     /** Writes every oath still held — for a runner with no per-file completion hook. */

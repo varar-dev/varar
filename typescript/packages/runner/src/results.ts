@@ -54,7 +54,7 @@ export function buildOathResults(
     .map(([path, referencedSource]) => ({ path, sourceHash: hashSource(referencedSource) }))
     .sort((a, b) => a.path.localeCompare(b.path))
   return {
-    version: 2,
+    version: 3,
     oathPath,
     sourceHash: hashSource(source),
     ...(documents.length > 0 ? { documents } : {}),

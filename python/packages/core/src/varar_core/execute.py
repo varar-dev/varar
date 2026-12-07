@@ -29,6 +29,12 @@ from varar_core.failure_anchor import (
 )
 from varar_core.param_diff import compare_params
 from varar_core.plan import ExecutionPlan, PlannedStep
+from varar_core.release import (
+    ExampleScope,
+    ReleaseError,
+    as_exception,
+    attach_release_failures,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -61,14 +67,33 @@ class StepObservation:
     error: Any = field(default=None)
 
 
+# Creates one step file's state for one example: ``(step_file, scope) -> state``
+# (or a coroutine resolving to it). ``scope`` is a fresh, opaque ExampleScope per
+# example run, handed to both context ports, so a shell that remembers what a
+# factory acquired (ADR 0021) can tell one example's resources from another's.
+CreateContext = Callable[[str, ExampleScope], Any]
+
+# The counterpart of CreateContext (ADR 0021): release what the state of
+# ``step_file`` acquired — ``(step_file, state, failure, scope)``. Called once
+# per example for every step file whose factory was called — also when that
+# factory raised, with ``state`` None — after the last step, whatever happened,
+# in reverse order of creation. ``failure`` is what failed the example (None
+# when it passed), decided before any release runs. A release reports its errors
+# by returning them (so every resource is released even when one fails) or by
+# raising; either way they are reported IN ADDITION to the example's own
+# failure, never instead of it. May return a coroutine resolving to the errors.
+ReleaseContext = Callable[[str, Any, Any, ExampleScope], Any]
+
+
 @dataclass
 class ExecutePorts:
     """Ports that execute_plan requires from the shell."""
 
     sink: Any                                            # TestSink protocol
     reporter: Any                                        # Reporter protocol
-    create_context: Optional[Callable[[str], Any]] = None
+    create_context: Optional[CreateContext] = None
     observer: Optional[Any] = None                       # ExecutionObserver protocol
+    release_context: Optional[ReleaseContext] = None
 
 
 @dataclass
@@ -76,8 +101,9 @@ class CollectPorts:
     """Ports for collect_examples (the sink is wired internally)."""
 
     reporter: Any
-    create_context: Optional[Callable[[str], Any]] = None
+    create_context: Optional[CreateContext] = None
     observer: Optional[Any] = None
+    release_context: Optional[ReleaseContext] = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +138,7 @@ def collect_examples(plan: ExecutionPlan, ports: CollectPorts) -> tuple[QueuedEx
             reporter=ports.reporter,
             create_context=ports.create_context,
             observer=ports.observer,
+            release_context=ports.release_context,
         ),
     )
     return tuple(queue)
@@ -133,9 +160,10 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
     for d in plan.diagnostics:
         ports.reporter.diagnostic(d)
 
-    _create_context: Callable[[str], Any] = (
-        ports.create_context if ports.create_context is not None else lambda _: {}
+    _create_context: CreateContext = (
+        ports.create_context if ports.create_context is not None else lambda _f, _s: {}
     )
+    _release_context = ports.release_context
     oath_path = plan.doc.path
 
     for example_index, ex in enumerate(plan.examples):
@@ -152,19 +180,16 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
             def run() -> None:
                 # One frozen state object per stepfile, lazily created.
                 state_by_file: dict[str, Any] = {}
+                # The step files whose factory was called, in order — including
+                # one whose factory raised, which may still have acquired
+                # something.
+                created: list[str] = []
+                scope = ExampleScope()
                 last_return: Any = None
                 thrown: Any = None
 
                 for i, step in enumerate(ex.steps):
                     file: str = step.step_def.expression_source_file
-
-                    # Lazy initialisation of per-file state.
-                    if file not in state_by_file:
-                        ctx = _create_context(file)
-                        if inspect.iscoroutine(ctx):
-                            ctx = asyncio.run(ctx)
-                        state_by_file[file] = ctx
-                    state = state_by_file[file]
 
                     # Build the trailing extra arg list (data table or doc string).
                     extra: list[Any] = []
@@ -180,6 +205,16 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                         extra.append(step.doc_string.content)
 
                     try:
+                        # Lazy initialisation of per-file state. A factory that
+                        # raises fails the step that needed its state.
+                        if file not in created:
+                            created.append(file)
+                            ctx = _create_context(file, scope)
+                            if inspect.iscoroutine(ctx):
+                                ctx = asyncio.run(ctx)
+                            state_by_file[file] = ctx
+                        state = state_by_file[file]
+
                         returned = step.step_def.handler(state, *step.args, *extra)
                         if inspect.iscoroutine(returned):
                             returned = asyncio.run(returned)
@@ -357,22 +392,54 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                             )
                         thrown = augmented
 
-                # Expected-failure inversion.
+                # The example's verdict, decided before release: what it will
+                # report.
+                failed = False
+                failure: Any = None
                 if ex.expected_outcome == "fail":
                     if thrown is None:
                         last_step_or_none = ex.steps[-1] if ex.steps else None
                         e = UnexpectedPassError()
-                        if last_step_or_none is not None:
-                            raise _augment_stack(e, last_step_or_none, oath_path)
-                        raise e
-                    if ex.expected_error_message is not None:
-                        msg = str(thrown)
-                        if ex.expected_error_message not in msg:
-                            raise thrown
-                    return  # satisfied expected-failure → resolve (pass)
+                        failed = True
+                        failure = (
+                            _augment_stack(e, last_step_or_none, oath_path)
+                            if last_step_or_none is not None
+                            else e
+                        )
+                    elif ex.expected_error_message is not None:
+                        if ex.expected_error_message not in str(thrown):
+                            failed = True
+                            failure = thrown
+                    # else: satisfied expected-failure → resolve (pass)
+                elif thrown is not None:
+                    failed = True
+                    failure = thrown
 
-                if thrown is not None:
-                    raise thrown
+                # Release every state that was created, last first (ADR 0021).
+                # One release that fails does not stop the others.
+                release_errors: list[Exception] = []
+                if _release_context is not None:
+                    for created_file in reversed(created):
+                        try:
+                            errors = _release_context(
+                                created_file,
+                                state_by_file.get(created_file),
+                                failure if failed else None,
+                                scope,
+                            )
+                            if inspect.iscoroutine(errors):
+                                errors = asyncio.run(errors)
+                            if errors:
+                                release_errors.extend(as_exception(e) for e in errors)
+                        except Exception as err:
+                            release_errors.append(err)
+
+                if failed:
+                    if release_errors:
+                        attach_release_failures(failure, release_errors)
+                    raise failure
+                if release_errors:
+                    raise ReleaseError(release_errors)
 
             return run
 

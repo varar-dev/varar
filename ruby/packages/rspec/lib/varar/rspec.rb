@@ -73,7 +73,7 @@ module Varar
       # different directories stay distinct (ADR 0016).
       plan = Runner.plan_oath(rel, source, loaded.registry, workspace)
       referenced = referenced_sources(plan, workspace)
-      pairs = Runner.examples_with_runs(plan, loaded.create_context, Runner::RecordingReporter.new)
+      pairs = Runner.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new)
       # A paragraph that became an example (#120) is named on stderr when the
       # baseline is rewritten — a notice, never a failure.
       notify = ->(line) { $stderr.write("#{line}\n") }
@@ -95,14 +95,17 @@ module Varar
             # reads the anchor the executor attached to it.
             results.record(rel, source, Core::ExampleResult.new(
                                           name: example.name, status: 'failed', lines: lines,
-                                          failure: Core::Failures.to_failure(e, rel, lines.first || 0)
+                                          **Core::Failures.to_example_failures(e, rel, lines.first || 0)
                                         ), referenced)
-            raise Runner.render_failure(e, source, rel) if RSpec.var_diff_error?(e)
+            # Release errors (ADR 0021) are appended to the example's own
+            # failure — RSpec shows one error per example.
+            note = Runner.release_failures_note(e)
+            raise "#{Runner.render_failure(e, source, rel)}#{note}" if RSpec.var_diff_error?(e)
 
-            raise
+            raise Runner.with_release_failures(e)
           else
             results.record(rel, source, Core::ExampleResult.new(
-                                          name: example.name, status: 'passed', lines: lines, failure: nil
+                                          name: example.name, status: 'passed', lines: lines
                                         ), referenced)
           end
         end

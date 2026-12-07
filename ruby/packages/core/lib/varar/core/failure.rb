@@ -2,6 +2,7 @@
 
 require 'varar/core/cell_diff'
 require 'varar/core/failure_anchor'
+require 'varar/core/release'
 require 'varar/core/result'
 
 module Varar
@@ -32,6 +33,21 @@ module Varar
           anchor: anchor && AnchorRange.new(from: anchor.start_offset, to: anchor.end_offset),
           doc_path: FailureAnchor.attached_doc_path(error)
         )
+      end
+
+      # What an example that raised reports in its run result, as keyword
+      # arguments for ExampleResult: `failure` for what failed in its steps,
+      # `release_failures` for what failed while releasing its state (ADR 0021).
+      # An example whose steps passed and whose release raised has only
+      # `release_failures`. A release error has no step, so its `line` is the
+      # example's first line.
+      def to_example_failures(error, oath_path, first_line)
+        {
+          failure: error.is_a?(ReleaseError) ? nil : to_failure(error, oath_path, first_line),
+          release_failures: Release.read(error).map do |e|
+            ExampleFailure.new(line: first_line, message: e.message, stack: render_stack(e))
+          end
+        }
       end
 
       # Every mismatched cell — table, header-bound row, inline capture or doc

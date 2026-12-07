@@ -63,11 +63,22 @@ type ReferencedDocument struct {
 // step spliced in from another oath contributes none, because its line is not
 // in this file.
 type ExampleResult struct {
-	Name    string          `json:"name"`
-	Status  ExampleStatus   `json:"status"`
-	Lines   []int           `json:"lines"`
+	Name   string        `json:"name"`
+	Status ExampleStatus `json:"status"`
+	Lines  []int         `json:"lines"`
+	// Failure is what failed in the example's steps: nil when they passed —
+	// also when only releasing the state failed.
 	Failure *ExampleFailure `json:"failure,omitempty"`
+	// ReleaseFailures are the errors raised while releasing the example's state
+	// (ADR 0021), reported in addition to Failure, never instead of it. A
+	// release error has no step, so its Line is the example's first line and it
+	// has no Cells, Anchor or DocPath. Status is failed when Failure is set or
+	// this is non-empty.
+	ReleaseFailures []ExampleFailure `json:"releaseFailures,omitempty"`
 }
+
+// ResultsVersion is the run-result wire-format version this port writes.
+const ResultsVersion = 3
 
 // OathResults is the persisted run result for one oath file. OathPath uses
 // POSIX separators and is relative to the workspace root; SourceHash is

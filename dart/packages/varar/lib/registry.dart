@@ -3,3 +3,4 @@
 library;
 
 export 'src/internal.dart' show LoadedSteps, callerLocationFromStack, loadSteps;
+export 'src/run_context.dart' show ExampleRun;

@@ -19,8 +19,46 @@ import kotlinx.coroutines.runBlocking
  * Bridges an author's bare data-class state into the Java engine's `C extends State` bound: the
  * factory boxes, every wrapped handler unboxes to invoke the author lambda with the state as
  * receiver, and reboxes the result. Never visible outside this module.
+ *
+ * Closing the box closes the state it holds, when that state is [AutoCloseable] (ADR 0021): Varar
+ * closes the last state of an example, the one the last stimulus returned, when the example ends.
  */
-internal class StateBox<C : Any>(val value: C) : State
+internal class StateBox<C : Any>(val value: C) : State, AutoCloseable {
+    override fun close() {
+        (value as? AutoCloseable)?.close()
+    }
+}
+
+/**
+ * What a state factory may receive: the run context of one example (ADR 0021).
+ *
+ * A state that acquires something implements [AutoCloseable], and Varar closes the last state when
+ * the example ends, whatever happened. A state that wants to know how the example went keeps the
+ * context its factory was given and reads [failure] in `close()`:
+ * ```kotlin
+ * data class Browser(val page: Page, val run: RunContext) : AutoCloseable {
+ *     override fun close() {
+ *         if (run.failure != null) page.screenshot("failure.png")
+ *         page.close()
+ *     }
+ * }
+ *
+ * val browserSteps = steps({ run: RunContext -> Browser(openPage(), run) }) { … }
+ * ```
+ */
+interface RunContext {
+    /**
+     * What failed the example — the thrown error, or the mismatch error for a sensor. `null` while
+     * the example runs and when it passed; set before any state is closed. Read-only: looking
+     * cannot change the verdict.
+     */
+    val failure: Throwable?
+}
+
+/** A state factory that receives the example's [RunContext]; see [steps]. */
+fun interface StateFactory<C : Any> {
+    fun create(run: RunContext): C
+}
 
 /**
  * The varar-kotlin author entry point. Returns an INERT, replayable [StepDefinitions]: nothing
@@ -35,6 +73,34 @@ fun <C : Any> steps(
 ): StepDefinitions<*> =
     StepDefinitions<StateBox<C>> { steps ->
         steps.state(Supplier { StateBox(factory()) })
+        StepsScope(steps).block()
+    }
+
+/**
+ * As [steps], for a state that wants to know how the example went: the factory receives the
+ * example's [RunContext], which the state keeps and reads [RunContext.failure] from in `close()`.
+ * Declare the parameter's type so the lambda picks this overload:
+ * ```kotlin
+ * val houseSteps = steps({ run: RunContext -> House(openDoor(), run) }) { … }
+ * ```
+ */
+fun <C : Any> steps(
+    factory: StateFactory<C>,
+    block: StepsScope<C>.() -> Unit,
+): StepDefinitions<*> =
+    StepDefinitions<StateBox<C>> { steps ->
+        steps.state(
+            Function<dev.varar.RunContext, StateBox<C>> { run ->
+                StateBox(
+                    factory.create(
+                        object : RunContext {
+                            override val failure: Throwable?
+                                get() = run.failure().orElse(null)
+                        }
+                    )
+                )
+            }
+        )
         StepsScope(steps).block()
     }
 

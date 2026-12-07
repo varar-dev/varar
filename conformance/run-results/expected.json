@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "oathPath": "varar/library.md",
   "sourceHash": "fnv1a:1622dfca",
   "documents": [
@@ -77,6 +77,45 @@
         },
         "docPath": "varar/shared/loans.md"
       }
+    },
+    {
+      "name": "Kai borrowed *Beloved*",
+      "status": "failed",
+      "lines": [
+        24,
+        25
+      ],
+      "releaseFailures": [
+        {
+          "line": 24,
+          "message": "the server did not stop",
+          "stack": "<stack>"
+        }
+      ]
+    },
+    {
+      "name": "Ida borrowed *Middlemarch*",
+      "status": "failed",
+      "lines": [
+        28
+      ],
+      "failure": {
+        "line": 28,
+        "message": "expected the library to agree",
+        "stack": "<stack>"
+      },
+      "releaseFailures": [
+        {
+          "line": 28,
+          "message": "the page did not close",
+          "stack": "<stack>"
+        },
+        {
+          "line": 28,
+          "message": "the server did not stop",
+          "stack": "<stack>"
+        }
+      ]
     }
   ]
 }

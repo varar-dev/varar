@@ -12,7 +12,13 @@ import json
 from pathlib import Path
 
 from varar_core.hash import hash_source
-from varar_core.result import ExampleResult, OathResults, ReferencedDocument, to_wire
+from varar_core.result import (
+    RESULTS_VERSION,
+    ExampleResult,
+    OathResults,
+    ReferencedDocument,
+    to_wire,
+)
 
 
 def result_file_path(root: Path, oath_path: str) -> Path:
@@ -78,7 +84,7 @@ class ResultsCollector:
         written = []
         for oath_path, examples in self._examples.items():
             results = OathResults(
-                version=2,
+                version=RESULTS_VERSION,
                 oath_path=oath_path,
                 source_hash=hash_source(self._sources[oath_path]),
                 examples=tuple(sorted(examples, key=_document_order)),

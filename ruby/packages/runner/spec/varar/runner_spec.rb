@@ -128,7 +128,7 @@ module Varar
           source = File.read(File.join(bundle_dir, 'example.md'), encoding: 'UTF-8')
           plan = described_class.plan_oath('example.md', source, loaded.registry,
                                            Core::Reference.build_workspace(docs))
-          pairs = described_class.examples_with_runs(plan, loaded.create_context, Runner::RecordingReporter.new)
+          pairs = described_class.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new)
 
           actual = pairs.map do |example, run|
             outcome = 'pass'

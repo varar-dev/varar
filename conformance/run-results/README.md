@@ -25,7 +25,7 @@ reads the same payload.
 
 ## The value every port builds
 
-Four examples, one per branch of the writer:
+Six examples, one per branch of the writer:
 
 1. **passed** — no `failure` key at all.
 2. **failed with a mismatch** — `cells` and `anchor` both present, a `£` in the
@@ -37,10 +37,18 @@ Four examples, one per branch of the writer:
    is the `documents` entry at the top level. `lines` holds only this oath's own
    lines: a spliced step contributes none, because its line is not in this file.
 
-That last one is the reason for `version: 2`. A consumer that places a failure
+5. **passed its steps, failed its release** (ADR 0021) — `status: failed`
+   with **no** `failure` key, and one `releaseFailures` entry whose `line` is
+   the example's first line and which has no `cells` or `anchor`.
+6. **failed a step and its release** — the step's `failure` stays, and the
+   release errors sit beside it in `releaseFailures`, in release order.
+
+Number 4 was the reason for `version: 2`. A consumer that places a failure
 in the oath named by `oathPath` without checking `docPath` will underline
 whatever text happens to sit at those offsets — which is why the field is
-pinned here rather than left to each port.
+pinned here rather than left to each port. Numbers 5 and 6 are the reason for
+`version: 3`: a `failed` example without a `failure` is new, and a consumer
+that assumes one would drop the example.
 
 `stack` is fixed to `<stack>` here. On disk it is runtime-shaped (a V8 stack, a
 JVM trace, a rendered Rust location) and no consumer parses it — but it is part

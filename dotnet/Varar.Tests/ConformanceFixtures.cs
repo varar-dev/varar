@@ -45,8 +45,36 @@ public static class ConformanceFixtures
             // Two step files, registered in name order as every port loads them: flights USES
             // {airport} and registers first, places DECLARES it.
             ["29-shared-parameter-type"] = InOrder(Corpus.B29.FlightsSteps.Register, Corpus.B29.PlacesSteps.Register),
+
+            // Two step files again, in name order: the garden, then the house.
+            ["31-state-release"] = InOrder(Corpus.B31.GardenSteps.Register, Corpus.B31.HouseSteps.Register),
             ["30-float-parameter"] = Corpus.B30.HalvesSteps.Register,
         };
+
+    /// <summary>
+    /// Bundles whose states come from the step classes' own <c>Steps.State</c> factories, which
+    /// take the run context and release through IDisposable (ADR 0021) — the mechanism itself is
+    /// what such a bundle pins, so it runs through the same shell the adapter uses.
+    /// </summary>
+    public static readonly IReadOnlySet<string> StatesFromRegistry = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "31-state-release",
+    };
+
+    /// <summary>
+    /// The executor's state ports for a bundle: created and released by the runner's shell, from
+    /// the step classes' factories or from the bundle's <see cref="State"/> fixture.
+    /// </summary>
+    public static ExampleContexts ContextsFor(string bundle, Registry registry)
+    {
+        if (StatesFromRegistry.Contains(bundle))
+        {
+            return Runner.StateContexts.Of(registry);
+        }
+
+        var state = StateFor(bundle);
+        return Runner.StateContexts.Of((file, _) => state(file));
+    }
 
     /// <summary>A bundle with several step files: one registrar folding each into the same builder, in the order given.</summary>
     private static Action<Steps> InOrder(params Action<Steps>[] registrars) =>

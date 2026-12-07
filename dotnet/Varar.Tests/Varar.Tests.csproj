@@ -18,6 +18,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../Varar/Varar.csproj" />
+    <!-- The shell that creates and releases each example's states (ADR 0021), as the adapter does. -->
+    <ProjectReference Include="../Varar.Runner/Varar.Runner.csproj" />
   </ItemGroup>
 
   <!-- The per-bundle conformance step fixtures live in the shared corpus, not this project dir. -->

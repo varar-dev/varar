@@ -14,7 +14,7 @@ test('loadSteps builds registry with registered steps', async () => {
   // createContext, called with the step's expressionSourceFile, returns the factory's state
   const stepDef = loaded.registry.steps.find((s) => s.expression === 'I have {int} items')
   expect(stepDef).toBeDefined()
-  const state = await loaded.createContext(stepDef!.expressionSourceFile)
+  const state = await loaded.createContext(stepDef!.expressionSourceFile, {})
   expect(state).toEqual({ count: 0 })
 })
 

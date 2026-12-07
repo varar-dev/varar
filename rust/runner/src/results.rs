@@ -113,7 +113,7 @@ impl Results {
                 })
                 .unwrap_or_default();
             let results = OathResults {
-                version: 2,
+                version: 3,
                 oath_path: oath_path.clone(),
                 source_hash: hash_source(source),
                 documents,

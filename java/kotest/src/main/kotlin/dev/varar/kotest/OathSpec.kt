@@ -87,7 +87,7 @@ abstract class OathSpec(root: Path = Path.of(".")) : FunSpec() {
                     .distinct()
                     .mapNotNull { path -> workspace.docs()[path]?.let { path to it.source() } }
                     .toMap()
-            val runs = Run.examplesWithRuns(plan, loaded.createContext(), Run.RecordingReporter())
+            val runs = Run.examplesWithRuns(plan, loaded.contexts(), Run.RecordingReporter())
             // Reconcile drift: a clean run records/updates varar.lock; a paragraph that was
             // an example and no longer matches becomes a failing test (accept with -Dvarar.update).
             val reconciliation = Drift.reconcile(baselineStore, rel, plan.doc(), plan, update)
@@ -109,12 +109,16 @@ abstract class OathSpec(root: Path = Path.of(".")) : FunSpec() {
                             .map { it.matchSpan().startLine() }
                             .distinct()
                     test(example.name()) {
+                        val firstLine = lines.firstOrNull() ?: 0
                         try {
                             exampleRun.run().run()
                         } catch (failure: Throwable) {
                             // Recorded here, where the Throwable is still in hand:
-                            // Failure.toFailure
-                            // reads the anchor the executor attached to it.
+                            // Failure.toFailure reads the anchor the executor attached to it.
+                            // What failed while releasing the example's state (ADR 0021) is
+                            // recorded beside it, and rides on the failure as suppressed
+                            // exceptions, as try-with-resources reports a close() that throws.
+                            val failures = Failure.toExampleFailures(failure, rel, firstLine)
                             results.record(
                                 rel,
                                 source,
@@ -122,14 +126,15 @@ abstract class OathSpec(root: Path = Path.of(".")) : FunSpec() {
                                     example.name(),
                                     Result.Status.FAILED,
                                     lines,
-                                    Failure.toFailure(failure, rel, lines.firstOrNull() ?: 0),
+                                    failures.failure(),
+                                    failures.releaseFailures(),
                                 ),
                                 referenced,
                             )
                             // Reuse the runner's span-anchored rendering — never
                             // re-derive failure text in an adapter.
                             throw AssertionError(
-                                Render.renderFailure(failure, source, rel),
+                                Render.renderFailure(failure, source, rel, firstLine),
                                 failure,
                             )
                         }

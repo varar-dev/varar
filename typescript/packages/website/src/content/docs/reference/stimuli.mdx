@@ -365,6 +365,240 @@ empty state they can ignore:
   </TabItem>
 </Tabs>
 
+## Releasing what the state acquired
+
+A factory may acquire something for its example: start a server, open a browser
+page, open a database connection. Varar releases it when the example ends,
+through the language's own way of saying "this value must be released":
+
+- **after the last step, whatever happened** — after a pass, after a sensor
+  mismatch, after a step threw, and when the factory itself throws after
+  acquiring something;
+- **once per created state** — a step file whose steps didn't run in an example
+  never had its factory called, and has nothing to release;
+- **last first** — resources in reverse order of acquisition, and step files in
+  reverse order of creation.
+
+Where the state is a typed record and a stimulus returns another value of the
+same type, the state type itself is closeable, and Varar closes the **last**
+state — the one the last stimulus returned. Where the state is a plain object,
+map or dict, release is registered **when the resource is acquired**, in the
+factory, so it does not depend on what later stimuli make of the state. The tabs
+below show which your language does.
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    // `use` takes anything with [Symbol.asyncDispose]() or [Symbol.dispose]()
+    const { stimulus, sensor } = steps(async ({ use }) => ({
+      page: use(await openPage()),
+    }))
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    record Browser(Page page) implements State, AutoCloseable {
+        public void close() { page.close(); }
+    }
+
+    s.state(() -> new Browser(openPage()));
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    data class Browser(val page: Page) : AutoCloseable {
+        override fun close() = page.close()
+    }
+
+    val steps = steps({ Browser(openPage()) }) {
+        // …
+    }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    # A generator factory, as a pytest fixture is written:
+    # what follows the yield is the release.
+    def browser():
+        with open_page() as page:
+            yield {"page": page}
+
+
+    param, stimulus, sensor = steps(browser)
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    # The block given to `use` is the release; `use` returns the resource.
+    steps(lambda do |run|
+      { page: run.use(open_page) { |page| page.close } }
+    end) do
+      # …
+    end
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    // The state (or a field of it) implements Drop. Varar drops the state
+    // when the example ends.
+    impl Drop for Page {
+        fn drop(&mut self) {
+            self.close();
+        }
+    }
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    // Derive the state from Value and implement IAsyncDisposable or IDisposable.
+    sealed record Browser(Page Page) : Value, IAsyncDisposable {
+        public ValueTask DisposeAsync() => Page.CloseAsync();
+    }
+
+    s.State(() => new Browser(OpenPage()));
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    // Use registers an io.Closer and returns it with its own type.
+    func State(file string, run *varar.RunContext) (any, error) {
+    	page, err := openPage()
+    	if err != nil {
+    		return nil, err
+    	}
+    	return Browser{Page: varar.Use(run, page)}, nil
+    }
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    // `use` registers the release callback and returns the resource.
+    final browser = steps<Browser>((RunContext run) async {
+      final page = run.use(await openPage(), (p) => p.close());
+      return (page: page);
+    });
+    ```
+  </TabItem>
+</Tabs>
+
+### Seeing that the example failed
+
+A browser driver wants a screenshot when an example fails, an HTTP driver the
+server's log. The factory receives the example's **run context**, and its
+`failure` is what failed the example: the thrown error, or the mismatch error
+for a sensor. It is absent while the example runs and when it passed, and it is
+set **before** any release runs. It is read-only: release can't change the
+verdict by looking.
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    steps(async (run) => ({ page: run.use(await openPage(run)) }))
+
+    // in the page's [Symbol.asyncDispose]():
+    if (run.failure) await page.screenshot({ path: 'failure.png' })
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    record Browser(Page page, RunContext run) implements State, AutoCloseable {
+        public void close() {
+            run.failure().ifPresent(f -> page.screenshot("failure.png"));
+            page.close();
+        }
+    }
+
+    s.state(run -> new Browser(openPage(), run));
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    data class Browser(val page: Page, val run: RunContext) : AutoCloseable {
+        override fun close() {
+            if (run.failure != null) page.screenshot("failure.png")
+            page.close()
+        }
+    }
+
+    val steps = steps({ run: RunContext -> Browser(openPage(), run) }) {
+        // …
+    }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    def browser(run: RunContext):
+        with open_page() as page:
+            yield {"page": page}
+            if run.failure:
+                page.screenshot("failure.png")
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    run.use(open_page) do |page|
+      page.screenshot('failure.png') if run.failure
+      page.close
+    end
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    // Keep a clone of the run context the factory was given.
+    impl Drop for Page {
+        fn drop(&mut self) {
+            if self.run.failure().is_some() {
+                self.screenshot("failure.png");
+            }
+            self.close();
+        }
+    }
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    sealed record Browser(Page Page, RunContext Run) : Value, IAsyncDisposable {
+        public async ValueTask DisposeAsync() {
+            if (Run.Failure is not null) await Page.ScreenshotAsync("failure.png");
+            await Page.CloseAsync();
+        }
+    }
+
+    s.State(run => new Browser(OpenPage(), run));
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    func (p *Page) Close() error {
+    	if p.run.Failure() != nil {
+    		p.screenshot("failure.png")
+    	}
+    	return p.close()
+    }
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    run.use(await openPage(), (page) async {
+      if (run.failure != null) await page.screenshot('failure.png');
+      await page.close();
+    });
+    ```
+  </TabItem>
+</Tabs>
+
+### When release fails
+
+A release error is reported **in addition** to what happened in the example,
+never instead of it. When the example failed, it keeps its own failure and the
+release errors are reported beside it. When the example passed, it fails, and
+the release errors are what it reports. One failing release does not stop the
+others. The [run result](/reference/run-results/#releasefailures) records them
+as `releaseFailures`.
+
+Release is per example. A resource for the whole run — one server shared by
+every example — belongs in your test framework's global setup.
+
 ## Tables and doc strings
 
 A trailing data table or fenced code block arrives as the last handler

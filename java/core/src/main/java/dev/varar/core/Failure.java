@@ -65,6 +65,32 @@ public final class Failure {
         return new Result.ExampleFailure(line != null ? line : fallbackLine, message, stack, cells, range, docPath);
     }
 
+    /**
+     * What an example that threw reports in its run result: {@code failure} for what failed in
+     * its steps ({@code null} when they passed), {@code releaseFailures} for what failed while
+     * releasing its state (ADR 0021), empty when nothing did.
+     */
+    public record ExampleFailures(Result.ExampleFailure failure, List<Result.ExampleFailure> releaseFailures) {
+        public ExampleFailures {
+            releaseFailures = List.copyOf(releaseFailures);
+        }
+    }
+
+    /**
+     * Port of {@code toExampleFailures} in {@code failure.ts}: splits what an example threw into
+     * its own failure and its release failures. An example whose steps passed and whose release
+     * threw has only release failures. A release error has no step, so its {@code line} is the
+     * example's {@code firstLine}.
+     */
+    public static ExampleFailures toExampleFailures(Throwable error, String oathPath, int firstLine) {
+        List<Result.ExampleFailure> released = new ArrayList<>();
+        for (Throwable e : Release.releaseFailures(error)) {
+            released.add(new Result.ExampleFailure(firstLine, Release.messageOf(e), stackTraceText(e), null));
+        }
+        Result.ExampleFailure failure = Release.isReleaseOnly(error) ? null : toFailure(error, oathPath, firstLine);
+        return new ExampleFailures(failure, released);
+    }
+
     /** Recovers the 1-based failing line from an injected {@code "<oathPath>:<line>)"} frame. */
     private static Integer failingLine(String stack, String oathPath) {
         Pattern pattern = Pattern.compile(Pattern.quote(oathPath) + ":(\\d+)\\)");

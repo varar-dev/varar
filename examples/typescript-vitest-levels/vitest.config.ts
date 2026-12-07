@@ -9,9 +9,6 @@ export default defineConfig({
   test: {
     // Inline the var packages so the plugin and runtime are transformed by vite.
     server: { deps: { inline: [/^@varar\//] } },
-    // Closes the driver each example opened. Varar has no lifecycle hooks of
-    // its own, so tear-down is vitest's afterEach.
-    setupFiles: [`${projectDir}src/varar-setup.ts`],
     reporters: ['default', new VararResultsReporter({ cwd: projectDir })],
   },
 })

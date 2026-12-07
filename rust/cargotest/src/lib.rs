@@ -31,11 +31,12 @@ use std::sync::{Arc, Mutex};
 use libtest_mimic::{Arguments, Failed, Trial};
 use varar_core::diagnostics::Severity;
 use varar_core::drift::{self, prune_baselines, reconcile_drift};
-use varar_core::failure::to_failure;
+use varar_core::failure::to_example_failures;
 use varar_core::parse::parse;
 use varar_core::plan::ExecutionPlan;
 use varar_core::reference::{OathWorkspace, build_workspace};
 use varar_core::registry::Registry;
+pub use varar_core::release::RunContext;
 use varar_core::result::{ExampleResult, Status};
 use varar_runner::{
     FileBaselineStore, Results, example_names, find_oaths, plan_oath, render_failure, run_example,
@@ -43,24 +44,63 @@ use varar_runner::{
 
 /// Build a registry (`fn`, not a closure — must be `Send + Copy`).
 pub type BuildRegistry = fn() -> Registry;
-/// Map a step file to its fresh initial state.
+/// Map a step file to its fresh initial state. A factory may also take the
+/// example's [`RunContext`] — `fn(&str, &RunContext) -> Rc<dyn Any>` — to keep
+/// for its state's `drop` (ADR 0021); see [`StateFactory`].
 pub type ContextFactory = fn(&str) -> Rc<dyn Any>;
+
+/// A state factory the adapter accepts: a `fn(&str) -> Rc<dyn Any>`, or a
+/// `fn(&str, &RunContext) -> Rc<dyn Any>` for a state that wants to see, when
+/// it is dropped, whether the example failed. Any `fn` item of either shape
+/// (or a capture-less closure) will do: it must be `Copy + Send + Sync`, since
+/// every test thread calls it.
+///
+/// When an example ends, each state it created is dropped, last created first;
+/// a panic in `drop` is a release error, reported beside the example's own
+/// failure (ADR 0021). `M` only tells the two shapes apart.
+pub trait StateFactory<M>: Copy + Send + Sync + 'static {
+    /// The fresh state of the step file `file`, for one example.
+    fn create(&self, file: &str, run: &RunContext) -> Rc<dyn Any>;
+}
+
+/// [`StateFactory`] marker: a factory that takes no run context.
+pub struct WithoutRunContext;
+/// [`StateFactory`] marker: a factory that takes the example's run context.
+pub struct WithRunContext;
+
+impl<F> StateFactory<WithoutRunContext> for F
+where
+    F: Fn(&str) -> Rc<dyn Any> + Copy + Send + Sync + 'static,
+{
+    fn create(&self, file: &str, _run: &RunContext) -> Rc<dyn Any> {
+        self(file)
+    }
+}
+
+impl<F> StateFactory<WithRunContext> for F
+where
+    F: Fn(&str, &RunContext) -> Rc<dyn Any> + Copy + Send + Sync + 'static,
+{
+    fn create(&self, file: &str, run: &RunContext) -> Rc<dyn Any> {
+        self(file, run)
+    }
+}
 
 /// Re-derive and run one example by index: build the registry, plan the oath,
 /// run example `index`. Kept public so it is unit-testable; the trials use a
 /// per-thread plan cache instead (see [`cached_run`]).
-pub fn run_one(
+pub fn run_one<M>(
     oath_file: &str,
     source: &str,
     rel: &str,
     build_registry: BuildRegistry,
-    context: ContextFactory,
+    context: impl StateFactory<M>,
     index: usize,
     workspace: &OathWorkspace,
 ) -> Result<(), String> {
     let registry = build_registry();
     let execution = plan_oath(oath_file, source, &registry, workspace);
-    let context_factory = move |file: &str| context(file);
+    let context_factory = move |file: &str, run: &RunContext| context.create(file, run);
     run_example(&execution, &context_factory, index)
         .map_err(|failure| render_failure(&failure, source, rel))
 }
@@ -89,11 +129,11 @@ thread_local! {
 /// failure rather than its rendered text — the run-result payload needs the
 /// failure itself, since that is what carries the anchor the executor attached
 /// (ADR 0014).
-fn cached_run(
+fn cached_run<M>(
     oath_file: &Arc<str>,
     source: &Arc<str>,
     build_registry: BuildRegistry,
-    context: ContextFactory,
+    context: impl StateFactory<M>,
     index: usize,
     workspace: &Arc<OathWorkspace>,
 ) -> Result<(), varar_core::error::StepFailure> {
@@ -118,7 +158,7 @@ fn cached_run(
         );
         execution
     });
-    let context_factory = move |file: &str| context(file);
+    let context_factory = move |file: &str, run: &RunContext| context.create(file, run);
     run_example(&execution, &context_factory, index)
 }
 
@@ -145,7 +185,11 @@ pub fn diagnostic_failures(rel: &str, execution: &ExecutionPlan) -> Vec<(String,
 /// Enumerate every example (and any drift) as `libtest-mimic` trials. Drift is
 /// reconciled here, on the main thread: a clean run rewrites `varar.lock`;
 /// `VARAR_UPDATE=1` accepts drift instead of failing.
-pub fn trials(root: &Path, build_registry: BuildRegistry, context: ContextFactory) -> Vec<Trial> {
+pub fn trials<M>(
+    root: &Path,
+    build_registry: BuildRegistry,
+    context: impl StateFactory<M>,
+) -> Vec<Trial> {
     let (trials, notices) = trials_and_notices(root, build_registry, context);
     print_notices(&notices);
     trials
@@ -154,10 +198,10 @@ pub fn trials(root: &Path, build_registry: BuildRegistry, context: ContextFactor
 /// As [`trials`], but returning the new-example notices (#120) instead of
 /// printing them: one line per paragraph that became an example since the
 /// baseline this run rewrote. Never gated — [`run`] prints them to stderr.
-pub fn trials_and_notices(
+pub fn trials_and_notices<M>(
     root: &Path,
     build_registry: BuildRegistry,
-    context: ContextFactory,
+    context: impl StateFactory<M>,
 ) -> (Vec<Trial>, Vec<String>) {
     trials_recording(root, build_registry, context, &Arc::new(Mutex::new(Results::new())))
 }
@@ -170,10 +214,10 @@ fn print_notices(notices: &[String]) {
 
 /// As [`trials_and_notices`], but recording each example's outcome into
 /// `results` so the harness can persist them once the run is over.
-fn trials_recording(
+fn trials_recording<M>(
     root: &Path,
     build_registry: BuildRegistry,
-    context: ContextFactory,
+    context: impl StateFactory<M>,
     results: &Arc<Mutex<Results>>,
 ) -> (Vec<Trial>, Vec<String>) {
     let config = read_config(root);
@@ -253,17 +297,21 @@ fn trials_recording(
                         status: Status::Passed,
                         lines: lines.clone(),
                         failure: None,
+                        release_failures: Vec::new(),
                     },
-                    Err(failure) => ExampleResult {
-                        name: name.clone(),
-                        status: Status::Failed,
-                        lines: lines.clone(),
-                        failure: Some(to_failure(
-                            failure,
-                            &path,
-                            lines.first().copied().unwrap_or(0) as i64,
-                        )),
-                    },
+                    // What failed in the steps, and what failed while
+                    // releasing the state — either fails the example (ADR 0021).
+                    Err(failure) => {
+                        let first_line = lines.first().copied().unwrap_or(0) as i64;
+                        let (own, released) = to_example_failures(failure, &path, first_line);
+                        ExampleResult {
+                            name: name.clone(),
+                            status: Status::Failed,
+                            lines: lines.clone(),
+                            failure: own,
+                            release_failures: released,
+                        }
+                    }
                 };
                 if let Ok(mut results) = recorder.lock() {
                     results.record(&path, &src, recorded, &referenced);
@@ -296,7 +344,7 @@ fn trials_recording(
 
 /// The `harness = false` entry point: parse `cargo test` args, build the trials,
 /// run, and exit with the appropriate status. Never returns.
-pub fn run(root: &Path, build_registry: BuildRegistry, context: ContextFactory) {
+pub fn run<M>(root: &Path, build_registry: BuildRegistry, context: impl StateFactory<M>) {
     let args = Arguments::from_args();
     let results = Arc::new(Mutex::new(Results::new()));
     let (trials, notices) = trials_recording(root, build_registry, context, &results);

@@ -253,8 +253,9 @@ internal static class VararAdapter
             // test cases are done.
             var results = new Results();
             var sourceCache = new Dictionary<string, string>(StringComparer.Ordinal);
-            Value CreateContext(string file) =>
-                registry.ContextFactories.TryGetValue(file, out var factory) ? factory() : Value.Null;
+            // Each example's states come from the step classes' factories, and are disposed when
+            // it ends (ADR 0021).
+            var contexts = StateContexts.Of(registry);
 
             foreach (var testCase in bySource)
             {
@@ -315,7 +316,7 @@ internal static class VararAdapter
                         ? cached
                         : sourceCache[oathPath] = File.ReadAllText(Path.Combine(workspace.Root, oathPath));
 
-                    var failure = RunnerApi.RunExample(plan, CreateContext, index);
+                    var failure = RunnerApi.RunExample(plan, contexts, index);
                     if (failure is null)
                     {
                         result.Outcome = TestOutcome.Passed;
@@ -327,10 +328,21 @@ internal static class VararAdapter
                     }
                     else
                     {
+                        // A release error is reported beside the example's own failure, never
+                        // instead of it (ADR 0021): as an AggregateException, the example's
+                        // failure first. A passed example whose release failed fails.
+                        var reported = Releases.Reported(failure);
                         result.Outcome = TestOutcome.Failed;
                         result.ErrorMessage = RunnerApi.RenderFailure(failure, oathPath);
+                        if (!ReferenceEquals(reported, failure))
+                        {
+                            result.ErrorStackTrace = reported.ToString();
+                        }
+
                         // Recorded from the exception itself: Failures.ToFailure reads the anchor
                         // the executor attached to it, so an editor underlines the failing step.
+                        var (stepFailure, releaseFailures) = Failures.ToExampleFailures(
+                            failure, oathPath, lines.Length > 0 ? lines[0] : 0);
                         results.Record(
                             oathPath,
                             source,
@@ -338,7 +350,8 @@ internal static class VararAdapter
                                 example.Name,
                                 ExampleStatus.Failed,
                                 lines,
-                                Failures.ToFailure(failure, oathPath, lines.Length > 0 ? lines[0] : 0)),
+                                stepFailure,
+                                releaseFailures),
                             referenced);
                     }
                 }

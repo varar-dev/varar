@@ -1,11 +1,17 @@
 import { pathToFileURL } from 'node:url'
 import { findFiles } from '@varar/config'
 import type { Registry } from '@varar/core'
-import { _resetBuilder, buildRegistry, contextFactory } from '@varar/varar/registry'
+import {
+  _resetBuilder,
+  buildRegistry,
+  contextFactory,
+  type StateContexts,
+} from '@varar/varar/registry'
 
-export type LoadedSteps = {
+// The registry, plus the ports that create each example's state and release
+// what it acquired (ADR 0021).
+export type LoadedSteps = StateContexts & {
   readonly registry: Registry
-  readonly createContext: (stepFile: string) => unknown | Promise<unknown>
 }
 
 // Node refuses a step file for one of two reasons that say nothing about Varar
@@ -41,5 +47,5 @@ export async function loadSteps(
       throw explainLoadFailure(err, path)
     }
   }
-  return { registry: buildRegistry(), createContext: contextFactory() }
+  return { registry: buildRegistry(), ...contextFactory() }
 }

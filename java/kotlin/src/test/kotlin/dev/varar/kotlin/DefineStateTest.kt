@@ -149,7 +149,7 @@ class DefineStateTest {
     @Test
     fun `context handler gets state as receiver and returns the full replacement`() {
         val bound = Steps.bind(canonicalSteps())
-        val initial = bound.stateFactory()!!.get()
+        val initial = bound.stateFactory()!!.apply(null)
 
         val evolved = invoke(bound.registry().steps()[0].handler(), initial, 8) as StateBox<*>
         assertEquals(Ctx(cukes = 8), evolved.value)
@@ -203,7 +203,7 @@ class DefineStateTest {
         )
         assertEquals(listOf(StepKind.STIMULUS, StepKind.SENSOR), steps.map { it.kind() })
 
-        val initial = bound.stateFactory()!!.get()
+        val initial = bound.stateFactory()!!.apply(null)
         // The stimulus's implicit Unit return is the unchanged (empty) state.
         val evolved = invoke(steps[0].handler(), initial) as StateBox<*>
         assertEquals(Unit, evolved.value)
@@ -215,8 +215,8 @@ class DefineStateTest {
     fun `each replay gets a fresh state factory producing fresh boxes`() {
         val bound = Steps.bind(canonicalSteps())
         val factory = bound.stateFactory()!!
-        val a = factory.get() as StateBox<*>
-        val b = factory.get() as StateBox<*>
+        val a = factory.apply(null) as StateBox<*>
+        val b = factory.apply(null) as StateBox<*>
         assertTrue(a !== b)
         assertEquals(Ctx(cukes = 0), a.value)
     }

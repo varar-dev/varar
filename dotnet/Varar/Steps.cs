@@ -39,8 +39,8 @@ public sealed class Steps
 {
     private ImmutableArray<ParameterTypeInput> _parameterTypes = [];
     private ImmutableArray<StepInput> _steps = [];
-    private ImmutableDictionary<string, ContextFactory> _contextFactories =
-        ImmutableDictionary<string, ContextFactory>.Empty;
+    private ImmutableDictionary<string, RunContextFactory> _contextFactories =
+        ImmutableDictionary<string, RunContextFactory>.Empty;
 
     /// <summary>An empty builder, to hand to every step class in turn. Runner/test plumbing.</summary>
     internal Steps()
@@ -55,7 +55,34 @@ public sealed class Steps
     internal Registry ToRegistry() => Registry.Build(_parameterTypes, _steps, _contextFactories);
 
     /// <summary>Declares this step file's initial-state factory (a fresh state per example).</summary>
-    public Steps State(ContextFactory factory, [CallerFilePath] string file = "")
+    public Steps State(ContextFactory factory, [CallerFilePath] string file = "") =>
+        State(_ => factory(), file);
+
+    /// <summary>
+    /// Declares this step file's initial-state factory, which receives the example's
+    /// <see cref="RunContext"/> (ADR 0021). A state that acquires something — a server, a browser
+    /// page, a connection — releases it the language's own way: make the state type (a record
+    /// deriving from <see cref="Value"/>) implement <see cref="IAsyncDisposable"/> or
+    /// <see cref="IDisposable"/>, and Varar disposes the last state when the example ends, after a
+    /// pass or a failure (<c>DisposeAsync</c> when it has both). To see what failed the example,
+    /// keep <paramref name="factory"/>'s context and read <see cref="RunContext.Failure"/> while
+    /// disposing. A factory that throws has no state to dispose: it releases what it acquired
+    /// itself. A Dispose that releases several things reports every error it raised by throwing an
+    /// <see cref="AggregateException"/> of them.
+    /// <code>
+    /// sealed record Browser(Page Page, RunContext Run) : Value, IAsyncDisposable
+    /// {
+    ///     public async ValueTask DisposeAsync()
+    ///     {
+    ///         if (Run.Failure is not null) await Page.ScreenshotAsync("failure.png");
+    ///         await Page.CloseAsync();
+    ///     }
+    /// }
+    ///
+    /// s.State(run => new Browser(OpenPage(), run));
+    /// </code>
+    /// </summary>
+    public Steps State(RunContextFactory factory, [CallerFilePath] string file = "")
     {
         _contextFactories = _contextFactories.SetItem(file, factory);
         return this;

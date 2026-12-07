@@ -4,7 +4,7 @@ import type { OathResults } from '../src/result.ts'
 import { runResultDiagnostics } from '../src/run-diagnostics.ts'
 
 function results(source: string, examples: OathResults['examples']): OathResults {
-  return { version: 2, oathPath: 's.md', sourceHash: hashSource(source), examples }
+  return { version: 3, oathPath: 's.md', sourceHash: hashSource(source), examples }
 }
 
 test('cell mismatch → one diagnostic per cell with expected/actual message', () => {
@@ -117,7 +117,7 @@ test('cells win over the anchor — a mismatched cell is more precise than its s
 test('stale sourceHash → no diagnostics', () => {
   const source = 'x 6 y'
   const r: OathResults = {
-    version: 2,
+    version: 3,
     oathPath: 's.md',
     sourceHash: 'fnv1a:00000000',
     examples: [
@@ -143,7 +143,7 @@ test('all-passed results → no diagnostics', () => {
 test('a spliced failure is projected onto its own document, not the running oath', () => {
   const shared = 'I shelve 3 books'
   const results: OathResults = {
-    version: 2,
+    version: 3,
     oathPath: 'varar/fees.md',
     sourceHash: hashSource('the shelf holds 2 books'),
     documents: [{ path: 'varar/shared.md', sourceHash: hashSource(shared) }],

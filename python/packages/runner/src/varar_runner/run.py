@@ -7,6 +7,7 @@ from varar_core.parse import parse
 from varar_core.plan import ExecutionPlan, PlannedExample, plan
 from varar_core.reference import OathWorkspace
 from varar_core.registry import Registry
+from varar_core.release import is_release_error, read_release_failures
 
 class RecordingReporter:
     def __init__(self) -> None:
@@ -21,10 +22,18 @@ def plan_oath(
 
 def examples_with_runs(
     execution_plan: ExecutionPlan,
-    create_context: Callable[[str], Any],
+    create_context: Callable[..., Any],
     reporter: Any,
+    release_context: Callable[..., Any] | None = None,
 ) -> tuple[tuple[PlannedExample, Callable[[], None]], ...]:
-    queue = collect_examples(execution_plan, CollectPorts(reporter=reporter, create_context=create_context))
+    queue = collect_examples(
+        execution_plan,
+        CollectPorts(
+            reporter=reporter,
+            create_context=create_context,
+            release_context=release_context,
+        ),
+    )
     # collect_examples preserves plan.examples order
     return tuple((ex, q.run) for ex, q in zip(execution_plan.examples, queue, strict=True))
 
@@ -65,4 +74,22 @@ def diagnostic_failures(
         )
         for d in execution_plan.diagnostics
         if d.severity == "error"
+    )
+
+
+def with_release_failures(error: BaseException) -> BaseException:
+    """The error an adapter raises for an example that raised *error*.
+
+    When releasing the example's state also failed (ADR 0021), the release
+    errors are reported beside the example's own failure, never instead of it:
+    one ``ExceptionGroup``, the example's failure first. A passed example whose
+    release failed raised a ``ReleaseError``, which is already such a group, so
+    it is returned as it is — as is an error with no release errors.
+    """
+    released = read_release_failures(error)
+    if not released or is_release_error(error) or not isinstance(error, Exception):
+        return error
+    return ExceptionGroup(
+        "the example failed, and releasing its state failed too",
+        [error, *(e for e in released if isinstance(e, Exception))],
     )

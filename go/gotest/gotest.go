@@ -24,13 +24,16 @@ import (
 	"github.com/varar-dev/varar/go/config"
 	"github.com/varar-dev/varar/go/core"
 	"github.com/varar-dev/varar/go/runner"
+	"github.com/varar-dev/varar/go/varar"
 )
 
 // BuildRegistry builds the step registry for a run.
 type BuildRegistry func() core.Registry
 
-// ContextFactory maps a step file to its fresh initial state.
-type ContextFactory func(file string) any
+// ContextFactory maps a step file to its fresh initial state, for states that
+// acquire nothing. A state that acquires a resource uses a varar.StateFactory
+// instead, which receives the example's run context (ADR 0021).
+type ContextFactory = func(file string) any
 
 // Case is one enumerated test case: an example (Run non-nil), a drift finding
 // (DriftMessage non-empty), or a plan diagnostic (DiagnosticMessage non-empty).
@@ -60,13 +63,14 @@ type Case struct {
 // false each drifted paragraph becomes a failing Case. Whenever the baseline is
 // rewritten, each paragraph that became an example since the previous one is
 // reported on stderr (#120) — a notice, never a failure.
-func Collect(root string, build BuildRegistry, ctx ContextFactory, update bool) ([]Case, error) {
+func Collect[F varar.Factory](root string, build BuildRegistry, ctx F, update bool) ([]Case, error) {
 	return CollectTo(root, build, ctx, update, os.Stderr)
 }
 
 // CollectTo is Collect with the new-example notices (#120) written to notices
 // instead of stderr.
-func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool, notices io.Writer) ([]Case, error) {
+func CollectTo[F varar.Factory](root string, build BuildRegistry, ctx F, update bool, notices io.Writer) ([]Case, error) {
+	states := varar.States(ctx)
 	cfg, err := config.ReadConfig(root)
 	if err != nil {
 		return nil, err
@@ -146,7 +150,7 @@ func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool
 				Source:      src,
 				Rel:         r,
 				index:       index,
-				run:         func() *core.StepFailure { return runner.RunExample(p, ctx, index) },
+				run:         func() *core.StepFailure { return runner.RunExampleWithStates(p, states, index) },
 				ExampleName: example.Name,
 				Lines:       lines,
 				referenced:  refs,
@@ -176,7 +180,11 @@ func CollectTo(root string, build BuildRegistry, ctx ContextFactory, update bool
 
 // Run enumerates the oaths under root and reports one Go subtest per example
 // (and per drift finding and plan diagnostic). VARAR_UPDATE=1/true accepts drift instead of failing.
-func Run(t *testing.T, root string, build BuildRegistry, ctx ContextFactory) {
+//
+// ctx is the state factory: a func(file string) any, or — for a state that
+// acquires something to release when the example ends — a varar.StateFactory,
+// func(file string, run *varar.RunContext) (any, error) (ADR 0021).
+func Run[F varar.Factory](t *testing.T, root string, build BuildRegistry, ctx F) {
 	t.Helper()
 	update := isUpdate()
 	cases, err := Collect(root, build, ctx, update)
@@ -199,32 +207,56 @@ func Run(t *testing.T, root string, build BuildRegistry, ctx ContextFactory) {
 				t.Error(c.DiagnosticMessage)
 				return
 			}
-			failure := c.run()
-			if failure == nil {
-				results.Record(c.Rel, c.Source, core.ExampleResult{
-					Name: c.ExampleName, Status: core.StatusPassed, Lines: c.Lines,
-				}, c.referenced)
-				return
+			for _, message := range runExample(c, results) {
+				t.Error(message)
 			}
-			// Recorded from the failure itself: ToFailure reads the anchor the
-			// executor attached to it, so an editor underlines the failing step.
-			line := 0
-			if len(c.Lines) > 0 {
-				line = c.Lines[0]
-			}
-			results.Record(c.Rel, c.Source, core.ExampleResult{
-				Name:    c.ExampleName,
-				Status:  core.StatusFailed,
-				Lines:   c.Lines,
-				Failure: ptr(core.ToFailure(*failure, c.Rel, line)),
-			}, c.referenced)
-			t.Error(runner.RenderFailure(*failure, c.Source, c.Rel))
 		})
 	}
 	results.FlushAll(root)
 }
 
-func ptr[T any](value T) *T { return &value }
+// runExample runs one example case, records its outcome in results, and
+// returns what the subtest reports, one t.Error each — nothing when it passed.
+func runExample(c Case, results *runner.Results) []string {
+	failure := c.run()
+	if failure == nil {
+		results.Record(c.Rel, c.Source, core.ExampleResult{
+			Name: c.ExampleName, Status: core.StatusPassed, Lines: c.Lines,
+		}, c.referenced)
+		return nil
+	}
+	// Recorded from the failure itself: ToFailure reads the anchor the executor
+	// attached to it, so an editor underlines the failing step. Errors raised
+	// while releasing the state (ADR 0021) are recorded beside it, on the
+	// example's first line.
+	line := 0
+	if len(c.Lines) > 0 {
+		line = c.Lines[0]
+	}
+	own, released := core.ToExampleFailures(*failure, c.Rel, line)
+	results.Record(c.Rel, c.Source, core.ExampleResult{
+		Name:            c.ExampleName,
+		Status:          core.StatusFailed,
+		Lines:           c.Lines,
+		Failure:         own,
+		ReleaseFailures: released,
+	}, c.referenced)
+	return failureMessages(*failure, c.Source, c.Rel)
+}
+
+// failureMessages is what a failed example reports: the example's own failure
+// first, then every error raised while releasing its state (ADR 0021). An
+// example whose steps passed reports only the release errors.
+func failureMessages(failure core.StepFailure, source, rel string) []string {
+	var messages []string
+	if failure.Error.Kind != core.SERelease {
+		messages = append(messages, runner.RenderFailure(failure, source, rel))
+	}
+	for _, err := range failure.ReleaseErrors {
+		messages = append(messages, "releasing the example's state failed: "+err.Error())
+	}
+	return messages
+}
 
 func isUpdate() bool {
 	switch os.Getenv("VARAR_UPDATE") {

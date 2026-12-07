@@ -174,7 +174,7 @@ test('runConformance: passing example yields pass steps with structural contextK
     kind: 'stimulus',
     handler: () => {},
   })
-  const out = await runConformance(parse('e.md', '# A\n\nI have 5 cukes.'), r, () => ({}))
+  const out = await runConformance(parse('e.md', '# A\n\nI have 5 cukes.'), r, {})
   expect(out.trace.examples[0]).toEqual({
     name: 'A',
     outcome: 'pass',
@@ -202,7 +202,7 @@ test('runConformance: expected-failure example reads pass but the step carries t
     },
   })
   const src = '# D\n\nI divide 1 by 0.\n\n```error\ndivision by zero\n```\n'
-  const out = await runConformance(parse('e.md', src), r, () => ({}))
+  const out = await runConformance(parse('e.md', src), r, {})
   const ex = out.trace.examples[0]
   expect(ex?.outcome).toBe('pass')
   expect(ex?.steps[0]?.outcome).toBe('fail')

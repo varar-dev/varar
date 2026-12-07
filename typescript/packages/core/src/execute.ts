@@ -4,6 +4,7 @@ import { attachFailureAnchor, attachFailureDocPath, failureAnchor } from './fail
 import { compareParams } from './param-diff.ts'
 import type { ExecutionPlan, PlannedStep } from './plan.ts'
 import type { Reporter, TestSink } from './ports.ts'
+import { attachReleaseFailures, ReleaseError } from './release.ts'
 
 export class UnexpectedPassError extends Error {
   constructor(message = 'expected the example to fail, but it passed') {
@@ -34,11 +35,35 @@ export type ExecutePorts = {
   // (example, stepfile) pair on demand — successive steps from the same
   // stepfile share the same context object, steps in different stepfiles
   // each get their own. Defaults to `() => ({})` when omitted.
-  readonly createContext?: (stepFile: string) => unknown | Promise<unknown>
+  //
+  // `scope` is a fresh, opaque object per example run, handed to both
+  // `createContext` and `releaseContext`, so a shell that remembers what a
+  // factory acquired (ADR 0021) can tell one example's resources from
+  // another's even when examples run concurrently.
+  readonly createContext?: (stepFile: string, scope: ExampleScope) => unknown | Promise<unknown>
+  // The counterpart of `createContext` (ADR 0021): release what the state of
+  // `stepFile` acquired. Called once per example for every step file whose
+  // factory was called — also when that factory threw, with `state` undefined —
+  // after the last step, whatever happened, in reverse order of creation.
+  // `failure` is what failed the example (undefined when it passed): the error
+  // the example will report, decided before any release runs. A release reports
+  // its errors by returning them (so every resource is released even when one
+  // fails) or by throwing; either way they are reported IN ADDITION to the
+  // example's own failure, never instead of it.
+  readonly releaseContext?: (
+    stepFile: string,
+    state: unknown,
+    failure: unknown,
+    scope: ExampleScope,
+  ) => ReadonlyArray<unknown> | undefined | Promise<ReadonlyArray<unknown> | undefined>
   // Optional per-step observer for instrumentation (conformance trace mode).
   // Called once per executed step; steps after a failure are not observed.
   readonly observer?: ExecutionObserver
 }
+
+// Identifies one run of one example to the context ports. Opaque: the core
+// never reads it, and a shell uses it only as a key.
+export type ExampleScope = object
 
 export type QueuedExample = { readonly name: string; readonly run: () => void | Promise<void> }
 
@@ -60,6 +85,7 @@ export function collectExamples(
 export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
   for (const d of plan.diagnostics) ports.reporter.diagnostic(d)
   const createContext = ports.createContext ?? (() => ({}))
+  const releaseContext = ports.releaseContext
   const path = plan.doc.path
   plan.examples.forEach((ex, exampleIndex) => {
     ports.sink.example(
@@ -68,16 +94,16 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
         // Cache one state value per stepfile within this example. Lazy creation
         // keeps the cost zero for stepfiles whose steps don't run.
         const stateByFile = new Map<string, unknown>()
+        // The step files whose factory was called, in order — including one
+        // whose factory threw, which may still have acquired something.
+        const created: string[] = []
+        const scope: ExampleScope = {}
         let lastReturn: unknown
         let thrown: unknown
         for (let i = 0; i < ex.steps.length; i++) {
           const step = ex.steps[i] as PlannedStep
           const file = step.stepDef.expressionSourceFile
           let state = stateByFile.get(file)
-          if (!stateByFile.has(file)) {
-            state = await createContext(file)
-            stateByFile.set(file, state)
-          }
           // A trailing data table or doc string is passed as the LAST handler
           // argument, after whatever the cucumber expression captured. Tables
           // arrive as a plain `string[][]` (header row first); doc strings as a
@@ -92,6 +118,12 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
             extra.push(step.docString.content)
           }
           try {
+            // A factory that throws fails the step that needed its state.
+            if (!created.includes(file)) {
+              created.push(file)
+              state = await createContext(file, scope)
+              stateByFile.set(file, state)
+            }
             const returned = await step.stepDef.handler(state, ...step.args, ...extra)
             lastReturn = returned
             // Dispatch on the step's role. `stimulus` replaces state with what it
@@ -239,19 +271,49 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
             thrown = augmented
           }
         }
+        // The example's verdict, decided before release: what it will report.
+        let failed = false
+        let failure: unknown
         if (ex.expectedOutcome === 'fail') {
           if (thrown === undefined) {
             const lastStep = ex.steps[ex.steps.length - 1]
             const e = new UnexpectedPassError()
-            throw lastStep ? augmentStack(e, lastStep, path) : e
-          }
-          if (ex.expectedErrorMessage) {
+            failed = true
+            failure = lastStep ? augmentStack(e, lastStep, path) : e
+          } else if (ex.expectedErrorMessage) {
             const msg = thrown instanceof Error ? thrown.message : String(thrown)
-            if (!msg.includes(ex.expectedErrorMessage)) throw thrown
+            if (!msg.includes(ex.expectedErrorMessage)) {
+              failed = true
+              failure = thrown
+            }
           }
-          return
+        } else if (thrown !== undefined) {
+          failed = true
+          failure = thrown
         }
-        if (thrown !== undefined) throw thrown
+        // Release every state that was created, last first (ADR 0021). One
+        // release that fails does not stop the others.
+        const releaseErrors: unknown[] = []
+        if (releaseContext) {
+          for (const file of [...created].reverse()) {
+            try {
+              const errors = await releaseContext(
+                file,
+                stateByFile.get(file),
+                failed ? failure : undefined,
+                scope,
+              )
+              if (errors) releaseErrors.push(...errors)
+            } catch (err) {
+              releaseErrors.push(err)
+            }
+          }
+        }
+        if (failed) {
+          if (releaseErrors.length > 0) attachReleaseFailures(failure, releaseErrors)
+          throw failure
+        }
+        if (releaseErrors.length > 0) throw new ReleaseError(releaseErrors)
       },
       { lines: [...new Set(ex.steps.map((s) => s.matchSpan.startLine))] },
     )

@@ -7,38 +7,49 @@ export type CellFailure = {
   readonly actual: string
 }
 
+// What failed: a step's failure, or a release error (ADR 0021). A release
+// error has no step and no source span, so its `line` is the example's first
+// line and it has no `cells`, `anchor` or `docPath`.
+export type FailurePayload = {
+  readonly line: number
+  readonly message: string
+  readonly stack: string
+  // every mismatched cell: table, header-bound row, inline capture or doc string
+  readonly cells?: ReadonlyArray<CellFailure>
+  // Where the failure points in the source (the failureAnchor rule): the
+  // failing step's match span, or the first mismatched cell's span. This is
+  // what lets a renderer underline the step that failed rather than the whole
+  // line it sits on. Offsets, `to` exclusive, like CellFailure. Optional for
+  // the same reason `cells` is: a result written by a port (or a release) that
+  // doesn't record it still reads, and falls back to `line`.
+  readonly anchor?: { readonly from: number; readonly to: number }
+  // The document `line`, `cells` and `anchor` are offsets INTO. Absent — the
+  // overwhelming majority — means the oath itself. Present only when the
+  // failing step was spliced in from another oath by a reference block (ADR
+  // 0016): its spans belong to that document, and a renderer that placed them
+  // in this one would underline whatever text happened to sit at those
+  // offsets. Its current hash is in `documents`.
+  readonly docPath?: string
+}
+
 export type ExampleResult = {
   readonly name: string
+  // `failed` when the example has a `failure` or any `releaseFailures`.
   readonly status: 'passed' | 'failed'
   // 1-based source lines of this example's steps (the line-wash anchors).
   readonly lines: ReadonlyArray<number>
-  readonly failure?: {
-    readonly line: number
-    readonly message: string
-    readonly stack: string
-    // every mismatched cell: table, header-bound row, inline capture or doc string
-    readonly cells?: ReadonlyArray<CellFailure>
-    // Where the failure points in the source (the failureAnchor rule): the
-    // failing step's match span, or the first mismatched cell's span. This is
-    // what lets a renderer underline the step that failed rather than the whole
-    // line it sits on. Offsets, `to` exclusive, like CellFailure. Optional for
-    // the same reason `cells` is: a result written by a port (or a release) that
-    // doesn't record it still reads, and falls back to `line`.
-    readonly anchor?: { readonly from: number; readonly to: number }
-    // The document `line`, `cells` and `anchor` are offsets INTO. Absent — the
-    // overwhelming majority — means the oath itself. Present only when the
-    // failing step was spliced in from another oath by a reference block (ADR
-    // 0016): its spans belong to that document, and a renderer that placed them
-    // in this one would underline whatever text happened to sit at those
-    // offsets. Its current hash is in `documents`.
-    readonly docPath?: string
-  }
+  // What failed in the example's steps. Absent when they passed — also when
+  // only releasing the state failed.
+  readonly failure?: FailurePayload
+  // Errors raised while releasing the example's state (ADR 0021), reported in
+  // addition to `failure`, never instead of it. Absent when there were none.
+  readonly releaseFailures?: ReadonlyArray<FailurePayload>
 }
 
 // The persisted run result for one oath file. The `.varar/<oath>.json` file IS a
 // serialized OathResults.
 export type OathResults = {
-  readonly version: 2
+  readonly version: 3
   readonly oathPath: string // POSIX separators, relative to cwd
   readonly sourceHash: string // hashSource(oath source) at run time
   // Every OTHER document this run's steps came from — the oaths a reference

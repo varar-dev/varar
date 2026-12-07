@@ -46,7 +46,7 @@ module Varar
           end
         end
 
-        caught = run("# X\n\nstep one\nstep two\nobserve\n", register, ->(_file) { {} })
+        caught = run("# X\n\nstep one\nstep two\nobserve\n", register, ->(_file, _scope) { {} })
 
         expect(caught).to be_nil
         expect(seen).to eq({ b: 3 })
@@ -63,7 +63,7 @@ module Varar
           end
         end
 
-        caught = run("# X\n\nstep one\nstep two\nobserve\n", register, ->(_file) { {} })
+        caught = run("# X\n\nstep one\nstep two\nobserve\n", register, ->(_file, _scope) { {} })
 
         expect(caught).to be_nil
         expect(seen).to eq({ a: 1, b: 2 })
@@ -72,7 +72,7 @@ module Varar
       it 'a stimulus returning a non-Hash is a ReturnShapeError' do
         register = ->(r) { stimulus(r, 'step one', 1) { |_state| 42 } }
 
-        caught = run("# X\n\nstep one\n", register, ->(_file) { {} })
+        caught = run("# X\n\nstep one\n", register, ->(_file, _scope) { {} })
 
         expect(caught).to be_a(ReturnShapeError)
         expect(caught.message).to include('complete next state')
@@ -83,7 +83,7 @@ module Varar
         # claiming something nobody checked.
         register = ->(r) { sensor(r, 'the name is {string}', 1) { |_state, _name| nil } }
 
-        caught = run(%(# X\n\nthe name is "Ada"\n), register, ->(_file) { {} })
+        caught = run(%(# X\n\nthe name is "Ada"\n), register, ->(_file, _scope) { {} })
 
         expect(caught).to be_a(ReturnShapeError)
         expect(caught.message).to eq('a sensor with 1 slot(s) must return one value per slot, got nothing')
@@ -92,7 +92,7 @@ module Varar
       it 'a zero-slot sensor that returns nothing still passes' do
         register = ->(r) { sensor(r, 'the alarm fired', 1) { |_state| nil } }
 
-        caught = run("# X\n\nthe alarm fired\n", register, ->(_file) { {} })
+        caught = run("# X\n\nthe alarm fired\n", register, ->(_file, _scope) { {} })
 
         expect(caught).to be_nil
       end
@@ -102,7 +102,7 @@ module Varar
         source = "# X\n\nI report the score and grade.\n\n" \
                  "| score | grade |\n| ----- | ----- |\n| 10    | A     |\n"
 
-        caught = run(source, register, ->(_file) { {} })
+        caught = run(source, register, ->(_file, _scope) { {} })
 
         expect(caught).to be_a(ReturnShapeError)
         expect(caught.message).to eq(

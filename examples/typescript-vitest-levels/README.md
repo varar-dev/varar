@@ -30,12 +30,10 @@ fails every example instead of quietly running the default.
   turns each call into an HTTP request, and **`src/server.ts`** turns the
   request back into the same call. Neither driver nor the server holds any
   logic: they only translate, in opposite directions.
-- **`src/drivers/index.ts`** reads `LIBRARY_DRIVER`, opens the driver, and
-  remembers it so it can be closed.
-- **`src/varar/library.steps.ts`** puts the driver in the example's state. The
-  steps call it and never ask which one it is.
-- **`src/varar-setup.ts`** closes the drivers in vitest's `afterEach`. Varar has
-  no lifecycle hooks of its own.
+- **`src/drivers/index.ts`** reads `LIBRARY_DRIVER` and opens the driver.
+- **`src/varar/library.steps.ts`** puts the driver in the example's state, and
+  hands it to `use` so Varar disposes it when the example ends. The steps call
+  it and never ask which one it is.
 
 `varar/deep-thought.md` is not part of the technique. Every sample project
 carries it, because the monorepo's adapter smoke test probes it.

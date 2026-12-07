@@ -121,21 +121,61 @@ public final class Execute {
     public record StepObservation(int exampleIndex, int ordinal, String outcome, Throwable error) {}
 
     /**
-     * The ports {@link #collectExamples}/{@link #executePlan} need. {@code
-     * createContext} maps a step-definition file to its fresh initial state (called once
-     * per (example, file) pair, on demand); {@code null} defaults to a fresh {@code
-     * Object} per file. {@code observer} is optional instrumentation; {@code null} means
+     * Identifies one run of one example to the context ports. Opaque: the core never reads it,
+     * and a shell uses it only as a key — so a shell that hands a state factory a run context
+     * (ADR 0021) can find that context again when the example's state is released, even when
+     * examples run concurrently. A fresh one per example run; compared by identity.
+     */
+    public static final class ExampleScope {}
+
+    /**
+     * Maps a step-definition file to its fresh initial state for one example (called once per
+     * (example, file) pair, on demand). May return a {@link CompletableFuture}.
+     */
+    @FunctionalInterface
+    public interface CreateContext {
+        Object create(String stepFile, ExampleScope scope);
+    }
+
+    /**
+     * The counterpart of {@link CreateContext} (ADR 0021): release what the state of {@code
+     * stepFile} acquired. Called once per example for every step file whose factory was called —
+     * also when that factory threw, with {@code state} {@code null} — after the last step,
+     * whatever happened, in reverse order of creation. {@code failure} is what failed the
+     * example ({@code null} when it passed): the error the example will report, decided before
+     * any release runs. A release reports its errors by returning them (so every resource is
+     * released even when one fails) or by throwing; either way they are reported IN ADDITION to
+     * the example's own failure, never instead of it.
+     */
+    @FunctionalInterface
+    public interface ReleaseContext {
+        List<Throwable> release(String stepFile, Object state, Throwable failure, ExampleScope scope) throws Exception;
+    }
+
+    /** The two context ports, as one value a shell hands over: create, and release. */
+    public record StateContexts(CreateContext createContext, ReleaseContext releaseContext) {}
+
+    /**
+     * The ports {@link #collectExamples}/{@link #executePlan} need. {@code createContext} maps
+     * a step-definition file to its fresh initial state; {@code null} defaults to a fresh
+     * {@code Object} per file. {@code releaseContext} releases it when the example ends; {@code
+     * null} releases nothing. {@code observer} is optional instrumentation; {@code null} means
      * "don't observe."
      *
      * <p>Unlike TS's {@code ExecutePorts}, there is no {@code sink}/{@code TestSink}
-     * port here: {@code ports.ts} (which defines it) is out of scope for this sub-project
-     * (see the design doc's module map), and Java doesn't need the callback-style
-     * registration TS's {@code sink.example(name, run)} exists for — {@link
-     * #collectExamples} returns the runnable examples directly as a plain {@code List}.
+     * port here: Java doesn't need the callback-style registration TS's {@code
+     * sink.example(name, run)} exists for — {@link #collectExamples} returns the runnable
+     * examples directly as a plain {@code List}.
      */
-    public record ExecutePorts(Reporter reporter, Function<String, Object> createContext, ExecutionObserver observer) {
+    public record ExecutePorts(
+            Reporter reporter, CreateContext createContext, ReleaseContext releaseContext, ExecutionObserver observer) {
         public ExecutePorts(Reporter reporter) {
-            this(reporter, null, null);
+            this(reporter, (CreateContext) null, null, null);
+        }
+
+        /** A state per file that is never released: the form for states that acquire nothing. */
+        public ExecutePorts(Reporter reporter, Function<String, Object> createContext, ExecutionObserver observer) {
+            this(reporter, createContext == null ? null : (file, scope) -> createContext.apply(file), null, observer);
         }
     }
 
@@ -149,7 +189,7 @@ public final class Execute {
         }
     }
 
-    private static final Function<String, Object> DEFAULT_CONTEXT = file -> new Object();
+    private static final CreateContext DEFAULT_CONTEXT = (file, scope) -> new Object();
 
     // -----------------------------------------------------------------------------------------
     // Public entry points
@@ -195,27 +235,23 @@ public final class Execute {
 
     private static void runExample(
             Plan.ExecutionPlan plan, Plan.PlannedExample ex, int exampleIndex, ExecutePorts ports) {
-        Function<String, Object> createContext =
-                ports.createContext() != null ? ports.createContext() : DEFAULT_CONTEXT;
+        CreateContext createContext = ports.createContext() != null ? ports.createContext() : DEFAULT_CONTEXT;
         String path = plan.doc().path();
         List<Plan.PlannedStep> steps = ex.steps();
 
         // Cache one state value per stepfile within this example. Lazy creation keeps the
         // cost zero for stepfiles whose steps don't run (e.g. after an earlier failure).
         Map<String, Object> stateByFile = new HashMap<>();
+        // The step files whose factory was called, in order — including one whose factory
+        // threw, which may still have acquired something (ADR 0021).
+        List<String> created = new ArrayList<>();
+        ExampleScope scope = new ExampleScope();
         Object lastReturn = null;
         Throwable thrown = null;
 
         for (int i = 0; i < steps.size(); i++) {
             Plan.PlannedStep step = steps.get(i);
             String file = step.stepDef().expressionSourceFile();
-            Object state;
-            if (stateByFile.containsKey(file)) {
-                state = stateByFile.get(file);
-            } else {
-                state = resolve(createContext.apply(file));
-                stateByFile.put(file, state);
-            }
 
             // A trailing data table or doc string is passed as the LAST handler argument,
             // after whatever the cucumber expression captured.
@@ -230,6 +266,12 @@ public final class Execute {
             callArgs.addAll(extra);
 
             try {
+                // A factory that throws fails the step that needed its state.
+                if (!created.contains(file)) {
+                    created.add(file);
+                    stateByFile.put(file, resolve(createContext.create(file, scope)));
+                }
+                Object state = stateByFile.get(file);
                 Object returned = resolve(invokeHandler(step.stepDef().handler(), state, callArgs));
                 lastReturn = returned;
                 // Dispatch on the step's role. A stimulus REPLACES state with the new,
@@ -298,24 +340,42 @@ public final class Execute {
             }
         }
 
+        // The example's verdict, decided before release: what it will report (null: it passed).
+        Throwable failure = null;
         if ("fail".equals(ex.expectedOutcome())) {
             if (thrown == null) {
                 UnexpectedPassException e = new UnexpectedPassException();
-                if (!steps.isEmpty()) {
-                    throw sneakyThrow(augmentStack(e, steps.get(steps.size() - 1), path));
-                }
-                throw e;
-            }
-            if (ex.expectedErrorMessage() != null) {
+                failure = steps.isEmpty() ? e : augmentStack(e, steps.get(steps.size() - 1), path);
+            } else if (ex.expectedErrorMessage() != null) {
                 String msg = thrown.getMessage() != null ? thrown.getMessage() : String.valueOf(thrown);
                 if (!msg.contains(ex.expectedErrorMessage())) {
-                    throw sneakyThrow(thrown);
+                    failure = thrown;
                 }
             }
-            return;
+        } else {
+            failure = thrown;
         }
-        if (thrown != null) {
-            throw sneakyThrow(thrown);
+
+        // Release every state that was created, last first (ADR 0021). One release that fails
+        // does not stop the others.
+        List<Throwable> releaseErrors = new ArrayList<>();
+        if (ports.releaseContext() != null) {
+            for (int i = created.size() - 1; i >= 0; i--) {
+                String file = created.get(i);
+                try {
+                    List<Throwable> errors =
+                            ports.releaseContext().release(file, stateByFile.get(file), failure, scope);
+                    if (errors != null) releaseErrors.addAll(errors);
+                } catch (Throwable err) {
+                    releaseErrors.add(err);
+                }
+            }
+        }
+        if (!releaseErrors.isEmpty()) {
+            throw sneakyThrow(Release.report(failure, releaseErrors));
+        }
+        if (failure != null) {
+            throw sneakyThrow(failure);
         }
     }
 

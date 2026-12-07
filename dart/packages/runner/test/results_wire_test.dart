@@ -61,6 +61,28 @@ const wireResults = OathResults(
         docPath: 'varar/shared/loans.md',
       ),
     ),
+    // Its steps passed, and releasing its state failed (ADR 0021): no
+    // `failure`, only `releaseFailures`, on the example's first line.
+    ExampleResult(
+      name: 'Kai borrowed *Beloved*',
+      passed: false,
+      lines: [24, 25],
+      releaseFailures: [
+        ExampleFailure(line: 24, message: 'the server did not stop', stack: '<stack>'),
+      ],
+    ),
+    // A step failed, and so did two releases: reported beside it, last
+    // acquired first.
+    ExampleResult(
+      name: 'Ida borrowed *Middlemarch*',
+      passed: false,
+      lines: [28],
+      failure: ExampleFailure(line: 28, message: 'expected the library to agree', stack: '<stack>'),
+      releaseFailures: [
+        ExampleFailure(line: 28, message: 'the page did not close', stack: '<stack>'),
+        ExampleFailure(line: 28, message: 'the server did not stop', stack: '<stack>'),
+      ],
+    ),
   ],
 );
 
@@ -75,7 +97,7 @@ void main() {
     final text = written.readAsStringSync();
     expect(jsonDecode(text), jsonDecode(expectedFixture().readAsStringSync()));
     // What the reference writer produces: 2-space indent, one trailing newline.
-    expect(text, startsWith('{\n  "version": 2,\n  "oathPath": "varar/library.md",'));
+    expect(text, startsWith('{\n  "version": 3,\n  "oathPath": "varar/library.md",'));
     expect(text, endsWith('\n}\n'));
   });
 

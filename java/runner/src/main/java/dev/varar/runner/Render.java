@@ -2,6 +2,7 @@ package dev.varar.runner;
 
 import dev.varar.core.Failure;
 import dev.varar.core.Result;
+import java.util.List;
 import java.util.stream.Collectors;
 
 /**
@@ -38,14 +39,34 @@ public final class Render {
      *     through to {@link Failure#toFailure} to resolve the failing line.
      */
     public static String renderFailure(Throwable error, String source, String path) {
-        Result.ExampleFailure failure = Failure.toFailure(error, path, 1);
+        return renderFailure(error, source, path, 1);
+    }
 
-        if (failure.cells() != null) {
-            return failure.cells().stream()
-                    .map(cell -> renderCellFailure(failure.line(), source, cell))
-                    .collect(Collectors.joining("\n"));
+    /**
+     * As {@link #renderFailure(Throwable, String, String)}, also reporting what failed while
+     * releasing the example's state (ADR 0021) on {@code firstLine}, the example's first line:
+     * after the example's own failure, or alone when its steps passed.
+     */
+    public static String renderFailure(Throwable error, String source, String path, int firstLine) {
+        Failure.ExampleFailures failures = Failure.toExampleFailures(error, path, firstLine);
+        List<Result.ExampleFailure> released = failures.releaseFailures();
+        Result.ExampleFailure failure = failures.failure();
+        if (failure == null) {
+            return "line " + firstLine + ": releasing the example's state failed"
+                    + (released.size() == 1 ? ": " + released.get(0).message() : ":\n" + bullets(released));
         }
-        return "line " + failure.line() + ": " + failure.message();
+        String own = failure.cells() != null
+                ? failure.cells().stream()
+                        .map(cell -> renderCellFailure(failure.line(), source, cell))
+                        .collect(Collectors.joining("\n"))
+                : "line " + failure.line() + ": " + failure.message();
+        return released.isEmpty()
+                ? own
+                : own + "\n\nline " + firstLine + ": releasing the example's state also failed:\n" + bullets(released);
+    }
+
+    private static String bullets(List<Result.ExampleFailure> released) {
+        return released.stream().map(r -> "  - " + r.message()).collect(Collectors.joining("\n"));
     }
 
     /** Renders one mismatched cell, slicing {@code source} for the expected value. */

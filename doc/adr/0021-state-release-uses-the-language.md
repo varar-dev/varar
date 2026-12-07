@@ -1,6 +1,6 @@
 # ADR 0021 — What a state factory acquires is released, the language's own way
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-06
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, state, execution, cross-language

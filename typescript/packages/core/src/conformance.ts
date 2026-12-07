@@ -2,11 +2,17 @@ import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber
 import type { Doc, Fence, Heading, Table } from './ast.ts'
 import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
 import type { DiagnosticCode, Severity } from './diagnostics.ts'
-import { collectExamples, isUnexpectedPassError, type StepObservation } from './execute.ts'
+import {
+  collectExamples,
+  type ExecutePorts,
+  isUnexpectedPassError,
+  type StepObservation,
+} from './execute.ts'
 import { failureAnchor } from './failure-anchor.ts'
 import { plan as buildPlan, type ExecutionPlan } from './plan.ts'
 import { emptyWorkspace, type OathWorkspace } from './reference.ts'
 import type { Registry } from './registry.ts'
+import { messageOf, readReleaseFailures } from './release.ts'
 import type { Span } from './span.ts'
 
 // ---- Artifact types (the serialized contract) -----------------------------
@@ -101,11 +107,23 @@ export type StepTrace = {
   readonly failure?: FailureArtifact
 }
 
+// An error raised while releasing an example's state (ADR 0021). It has no
+// step, so its `line` is the example's first line. Unlike a step's `thrown`,
+// its message IS pinned: the bundle's step files throw the same text in every
+// port, and the message is how the trace tells which release failed.
+export type ReleaseFailureArtifact = {
+  readonly kind: 'thrown'
+  readonly line: number
+  readonly message: string
+}
+
 export type TraceArtifact = {
   readonly examples: ReadonlyArray<{
     readonly name: string
     readonly outcome: 'pass' | 'fail'
     readonly steps: ReadonlyArray<StepTrace>
+    // Absent when releasing the example's state raised nothing.
+    readonly releaseFailures?: ReadonlyArray<ReleaseFailureArtifact>
   }>
 }
 
@@ -259,7 +277,8 @@ export function toFailureArtifact(error: unknown, matchSpan: Span): FailureArtif
 export async function runConformance(
   doc: Doc,
   registry: Registry,
-  createContext: (stepFile: string) => unknown | Promise<unknown>,
+  // Creates each example's state, and releases what it acquired (ADR 0021).
+  contexts: Pick<ExecutePorts, 'createContext' | 'releaseContext'>,
   parameterTypes: ReadonlyArray<{ name: string; regexp: string }> = [],
   // The other oaths in the bundle, for a bundle whose oath references them
   // (ADR 0016). A single-document bundle passes nothing.
@@ -270,7 +289,7 @@ export async function runConformance(
   const observed = new Map<number, StepObservation[]>()
   const queue = collectExamples(execution, {
     reporter: { diagnostic: () => {} }, // diagnostics are captured in the plan artifact
-    createContext,
+    ...contexts,
     observer: {
       step: (o) => {
         const list = observed.get(o.exampleIndex) ?? []
@@ -280,14 +299,16 @@ export async function runConformance(
     },
   })
 
-  const traceExamples = []
+  const traceExamples: TraceArtifact['examples'][number][] = []
   for (let k = 0; k < queue.length; k++) {
     const { name, run } = queue[k] as { name: string; run: () => void | Promise<void> }
     let outcome: 'pass' | 'fail' = 'pass'
+    let released: ReadonlyArray<unknown> = []
     try {
       await run()
-    } catch {
+    } catch (err) {
       outcome = 'fail'
+      released = readReleaseFailures(err)
     }
     const planned = execution.examples[k]
     const obs = observed.get(k) ?? []
@@ -305,7 +326,24 @@ export async function runConformance(
         ...(stepOutcome === 'fail' ? { failure: toFailureArtifact(o?.error, step.matchSpan) } : {}),
       }
     })
-    traceExamples.push({ name, outcome, steps })
+    // The example's first line in this oath, as the run result has it: a step a
+    // reference block spliced in has its line in another document.
+    const firstStep = planned?.steps.find((s) => s.docPath === undefined) ?? planned?.steps[0]
+    const firstLine = firstStep?.matchSpan.startLine ?? 0
+    traceExamples.push({
+      name,
+      outcome,
+      steps,
+      ...(released.length > 0
+        ? {
+            releaseFailures: released.map((e) => ({
+              kind: 'thrown' as const,
+              line: firstLine,
+              message: messageOf(e),
+            })),
+          }
+        : {}),
+    })
   }
 
   return {

@@ -2,8 +2,9 @@ import { steps } from '@varar/varar'
 import { openDriver } from '../drivers/index.ts'
 import { GBP, type Money } from '../library.ts'
 
-const { stimulus, sensor } = steps(async () => ({
-  library: await openDriver(),
+// `use` has Varar dispose the driver when the example ends, whatever happened.
+const { stimulus, sensor } = steps(async ({ use }) => ({
+  library: use(await openDriver()),
   fee: GBP(0),
   granted: false,
 }))

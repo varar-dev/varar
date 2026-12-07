@@ -147,7 +147,7 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
         // between examples, in or out of document order.
         // Plan diagnostics are not reported from here: each error-severity one is already a
         // failing DiagnosticDescriptor child, added at discovery (ADR 0016).
-        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.createContext(), new Run.RecordingReporter());
+        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.contexts(), new Run.RecordingReporter());
         referencedSources = readReferencedSources();
         return context;
     }

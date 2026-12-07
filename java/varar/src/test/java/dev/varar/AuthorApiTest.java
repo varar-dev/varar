@@ -41,7 +41,8 @@ class AuthorApiTest {
 
         var steps = bound.registry().steps();
         assertEquals(2, steps.size(), "one action + one sensor");
-        assertEquals(new RomanNumeralSteps.Ctx(null), bound.stateFactory().get(), "one state factory per step class");
+        assertEquals(
+                new RomanNumeralSteps.Ctx(null), bound.stateFactory().apply(null), "one state factory per step class");
 
         var action = steps.get(0);
         assertEquals("I convert {int} to roman numerals", action.expression());
@@ -84,7 +85,7 @@ class AuthorApiTest {
 
         var steps = bound.registry().steps();
         assertEquals(2, steps.size(), "one stimulus + one sensor");
-        assertEquals(State.Empty.INSTANCE, bound.stateFactory().get(), "the default factory still applies");
+        assertEquals(State.Empty.INSTANCE, bound.stateFactory().apply(null), "the default factory still applies");
 
         @SuppressWarnings("unchecked")
         var warmUp = (Steps.Stimulus0<State.Empty>) steps.get(0).handler();

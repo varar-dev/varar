@@ -28,6 +28,25 @@ module Varar
       end
     end
 
+    # Every adapter here can show one error per test. When releasing the
+    # example's state also failed (ADR 0021), the example's own failure stays
+    # the error shown, and the release errors are appended to its message. A
+    # passed example whose release failed raises a ReleaseError, which already
+    # says so: nil then, as when nothing failed in release.
+    def release_failures_note(error)
+      released = Core::Release.read(error)
+      return nil if released.empty? || error.is_a?(Core::ReleaseError)
+
+      "\n\nReleasing the example's state also failed:\n#{released.map { |r| "  - #{r.message}" }.join("\n")}"
+    end
+
+    # +error+ with the release errors appended to its message — a copy, as
+    # Exception#exception makes it, keeping class and backtrace.
+    def with_release_failures(error)
+      note = release_failures_note(error)
+      note ? error.exception("#{error.message}#{note}") : error
+    end
+
     # Render a step failure as a human-readable, markdown-anchored string,
     # dispatching on the concrete error type. Port of render.py.
     def render_failure(error, _source, path)

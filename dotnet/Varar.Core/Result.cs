@@ -49,13 +49,21 @@ public sealed record ReferencedDocument(string Path, string SourceHash);
 
 /// <summary>
 /// The run result for one BDD example. <c>Lines</c> are the 1-based source lines of its steps (the
-/// editor's line-wash anchors).
+/// editor's line-wash anchors). <c>Status</c> is <see cref="ExampleStatus.Failed"/> when the
+/// example has a <c>Failure</c> or any <c>ReleaseFailures</c>.
 /// </summary>
+/// <param name="Failure">What failed in the example's steps. Null when they passed — also when only
+/// releasing the state failed.</param>
+/// <param name="ReleaseFailures">Errors raised while releasing the example's state (ADR 0021),
+/// reported in addition to <c>Failure</c>, never instead of it. A release error has no step, so its
+/// <c>Line</c> is the example's first line and it has no cells, anchor or doc path. Empty (or
+/// default) when there were none, and then absent from the file.</param>
 public sealed record ExampleResult(
     string Name,
     ExampleStatus Status,
     ImmutableArray<int> Lines,
-    ExampleFailure? Failure = null);
+    ExampleFailure? Failure = null,
+    ImmutableArray<ExampleFailure> ReleaseFailures = default);
 
 /// <summary>
 /// The persisted run result for one oath file: <c>.varar/&lt;oathPath&gt;.json</c> IS a serialized
@@ -72,4 +80,8 @@ public sealed record OathResults(
     string OathPath,
     string SourceHash,
     ImmutableArray<ExampleResult> Examples,
-    ImmutableArray<ReferencedDocument> Documents = default);
+    ImmutableArray<ReferencedDocument> Documents = default)
+{
+    /// <summary>The wire-format version this port writes (3: ADR 0020/0021).</summary>
+    public const int CurrentVersion = 3;
+}

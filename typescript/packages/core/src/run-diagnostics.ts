@@ -45,7 +45,16 @@ export function runResultDiagnostics(
   if (expectedHash === undefined || hashSource(source) !== expectedHash) return []
   const out: RunDiagnostic[] = []
   for (const ex of results.examples) {
-    if (ex.status !== 'failed' || !ex.failure) continue
+    if (ex.status !== 'failed') continue
+    // A release error (ADR 0021) has no step: it marks the example's first
+    // line, in the oath itself.
+    if (forDocument === undefined) {
+      for (const r of ex.releaseFailures ?? []) {
+        const { from, to } = lineRange(source, r.line)
+        out.push({ from, to, message: `releasing the example's state failed: ${r.message}` })
+      }
+    }
+    if (!ex.failure) continue
     const f = ex.failure
     // A failure belongs to exactly one document: the oath, or the one a
     // reference block spliced its failing step in from.

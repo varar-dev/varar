@@ -1,9 +1,11 @@
 import {
   buildRegistry as buildRegistryCore,
+  type ExampleScope,
   type Registry,
   type StepHandler,
   type StepKind,
 } from '@varar/core'
+import { ExampleRun, type RunContext } from './run-context.ts'
 
 type Entry = {
   readonly expression: string
@@ -27,7 +29,7 @@ let stepEntries: Entry[] = []
 // One context factory per stepfile. Each .steps.ts that calls
 // steps() owns its own slice of state; steps from different
 // stepfiles never see each other's context.
-const contextFactoriesByFile = new Map<string, () => unknown | Promise<unknown>>()
+const contextFactoriesByFile = new Map<string, (run: RunContext) => unknown | Promise<unknown>>()
 let customTypes: CustomTypeDef[] = []
 // Files that called the top-level param(), which need not call steps().
 const paramFiles = new Set<string>()
@@ -228,12 +230,17 @@ interface StepsRuntime {
 // arrange, nothing to evolve) calls `steps()` bare and its handlers receive an
 // empty state. `C` then defaults to `Record<string, never>`, so a stimulus can
 // only return `{}`/nothing and a sensor can't read phantom fields.
-export function steps<C = Record<string, never>>(factory?: () => C | Promise<C>): Steps<C> {
+//
+// The factory receives the example's run context: `run.use(resource)` has a
+// resource it acquires released when the example ends (ADR 0021).
+export function steps<C = Record<string, never>>(
+  factory?: (run: RunContext) => C | Promise<C>,
+): Steps<C> {
   const { sourceFile } = callerLocation()
   if (contextFactoriesByFile.has(sourceFile)) {
     throw new Error(`steps() called more than once in ${sourceFile}`)
   }
-  contextFactoriesByFile.set(sourceFile, (factory ?? (() => ({}))) as () => unknown)
+  contextFactoriesByFile.set(sourceFile, (factory ?? (() => ({}))) as (run: RunContext) => unknown)
   const self: StepsRuntime = {
     param(nameOrDefinition, regexp, parse, format) {
       if (typeof nameOrDefinition === 'string') {
@@ -294,10 +301,34 @@ export function param<const Name extends string, T = string>(
   return definition as unknown as Param<Name, T>
 }
 
-export function contextFactory(): (stepFile: string) => unknown | Promise<unknown> {
-  return (stepFile: string) => {
-    const f = contextFactoriesByFile.get(stepFile)
-    return f ? f() : {}
+// The two context ports the core's executePlan calls (ADR 0021): create a step
+// file's state for one example, and release what its factory `use`d once the
+// example ends. `scope` tells one example's run from another's.
+export type StateContexts = {
+  readonly createContext: (stepFile: string, scope: ExampleScope) => unknown | Promise<unknown>
+  readonly releaseContext: (
+    stepFile: string,
+    state: unknown,
+    failure: unknown,
+    scope: ExampleScope,
+  ) => Promise<ReadonlyArray<unknown>>
+}
+
+export function contextFactory(): StateContexts {
+  const runs = new WeakMap<ExampleScope, Map<string, ExampleRun>>()
+  return {
+    createContext(stepFile, scope) {
+      const run = new ExampleRun()
+      const byFile = runs.get(scope) ?? new Map<string, ExampleRun>()
+      byFile.set(stepFile, run)
+      runs.set(scope, byFile)
+      const f = contextFactoriesByFile.get(stepFile)
+      return f ? f(run.context) : {}
+    },
+    async releaseContext(stepFile, _state, failure, scope) {
+      const run = runs.get(scope)?.get(stepFile)
+      return run ? run.release(failure) : []
+    },
   }
 }
 

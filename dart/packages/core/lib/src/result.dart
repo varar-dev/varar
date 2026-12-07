@@ -12,6 +12,9 @@ final class CellFailure {
   Map<String, Object?> toJson() => {'from': from, 'to': to, 'actual': actual};
 }
 
+/// What failed: a step's failure, or a release error (ADR 0021). A release
+/// error has no step and no source span, so its `line` is the example's first
+/// line and it has no `cells`, `anchor` or `docPath`.
 final class ExampleFailure {
   const ExampleFailure({
     required this.line,
@@ -51,19 +54,32 @@ final class ExampleResult {
     required this.passed,
     required this.lines,
     this.failure,
+    this.releaseFailures = const [],
   });
   final String name;
+
+  /// Whether the example's steps passed. Its `status` is `failed` also when
+  /// only releasing its state failed.
   final bool passed;
 
   /// 1-based source lines of this example's steps.
   final List<int> lines;
+
+  /// What failed in the example's steps. Null when they passed — also when
+  /// only releasing the state failed.
   final ExampleFailure? failure;
+
+  /// Errors raised while releasing the example's state (ADR 0021), reported in
+  /// addition to [failure], never instead of it. Empty when there were none.
+  final List<ExampleFailure> releaseFailures;
 
   Map<String, Object?> toJson() => {
     'name': name,
-    'status': passed ? 'passed' : 'failed',
+    'status': passed && failure == null && releaseFailures.isEmpty ? 'passed' : 'failed',
     'lines': lines,
     if (failure != null) 'failure': failure!.toJson(),
+    if (releaseFailures.isNotEmpty)
+      'releaseFailures': [for (final f in releaseFailures) f.toJson()],
   };
 }
 
@@ -82,7 +98,7 @@ final class OathResults {
     required this.examples,
     this.documents = const [],
   });
-  static const version = 2;
+  static const version = 3;
 
   /// POSIX separators, relative to the project root.
   final String oathPath;

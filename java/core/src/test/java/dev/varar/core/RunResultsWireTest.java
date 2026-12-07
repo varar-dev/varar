@@ -20,7 +20,7 @@ class RunResultsWireTest {
 
     private static Result.OathResults results() {
         return new Result.OathResults(
-                2,
+                Result.VERSION,
                 "varar/library.md",
                 "fnv1a:1622dfca",
                 List.of(
@@ -57,7 +57,25 @@ class RunResultsWireTest {
                                         "<stack>",
                                         List.of(new Result.CellFailure(41, 42, "2")),
                                         new Result.AnchorRange(41, 42),
-                                        "varar/shared/loans.md"))),
+                                        "varar/shared/loans.md")),
+                        // Releasing the state failed after the steps passed (ADR 0021): no
+                        // failure of its own, only releaseFailures, on the example's first line.
+                        new Result.ExampleResult(
+                                "Kai borrowed *Beloved*",
+                                Result.Status.FAILED,
+                                List.of(24, 25),
+                                null,
+                                List.of(new Result.ExampleFailure(24, "the server did not stop", "<stack>", null))),
+                        // A failed example whose release failed too: both, never one instead of
+                        // the other.
+                        new Result.ExampleResult(
+                                "Ida borrowed *Middlemarch*",
+                                Result.Status.FAILED,
+                                List.of(28),
+                                new Result.ExampleFailure(28, "expected the library to agree", "<stack>", null),
+                                List.of(
+                                        new Result.ExampleFailure(28, "the page did not close", "<stack>", null),
+                                        new Result.ExampleFailure(28, "the server did not stop", "<stack>", null)))),
                 List.of(new Result.ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")));
     }
 

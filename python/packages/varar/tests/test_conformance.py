@@ -126,10 +126,15 @@ def test_trace_matches_golden(bundle: Path) -> None:
     _reset_builder()
     _import_steps(bundle)
     registry = build_registry()
-    create_ctx = context_factory()
+    contexts = context_factory()
     source = (bundle / "example.md").read_text(encoding="utf-8")
     doc = parse("example.md", source)
     artifacts = run_conformance(
-        doc, registry, create_ctx, tuple(_custom_parameter_types()), _workspace(bundle)
+        doc,
+        registry,
+        contexts.create_context,
+        tuple(_custom_parameter_types()),
+        _workspace(bundle),
+        release_context=contexts.release_context,
     )
     assert artifacts.trace == _golden(bundle, "trace.json"), f"trace.json mismatch for {bundle.name}"

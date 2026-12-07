@@ -289,12 +289,24 @@ func RunConformance(doc Doc, registry Registry, stateFactory func() any, workspa
 // the step file whose fresh state is wanted (a registration's
 // ExpressionSourceFile), exactly as ExecutePorts.CreateContext does.
 func RunConformancePerStepFile(doc Doc, registry Registry, createContext func(stepFile string) any, workspace OathWorkspace) BundleArtifacts {
+	return runConformance(doc, registry, ExecutePorts{CreateContext: createContext}, workspace)
+}
+
+// RunConformanceWithStates is RunConformance for step files whose states are
+// also released (ADR 0021): states begins each example's run, exactly as
+// ExecutePorts.States does.
+func RunConformanceWithStates(doc Doc, registry Registry, states func() ExampleStates, workspace OathWorkspace) BundleArtifacts {
+	return runConformance(doc, registry, ExecutePorts{States: states}, workspace)
+}
+
+func runConformance(doc Doc, registry Registry, contexts ExecutePorts, workspace OathWorkspace) BundleArtifacts {
 	execution := Plan(doc, registry, workspace)
 
 	observed := map[int][]StepObservation{}
 	ports := ExecutePorts{
 		Reporter:      func(Diagnostic) {},
-		CreateContext: createContext,
+		CreateContext: contexts.CreateContext,
+		States:        contexts.States,
 		Observer: func(o StepObservation) {
 			observed[o.ExampleIndex] = append(observed[o.ExampleIndex], o)
 		},
@@ -304,8 +316,10 @@ func RunConformancePerStepFile(doc Doc, registry Registry, createContext func(st
 	traceExamples := make([]Value, 0, len(queue))
 	for k, queued := range queue {
 		outcome := "pass"
-		if queued.Run() != nil {
+		var released []error
+		if failure := queued.Run(); failure != nil {
 			outcome = "fail"
+			released = failure.ReleaseErrors
 		}
 
 		planned := execution.Examples[k]
@@ -353,11 +367,37 @@ func RunConformancePerStepFile(doc Doc, registry Registry, createContext func(st
 			steps = append(steps, Value{Kind: KindMap, Map: m})
 		}
 
-		traceExamples = append(traceExamples, obj(
-			kv("name", StrValue(queued.Name)),
-			kv("outcome", StrValue(outcome)),
-			kv("steps", ListOf(steps)),
-		))
+		example := map[string]Value{
+			"name":    StrValue(queued.Name),
+			"outcome": StrValue(outcome),
+			"steps":   ListOf(steps),
+		}
+		// Errors raised while releasing the example's state (ADR 0021), absent
+		// when there were none. A release error has no step, so its line is the
+		// example's first line in this oath; unlike a step's `thrown`, its
+		// message IS pinned — it is how the trace tells which release failed.
+		if len(released) > 0 {
+			firstLine := 0
+			for _, step := range planned.Steps {
+				if step.DocPath == "" {
+					firstLine = step.MatchSpan.StartLine
+					break
+				}
+			}
+			if firstLine == 0 && len(planned.Steps) > 0 {
+				firstLine = planned.Steps[0].MatchSpan.StartLine
+			}
+			failures := make([]Value, len(released))
+			for i, err := range released {
+				failures[i] = obj(
+					kv("kind", StrValue("thrown")),
+					kv("line", vint(firstLine)),
+					kv("message", StrValue(err.Error())),
+				)
+			}
+			example["releaseFailures"] = ListOf(failures)
+		}
+		traceExamples = append(traceExamples, Value{Kind: KindMap, Map: example})
 	}
 
 	trace := obj(kv("examples", ListOf(traceExamples)))

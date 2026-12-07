@@ -10,6 +10,6 @@ export function directDriver(): LibraryDriver {
     returnAll: async (on) => library.returnAll(on),
     mayBorrow: async (on) => library.mayBorrow(on),
     feePerDay: async () => library.feePerDay(),
-    close: async () => {},
+    [Symbol.asyncDispose]: async () => {},
   }
 }

@@ -10,7 +10,7 @@ import { expect, test } from 'vitest'
 const EXPECTED = resolve(import.meta.dirname, '../../../../conformance/run-results/expected.json')
 
 const results: OathResults = {
-  version: 2,
+  version: 3,
   oathPath: 'varar/library.md',
   sourceHash: 'fnv1a:1622dfca',
   documents: [{ path: 'varar/shared/loans.md', sourceHash: 'fnv1a:2f0e1d3c' }],
@@ -50,6 +50,27 @@ const results: OathResults = {
         anchor: { from: 41, to: 42 },
         docPath: 'varar/shared/loans.md',
       },
+    },
+    {
+      // Every step passed, but releasing the state failed (ADR 0021): `failed`
+      // with no `failure`, only `releaseFailures`. A release error has no step,
+      // so its `line` is the example's first line and it has no offsets.
+      name: 'Kai borrowed *Beloved*',
+      status: 'failed',
+      lines: [24, 25],
+      releaseFailures: [{ line: 24, message: 'the server did not stop', stack: '<stack>' }],
+    },
+    {
+      // A step failed AND release failed: the step's failure stays `failure`,
+      // and the release error is reported beside it, never instead of it.
+      name: 'Ida borrowed *Middlemarch*',
+      status: 'failed',
+      lines: [28],
+      failure: { line: 28, message: 'expected the library to agree', stack: '<stack>' },
+      releaseFailures: [
+        { line: 28, message: 'the page did not close', stack: '<stack>' },
+        { line: 28, message: 'the server did not stop', stack: '<stack>' },
+      ],
     },
   ],
 }

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any
 
 from cucumber_expressions.expression import CucumberExpression
 
@@ -28,12 +28,20 @@ from varar_core.ast import (
     Doc,
 )
 from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
-from varar_core.execute import CollectPorts, StepObservation, collect_examples, is_unexpected_pass_error
+from varar_core.execute import (
+    CollectPorts,
+    CreateContext,
+    ReleaseContext,
+    StepObservation,
+    collect_examples,
+    is_unexpected_pass_error,
+)
 from varar_core.failure_anchor import failure_anchor
 from varar_core.plan import ExecutionPlan
 from varar_core.plan import plan as build_plan
 from varar_core.reference import OathWorkspace, empty_workspace
 from varar_core.registry import Registry
+from varar_core.release import message_of, read_release_failures
 from varar_core.span import Span
 
 
@@ -314,11 +322,13 @@ def to_failure_artifact(error: object, match_span: Span) -> dict[str, Any]:
 def run_conformance(
     doc: Doc,
     registry: Registry,
-    create_context: Callable[[str], Any],
+    create_context: CreateContext,
     parameter_types: tuple[dict[str, str], ...] = (),
     # The other oaths in the bundle, for a bundle whose oath references them
     # (ADR 0016). A single-document bundle passes nothing.
     workspace: OathWorkspace | None = None,
+    # Releases what each example's state acquired (ADR 0021).
+    release_context: ReleaseContext | None = None,
 ) -> BundleArtifacts:
     """Run all examples and return the four-artifact bundle as a typed BundleArtifacts.
 
@@ -344,16 +354,19 @@ def run_conformance(
             reporter=_NullReporter(),
             create_context=create_context,
             observer=_RecordingObserver(),
+            release_context=release_context,
         ),
     )
 
     trace_examples = []
     for k, queued in enumerate(queue):
         outcome: str = "pass"
+        released: tuple[BaseException, ...] = ()
         try:
             queued.run()
-        except Exception:
+        except Exception as err:
             outcome = "fail"
+            released = read_release_failures(err)
 
         planned = execution.examples[k]
         obs_list = observed.get(k, [])
@@ -386,7 +399,21 @@ def run_conformance(
                 )
             steps.append(step_dict)
 
-        trace_examples.append({"name": queued.name, "outcome": outcome, "steps": steps})
+        example_dict: dict[str, Any] = {"name": queued.name, "outcome": outcome, "steps": steps}
+        if released:
+            # An error raised while releasing the example's state (ADR 0021)
+            # has no step, so its line is the example's first line in this
+            # oath. Unlike a step's ``thrown``, its message IS pinned: the
+            # bundle's step files raise the same text in every port.
+            first = next((s for s in planned.steps if s.doc_path is None), None)
+            if first is None and planned.steps:
+                first = planned.steps[0]
+            first_line = first.match_span.start_line if first is not None else 0
+            example_dict["releaseFailures"] = [
+                {"kind": "thrown", "line": first_line, "message": message_of(e)}
+                for e in released
+            ]
+        trace_examples.append(example_dict)
 
     return BundleArtifacts(
         doc=to_doc_artifact(doc),

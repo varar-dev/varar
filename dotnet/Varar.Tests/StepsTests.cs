@@ -67,14 +67,14 @@ public class StepsTests
         var r = BuildCounter();
 
         var factory = Assert.Single(r.ContextFactories).Value;
-        Assert.Equal(Value.Map([new("count", Value.Of(0))]), factory());
+        Assert.Equal(Value.Map([new("count", Value.Of(0))]), factory(new RunContext()));
     }
 
     [Fact]
     public void FullReplacementStimulusReturnsTheWholeNextState()
     {
         var r = BuildCounter();
-        var start = Assert.Single(r.ContextFactories).Value();
+        var start = Assert.Single(r.ContextFactories).Value(new RunContext());
 
         // Invoke the stored stimulus handler directly (execution wiring is T6).
         var next = (Value?)r.Steps[0].Handler(start, []);

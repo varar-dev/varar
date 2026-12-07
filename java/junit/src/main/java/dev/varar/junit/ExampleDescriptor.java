@@ -80,18 +80,20 @@ final class ExampleDescriptor extends AbstractTestDescriptor implements Node<Oat
                 .map(step -> step.matchSpan().startLine())
                 .distinct()
                 .toList();
+        int firstLine = lines.isEmpty() ? 0 : lines.get(0);
         try {
             run.run();
         } catch (Throwable error) {
             // Recorded here, where the Throwable itself is in hand: Failure.toFailure reads the
             // anchor the executor attached to it, which is what lets an editor underline the
-            // failing step rather than its whole line.
+            // failing step rather than its whole line. What failed while releasing the example's
+            // state (ADR 0021) is recorded beside it — and is on the error already, as suppressed
+            // exceptions, the way try-with-resources reports a close() that throws.
+            Failure.ExampleFailures failures = Failure.toExampleFailures(error, fileDescriptor.oathPath(), firstLine);
             fileDescriptor.recordResult(new Result.ExampleResult(
-                    example.name(),
-                    Result.Status.FAILED,
-                    lines,
-                    Failure.toFailure(error, fileDescriptor.oathPath(), lines.isEmpty() ? 0 : lines.get(0))));
-            String rendered = Render.renderFailure(error, fileDescriptor.content(), fileDescriptor.oathPath());
+                    example.name(), Result.Status.FAILED, lines, failures.failure(), failures.releaseFailures()));
+            String rendered =
+                    Render.renderFailure(error, fileDescriptor.content(), fileDescriptor.oathPath(), firstLine);
             throw new RenderedFailure(rendered, error);
         }
         fileDescriptor.recordResult(new Result.ExampleResult(example.name(), Result.Status.PASSED, lines, null));

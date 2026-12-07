@@ -81,7 +81,7 @@ test('examplesWithRuns pairs examples with run functions', async () => {
   ].join('\n')
   const plan = planOath('oath.md', source, makeRegistry(), emptyWorkspace())
   const reporter = new RecordingReporter()
-  const pairs = examplesWithRuns(plan, () => ({}), reporter)
+  const pairs = examplesWithRuns(plan, {}, reporter)
 
   expect(pairs).toHaveLength(1)
   const { example, run } = pairs[0]!
@@ -105,7 +105,7 @@ test('examplesWithRuns — failing run rejects', async () => {
   const source = '# Test\n\nthe value is 42.\n'
   const plan = planOath('oath.md', source, r, emptyWorkspace())
   const reporter = new RecordingReporter()
-  const pairs = examplesWithRuns(plan, () => ({}), reporter)
+  const pairs = examplesWithRuns(plan, {}, reporter)
 
   expect(pairs).toHaveLength(1)
   const { run } = pairs[0]!

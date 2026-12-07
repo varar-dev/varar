@@ -47,6 +47,10 @@ pub enum StepError {
     UnexpectedPass,
     /// An author-signalled failure (`Err`) or a caught panic.
     Handler(HandlerError),
+    /// The example's steps passed, but releasing its state failed (ADR 0021).
+    /// The errors are in [`StepFailure::release_failures`]; this failure has no
+    /// step and no location.
+    Release,
 }
 
 impl StepError {
@@ -61,6 +65,7 @@ impl StepError {
             StepError::ReturnShape(msg) => msg.clone(),
             StepError::UnexpectedPass => "expected the example to fail, but it passed".to_string(),
             StepError::Handler(e) => e.message.clone(),
+            StepError::Release => "releasing the example's state failed".to_string(),
         }
     }
 
@@ -91,6 +96,11 @@ pub struct FailureLocation {
 pub struct StepFailure {
     pub error: StepError,
     pub location: Option<FailureLocation>,
+    /// Errors raised while releasing the example's state (ADR 0021), in the
+    /// order they happened: reported IN ADDITION to `error`, never instead of
+    /// it. When the steps passed and only release failed, `error` is
+    /// [`StepError::Release`]. Empty when release raised nothing.
+    pub release_failures: Vec<HandlerError>,
 }
 
 impl StepFailure {
@@ -99,8 +109,30 @@ impl StepFailure {
         StepFailure {
             error,
             location: None,
+            release_failures: Vec::new(),
         }
     }
+
+    /// Whether the example's steps passed and only releasing its state failed.
+    pub fn is_release_only(&self) -> bool {
+        matches!(self.error, StepError::Release)
+    }
+}
+
+/// `message`, then each release error on a line of its own — how an adapter
+/// that can show only one error reports the release errors beside the
+/// example's own failure (ADR 0021 §4). Unchanged when there are none.
+pub fn with_release_failures(message: String, release_failures: &[HandlerError]) -> String {
+    if release_failures.is_empty() {
+        return message;
+    }
+    let mut out = message;
+    out.push_str("\nwhile releasing the example's state:");
+    for e in release_failures {
+        out.push_str("\n  - ");
+        out.push_str(&e.message);
+    }
+    out
 }
 
 /// Mirrors `JSON.stringify`'s quoting of the TS doc-string error message closely

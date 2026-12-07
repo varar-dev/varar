@@ -43,6 +43,63 @@ fn a_mismatching_example_fails_with_a_rendered_message() {
     assert!(err.contains("41") && err.contains("42"));
 }
 
+// ADR 0021: what a state acquired is released by dropping it when the example
+// ends. A factory may take the example's run context; a panic in `drop` fails
+// the example, reported after the example's own failure, which `cargo test`
+// can show only one of.
+mod release {
+    use super::*;
+    use varar_cargotest::RunContext;
+
+    struct Jammed;
+
+    impl Drop for Jammed {
+        fn drop(&mut self) {
+            panic!("the door jammed");
+        }
+    }
+
+    fn jammed_context(_file: &str, _run: &RunContext) -> Rc<dyn Any> {
+        Rc::new(Jammed) as Rc<dyn Any>
+    }
+
+    fn sensor_registry() -> Registry {
+        add_step(
+            &create_registry(),
+            "the answer is {int}",
+            "s.rs",
+            1,
+            Handler::new(|_state, _args| {
+                Ok(varar_core::handler::StepOutput::Compared(Some(Value::Int(42))))
+            }),
+            Some(StepKind::Sensor),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_passing_example_whose_release_panics_fails_with_the_release_error() {
+        let source = "# Q\n\nthe answer is 42.";
+        let err =
+            run_one("q.md", source, "q.md", sensor_registry, jammed_context, 0, &empty_workspace())
+                .unwrap_err();
+        assert_eq!(
+            err,
+            "releasing the example's state failed\nwhile releasing the example's state:\n  - the door jammed"
+        );
+    }
+
+    #[test]
+    fn a_release_error_is_appended_after_the_examples_own_failure() {
+        let source = "# Q\n\nthe answer is 41.";
+        let err =
+            run_one("q.md", source, "q.md", sensor_registry, jammed_context, 0, &empty_workspace())
+                .unwrap_err();
+        assert!(err.starts_with("Cell mismatch"), "own failure first: {err}");
+        assert!(err.ends_with("\nwhile releasing the example's state:\n  - the door jammed"));
+    }
+}
+
 // The drift gate (ADR 0002). Having reconcile_drift available is not the same as
 // calling it — an adapter can be fully conformance-green and reconcile nothing
 // (issue #69). `trials` is where cargotest does it, so assert on what it returns.

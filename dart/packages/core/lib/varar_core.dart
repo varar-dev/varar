@@ -25,6 +25,7 @@ export 'src/parse.dart';
 export 'src/plan.dart';
 export 'src/ports.dart';
 export 'src/reference.dart';
+export 'src/release.dart';
 export 'src/registry.dart';
 export 'src/result.dart';
 export 'src/scanner.dart';

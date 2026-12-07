@@ -102,11 +102,17 @@ visible in review.
 ## Set-up and tear-down
 
 Varar has no lifecycle hooks of its own. Use vitest's native `beforeEach` /
-`afterEach` in a regular test-setup file for anything the oaths need around
-them (databases, servers, fixtures).
+`afterEach`, or its `globalSetup`, for anything the whole run needs (a database
+started once, a server shared by every example).
 
-Note that `afterEach` cannot see the example's state: the state factory is
-per-step-file and the value never leaves the run. Anything that needs tearing
-down must also be reachable from outside the state — for example, have the
-stimulus that creates it record it in module scope in the steps file, and tear
-that down in `afterEach`.
+What one example's state acquires, its factory releases. Hand the resource to
+`use`, and Varar disposes it when the example ends, whatever happened:
+
+```ts
+const { stimulus, sensor } = steps(async ({ use }) => ({
+  page: use(await openPage()),
+}))
+```
+
+`use` takes anything that implements `Symbol.asyncDispose` or `Symbol.dispose`.
+See [Releasing what the state acquired](/reference/stimuli/#releasing-what-the-state-acquired).

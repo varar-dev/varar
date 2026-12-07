@@ -3,5 +3,6 @@
 __version__ = "0.0.0"
 
 from varar.internal import steps
+from varar.run_context import RunContext
 
-__all__ = ["steps"]
+__all__ = ["steps", "RunContext"]

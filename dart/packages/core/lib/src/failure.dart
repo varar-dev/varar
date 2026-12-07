@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'release.dart';
 import 'result.dart';
 
 /// A caught failure → the `ExampleResult.failure` payload. `fallbackLine` is
@@ -21,3 +22,24 @@ ExampleFailure toFailure(Object error, String oathPath, int fallbackLine) {
     docPath: error.docPath,
   );
 }
+
+/// What an example that threw reports in its run result: `failure` for what
+/// failed in its steps, `releaseFailures` for what failed while releasing its
+/// state (ADR 0021). An example whose steps passed and whose release threw has
+/// only `releaseFailures`. A release error has no step, so its `line` is the
+/// example's first line.
+({ExampleFailure? failure, List<ExampleFailure> releaseFailures}) toExampleFailures(
+  Object error,
+  String oathPath,
+  int firstLine,
+) => (
+  failure: error is ReleaseError ? null : toFailure(error, oathPath, firstLine),
+  releaseFailures: [
+    for (final r in readReleaseFailures(error))
+      ExampleFailure(
+        line: firstLine,
+        message: r.message,
+        stack: '${r.error}\n${r.stackTrace}'.trimRight(),
+      ),
+  ],
+);

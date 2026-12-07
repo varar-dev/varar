@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -41,13 +42,42 @@ type StepObservation struct {
 }
 
 // ExecutePorts are the ports the executor needs. CreateContext maps a step-file
-// to its fresh initial state (nil → Null per file); Observer is optional
+// to its fresh initial state (nil → Null per file); States, when set, replaces
+// it with states that are also released (ADR 0021); Observer is optional
 // per-step instrumentation; Reporter receives every planning diagnostic.
 type ExecutePorts struct {
 	Reporter      func(Diagnostic)
 	CreateContext func(file string) any
-	Observer      func(StepObservation)
+	// States begins one example's run: the executor calls it once per example
+	// and creates and releases that example's states through what it returns.
+	// A fresh value per example is how a shell tells one example's resources
+	// from another's, even when examples run concurrently.
+	States   func() ExampleStates
+	Observer func(StepObservation)
 }
+
+// ExampleStates creates and releases the step-file states of ONE example's run
+// (ADR 0021). Release is a side effect, so the core never performs it: it only
+// calls this port.
+type ExampleStates interface {
+	// Create is the fresh state of file, the first time a step from it runs in
+	// the example. An error (or a panic) fails the step that needed the state.
+	Create(file string) (any, error)
+	// Release releases what file's state acquired. It is called once for every
+	// step file whose Create was called — also when Create failed, with a nil
+	// state — after the last step, whatever happened, in reverse order of
+	// creation. failure is what failed the example (nil when it passed),
+	// decided before any release runs. Every error returned (or a panic) is
+	// reported IN ADDITION to the example's own failure, never instead of it.
+	Release(file string, state any, failure *StepFailure) []error
+}
+
+// contextStates adapts the release-less CreateContext port.
+type contextStates struct{ ports ExecutePorts }
+
+func (c contextStates) Create(file string) (any, error) { return createContext(c.ports, file), nil }
+
+func (contextStates) Release(string, any, *StepFailure) []error { return nil }
 
 // QueuedExample is one runnable example: its name and a callback that runs its steps.
 type QueuedExample struct {
@@ -92,17 +122,33 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 	path := plan.Doc.Path
 	steps := ex.Steps
 
+	var states ExampleStates = contextStates{ports}
+	if ports.States != nil {
+		states = ports.States()
+	}
 	stateByFile := map[string]any{}
+	// The step files whose state was created, in order — including one whose
+	// factory failed, which may still have acquired something.
+	var created []string
 	var lastReturn *Value
 	var thrown *StepFailure
 
 	for i := range steps {
 		step := steps[i]
 		file := step.StepDef.ExpressionSourceFile
-		state, ok := stateByFile[file]
-		if !ok {
-			state = createContext(ports, file)
-			stateByFile[file] = state
+		state := stateByFile[file]
+		if !slices.Contains(created, file) {
+			created = append(created, file)
+			// A factory that fails fails the step that needed its state.
+			s, herr := createState(states, file)
+			if herr != nil {
+				failure := attachLocation(handlerStepError(*herr), step, path)
+				observe(ports, StepObservation{ExampleIndex: exampleIndex, Ordinal: i + 1, Outcome: OutcomeFail, Error: &failure})
+				thrown = &failure
+				break
+			}
+			state = s
+			stateByFile[file] = s
 		}
 
 		// A trailing data table / doc string is the last handler argument.
@@ -187,7 +233,34 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 		}
 	}
 
-	// Error-fence inversion.
+	// The example's verdict, decided before release: what it will report.
+	failure := verdict(ex, thrown, path)
+
+	// Release every state that was created, last first (ADR 0021). One release
+	// that fails does not stop the others.
+	var releaseErrors []error
+	for i := len(created) - 1; i >= 0; i-- {
+		file := created[i]
+		releaseErrors = append(releaseErrors, releaseState(states, file, stateByFile[file], failure)...)
+	}
+	if len(releaseErrors) == 0 {
+		return failure
+	}
+	if failure != nil {
+		withReleases := *failure
+		withReleases.ReleaseErrors = releaseErrors
+		return &withReleases
+	}
+	return &StepFailure{
+		Error:         StepError{Kind: SERelease, Released: releaseErrors},
+		ReleaseErrors: releaseErrors,
+	}
+}
+
+// verdict is what the example reports, before its states are released: the
+// step failure, inverted by an error fence.
+func verdict(ex PlannedExample, thrown *StepFailure, path string) *StepFailure {
+	steps := ex.Steps
 	if ex.ExpectedOutcome != nil && *ex.ExpectedOutcome == "fail" {
 		if thrown == nil {
 			if len(steps) > 0 {
@@ -204,8 +277,42 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 		}
 		return nil
 	}
-
 	return thrown
+}
+
+// createState calls the Create port, turning a returned error — or a panic —
+// into the HandlerError that fails the step needing the state.
+func createState(states ExampleStates, file string) (state any, herr *HandlerError) {
+	defer func() {
+		if r := recover(); r != nil {
+			state = nil
+			herr = handlerErrorFromPanic(r)
+		}
+	}()
+	s, err := states.Create(file)
+	if err != nil {
+		return nil, NewHandlerError(err.Error())
+	}
+	return s, nil
+}
+
+// releaseState calls the Release port; a panic is one more release error.
+func releaseState(states ExampleStates, file string, state any, failure *StepFailure) (errs []error) {
+	defer func() {
+		if r := recover(); r != nil {
+			errs = append(errs, PanicError(r))
+		}
+	}()
+	return states.Release(file, state, failure)
+}
+
+// PanicError is a recovered panic value as an error: the value itself when it
+// is one, its printed form otherwise.
+func PanicError(r any) error {
+	if err, ok := r.(error); ok {
+		return err
+	}
+	return fmt.Errorf("%v", r)
 }
 
 func createContext(ports ExecutePorts, file string) any {

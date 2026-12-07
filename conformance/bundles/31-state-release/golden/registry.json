@@ -1,0 +1,43 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "I plant a garden with a jammed gate",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "I build a house",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "I build a house with a jammed door",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "I build a house with a jammed door and a jammed window",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "I paint the house",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "The next house falls down while it is built",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "The roof falls in",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "The house has {int} openings",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "The log reads:",
+      "parameterTypeNames": []
+    }
+  ]
+}

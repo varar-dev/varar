@@ -22,6 +22,9 @@ const (
 	SEUnexpectedPass
 	// SEHandler is an author-signalled failure or a recovered panic.
 	SEHandler
+	// SERelease is an example whose steps passed but whose state's release
+	// failed (ADR 0021). It has no step and no source span.
+	SERelease
 )
 
 // StepError is a step failure verdict — the closed union replacing the
@@ -31,6 +34,7 @@ type StepError struct {
 	Cells          []CellDiff   // SECellMismatch
 	ReturnShapeMsg string       // SEReturnShape
 	Handler        HandlerError // SEHandler
+	Released       []error      // SERelease
 }
 
 // Message is the human-readable message (getMessage parity).
@@ -48,6 +52,15 @@ func (e StepError) Message() string {
 		return "expected the example to fail, but it passed"
 	case SEHandler:
 		return e.Handler.Message
+	case SERelease:
+		if len(e.Released) == 1 {
+			return "releasing the example's state failed: " + e.Released[0].Error()
+		}
+		lines := make([]string, len(e.Released))
+		for i, r := range e.Released {
+			lines[i] = "  - " + r.Error()
+		}
+		return fmt.Sprintf("releasing the example's state failed %d times:\n%s", len(e.Released), strings.Join(lines, "\n"))
 	}
 	return ""
 }
@@ -76,9 +89,45 @@ type FailureLocation struct {
 }
 
 // StepFailure is a caught step failure plus its (optional) source location.
+//
+// ReleaseErrors are the errors raised while releasing the example's state (ADR
+// 0021), reported IN ADDITION to Error, never instead of it. When the example's
+// steps passed and only its release failed, Error is an SERelease holding the
+// same errors, and there is no Location.
 type StepFailure struct {
-	Error    StepError
-	Location *FailureLocation
+	Error         StepError
+	Location      *FailureLocation
+	ReleaseErrors []error
+}
+
+// FailureError is a StepFailure seen as a Go error — what a release reads as
+// the example's failure (ADR 0021). Its message is the failure's message.
+type FailureError struct {
+	Failure StepFailure
+}
+
+func (e *FailureError) Error() string { return e.Failure.Error.Message() }
+
+// ToExampleFailures is what a failed example reports in its run result:
+// failure for what failed in its steps, releaseFailures for what failed while
+// releasing its state (ADR 0021). An example whose steps passed and whose
+// release failed has only releaseFailures. A release error has no step, so its
+// line is firstLine, the example's first line in this oath.
+func ToExampleFailures(failure StepFailure, oathPath string, firstLine int) (*ExampleFailure, []ExampleFailure) {
+	var own *ExampleFailure
+	if failure.Error.Kind != SERelease {
+		f := ToFailure(failure, oathPath, firstLine)
+		own = &f
+	}
+	var released []ExampleFailure
+	for _, err := range failure.ReleaseErrors {
+		released = append(released, ExampleFailure{
+			Line:    firstLine,
+			Message: err.Error(),
+			Stack:   fmt.Sprintf("%+v", err),
+		})
+	}
+	return own, released
 }
 
 // bareFailure is a failure with no attached location (fallback-line path).

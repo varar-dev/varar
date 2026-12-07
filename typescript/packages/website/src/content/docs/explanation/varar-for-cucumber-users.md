@@ -28,7 +28,7 @@ bound by matching phrases in the text.
 | `DataTable` and doc-string APIs | Native Markdown tables and fenced code blocks, checked by [return-based comparison](/how-to/tables-and-doc-strings/). |
 | `Scenario Outline` + `Examples:` table | A [**header-bound table**](/reference/examples/#header-bound-tables): one step whose parameters name every column, and each data row runs as its own example. |
 | `World` and untyped state | `steps` — a typed state factory per oath; every example starts fresh. |
-| `Before` / `After` hooks | None in Varar. Use your test runner's own `beforeEach` / `afterEach`. |
+| `Before` / `After` hooks | None in Varar. Use your test runner's own `beforeEach` / `afterEach` for the whole run. What one example's state acquires, its factory [releases](/reference/stimuli/#releasing-what-the-state-acquired), the language's own way. |
 | `Background:` | A [**reference block**](/how-to/share-setup-between-examples/): a link to the section that describes the shared world state splices its steps in. It also works mid-example and at the end, across files, and is visible at the point of use. |
 | Tags | Not in v1. |
 | A separate test-run artefact | The document *is* the test. There is no report that drifts from the docs, because the docs are what ran. |

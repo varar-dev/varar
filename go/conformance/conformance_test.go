@@ -49,45 +49,50 @@ import (
 	b28 "github.com/varar-dev/varar/go/conformance/b28"
 	b29 "github.com/varar-dev/varar/go/conformance/b29"
 	b30 "github.com/varar-dev/varar/go/conformance/b30"
+	b31 "github.com/varar-dev/varar/go/conformance/b31"
 )
 
 type fixture struct {
 	register func(*varar.Steps[varar.Value])
 	// state yields the fresh state of the step file asking (its source path).
 	state func(stepFile string) any
+	// states, when set instead of state, creates AND releases each example's
+	// states (ADR 0021): the factory receives the example's run context.
+	states func() core.ExampleStates
 }
 
 var fixtures = map[string]fixture{
-	"01-roman-numerals":             {b01.Register, oneState(b01.State)},
-	"02-context-isolation":          {b02.Register, oneState(b02.State)},
-	"03-expected-failure":           {b03.Register, oneState(b03.State)},
-	"04-tables-and-docstrings":      {b04.Register, oneState(b04.State)},
-	"05-ambiguous-match":            {b05.Register, oneState(b05.State)},
-	"06-doc-string-mismatch":        {b06.Register, oneState(b06.State)},
-	"07-row-check-mismatch":         {b07.Register, oneState(b07.State)},
-	"08-string-capture":             {b08.Register, oneState(b08.State)},
-	"09-expected-message-mismatch":  {b09.Register, oneState(b09.State)},
-	"10-error-fence-without-step":   {b10.Register, oneState(b10.State)},
-	"11-emoji-offsets":              {b11.Register, oneState(b11.State)},
-	"12-combining-marks":            {b12.Register, oneState(b12.State)},
-	"13-custom-parameter-type":      {b13.Register, oneState(b13.State)},
-	"14-stateless-steps":            {b14.Register, oneState(b14.State)},
-	"15-custom-parameter-format":    {b15.Register, oneState(b15.State)},
-	"16-stimulus-state-replacement": {b16.Register, oneState(b16.State)},
-	"17-unexpected-pass":            {b17.Register, oneState(b17.State)},
-	"18-multi-table-example":        {b18.Register, oneState(b18.State)},
-	"19-emphasis-parameter":         {b19.Register, oneState(b19.State)},
-	"20-reference-splice":           {b20.Register, oneState(b20.State)},
-	"25-reference-param-mismatch":   {b25.Register, oneState(b25.State)},
-	"21-reference-consumed":         {b21.Register, oneState(b21.State)},
-	"23-reference-only-example":     {b23.Register, oneState(b23.State)},
-	"22-reference-ambiguous-anchor": {b22.Register, oneState(b22.State)},
-	"24-matching-boundaries":        {b24.Register, oneState(b24.State)},
-	"26-partial-table-records":      {b26.Register, oneState(b26.State)},
-	"27-stimulus-returns-nothing":   {b27.Register, oneState(b27.State)},
-	"28-stimulus-returns-non-state": {b28.Register, oneState(b28.State)},
-	"29-shared-parameter-type":      {registerB29, stateB29},
-	"30-float-parameter":            {b30.Register, oneState(b30.State)},
+	"01-roman-numerals":             {register: b01.Register, state: oneState(b01.State)},
+	"02-context-isolation":          {register: b02.Register, state: oneState(b02.State)},
+	"03-expected-failure":           {register: b03.Register, state: oneState(b03.State)},
+	"04-tables-and-docstrings":      {register: b04.Register, state: oneState(b04.State)},
+	"05-ambiguous-match":            {register: b05.Register, state: oneState(b05.State)},
+	"06-doc-string-mismatch":        {register: b06.Register, state: oneState(b06.State)},
+	"07-row-check-mismatch":         {register: b07.Register, state: oneState(b07.State)},
+	"08-string-capture":             {register: b08.Register, state: oneState(b08.State)},
+	"09-expected-message-mismatch":  {register: b09.Register, state: oneState(b09.State)},
+	"10-error-fence-without-step":   {register: b10.Register, state: oneState(b10.State)},
+	"11-emoji-offsets":              {register: b11.Register, state: oneState(b11.State)},
+	"12-combining-marks":            {register: b12.Register, state: oneState(b12.State)},
+	"13-custom-parameter-type":      {register: b13.Register, state: oneState(b13.State)},
+	"14-stateless-steps":            {register: b14.Register, state: oneState(b14.State)},
+	"15-custom-parameter-format":    {register: b15.Register, state: oneState(b15.State)},
+	"16-stimulus-state-replacement": {register: b16.Register, state: oneState(b16.State)},
+	"17-unexpected-pass":            {register: b17.Register, state: oneState(b17.State)},
+	"18-multi-table-example":        {register: b18.Register, state: oneState(b18.State)},
+	"19-emphasis-parameter":         {register: b19.Register, state: oneState(b19.State)},
+	"20-reference-splice":           {register: b20.Register, state: oneState(b20.State)},
+	"25-reference-param-mismatch":   {register: b25.Register, state: oneState(b25.State)},
+	"21-reference-consumed":         {register: b21.Register, state: oneState(b21.State)},
+	"23-reference-only-example":     {register: b23.Register, state: oneState(b23.State)},
+	"22-reference-ambiguous-anchor": {register: b22.Register, state: oneState(b22.State)},
+	"24-matching-boundaries":        {register: b24.Register, state: oneState(b24.State)},
+	"26-partial-table-records":      {register: b26.Register, state: oneState(b26.State)},
+	"27-stimulus-returns-nothing":   {register: b27.Register, state: oneState(b27.State)},
+	"28-stimulus-returns-non-state": {register: b28.Register, state: oneState(b28.State)},
+	"29-shared-parameter-type":      {register: registerB29, state: stateB29},
+	"30-float-parameter":            {register: b30.Register, state: oneState(b30.State)},
+	"31-state-release":              {register: registerB31, states: varar.States(stateB31)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file
@@ -116,6 +121,25 @@ func stateB29(stepFile string) any {
 		return b29.PlacesState()
 	}
 	panic("bundle 29: no state for step file " + stepFile)
+}
+
+// Bundle 31 has two step files whose states acquire things to release (ADR
+// 0021), registered in file-name order: garden before house.
+func registerB31(s *varar.Steps[varar.Value]) {
+	b31.RegisterGarden(varar.Rebind[b31.Garden](s))
+	b31.RegisterHouse(varar.Rebind[b31.House](s))
+}
+
+// stateB31 is bundle 30's StateFactory: it hands the example's run context to
+// the factory of the step file that asks.
+func stateB31(stepFile string, run *varar.RunContext) (any, error) {
+	switch filepath.Base(stepFile) {
+	case "garden.steps.go":
+		return b31.GardenState(run)
+	case "house.steps.go":
+		return b31.HouseState(run)
+	}
+	panic("bundle 31: no state for step file " + stepFile)
 }
 
 func bundlesDir() string { return filepath.Join("..", "..", "conformance", "bundles") }
@@ -192,7 +216,14 @@ func TestTraceMatchesGolden(t *testing.T) {
 			s := varar.NewSteps[varar.Value]()
 			f.register(s)
 			doc, workspace := bundleDocs(t, name)
-			artifacts := core.RunConformancePerStepFile(doc, s.Registry(), f.state, workspace)
+			var artifacts core.BundleArtifacts
+			if f.states != nil {
+				// Bundle 31's log outlives its examples; start it afresh.
+				b31.Reset()
+				artifacts = core.RunConformanceWithStates(doc, s.Registry(), f.states, workspace)
+			} else {
+				artifacts = core.RunConformancePerStepFile(doc, s.Registry(), f.state, workspace)
+			}
 			assertMatchesGolden(t, name, "trace.json", artifacts.Trace, golden(t, name, "trace.json"))
 		})
 	}
