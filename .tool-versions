@@ -14,7 +14,7 @@
 # typescript/package.json, which CI's pnpm/action-setup reads; pnpm also
 # switches itself to that version, so a stale pin here still runs the right one.
 #
-# Dart and Flutter must agree: Flutter 3.38.5 bundles Dart 3.10.4, and the
+# Dart and Flutter must agree: Flutter 3.50.2 bundles Dart 3.14.2, and the
 # Flutter sample (examples/flutter-test) runs the same dart/ packages.
 #
 # Not asdf-managed, so not listed — pinned by its own native file, which the
