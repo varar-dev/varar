@@ -94,6 +94,10 @@ def find_oaths(
     """Return existing files under *root* matching any include glob, minus any exclude; sorted."""
     out: set[Path] = set()
     for g in include:
-        out.update(p for p in root.glob(g) if p.is_file())
+        # Before Python 3.13 a pattern ending in ``**`` yields directories only,
+        # so ``varar/sql/**`` found no file at all; ``**/*`` reaches the files
+        # below it on every version (the set drops 3.13's duplicates).
+        pattern = f"{g}/*" if g == "**" or g.endswith("/**") else g
+        out.update(p for p in root.glob(pattern) if p.is_file())
     keep = [p for p in out if not _matches_any(_rel_posix(p, root), exclude)]
     return tuple(sorted(keep))

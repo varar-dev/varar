@@ -59,6 +59,17 @@ def test_leading_doublestar_exclude_root_level_dir(tmp_path: Path) -> None:
     assert found == (tmp_path / "b.md",)
 
 
+def test_trailing_doublestar_finds_every_file_below(tmp_path: Path) -> None:
+    """``dir/**`` finds files on every Python, not only 3.13+ (where pathlib
+    started yielding files for a trailing ``**``)."""
+    _touch(tmp_path, "varar/sql/a.md")
+    _touch(tmp_path, "varar/sql/deep/b.md")
+    _touch(tmp_path, "varar/c.md")
+    found = find_oaths(["varar/sql/**"], [], tmp_path)
+    assert found == (tmp_path / "varar/sql/a.md", tmp_path / "varar/sql/deep/b.md")
+    assert set(find_oaths(["**"], [], tmp_path)) == set(found) | {tmp_path / "varar/c.md"}
+
+
 def test_find_oaths_dedup(tmp_path: Path) -> None:
     """A file matching multiple include globs appears only once in the result."""
     _touch(tmp_path, "b.md")
