@@ -28,6 +28,30 @@ page is needed. In a codebase that already exists, follow up with
 `/varar:varar-analyze`: Claude interviews you about the rules the code is meant
 to follow and writes the first oaths from your answers.
 
+Claude Code updates plugins from this marketplace only once you turn it on: run
+`/plugin`, choose Marketplaces, `varar`, and enable auto-update. To update by
+hand, run `claude plugin marketplace update varar`, then
+`claude plugin update varar@varar`, then `/reload-plugins`.
+
+To share the plugin with everyone who works in the project, commit this as
+`.claude/settings.json`. `/varar:varar-setup` offers to write it:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "varar": {
+      "source": { "source": "github", "repo": "varar-dev/varar" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": { "varar@varar": true }
+}
+```
+
+A teammate who trusts the project then has the marketplace registered and
+auto-updating. They install the plugin once, with
+`claude plugin install varar@varar --scope project`.
+
 ## Other agents
 
 ### 1. Install the skills

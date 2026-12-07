@@ -32,5 +32,24 @@ Then ask Claude to set Varar up, or run `/varar:varar-setup`.
   `rename_step` and `accept_drift`, so Claude reuses steps and renames one
   without silently losing a sentence.
 
+## Staying up to date
+
+Claude Code does not update plugins from this marketplace on its own until you
+turn it on: `/plugin`, then Marketplaces, `varar`, auto-update. To update by
+hand:
+
+```text
+claude plugin marketplace update varar
+claude plugin update varar@varar
+```
+
+Then run `/reload-plugins`. When a newer Varar is released, the MCP tools tell
+Claude so, once per session. Set `VARAR_NO_VERSION_CHECK=1` to stop them asking
+the npm registry.
+
+`/varar:varar-setup` offers to record the marketplace, with auto-update on, in
+the project's `.claude/settings.json`, so teammates get the plugin suggested
+and kept current.
+
 The language server and MCP tools run through `npx`, so they need Node.js, even
 in a Python, Java or Go project.

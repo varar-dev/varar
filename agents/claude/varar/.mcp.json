@@ -2,7 +2,8 @@
   "mcpServers": {
     "varar": {
       "command": "npx",
-      "args": ["-y", "@varar/cli@0.9.1", "mcp"]
+      "args": ["-y", "@varar/cli@0.9.1", "mcp"],
+      "env": { "VARAR_AGENT_PLUGIN": "claude" }
     }
   }
 }
