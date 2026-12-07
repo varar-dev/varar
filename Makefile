@@ -23,6 +23,7 @@
 #                   # root .tool-versions pins (JDK, .NET, Ruby, adr-tools)
 #   make update-deps# bump every port's deps locally (Renovate does this as
 #                   # controlled per-language PRs — see renovate.json5)
+#   make outdated   # list every direct dependency behind its latest release
 #
 # Each target runs the same gate as that port's CI workflow in .github/workflows/.
 #
@@ -33,7 +34,7 @@
 # against a deliberately drifted baseline and requires it to go red. It runs
 # after the port's own sample run, which leaves the project built and warm.
 
-.PHONY: check commits parity agents typescript python java ruby rust dotnet go dart coverage changelog prepare release update-deps install-tools
+.PHONY: check commits parity agents typescript python java ruby rust dotnet go dart coverage changelog prepare release update-deps outdated install-tools
 
 check: commits parity agents typescript python java ruby rust dotnet go dart
 
@@ -51,9 +52,11 @@ commits:
 
 # Every capability conformance/parity.json declares exists in every port it
 # names. The corpora catch a port that behaves differently; this catches one
-# that never implemented something at all (see ADR 0014).
+# that never implemented something at all (see ADR 0014). It also checks that
+# every port matches with the reference's cucumber-expressions release (#187).
 parity:
 	release/check-parity.sh
+	release/check-cucumber-expressions.sh
 
 # The Claude Code plugin is pinned to the release it ships with, and its setup
 # skill knows every example project (agents/plugin-version.mjs).
@@ -246,14 +249,35 @@ release:
 # machine. It only touches manifests/lockfiles — run `make check` afterwards
 # to prove the tree is still green, then commit. Toolchain pins in
 # .tool-versions (managed by mise) are intentionally left to you / Renovate.
-# Notes: pnpm --latest and mvn use-latest-releases cross semver majors; uv,
-# bundler and cargo stay within declared constraints (widen a range by hand
-# for a major). The examples/ sample projects are left to Renovate.
+# Notes: pnpm --latest, mvn use-latest-releases, dotnet package update and
+# dart pub upgrade --major-versions cross semver majors; uv, bundler, cargo and
+# go stay within declared constraints, and Go never follows a module that moved
+# to a new path. `make outdated` lists what is left behind, majors included:
+# widen those by hand. The examples/ sample projects are left to Renovate.
 update-deps:
 	cd typescript && pnpm update -r --latest && pnpm install
 	cd python && uv lock --upgrade
 	cd java && mvn --batch-mode versions:use-latest-releases versions:update-properties -DgenerateBackupPoms=false
 	cd ruby && bundle update
 	cd rust && cargo update
+	cd dotnet && dotnet package update --project Varar.sln
 	cd go && go get -u ./... && go mod tidy
-	cd dart && dart pub upgrade
+	cd dart && dart pub upgrade --major-versions
+	release/check-cucumber-expressions.sh
+
+# Reports every direct dependency that is behind its latest release, in every
+# port, majors included — what `update-deps` cannot reach on its own. Changes
+# nothing and never fails; read it after `update-deps`. A Go module that moved
+# to a new path shows nowhere (the old path simply has no newer version), which
+# is why release/check-cucumber-expressions.sh pins the one that matters.
+outdated:
+	-cd typescript && pnpm outdated -r
+	-cd python && uv tree --outdated --depth 1 | grep 'latest:'
+	-cd java && mvn --batch-mode versions:display-dependency-updates versions:display-property-updates \
+	  '-Dmaven.version.ignore=.*-(M|RC|alpha|beta)[0-9.]*' \
+	  '-DdependencyManagementExcludes=dev.varar:*' '-DdependencyExcludes=dev.varar:*'
+	-cd ruby && bundle outdated --only-explicit
+	-cd rust && cargo update --dry-run --verbose
+	-cd dotnet && dotnet list Varar.sln package --outdated
+	-cd go && go list -m -u -f '{{if and (not .Indirect) (or .Update .Deprecated)}}{{.Path}} {{.Version}}{{with .Update}} -> {{.Version}}{{end}}{{with .Deprecated}} DEPRECATED: {{.}}{{end}}{{end}}' all
+	-cd dart && dart pub outdated
