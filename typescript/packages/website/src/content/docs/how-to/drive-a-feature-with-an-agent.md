@@ -44,7 +44,19 @@ diff. Are there missing examples? Edge cases? Error paths? Add them; let the
 agent fill in the implementation. Repeat until the oath is honest and the suite
 is green.
 
-## 5. Commit when the oath is honest
+## 5. Have a colleague read the oath
+
+Before you merge, ask someone who was not in the conversation with the agent to
+read the oath. It is short enough to read in full, which the code usually is
+not, and so far its rules have been seen by one person and one agent. Ask them
+what is missing rather than whether it looks fine.
+
+Send the questions you could not answer to whoever owns them — a pricing rule
+to product, a retention rule to whoever answers for privacy — rather than
+letting the agent settle them. See
+[Oaths are where a team meets](/explanation/where-a-team-meets/).
+
+## 6. Commit when the oath is honest
 
 A commit means: the oath captures what we want, and the suite proves the code
 satisfies it. Describe the *behaviour* in the message:
@@ -82,6 +94,16 @@ one of those shows up in two places you review anyway:
 That's the division of labour: the tooling guards the link between document and
 code; you guard what the document says.
 
+## When the code came first
+
+Sometimes you prototype before anyone can say what the feature should do. That
+is a fine way to explore, and it leaves you with code full of decisions nobody
+made on purpose. Before the prototype is merged, turn the loop around: have the
+agent list the rules the code now follows, confirm or correct each one, and
+write the oath from your answers. The `varar-analyze` skill does exactly this
+(see [Connect a coding agent](/how-to/connect-a-coding-agent/)). Then continue
+from step 4.
+
 ## When to step in
 
 Signs the loop isn't converging — and in all three cases the oath is the
@@ -99,7 +121,10 @@ problem, not the agent:
 
 - **Don't** prompt with "make the tests pass". Prompt with the behaviour; the
   tests are a consequence.
-- **Don't** review every generated line. Review whether the right thing was
-  specified.
+- **Don't** start your review in the code. Read the oath diff first: it tells
+  you whether the right thing was specified, and where the code deserves a
+  close read. It doesn't replace reading the code — the oath says what the
+  system does, not how it is built, and someone besides the agent should know
+  both.
 - **Don't** run the loop unattended on risky surface area. The agent satisfies
   what you *said*, not what you *meant*.
