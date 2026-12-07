@@ -152,7 +152,8 @@ fn threads_full_replacement_state_and_sensor_compares_return_against_last_captur
     let p = plan_of("# Adding\n\nI add 5. I add 3. the total is 8.", &r);
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
-        create_context: Some(Box::new(|_| Rc::new(Value::Int(0)) as Rc<dyn Any>)),
+        create_context: Some(Box::new(|_, _| Rc::new(Value::Int(0)) as Rc<dyn Any>)),
+        release_context: None,
         observer: None,
     };
     let queued = collect_examples(&p, &ports);
@@ -344,13 +345,14 @@ fn create_context_is_called_fresh_once_per_example() {
     let p = plan_of("# A\n\nI record ctx\n\n# B\n\nI record ctx", &r);
     let calls = Rc::new(RefCell::new(0));
     let calls2 = calls.clone();
-    let create: ContextFactory = Box::new(move |_file: &str| {
+    let create: ContextFactory = Box::new(move |_file: &str, _run| {
         *calls2.borrow_mut() += 1;
         Rc::new(Value::from(format!("init{}", calls2.borrow()))) as Rc<dyn Any>
     });
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: Some(create),
+        release_context: None,
         observer: None,
     };
     for q in collect_examples(&p, &ports) {
@@ -389,13 +391,14 @@ fn state_is_threaded_across_steps_sharing_the_same_file_no_new_context_per_step(
     let p = plan_of("# A\n\nI seed\nI record ctx", &r);
     let calls = Rc::new(RefCell::new(0));
     let calls2 = calls.clone();
-    let create: ContextFactory = Box::new(move |_file: &str| {
+    let create: ContextFactory = Box::new(move |_file: &str, _run| {
         *calls2.borrow_mut() += 1;
         Rc::new(Value::from("unseeded")) as Rc<dyn Any>
     });
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: Some(create),
+        release_context: None,
         observer: None,
     };
     collect_examples(&p, &ports)[0].run().unwrap();
@@ -781,6 +784,7 @@ fn observer_receives_a_fail_observation_when_a_sensor_panics() {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: None,
+        release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
     };
     assert!(collect_examples(&p, &ports)[0].run().is_err());
@@ -808,6 +812,7 @@ fn observer_receives_a_pass_observation_per_executed_step() {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: None,
+        release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
     };
     collect_examples(&p, &ports)[0].run().unwrap();
@@ -837,6 +842,7 @@ fn observer_receives_a_fail_observation_when_a_step_throws() {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: None,
+        release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
     };
     assert!(collect_examples(&p, &ports)[0].run().is_err());

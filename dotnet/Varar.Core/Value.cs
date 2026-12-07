@@ -7,7 +7,8 @@ namespace Varar.Core;
 /// values with <c>deepEqual</c> duck-typing (see <c>deep-equal.ts</c>), mirroring
 /// the Rust port's <c>Value</c> enum. One closed hierarchy carries handler
 /// arguments, handler returns, thread-through state, table rows, and the
-/// conformance wire values.
+/// conformance wire values. The one opening: a step class may derive its own
+/// state record from <see cref="Value"/>, so the state can be disposable (ADR 0021).
 /// <para>
 /// Equality is structural (the analog of JS <c>deepEqual</c> / Java
 /// <c>Objects.equals</c>): <c>Int(2) != Float(2.0)</c> (distinct cases),
@@ -34,8 +35,12 @@ public abstract record Value
     public static Value Map(IEnumerable<KeyValuePair<string, Value>> entries) =>
         new VMap(entries.ToImmutableDictionary(e => e.Key, e => e.Value));
 
-    /// <summary>Short type name for <c>ReturnShapeError</c> messages (mirrors Java's <c>getSimpleName()</c>).</summary>
-    public abstract string TypeName { get; }
+    /// <summary>
+    /// Short type name for <c>ReturnShapeError</c> messages (mirrors Java's <c>getSimpleName()</c>).
+    /// An author's own state type (a record deriving from <see cref="Value"/>, ADR 0021) is named
+    /// after its CLR type.
+    /// </summary>
+    public virtual string TypeName => GetType().Name;
 
     /// <summary>The <see cref="long"/> of a <see cref="VInt"/>, else throws.</summary>
     public long AsInt() =>

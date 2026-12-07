@@ -2,6 +2,7 @@ package dev.varar.runner;
 
 import dev.varar.StepDefinitions;
 import dev.varar.Steps;
+import dev.varar.core.Execute;
 import dev.varar.core.Registry;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
@@ -57,8 +58,13 @@ public final class StepLoader {
 
     private StepLoader() {}
 
-    /** One run's merged step registry plus its per-file initial-state lookup. */
-    public record LoadedSteps(Registry registry, Function<String, Object> createContext) {}
+    /** One run's merged step registry plus its per-file state ports: create, and release. */
+    public record LoadedSteps(Registry registry, Execute.StateContexts contexts) {
+        /** A fresh initial state for {@code file}, outside any example run — for tests. */
+        public Function<String, Object> createContext() {
+            return file -> contexts.createContext().create(file, new Execute.ExampleScope());
+        }
+    }
 
     /**
      * Loads every named {@link StepDefinitions} class from {@code loader}, merges their
@@ -92,7 +98,7 @@ public final class StepLoader {
             }
         }
         Steps.Merged merged = Steps.merge(bounds);
-        return new LoadedSteps(merged.registry(), merged.createContext());
+        return new LoadedSteps(merged.registry(), merged.contexts());
     }
 
     /**

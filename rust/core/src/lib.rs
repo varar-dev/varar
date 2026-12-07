@@ -19,6 +19,9 @@
 // registers a Once-guarded, thread-local-gated process panic hook — the only
 // way to silence stderr for the panics `catch_unwind` deliberately catches
 // (the AssertionError parity channel). See its doc comment for the guarantees.
+// Likewise `release::fail_release` records into a thread-local the release
+// errors raised while a state's drop is already unwinding, where a second
+// panic would abort the process (ADR 0021); the executor drains it per example.
 
 pub mod ast;
 pub mod cell_diff;
@@ -42,6 +45,7 @@ pub mod parse;
 pub mod plan;
 pub mod reference;
 pub mod registry;
+pub mod release;
 pub mod result;
 pub mod scanner;
 pub mod sentences;

@@ -19,6 +19,16 @@ require 'varar/internal'
 # a factory makes freshness structural — which is the whole guarantee, since
 # Varar hands the state to handlers untouched and never freezes it. The state
 # is keyed by the calling file so contexts never bleed across step files.
+#
+# A factory that takes an argument receives the example's run context
+# (Varar::RunContext, ADR 0021). What it acquires it hands to `use` with a
+# block that releases it; Varar runs those blocks when the example ends,
+# whatever happened, last first, and `run.failure` tells a release what failed
+# the example:
+#
+#   steps(->(run) { { server: run.use(Server.start) { |s| s.stop } } }) do
+#     ...
+#   end
 module Kernel
   private
 

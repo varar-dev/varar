@@ -44,6 +44,8 @@ import 'bundles/27-stimulus-returns-nothing/nothing.steps.dart' as b27;
 import 'bundles/28-stimulus-returns-non-state/number.steps.dart' as b28;
 import 'bundles/29-shared-parameter-type/flights.steps.dart' as b29flights;
 import 'bundles/29-shared-parameter-type/places.steps.dart' as b29places;
+import 'bundles/30-state-release/garden.steps.dart' as b30garden;
+import 'bundles/30-state-release/house.steps.dart' as b30house;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
 // top-level initializer, which must run when the bundle is asked for. A bundle
@@ -78,6 +80,7 @@ final fixtures = <String, List<Steps<Object?>> Function()>{
   '27-stimulus-returns-nothing': () => [b27.fixture],
   '28-stimulus-returns-non-state': () => [b28.fixture],
   '29-shared-parameter-type': () => [b29flights.fixture, b29places.fixture],
+  '30-state-release': () => [b30garden.fixture, b30house.fixture],
 };
 
 final bundlesDir = Directory('test/bundles');
@@ -139,7 +142,8 @@ void main() {
           doc,
           loaded.registry,
           loaded.createContext,
-          workspace,
+          releaseContext: loaded.releaseContext,
+          workspace: workspace,
         );
         expectGolden(artifacts.trace, golden(bundle, 'trace.json'));
       });

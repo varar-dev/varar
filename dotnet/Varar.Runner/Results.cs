@@ -89,7 +89,7 @@ public sealed class Results
             Write(
                 root,
                 new OathResults(
-                    2,
+                    OathResults.CurrentVersion,
                     oathPath,
                     Hash.HashSource(sources[oathPath]),
                     [.. recorded],

@@ -36,13 +36,19 @@ use varar_core::value::Value;
 
 use crate::value_conv::{FromSlot, ToSlot};
 
-/// Reads the opaque state back as `C`, falling back to `C::default()` on the
-/// first step of a file (when no context factory supplied one).
-fn state_as<C: Clone + Default + 'static>(state: &Rc<dyn Any>) -> C {
-    state
-        .downcast_ref::<C>()
-        .cloned()
-        .unwrap_or_else(C::default)
+/// Reads the opaque state back as `C` — what the context factory made for this
+/// step's file, or what its last stimulus returned.
+///
+/// `C` needs no `Default`: a state that acquires something (a server, a page)
+/// has no sensible default, and is released by dropping it (ADR 0021). So a
+/// factory must supply the state; one that supplies something else is an error.
+fn state_as<C: Clone + 'static>(state: &Rc<dyn Any>) -> Result<C, HandlerError> {
+    state.downcast_ref::<C>().cloned().ok_or_else(|| {
+        HandlerError::new(format!(
+            "the state of this step's file is not a {}: its context factory made something else",
+            std::any::type_name::<C>()
+        ))
+    })
 }
 
 fn slot<T: FromSlot>(args: &[Value], i: usize) -> Result<T, HandlerError> {
@@ -78,20 +84,20 @@ pub trait IntoSensor<C, Args> {
 
 impl<C, F> IntoStimulus<C, ()> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     F: Fn(C) -> Result<C, HandlerError> + 'static,
 {
     fn into_handler(self) -> Handler {
         Handler::new(move |state, args| {
             arity(&args, 0)?;
-            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state))?)))
+            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state)?)?)))
         })
     }
 }
 
 impl<C, A, F> IntoStimulus<C, (A,)> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     A: FromSlot,
     F: Fn(C, A) -> Result<C, HandlerError> + 'static,
 {
@@ -99,14 +105,14 @@ where
         Handler::new(move |state, args| {
             arity(&args, 1)?;
             let a = slot::<A>(&args, 0)?;
-            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state), a)?)))
+            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state)?, a)?)))
         })
     }
 }
 
 impl<C, A, B, F> IntoStimulus<C, (A, B)> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     A: FromSlot,
     B: FromSlot,
     F: Fn(C, A, B) -> Result<C, HandlerError> + 'static,
@@ -115,7 +121,7 @@ where
         Handler::new(move |state, args| {
             arity(&args, 2)?;
             let (a, b) = (slot::<A>(&args, 0)?, slot::<B>(&args, 1)?);
-            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state), a, b)?)))
+            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state)?, a, b)?)))
         })
     }
 }
@@ -124,13 +130,13 @@ where
 
 impl<C, F> IntoSensor<C, ()> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     F: Fn(C) -> Result<(), HandlerError> + 'static,
 {
     fn into_handler(self) -> Handler {
         Handler::new(move |state, args| {
             arity(&args, 0)?;
-            self(state_as::<C>(&state))?;
+            self(state_as::<C>(&state)?)?;
             Ok(StepOutput::Compared(None))
         })
     }
@@ -138,7 +144,7 @@ where
 
 impl<C, A, F> IntoSensor<C, (A,)> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     A: FromSlot + ToSlot,
     F: Fn(C, A) -> Result<A, HandlerError> + 'static,
 {
@@ -147,7 +153,7 @@ where
             arity(&args, 1)?;
             let a = slot::<A>(&args, 0)?;
             // One slot: the return IS that slot's value, never a list.
-            let got = self(state_as::<C>(&state), a)?;
+            let got = self(state_as::<C>(&state)?, a)?;
             Ok(StepOutput::Compared(Some(got.to_slot())))
         })
     }
@@ -155,7 +161,7 @@ where
 
 impl<C, A, B, F> IntoSensor<C, (A, B)> for F
 where
-    C: Clone + Default + 'static,
+    C: Clone + 'static,
     A: FromSlot + ToSlot,
     B: FromSlot + ToSlot,
     F: Fn(C, A, B) -> Result<(A, B), HandlerError> + 'static,
@@ -164,7 +170,7 @@ where
         Handler::new(move |state, args| {
             arity(&args, 2)?;
             let (a, b) = (slot::<A>(&args, 0)?, slot::<B>(&args, 1)?);
-            let (ga, gb) = self(state_as::<C>(&state), a, b)?;
+            let (ga, gb) = self(state_as::<C>(&state)?, a, b)?;
             Ok(StepOutput::Compared(Some(Value::List(vec![ga.to_slot(), gb.to_slot()]))))
         })
     }
@@ -188,7 +194,7 @@ pub struct Steps<C> {
     _context: std::marker::PhantomData<C>,
 }
 
-impl<C: Clone + Default + 'static> Steps<C> {
+impl<C: Clone + 'static> Steps<C> {
     /// A builder over a fresh registry.
     pub fn new() -> Steps<C> {
         Steps::from_registry(create_registry())
@@ -218,7 +224,7 @@ impl<C: Clone + Default + 'static> Steps<C> {
     /// places::register(&mut places); // declares {airport}
     /// let registry = places.into_registry();
     /// ```
-    pub fn with_state<D: Clone + Default + 'static>(self) -> Steps<D> {
+    pub fn with_state<D: Clone + 'static>(self) -> Steps<D> {
         Steps {
             base: self.base,
             definitions: self.definitions,
@@ -324,7 +330,7 @@ impl<C: Clone + Default + 'static> Steps<C> {
     }
 }
 
-impl<C: Clone + Default + 'static> Default for Steps<C> {
+impl<C: Clone + 'static> Default for Steps<C> {
     fn default() -> Steps<C> {
         Steps::new()
     }

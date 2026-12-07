@@ -1,6 +1,7 @@
 import {
   collectExamples,
   type Diagnostic,
+  type ExecutePorts,
   type ExecutionPlan,
   type OathWorkspace,
   type PlannedExample,
@@ -13,10 +14,11 @@ import {
 
 export function examplesWithRuns(
   executionPlan: ExecutionPlan,
-  createContext: (stepFile: string) => unknown | Promise<unknown>,
+  // Creates each example's state, and releases what it acquired (ADR 0021).
+  contexts: Pick<ExecutePorts, 'createContext' | 'releaseContext'>,
   reporter: Reporter,
 ): ReadonlyArray<{ readonly example: PlannedExample; readonly run: () => void | Promise<void> }> {
-  const queued = collectExamples(executionPlan, { reporter, createContext })
+  const queued = collectExamples(executionPlan, { ...contexts, reporter })
   return executionPlan.examples.map((example, i) => ({
     example,
     run: (queued[i] as QueuedExample).run,

@@ -1,4 +1,5 @@
 import 'cell_diff.dart';
+import 'release.dart';
 import 'span.dart';
 
 /// A failure the core itself raises. `toString()` is the bare message, so an
@@ -31,6 +32,19 @@ final class UnexpectedPassError extends VararError {
   UnexpectedPassError([super.message = 'expected the example to fail, but it passed']);
 }
 
+/// Releasing the state of an example whose steps all passed failed (ADR
+/// 0021). Holds every release error, in the order they were raised.
+final class ReleaseError extends VararError {
+  ReleaseError(this.failures)
+    : super(
+        failures.length == 1
+            ? "releasing the example's state failed: ${failures.single.message}"
+            : "releasing the example's state failed ${failures.length} times:\n"
+                '${failures.map((f) => '  - ${f.message}').join('\n')}',
+      );
+  final List<ReleaseFailure> failures;
+}
+
 /// A registration-time (author wiring) error — never a step failure.
 final class RegistryError implements Exception {
   RegistryError(this.message);
@@ -51,6 +65,7 @@ final class StepFailure implements Exception {
     required this.path,
     required this.stepText,
     this.docPath,
+    this.releaseFailures = const [],
   });
 
   /// The original error.
@@ -67,6 +82,21 @@ final class StepFailure implements Exception {
   /// Set only when the step was spliced in from another oath (ADR 0016).
   final String? docPath;
   final String stepText;
+
+  /// Errors raised while releasing the example's state (ADR 0021), reported
+  /// beside this failure, never instead of it. Empty when there were none.
+  final List<ReleaseFailure> releaseFailures;
+
+  /// This failure, carrying [failures] from releasing the example's state.
+  StepFailure withReleaseFailures(List<ReleaseFailure> failures) => StepFailure(
+    error: error,
+    stackTrace: stackTrace,
+    anchor: anchor,
+    path: path,
+    stepText: stepText,
+    docPath: docPath,
+    releaseFailures: failures,
+  );
 
   String get message => errorMessage(error);
 

@@ -1,6 +1,7 @@
 import { isCellMismatchError } from './cell-diff.ts'
 import { readFailureAnchor, readFailureDocPath } from './failure-anchor.ts'
-import type { CellFailure, ExampleResult } from './result.ts'
+import { isReleaseError, readReleaseFailures } from './release.ts'
+import type { CellFailure, ExampleResult, FailurePayload } from './result.ts'
 
 // Recover the 1-based failing line from the `<oathPath>:line:col` frame
 // executePlan injects (see execute.ts augmentStack). Internal — not exported
@@ -15,11 +16,7 @@ function failingLine(stack: string, oathPath: string): number | undefined {
 // producer (the vitest worker wrapper and the browser runner) so failures are
 // byte-identical. Called only on the failure path, so it always returns a
 // payload.
-export function toFailure(
-  error: unknown,
-  oathPath: string,
-  fallbackLine: number,
-): NonNullable<ExampleResult['failure']> {
+export function toFailure(error: unknown, oathPath: string, fallbackLine: number): FailurePayload {
   const e = error as { message?: unknown; stack?: unknown }
   const stack = typeof e?.stack === 'string' ? e.stack : String(error)
   const message = e?.message != null ? String(e.message) : String(error)
@@ -47,5 +44,31 @@ export function toFailure(
     ...(cells && cells.length > 0 ? { cells } : {}),
     ...(anchor ? { anchor: { from: anchor.startOffset, to: anchor.endOffset } } : {}),
     ...(docPath !== undefined ? { docPath } : {}),
+  }
+}
+
+// What an example that threw reports in its run result: `failure` for what
+// failed in its steps, `releaseFailures` for what failed while releasing its
+// state (ADR 0021). An example whose steps passed and whose release threw has
+// only `releaseFailures`. A release error has no step, so its `line` is the
+// example's first line.
+export function toExampleFailures(
+  error: unknown,
+  oathPath: string,
+  firstLine: number,
+): Pick<ExampleResult, 'failure' | 'releaseFailures'> {
+  const released = readReleaseFailures(error).map((e) => releaseFailure(e, firstLine))
+  return {
+    ...(isReleaseError(error) ? {} : { failure: toFailure(error, oathPath, firstLine) }),
+    ...(released.length > 0 ? { releaseFailures: released } : {}),
+  }
+}
+
+function releaseFailure(error: unknown, line: number): FailurePayload {
+  const e = error as { message?: unknown; stack?: unknown }
+  return {
+    line,
+    message: e?.message != null ? String(e.message) : String(error),
+    stack: typeof e?.stack === 'string' ? e.stack : String(error),
   }
 }

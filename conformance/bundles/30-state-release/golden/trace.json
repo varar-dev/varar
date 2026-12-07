@@ -1,0 +1,290 @@
+{
+  "examples": [
+    {
+      "name": "A passing example releases what its factory acquired",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A passing example releases what its factory acquired",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A passing example releases what its factory acquired",
+          "matchedExpression": "I build a house",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A passing example releases what its factory acquired",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A passing example releases what its factory acquired",
+          "matchedExpression": "The house has {int} openings",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The house has 2 openings"
+        }
+      ]
+    },
+    {
+      "name": "A failing step does not stop the release, which sees the failure",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A failing step does not stop the release, which sees the failure",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A failing step does not stop the release, which sees the failure",
+          "matchedExpression": "I build a house",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A failing step does not stop the release, which sees the failure",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A failing step does not stop the release, which sees the failure",
+          "failure": {
+            "anchor": {
+              "endCol": 35,
+              "endLine": 19,
+              "endOffset": 810,
+              "startCol": 18,
+              "startLine": 19,
+              "startOffset": 793
+            },
+            "kind": "thrown",
+            "line": 19
+          },
+          "matchedExpression": "The roof falls in",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "The roof falls in"
+        }
+      ]
+    },
+    {
+      "name": "A stimulus that replaces the state does not lose what was acquired",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+          "matchedExpression": "I build a house",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+          "matchedExpression": "I paint the house",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I paint the house"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A stimulus that replaces the state does not lose what was acquired",
+          "matchedExpression": "The house has {int} openings",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "The house has 2 openings"
+        }
+      ]
+    },
+    {
+      "name": "A factory that throws still releases what it acquired before throwing › The next house falls down while it is built",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A factory that throws still releases what it acquired before throwing › The next house falls down while it is built",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A factory that throws still releases what it acquired before throwing › The next house falls down while it is built",
+          "matchedExpression": "The next house falls down while it is built",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "The next house falls down while it is built"
+        }
+      ]
+    },
+    {
+      "name": "A factory that throws still releases what it acquired before throwing › I build a house",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A factory that throws still releases what it acquired before throwing › I build a house",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A factory that throws still releases what it acquired before throwing › I build a house",
+          "failure": {
+            "anchor": {
+              "endCol": 16,
+              "endLine": 31,
+              "endOffset": 1087,
+              "startCol": 1,
+              "startLine": 31,
+              "startOffset": 1072
+            },
+            "kind": "thrown",
+            "line": 31
+          },
+          "matchedExpression": "I build a house",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "I build a house"
+        }
+      ]
+    },
+    {
+      "name": "Step files are released in reverse order of creation, and every release runs",
+      "outcome": "fail",
+      "releaseFailures": [
+        {
+          "kind": "thrown",
+          "line": 35,
+          "message": "the gate jammed"
+        },
+        {
+          "kind": "thrown",
+          "line": 35,
+          "message": "the window jammed"
+        },
+        {
+          "kind": "thrown",
+          "line": 35,
+          "message": "the door jammed"
+        }
+      ],
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Step files are released in reverse order of creation, and every release runs",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "Step files are released in reverse order of creation, and every release runs",
+          "matchedExpression": "I build a house with a jammed door and a jammed window",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house with a jammed door and a jammed window"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Step files are released in reverse order of creation, and every release runs",
+            "stepFile": "garden.steps"
+          },
+          "exampleName": "Step files are released in reverse order of creation, and every release runs",
+          "matchedExpression": "I plant a garden with a jammed gate",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I plant a garden with a jammed gate"
+        }
+      ]
+    },
+    {
+      "name": "A release that throws fails a passing example",
+      "outcome": "fail",
+      "releaseFailures": [
+        {
+          "kind": "thrown",
+          "line": 40,
+          "message": "the door jammed"
+        }
+      ],
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A release that throws fails a passing example",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A release that throws fails a passing example",
+          "matchedExpression": "I build a house with a jammed door",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house with a jammed door"
+        }
+      ]
+    },
+    {
+      "name": "A release that throws is reported beside the example's own failure",
+      "outcome": "fail",
+      "releaseFailures": [
+        {
+          "kind": "thrown",
+          "line": 44,
+          "message": "the door jammed"
+        }
+      ],
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A release that throws is reported beside the example's own failure",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A release that throws is reported beside the example's own failure",
+          "matchedExpression": "I build a house with a jammed door",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I build a house with a jammed door"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A release that throws is reported beside the example's own failure",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "A release that throws is reported beside the example's own failure",
+          "failure": {
+            "anchor": {
+              "endCol": 54,
+              "endLine": 44,
+              "endOffset": 1476,
+              "startCol": 37,
+              "startLine": 44,
+              "startOffset": 1459
+            },
+            "kind": "thrown",
+            "line": 44
+          },
+          "matchedExpression": "The roof falls in",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "The roof falls in"
+        }
+      ]
+    },
+    {
+      "name": "The log",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "The log",
+            "stepFile": "house.steps"
+          },
+          "exampleName": "The log",
+          "matchedExpression": "The log reads:",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "The log reads:"
+        }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ import (
 
 func wireResults() core.OathResults {
 	return core.OathResults{
-		Version:    2,
+		Version:    core.ResultsVersion,
 		OathPath:   "varar/library.md",
 		SourceHash: "fnv1a:1622dfca",
 		Documents: []core.ReferencedDocument{
@@ -63,6 +63,31 @@ func wireResults() core.OathResults {
 					Cells:   []core.CellFailure{{From: 41, To: 42, Actual: "2"}},
 					Anchor:  &core.AnchorRange{From: 41, To: 42},
 					DocPath: "varar/shared/loans.md",
+				},
+			},
+			{
+				// Its steps passed, but releasing its state failed (ADR 0021):
+				// no failure, only releaseFailures, on the example's first line.
+				Name:   "Kai borrowed *Beloved*",
+				Status: core.StatusFailed,
+				Lines:  []int{24, 25},
+				ReleaseFailures: []core.ExampleFailure{
+					{Line: 24, Message: "the server did not stop", Stack: "<stack>"},
+				},
+			},
+			{
+				// Its own failure first, then every release error beside it.
+				Name:   "Ida borrowed *Middlemarch*",
+				Status: core.StatusFailed,
+				Lines:  []int{28},
+				Failure: &core.ExampleFailure{
+					Line:    28,
+					Message: "expected the library to agree",
+					Stack:   "<stack>",
+				},
+				ReleaseFailures: []core.ExampleFailure{
+					{Line: 28, Message: "the page did not close", Stack: "<stack>"},
+					{Line: 28, Message: "the server did not stop", Stack: "<stack>"},
 				},
 			},
 		},

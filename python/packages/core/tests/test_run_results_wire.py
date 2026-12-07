@@ -15,6 +15,7 @@ from varar_core.result import (
     ExampleFailure,
     ExampleResult,
     OathResults,
+    RESULTS_VERSION,
     ReferencedDocument,
     to_wire,
 )
@@ -22,7 +23,7 @@ from varar_core.result import (
 EXPECTED = Path(__file__).resolve().parents[4] / "conformance/run-results/expected.json"
 
 RESULTS = OathResults(
-    version=2,
+    version=RESULTS_VERSION,
     oath_path="varar/library.md",
     source_hash="fnv1a:1622dfca",
     documents=(
@@ -68,6 +69,29 @@ RESULTS = OathResults(
                 cells=(CellFailure(from_=41, to=42, actual="2"),),
                 anchor=AnchorRange(from_=41, to=42),
                 doc_path="varar/shared/loans.md",
+            ),
+        ),
+        # Releasing the state failed after the steps passed (ADR 0021): no
+        # failure, only release_failures, each on the example's first line.
+        ExampleResult(
+            name="Kai borrowed *Beloved*",
+            status="failed",
+            lines=(24, 25),
+            release_failures=(
+                ExampleFailure(line=24, message="the server did not stop", stack="<stack>"),
+            ),
+        ),
+        # Releasing failed beside the example's own failure: both are kept.
+        ExampleResult(
+            name="Ida borrowed *Middlemarch*",
+            status="failed",
+            lines=(28,),
+            failure=ExampleFailure(
+                line=28, message="expected the library to agree", stack="<stack>"
+            ),
+            release_failures=(
+                ExampleFailure(line=28, message="the page did not close", stack="<stack>"),
+                ExampleFailure(line=28, message="the server did not stop", stack="<stack>"),
             ),
         ),
     ),

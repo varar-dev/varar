@@ -26,7 +26,7 @@ public class RunResultsWireTests
     }
 
     private static OathResults Results() => new(
-        2,
+        OathResults.CurrentVersion,
         "varar/library.md",
         "fnv1a:1622dfca",
         [
@@ -64,6 +64,27 @@ public class RunResultsWireTests
                     ImmutableArray.Create(new CellFailure(41, 42, "2")),
                     new AnchorRange(41, 42),
                     "varar/shared/loans.md")),
+
+            // Every step passed, but releasing the state failed (ADR 0021): failed with no
+            // Failure, only ReleaseFailures. A release error has no step, so its line is the
+            // example's first line and it has no offsets.
+            new ExampleResult(
+                "Kai borrowed *Beloved*",
+                ExampleStatus.Failed,
+                [24, 25],
+                ReleaseFailures: [new ExampleFailure(24, "the server did not stop", "<stack>")]),
+
+            // A step failed AND release failed: the step's failure stays Failure, and the release
+            // errors are reported beside it, never instead of it.
+            new ExampleResult(
+                "Ida borrowed *Middlemarch*",
+                ExampleStatus.Failed,
+                [28],
+                new ExampleFailure(28, "expected the library to agree", "<stack>"),
+                [
+                    new ExampleFailure(28, "the page did not close", "<stack>"),
+                    new ExampleFailure(28, "the server did not stop", "<stack>"),
+                ]),
         ],
         [new ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")]);
 

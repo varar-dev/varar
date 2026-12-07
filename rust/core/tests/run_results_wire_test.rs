@@ -11,7 +11,7 @@ use varar_core::result::{
 
 fn results() -> OathResults {
     OathResults {
-        version: 2,
+        version: 3,
         oath_path: "varar/library.md".to_string(),
         source_hash: "fnv1a:1622dfca".to_string(),
         documents: vec![ReferencedDocument {
@@ -24,6 +24,7 @@ fn results() -> OathResults {
                 status: Status::Passed,
                 lines: vec![3, 4],
                 failure: None,
+                release_failures: Vec::new(),
             },
             ExampleResult {
                 name: "Ben borrowed *Dune* for £2.50 & kept it".to_string(),
@@ -37,6 +38,7 @@ fn results() -> OathResults {
                     anchor: Some(AnchorRange { from: 60, to: 90 }),
                     doc_path: None,
                 }),
+                release_failures: Vec::new(),
             },
             ExampleResult {
                 name: "Noor borrowed *Kindred*".to_string(),
@@ -50,6 +52,7 @@ fn results() -> OathResults {
                     anchor: None,
                     doc_path: None,
                 }),
+                release_failures: Vec::new(),
             },
             // A failure inside a section this oath referenced (ADR 0016): every
             // offset is into varar/shared/loans.md, named by doc_path and hashed
@@ -66,8 +69,48 @@ fn results() -> OathResults {
                     anchor: Some(AnchorRange { from: 41, to: 42 }),
                     doc_path: Some("varar/shared/loans.md".to_string()),
                 }),
+                release_failures: Vec::new(),
+            },
+            // Its steps passed, but releasing its state failed (ADR 0021): no
+            // `failure`, only `releaseFailures`, on the example's first line.
+            ExampleResult {
+                name: "Kai borrowed *Beloved*".to_string(),
+                status: Status::Failed,
+                lines: vec![24, 25],
+                failure: None,
+                release_failures: vec![release_failure(24, "the server did not stop")],
+            },
+            // A failed example whose release failed too: both are reported, the
+            // example's own failure first, then every release error in order.
+            ExampleResult {
+                name: "Ida borrowed *Middlemarch*".to_string(),
+                status: Status::Failed,
+                lines: vec![28],
+                failure: Some(ExampleFailure {
+                    line: 28,
+                    message: "expected the library to agree".to_string(),
+                    stack: "<stack>".to_string(),
+                    cells: None,
+                    anchor: None,
+                    doc_path: None,
+                }),
+                release_failures: vec![
+                    release_failure(28, "the page did not close"),
+                    release_failure(28, "the server did not stop"),
+                ],
             },
         ],
+    }
+}
+
+fn release_failure(line: i64, message: &str) -> ExampleFailure {
+    ExampleFailure {
+        line,
+        message: message.to_string(),
+        stack: "<stack>".to_string(),
+        cells: None,
+        anchor: None,
+        doc_path: None,
     }
 }
 

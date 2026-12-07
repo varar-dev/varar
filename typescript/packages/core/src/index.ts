@@ -66,7 +66,13 @@ export {
   reconcileDrift,
   stringifyLockFile,
 } from './drift.ts'
-export type { ExecutePorts, ExecutionObserver, QueuedExample, StepObservation } from './execute.ts'
+export type {
+  ExampleScope,
+  ExecutePorts,
+  ExecutionObserver,
+  QueuedExample,
+  StepObservation,
+} from './execute.ts'
 export {
   collectExamples,
   executePlan,
@@ -85,7 +91,7 @@ export {
   renderExpression,
   renderExpressionForSite,
 } from './expression-segments.ts'
-export { toFailure } from './failure.ts'
+export { toExampleFailures, toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'
 export { findHits, resolveHits } from './matcher.ts'
@@ -116,6 +122,12 @@ export type {
   StepRegistration,
 } from './registry.ts'
 export { addStep, buildRegistry, createRegistry, defineParameterType } from './registry.ts'
+export {
+  attachReleaseFailures,
+  isReleaseError,
+  ReleaseError,
+  readReleaseFailures,
+} from './release.ts'
 export type { CellFailure, ExampleResult, OathResults } from './result.ts'
 export type { RunDiagnostic } from './run-diagnostics.ts'
 export { runResultDiagnostics } from './run-diagnostics.ts'

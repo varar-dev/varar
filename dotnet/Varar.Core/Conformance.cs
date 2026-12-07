@@ -40,12 +40,22 @@ public static class Conformance
     /// name/outcome and per-step ordinal/text/expression/context-key/outcome, with a structured
     /// failure artifact on failure. Built inline (as TS's <c>runConformance</c> does).
     /// </summary>
-    public static Value ToTraceArtifact(ExecutionPlan plan, Func<string, Value> createContext)
+    public static Value ToTraceArtifact(ExecutionPlan plan, Func<string, Value> createContext) =>
+        ToTraceArtifact(plan, ExampleContexts.Of(createContext));
+
+    /// <summary>
+    /// <see cref="ToTraceArtifact(ExecutionPlan, Func{string, Value})"/> with states that are
+    /// released when each example ends (ADR 0021): an example whose release raised errors gains
+    /// <c>releaseFailures</c>, one <c>{kind: thrown, line, message}</c> per error, on the example's
+    /// first line. Unlike a step's <c>thrown</c>, the message IS pinned: it is how the trace tells
+    /// which release failed.
+    /// </summary>
+    public static Value ToTraceArtifact(ExecutionPlan plan, ExampleContexts contexts)
     {
         var traceExamples = plan.Examples.Select(ex =>
         {
             var observations = new List<StepObservation>();
-            var failure = Execute.RunExample(plan, ex, createContext, observations);
+            var failure = Execute.RunExample(plan, ex, contexts, observations);
             var outcome = failure is null ? "pass" : "fail";
 
             var steps = ex.Steps.Select((step, i) =>
@@ -74,7 +84,27 @@ public static class Conformance
                 return Value.Map(entries);
             });
 
-            return Map(("name", Value.Of(ex.Name)), ("outcome", Value.Of(outcome)), ("steps", Value.List(steps)));
+            var entries = new List<KeyValuePair<string, Value>>
+            {
+                new("name", Value.Of(ex.Name)),
+                new("outcome", Value.Of(outcome)),
+                new("steps", Value.List(steps)),
+            };
+            var released = Releases.Read(failure);
+            if (!released.IsEmpty)
+            {
+                // The example's first line in this oath, as the run result has it: a step a
+                // reference block spliced in has its line in another document.
+                var firstStep = ex.Steps.FirstOrDefault(s => s.DocPath is null)
+                    ?? (ex.Steps.Length > 0 ? ex.Steps[0] : null);
+                var firstLine = firstStep?.MatchSpan.StartLine ?? 0;
+                entries.Add(new("releaseFailures", Value.List(released.Select(e => Map(
+                    ("kind", Value.Of("thrown")),
+                    ("line", Value.Of(firstLine)),
+                    ("message", Value.Of(e.Message)))))));
+            }
+
+            return Value.Map(entries);
         });
 
         return Map(("examples", Value.List(traceExamples)));

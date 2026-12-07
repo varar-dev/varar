@@ -6,7 +6,7 @@
 use varar_core::cell_diff::CellDiff;
 use varar_core::doc_string_diff::compare_doc_string;
 use varar_core::error::{FailureLocation, HandlerError, StepError, StepFailure};
-use varar_core::failure::to_failure;
+use varar_core::failure::{to_example_failures, to_failure};
 use varar_core::result::{AnchorRange, CellFailure};
 use varar_core::span::Span;
 
@@ -19,6 +19,7 @@ fn located(error: StepError, path: &str, line: usize) -> StepFailure {
             line,
             anchor: AnchorRange { from: 0, to: 1 },
         }),
+        release_failures: Vec::new(),
     }
 }
 
@@ -78,4 +79,39 @@ fn to_failure_records_the_document_a_spliced_step_was_written_in() {
     let failure = to_failure(&sf, "a.md", 42);
     assert_eq!(Some("shared.md".to_string()), failure.doc_path);
     assert_eq!(7, failure.line);
+}
+
+// ADR 0021: what an example reports in its run result.
+
+#[test]
+fn to_example_failures_reports_a_failed_examples_release_errors_beside_its_failure() {
+    let mut failure = located(StepError::Handler(HandlerError::new("boom")), "oath.md", 7);
+    failure.release_failures = vec![HandlerError::new("the page did not close")];
+    let (own, released) = to_example_failures(&failure, "oath.md", 5);
+    assert_eq!(own.map(|f| f.message), Some("boom".to_string()));
+    assert_eq!(released.len(), 1);
+    let release = &released[0];
+    assert_eq!((release.line, release.message.as_str()), (5, "the page did not close"));
+    assert_eq!((&release.cells, &release.anchor, &release.doc_path), (&None, &None, &None));
+}
+
+#[test]
+fn to_example_failures_reports_only_release_errors_when_the_steps_passed() {
+    let mut failure = StepFailure::bare(StepError::Release);
+    failure.release_failures = vec![
+        HandlerError::new("the page did not close"),
+        HandlerError::new("the server did not stop"),
+    ];
+    let (own, released) = to_example_failures(&failure, "oath.md", 5);
+    assert_eq!(own, None);
+    let messages: Vec<&str> = released.iter().map(|f| f.message.as_str()).collect();
+    assert_eq!(messages, vec!["the page did not close", "the server did not stop"]);
+}
+
+#[test]
+fn to_example_failures_reports_no_release_errors_when_release_raised_nothing() {
+    let failure = StepFailure::bare(StepError::Handler(HandlerError::new("boom")));
+    let (own, released) = to_example_failures(&failure, "oath.md", 5);
+    assert!(own.is_some());
+    assert!(released.is_empty());
 }

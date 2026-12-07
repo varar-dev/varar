@@ -7,6 +7,7 @@ import 'failure_anchor.dart';
 import 'param_diff.dart';
 import 'plan.dart';
 import 'ports.dart';
+import 'release.dart';
 import 'step_role.dart';
 
 final class StepObservation {
@@ -31,8 +32,28 @@ final class StepObservation {
 }
 
 /// Maps a step file to its fresh initial state. Called once per (example,
-/// step file) pair on demand.
-typedef CreateContext = FutureOr<Object?> Function(String stepFile);
+/// step file) pair on demand. `scope` is a fresh, opaque value per example
+/// run, handed to both [CreateContext] and [ReleaseContext], so a shell that
+/// remembers what a factory acquired (ADR 0021) can tell one example's
+/// resources from another's.
+typedef CreateContext = FutureOr<Object?> Function(String stepFile, ExampleScope scope);
+
+/// The counterpart of [CreateContext] (ADR 0021): release what the state of
+/// `stepFile` acquired. Called once per example for every step file whose
+/// factory was called — also when that factory threw, with `state` null —
+/// after the last step, whatever happened, in reverse order of creation.
+/// `failure` is what failed the example (null when it passed): the error the
+/// example will report, decided before any release runs. A release reports
+/// its errors by returning them (so every resource is released even when one
+/// fails) or by throwing; either way they are reported IN ADDITION to the
+/// example's own failure, never instead of it.
+typedef ReleaseContext =
+    FutureOr<List<ReleaseFailure>> Function(
+      String stepFile,
+      Object? state,
+      Object? failure,
+      ExampleScope scope,
+    );
 
 final class QueuedExample {
   const QueuedExample(this.name, this.run, this.lines);
@@ -50,6 +71,7 @@ List<QueuedExample> collectExamples(
   ExecutionPlan plan, {
   Reporter? reporter,
   CreateContext? createContext,
+  ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
 }) {
   final queue = <QueuedExample>[];
@@ -58,6 +80,7 @@ List<QueuedExample> collectExamples(
     sink: _QueueSink(queue),
     reporter: reporter,
     createContext: createContext,
+    releaseContext: releaseContext,
     observer: observer,
   );
   return queue;
@@ -76,6 +99,7 @@ void executePlan(
   required TestSink sink,
   Reporter? reporter,
   CreateContext? createContext,
+  ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
 }) {
   for (final d in plan.diagnostics) {
@@ -86,7 +110,7 @@ void executePlan(
     final ex = plan.examples[exampleIndex];
     sink.example(
       ex.name,
-      () => _runExample(ex, exampleIndex, path, createContext, observer),
+      () => _runExample(ex, exampleIndex, path, createContext, releaseContext, observer),
       {for (final s in ex.steps) s.matchSpan.startLine}.toList(),
     );
   }
@@ -97,10 +121,15 @@ Future<void> _runExample(
   int exampleIndex,
   String path,
   CreateContext? createContext,
+  ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
 ) async {
   // One state value per step file within this example, created lazily.
   final stateByFile = <String, Object?>{};
+  // The step files whose factory was called, in order — including one whose
+  // factory threw, which may still have acquired something.
+  final created = <String>[];
+  final scope = ExampleScope();
   Object? lastReturn;
   StepFailure? thrown;
 
@@ -118,9 +147,6 @@ Future<void> _runExample(
   for (var i = 0; i < ex.steps.length; i++) {
     final step = ex.steps[i];
     final file = step.stepDef.expressionSourceFile;
-    if (!stateByFile.containsKey(file)) {
-      stateByFile[file] = createContext == null ? null : await createContext(file);
-    }
     // A trailing data table or doc string is passed as the LAST handler
     // argument: a table as rows of cells (header row first), a doc string as a
     // plain string.
@@ -133,6 +159,11 @@ Future<void> _runExample(
         docString.content,
     ];
     try {
+      // A factory that throws fails the step that needed its state.
+      if (!created.contains(file)) {
+        created.add(file);
+        stateByFile[file] = createContext == null ? null : await createContext(file, scope);
+      }
       final returned = await step.stepDef.handler(stateByFile[file], [...step.args, ...extra]);
       lastReturn = returned;
       switch (step.stepDef.kind) {
@@ -179,17 +210,41 @@ Future<void> _runExample(
     }
   }
 
+  // The example's verdict, decided before release: what it will report.
+  Object? failure;
   if (ex.expectedFail) {
     if (thrown == null) {
       final e = UnexpectedPassError();
-      if (ex.steps.isEmpty) throw e;
-      throw _failureAt(e, StackTrace.current, ex.steps.last, path);
+      failure = ex.steps.isEmpty ? e : _failureAt(e, StackTrace.current, ex.steps.last, path);
+    } else {
+      final expected = ex.expectedErrorMessage;
+      if (expected != null && !thrown.message.contains(expected)) failure = thrown;
     }
-    final expected = ex.expectedErrorMessage;
-    if (expected != null && !thrown.message.contains(expected)) throw thrown;
-    return;
+  } else {
+    failure = thrown;
   }
-  if (thrown != null) throw thrown;
+
+  // Release every state that was created, last first (ADR 0021). One release
+  // that fails does not stop the others.
+  final releaseFailures = <ReleaseFailure>[];
+  if (releaseContext != null) {
+    for (final file in created.reversed) {
+      try {
+        releaseFailures.addAll(await releaseContext(file, stateByFile[file], failure, scope));
+      } catch (err, stackTrace) {
+        releaseFailures.add(ReleaseFailure(err, stackTrace));
+      }
+    }
+  }
+  if (failure != null) {
+    // Every failure that can follow a created state passed through a step, so
+    // it is a StepFailure and can carry the release errors beside it.
+    if (releaseFailures.isNotEmpty && failure is StepFailure) {
+      throw failure.withReleaseFailures(releaseFailures);
+    }
+    throw failure;
+  }
+  if (releaseFailures.isNotEmpty) throw ReleaseError(releaseFailures);
 }
 
 // A sensor's comparison slots are its expression parameters followed by the

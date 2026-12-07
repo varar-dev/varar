@@ -75,7 +75,7 @@ public sealed record Registry(
     ParameterTypeRegistry ParameterTypes,
     ImmutableArray<CustomParameterType> CustomParameterTypes,
     ImmutableDictionary<string, ParameterFormat> Formats,
-    ImmutableDictionary<string, ContextFactory> ContextFactories)
+    ImmutableDictionary<string, RunContextFactory> ContextFactories)
 {
     internal static Registry Create() => new(
         ImmutableArray<StepRegistration>.Empty,
@@ -84,7 +84,7 @@ public sealed record Registry(
         // The built-in {emph} renders a mismatch back in single-asterisk emphasis.
         ImmutableDictionary<string, ParameterFormat>.Empty.SetItem(
             "emph", v => v is VString s ? "*" + s.Str + "*" : v.ToString()!),
-        ImmutableDictionary<string, ContextFactory>.Empty);
+        ImmutableDictionary<string, RunContextFactory>.Empty);
 
     /// <summary>
     /// The eager, low-level fold: compiles <paramref name="input"/> now, against the parameter types
@@ -138,7 +138,7 @@ public sealed record Registry(
     internal static Registry Build(
         IEnumerable<ParameterTypeInput> parameterTypes,
         IEnumerable<StepInput> steps,
-        IEnumerable<KeyValuePair<string, ContextFactory>> contextFactories)
+        IEnumerable<KeyValuePair<string, RunContextFactory>> contextFactories)
     {
         var registry = Create();
         var declared = new Dictionary<string, ParameterTypeInput>(StringComparer.Ordinal);

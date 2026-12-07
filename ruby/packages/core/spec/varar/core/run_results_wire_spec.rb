@@ -17,7 +17,7 @@ module Varar
 
       let(:results) do
         OathResults.new(
-          version: 2,
+          version: 3,
           oath_path: 'varar/library.md',
           source_hash: 'fnv1a:1622dfca',
           documents: [
@@ -58,6 +58,25 @@ module Varar
                 anchor: AnchorRange.new(from: 41, to: 42),
                 doc_path: 'varar/shared/loans.md'
               )
+            ),
+            # Its steps passed and releasing its state failed (ADR 0021): no
+            # failure, only release_failures, on the example's first line.
+            ExampleResult.new(
+              name: 'Kai borrowed *Beloved*',
+              status: 'failed', lines: [24, 25],
+              release_failures: [
+                ExampleFailure.new(line: 24, message: 'the server did not stop', stack: '<stack>')
+              ]
+            ),
+            # Its step failed AND releasing failed: both, the failure first.
+            ExampleResult.new(
+              name: 'Ida borrowed *Middlemarch*',
+              status: 'failed', lines: [28],
+              failure: ExampleFailure.new(line: 28, message: 'expected the library to agree', stack: '<stack>'),
+              release_failures: [
+                ExampleFailure.new(line: 28, message: 'the page did not close', stack: '<stack>'),
+                ExampleFailure.new(line: 28, message: 'the server did not stop', stack: '<stack>')
+              ]
             )
           ]
         )

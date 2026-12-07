@@ -40,7 +40,9 @@ public class RegistryConformanceTests
             .ToArray();
 
         Assert.Equal(bundles, ConformanceFixtures.Register.Keys.OrderBy(n => n, StringComparer.Ordinal));
-        Assert.Equal(bundles, ConformanceFixtures.State.Keys.OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(
+            bundles,
+            ConformanceFixtures.State.Keys.Concat(ConformanceFixtures.StatesFromRegistry).OrderBy(n => n, StringComparer.Ordinal));
     }
 
     private static string BundlesDir() => ConformanceFixtures.BundlesDir();

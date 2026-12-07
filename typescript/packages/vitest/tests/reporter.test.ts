@@ -18,7 +18,7 @@ describe('buildOathResults', () => {
   test('wraps examples with version, path, and source hash', () => {
     const r = buildOathResults('docs/a.md', 'src', [passed, failed])
     expect(r).toEqual({
-      version: 2,
+      version: 3,
       oathPath: 'docs/a.md',
       sourceHash: hashSource('src'),
       examples: [passed, failed],

@@ -35,14 +35,17 @@ the driver interface:
 // src/drivers/driver.ts
 import type { Money } from '../library.ts'
 
-export interface LibraryDriver {
+export interface LibraryDriver extends AsyncDisposable {
   lend(title: string, due: Date): Promise<void>
   returnAll(on: Date): Promise<Money>
   mayBorrow(on: Date): Promise<boolean>
   feePerDay(): Promise<Money>
-  close(): Promise<void>
 }
 ```
+
+A driver may hold something that must be let go of — a server, a browser page —
+so it extends `AsyncDisposable`: JavaScript's own way of saying a value must be
+released.
 
 Make every method async, even if the first driver doesn't need it. The slower
 drivers will.
@@ -57,8 +60,8 @@ import { steps } from '@varar/varar'
 import { openDriver } from '../drivers/index.ts'
 import { GBP } from '../library.ts'
 
-const { stimulus, sensor } = steps(async () => ({
-  library: await openDriver(),
+const { stimulus, sensor } = steps(async ({ use }) => ({
+  library: use(await openDriver()),
   fee: GBP(0),
   granted: false,
 }))
@@ -77,7 +80,8 @@ sensor('owes a {money} late fee', (state) => state.fee)
 sensor('{money} for each day overdue', (state) => state.library.feePerDay())
 ```
 
-The factory runs once per example, so every example gets a fresh driver. A
+The factory runs once per example, so every example gets a fresh driver, and
+`use` has Varar dispose it when the example ends (step 5). A
 stimulus whose effect lives entirely in the system returns nothing, which leaves
 the state as it was. A sensor may return the driver's promise directly: Varar
 awaits it before comparing.
@@ -120,14 +124,14 @@ export function directDriver(): LibraryDriver {
     returnAll: async (on) => library.returnAll(on),
     mayBorrow: async (on) => library.mayBorrow(on),
     feePerDay: async () => library.feePerDay(),
-    close: async () => {},
+    [Symbol.asyncDispose]: async () => {},
   }
 }
 ```
 
 A slower one goes through the HTTP API. It starts the server on a free port,
 turns each call into a request and each response back into a value, and stops
-the server in `close`:
+the server when it is disposed:
 
 ```ts
 // src/drivers/http.ts
@@ -164,7 +168,7 @@ export async function httpDriver(): Promise<LibraryDriver> {
     async feePerDay() {
       return get('/fee-per-day')
     },
-    async close() {
+    async [Symbol.asyncDispose]() {
       await new Promise((resolve) => server.close(resolve))
     },
   }
@@ -174,7 +178,7 @@ export async function httpDriver(): Promise<LibraryDriver> {
 The server does the opposite: it turns each request back into the call on
 `Library`, and the result into a response. A browser driver has the same shape:
 `lend` fills in and submits the loan form with Playwright, `returnAll` reads the
-fee off the page, and `close` closes the page.
+fee off the page, and disposing it closes the page.
 
 Two rules keep the levels honest:
 
@@ -190,8 +194,7 @@ explains what makes this work, and what a failure at only one level tells you.
 
 ## 4. Choose the driver with an environment variable
 
-One function reads the variable, creates the driver, and remembers it so it can
-be closed later:
+One function reads the variable and creates the driver:
 
 ```ts
 // src/drivers/index.ts
@@ -204,23 +207,13 @@ const drivers: Record<string, () => LibraryDriver | Promise<LibraryDriver>> = {
   http: httpDriver,
 }
 
-const open = new Set<LibraryDriver>()
-
 export async function openDriver(): Promise<LibraryDriver> {
   const name = process.env.LIBRARY_DRIVER ?? 'direct'
   const create = drivers[name]
   if (!create) {
     throw new Error(`LIBRARY_DRIVER=${name}: expected one of ${Object.keys(drivers).join(', ')}`)
   }
-  const driver = await create()
-  open.add(driver)
-  return driver
-}
-
-export async function closeDrivers(): Promise<void> {
-  const closing = [...open]
-  open.clear()
-  await Promise.all(closing.map((driver) => driver.close()))
+  return create()
 }
 ```
 
@@ -231,27 +224,22 @@ The variable is yours. Varar doesn't read it, so name it after your system.
 
 ## 5. Close the driver after each example
 
-Varar has no lifecycle hooks, and vitest's `afterEach` can't see an example's
-state. That is why `openDriver` keeps track of what it opened. Close it from a
-setup file:
+The steps' factory opens the driver and hands it to `use`. Varar disposes it
+when the example ends — after a pass, after a failure, and when a later
+acquisition in the factory throws:
 
 ```ts
-// src/varar-setup.ts
-import { afterEach } from 'vitest'
-import { closeDrivers } from './drivers/index.ts'
-
-afterEach(closeDrivers)
+// src/varar/library.steps.ts
+const { stimulus, sensor } = steps(async ({ use }) => ({
+  library: use(await openDriver()),
+  fee: GBP(0),
+}))
 ```
 
-```ts
-// vitest.config.ts
-export default defineConfig({
-  plugins: [vararPlugin()],
-  test: {
-    setupFiles: ['./src/varar-setup.ts'],
-  },
-})
-```
+The driver opts in by implementing `Symbol.asyncDispose`, as the HTTP driver
+above does. A driver that wants evidence when an example fails — a screenshot,
+the server's log — reads `failure` from the same run context in its dispose.
+See [Releasing what the state acquired](/reference/stimuli/#releasing-what-the-state-acquired).
 
 If starting the system once per example is too slow, start it once per run in
 vitest's `globalSetup` instead, and have the driver reset its data rather than

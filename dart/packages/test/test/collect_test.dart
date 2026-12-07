@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:test/test.dart';
 import 'package:varar/varar.dart';
 import 'package:varar_core/varar_core.dart';
+import 'package:varar_runner/varar_runner.dart';
 import 'package:varar_test/varar_test.dart';
 
 final withdraw = steps()..stimulus('I withdraw {int}', () {});
@@ -130,6 +131,38 @@ void main() {
       throwsA(
         isA<StepFailure>().having((f) => f.message, 'message', 'cell 1: expected 42 but was 43'),
       ),
+    );
+  });
+
+  test('an example whose release fails, fails, and reports the release errors', () async {
+    write('varar/door.md', 'I open the door.\n\n---\n\nI open the door. It breaks.\n');
+    final door =
+        steps<String>(
+            (RunContext run) => run.use('door', (_) => throw Exception('the door jammed')),
+          )
+          ..stimulus('I open the door', () {})
+          ..stimulus('It breaks', () => throw Exception('it broke'));
+    final [passing, failing] = [for (final c in collect(door)) c.run!];
+
+    // Its steps passed: the release error is what it reports.
+    final released = await passing().then<Object?>((_) => null, onError: (Object e) => e);
+    expect(released, isA<ReleaseError>());
+    final onlyRelease = toExampleFailures(released!, 'varar/door.md', 1);
+    expect(onlyRelease.failure, isNull);
+    expect(
+      [for (final f in onlyRelease.releaseFailures) (f.line, f.message)],
+      [(1, 'the door jammed')],
+    );
+
+    // Its step failed: that failure stays first, the release error beside it.
+    final failed = await failing().then<Object?>((_) => null, onError: (Object e) => e);
+    final both = toExampleFailures(failed!, 'varar/door.md', 5);
+    expect(both.failure?.message, 'it broke');
+    expect([for (final f in both.releaseFailures) f.message], ['the door jammed']);
+    expect(renderFailure(failed), contains("it broke\n  at varar/door.md:5:18"));
+    expect(
+      renderFailure(failed),
+      endsWith("Releasing the example's state also failed:\n  - the door jammed"),
     );
   });
 }

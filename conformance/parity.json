@@ -66,6 +66,20 @@
       }
     },
     {
+      "name": "release",
+      "what": "release what an example's state acquired, after its last step, whatever happened; release errors reported beside the example's own failure (ADR 0021)",
+      "files": {
+        "typescript": "release.ts",
+        "python": "release.py",
+        "java": "Release.java",
+        "ruby": "release.rb",
+        "rust": "release.rs",
+        "dotnet": "Release.cs",
+        "go": "execute.go",
+        "dart": "release.dart"
+      }
+    },
+    {
       "name": "execute",
       "what": "runs a planned example and compares sensor returns",
       "files": {

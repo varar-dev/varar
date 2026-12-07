@@ -51,8 +51,20 @@ public final class Run {
      */
     public static List<ExampleRun> examplesWithRuns(
             Plan.ExecutionPlan plan, Function<String, Object> createContext, Execute.Reporter reporter) {
-        List<Execute.QueuedExample> queued =
-                Execute.collectExamples(plan, new Execute.ExecutePorts(reporter, createContext, null));
+        return examplesWithRuns(
+                plan, new Execute.StateContexts((file, scope) -> createContext.apply(file), null), reporter);
+    }
+
+    /**
+     * As {@link #examplesWithRuns(Plan.ExecutionPlan, Function, Execute.Reporter)}, with the
+     * state's release as well (ADR 0021): {@code contexts} creates each example's state and
+     * closes it when the example ends. What a close throws is reported beside the example's own
+     * failure, as suppressed exceptions on what its {@link Runnable} throws.
+     */
+    public static List<ExampleRun> examplesWithRuns(
+            Plan.ExecutionPlan plan, Execute.StateContexts contexts, Execute.Reporter reporter) {
+        List<Execute.QueuedExample> queued = Execute.collectExamples(
+                plan, new Execute.ExecutePorts(reporter, contexts.createContext(), contexts.releaseContext(), null));
         List<Plan.PlannedExample> examples = plan.examples();
         List<ExampleRun> runs = new ArrayList<>(queued.size());
         for (int i = 0; i < queued.size(); i++) {

@@ -29,10 +29,28 @@ public static class Execute
         ExecutionPlan plan,
         PlannedExample ex,
         Func<string, Value> createContext,
+        List<StepObservation> observations) =>
+        RunExample(plan, ex, ExampleContexts.Of(createContext), observations);
+
+    /// <summary>
+    /// Runs one example, recording a per-step observation, then releases every state it created
+    /// (ADR 0021): after the last step, whatever happened, last created first. Returns what the
+    /// example reports (null = pass): its own failure, after error-fence inversion, carrying any
+    /// release errors beside it (<see cref="Releases.Read"/>), or a <see cref="ReleaseError"/> when
+    /// every step passed and only releasing failed.
+    /// </summary>
+    public static Exception? RunExample(
+        ExecutionPlan plan,
+        PlannedExample ex,
+        ExampleContexts contexts,
         List<StepObservation> observations)
     {
         var steps = ex.Steps;
         var stateByFile = new Dictionary<string, Value>(StringComparer.Ordinal);
+        // The step files whose factory was called, in order — including one whose factory threw,
+        // which may still have acquired something.
+        var created = new List<string>();
+        var scope = new ExampleScope();
         Value? lastReturn = null;
         Exception? thrown = null;
 
@@ -40,11 +58,6 @@ public static class Execute
         {
             var step = steps[i];
             var file = step.StepDef.ExpressionSourceFile;
-            if (!stateByFile.TryGetValue(file, out var state))
-            {
-                state = createContext(file);
-                stateByFile[file] = state;
-            }
 
             var callArgs = new List<Value>(step.Args);
             if (step.DataTable is not null)
@@ -58,6 +71,15 @@ public static class Execute
 
             try
             {
+                // A factory that throws fails the step that needed its state (and the example
+                // stops there, so it is never called twice).
+                if (!stateByFile.TryGetValue(file, out var state))
+                {
+                    created.Add(file);
+                    state = contexts.Create(file, scope);
+                    stateByFile[file] = state;
+                }
+
                 var returned = step.StepDef.Handler(state, callArgs) as Value;
                 lastReturn = returned;
                 switch (step.StepDef.Kind)
@@ -68,16 +90,18 @@ public static class Execute
                         // not wipe it. A map is the next state, the Value-model
                         // counterpart of Python's dict and Ruby's Hash; anything else
                         // is a contract violation (#172).
+                        // The author's own state type (a record deriving from Value, which is
+                        // what lets a state be IDisposable — ADR 0021) is a next state too.
                         switch (returned)
                         {
                             case null or VNull:
                                 break;
-                            case VMap:
-                                stateByFile[file] = returned;
-                                break;
-                            default:
+                            case VBool or VInt or VFloat or VString or VList:
                                 throw new ReturnShapeError(
                                     "a stimulus must return the complete next state, or nothing to leave it unchanged");
+                            default:
+                                stateByFile[file] = returned;
+                                break;
                         }
 
                         break;
@@ -136,24 +160,57 @@ public static class Execute
             }
         }
 
-        // Error-fence inversion.
+        // The example's verdict, decided before release: what it will report (error-fence
+        // inversion included).
+        Exception? failure;
         if (ex.ExpectedFail)
         {
-            if (thrown is null)
-            {
-                return new UnexpectedPassError();
-            }
-
-            if (ex.ExpectedErrorMessage is not null &&
-                !thrown.Message.Contains(ex.ExpectedErrorMessage, StringComparison.Ordinal))
-            {
-                return thrown;
-            }
-
-            return null;
+            failure = thrown is null
+                ? new UnexpectedPassError()
+                : ex.ExpectedErrorMessage is not null &&
+                  !thrown.Message.Contains(ex.ExpectedErrorMessage, StringComparison.Ordinal)
+                    ? thrown
+                    : null;
+        }
+        else
+        {
+            failure = thrown;
         }
 
-        return thrown;
+        // Release every state that was created, last first (ADR 0021). One release that fails
+        // does not stop the others; every error is reported.
+        var releaseErrors = new List<Exception>();
+        if (contexts.Release is { } release)
+        {
+            for (int i = created.Count - 1; i >= 0; i--)
+            {
+                var file = created[i];
+                try
+                {
+                    var errors = release(file, stateByFile.GetValueOrDefault(file), failure, scope);
+                    if (errors is not null)
+                    {
+                        releaseErrors.AddRange(errors);
+                    }
+                }
+                catch (Exception err)
+                {
+                    releaseErrors.Add(err);
+                }
+            }
+        }
+
+        if (failure is not null)
+        {
+            if (releaseErrors.Count > 0)
+            {
+                Releases.Attach(failure, releaseErrors);
+            }
+
+            return failure;
+        }
+
+        return releaseErrors.Count > 0 ? new ReleaseError(releaseErrors) : null;
     }
 
     private static void CheckSensorReturn(PlannedStep step, Value? returned)

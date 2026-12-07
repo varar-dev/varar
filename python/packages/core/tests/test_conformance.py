@@ -233,7 +233,7 @@ def test_run_conformance_passing_example_yields_pass_steps_with_structural_conte
         kind="stimulus",
         handler=lambda *_: None,
     )
-    out = run_conformance(parse("e.md", "# A\n\nI have 5 cukes."), r, lambda _name: {})
+    out = run_conformance(parse("e.md", "# A\n\nI have 5 cukes."), r, lambda *_: {})
     assert out.trace["examples"][0] == {
         "name": "A",
         "outcome": "pass",
@@ -264,7 +264,7 @@ def test_run_conformance_expected_failure_example_reads_pass_but_step_carries_fa
         handler=_divide,
     )
     src = "# D\n\nI divide 1 by 0.\n\n```error\ndivision by zero\n```\n"
-    out = run_conformance(parse("e.md", src), r, lambda _name: {})
+    out = run_conformance(parse("e.md", src), r, lambda *_: {})
     ex = out.trace["examples"][0]
     assert ex["outcome"] == "pass"
     assert ex["steps"][0]["outcome"] == "fail"

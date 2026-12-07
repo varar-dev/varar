@@ -3,7 +3,7 @@ import { libraryServer } from '../server.ts'
 import type { LibraryDriver } from './driver.ts'
 
 // A slower level: starts the server on a free port and goes through its HTTP
-// API. `close` stops it again.
+// API. Disposing it stops the server again.
 //
 // This driver is the inverse of the server's adaptor. It turns each call into
 // the request the server turns back into that call, and each response back
@@ -37,7 +37,7 @@ export async function httpDriver(): Promise<LibraryDriver> {
     async feePerDay() {
       return get('/fee-per-day')
     },
-    async close() {
+    async [Symbol.asyncDispose]() {
       await new Promise((resolve) => server.close(resolve))
     },
   }

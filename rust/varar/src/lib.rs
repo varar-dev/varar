@@ -27,6 +27,26 @@ pub use value_conv::{FromSlot, ToSlot};
 pub use varar_core::error::{HandlerError, RegistryError};
 pub use varar_core::registry::Registry;
 
+// Releasing what a state acquired (ADR 0021) is Rust's own `Drop`: the state,
+// or a field of it, implements `Drop`, and when an example ends every state it
+// created is dropped, last created first, whatever happened. A panic in `drop`
+// is a release error, reported beside the example's own failure. A factory may
+// take the example's `RunContext` and keep it, to see in `drop` whether the
+// example failed:
+//
+//     fn state(run: &RunContext) -> Ctx {
+//         Ctx { page: Rc::new(Page::open(run.clone())) }
+//     }
+//     impl Drop for Page {
+//         fn drop(&mut self) {
+//             if self.run.failure().is_some() { self.screenshot() }
+//         }
+//     }
+//
+// `fail_release` is a panic in `drop` that cannot abort the process when a
+// sibling field's drop is already panicking.
+pub use varar_core::release::{RunContext, fail_release};
+
 // `Value` is the core's wire model, not part of the authoring surface: slots
 // arrive as your own Rust types (see `FromSlot`), the context is your own type,
 // and a sensor returns its slots' types. It is re-exported only as the escape

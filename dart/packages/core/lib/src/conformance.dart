@@ -5,6 +5,7 @@ import 'failure_anchor.dart';
 import 'plan.dart';
 import 'reference.dart';
 import 'registry.dart';
+import 'release.dart';
 import 'span.dart';
 
 // The doc/registry/plan/trace projections the shared corpus compares. Each is
@@ -127,27 +128,32 @@ final class BundleArtifacts {
 
 /// Plan and run one bundle, projecting all four artifacts. `workspace` holds
 /// the other oaths in the bundle, for one whose oath references them.
+/// [releaseContext] releases what each example's state acquired (ADR 0021).
 Future<BundleArtifacts> runConformance(
   Doc doc,
   Registry registry,
-  CreateContext createContext, [
+  CreateContext createContext, {
+  ReleaseContext? releaseContext,
   OathWorkspace? workspace,
-]) async {
+}) async {
   final execution = plan(doc, registry, workspace ?? emptyWorkspace());
   final observed = <int, List<StepObservation>>{};
   final queue = collectExamples(
     execution,
     createContext: createContext,
+    releaseContext: releaseContext,
     observer: (o) => (observed[o.exampleIndex] ??= []).add(o),
   );
   final traceExamples = <Map<String, Object?>>[];
   for (var k = 0; k < queue.length; k++) {
     final name = queue[k].name;
     var outcome = 'pass';
+    var released = const <ReleaseFailure>[];
     try {
       await queue[k].run();
-    } catch (_) {
+    } catch (err) {
       outcome = 'fail';
+      released = readReleaseFailures(err);
     }
     final planned = execution.examples[k];
     final obs = observed[k] ?? const <StepObservation>[];
@@ -180,7 +186,23 @@ Future<BundleArtifacts> runConformance(
         if (stepOutcome == 'fail') 'failure': toFailureArtifact(o?.failure, step.matchSpan),
       });
     }
-    traceExamples.add({'name': name, 'outcome': outcome, 'steps': steps});
+    // The example's first line in this oath, as the run result has it: a step a
+    // reference block spliced in has its line in another document. A release
+    // error has no step, so it is placed there. Unlike a step's `thrown`, its
+    // message IS pinned: the bundle's step files throw the same text in every
+    // port, and the message is how the trace tells which release failed.
+    final firstStep =
+        planned.steps.where((s) => s.docPath == null).firstOrNull ?? planned.steps.firstOrNull;
+    final firstLine = firstStep?.matchSpan.startLine ?? 0;
+    traceExamples.add({
+      'name': name,
+      'outcome': outcome,
+      'steps': steps,
+      if (released.isNotEmpty)
+        'releaseFailures': [
+          for (final r in released) {'kind': 'thrown', 'line': firstLine, 'message': r.message},
+        ],
+    });
   }
   return BundleArtifacts(
     doc: toDocArtifact(doc),

@@ -9,6 +9,7 @@ use varar_core::parse::parse;
 use varar_core::plan::{ExecutionPlan, plan};
 use varar_core::reference::OathWorkspace;
 use varar_core::registry::Registry;
+use varar_core::release::RunContext;
 
 /// Plans one oath. `workspace` carries every other oath in the project plus the
 /// sections a reference block consumes (ADR 0016); it is required because an
@@ -45,15 +46,18 @@ pub fn example_names(plan: &ExecutionPlan) -> Vec<String> {
 }
 
 /// Run a single example by index. `context_factory` maps a step file to its
-/// fresh initial state.
+/// fresh initial state, given the example's run context. When the example
+/// ends, each state is released by dropping it, last created first (ADR 0021);
+/// a release error fails the example, beside its own failure.
 pub fn run_example(
     plan: &ExecutionPlan,
-    context_factory: &dyn Fn(&str) -> Rc<dyn Any>,
+    context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
     index: usize,
 ) -> Result<(), StepFailure> {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
-        create_context: Some(Box::new(|file: &str| context_factory(file))),
+        create_context: Some(Box::new(|file: &str, run: &RunContext| context_factory(file, run))),
+        release_context: None,
         observer: None,
     };
     collect_examples(plan, &ports)[index].run()

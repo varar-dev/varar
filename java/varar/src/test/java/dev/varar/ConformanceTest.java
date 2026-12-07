@@ -169,6 +169,11 @@ class ConformanceTest {
                 List.of(
                         new dev.varar.conformance.bundle29.FlightsSteps(),
                         new dev.varar.conformance.bundle29.PlacesSteps());
+            // Two step classes, in step-file name order (garden before house).
+            case "30-state-release" ->
+                List.of(
+                        new dev.varar.conformance.bundle30.GardenSteps(),
+                        new dev.varar.conformance.bundle30.HouseSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }
@@ -224,7 +229,7 @@ class ConformanceTest {
      * The Milestone 4 conformance gate — the final one: parses each bundle's {@code
      * example.md}, builds its {@link Registry} and per-step-file initial states from its Java
      * step-definition fixtures (as {@link #planMatchesGolden} does, plus {@link
-     * Steps.Merged#createContext()}), runs the whole plan via {@link
+     * Steps.Merged#contexts()}), runs the whole plan via {@link
      * Conformance#runConformance}, and asserts byte-for-byte equality of the {@code trace}
      * artifact with the committed {@code golden/trace.json}. Port of the trace stage of {@code
      * typescript/packages/varar/tests/conformance.test.ts} and {@code python/packages/varar/tests/
@@ -247,7 +252,7 @@ class ConformanceTest {
         Ast.Doc doc = exampleDoc(docs);
 
         Conformance.BundleArtifacts artifacts =
-                Conformance.runConformance(doc, registry, merged.createContext(), Reference.buildWorkspace(docs));
+                Conformance.runConformance(doc, registry, merged.contexts(), Reference.buildWorkspace(docs));
 
         Object actual = JsonValue.normalize(artifacts.trace());
         Object expected = JsonValue.normalize(JsonValue.parse(

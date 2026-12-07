@@ -226,12 +226,25 @@ public final class Conformance {
      */
     public static BundleArtifacts runConformance(
             Ast.Doc doc, Registry registry, Function<String, Object> createContext, Reference.OathWorkspace workspace) {
+        return runConformance(
+                doc, registry, new Execute.StateContexts((file, scope) -> createContext.apply(file), null), workspace);
+    }
+
+    /**
+     * As {@link #runConformance(Ast.Doc, Registry, Function, Reference.OathWorkspace)}, with the
+     * state's release as well (ADR 0021): {@code contexts} creates each example's state and
+     * releases what it acquired. An example whose release raised errors carries them in the
+     * trace as {@code releaseFailures}.
+     */
+    public static BundleArtifacts runConformance(
+            Ast.Doc doc, Registry registry, Execute.StateContexts contexts, Reference.OathWorkspace workspace) {
         Plan.ExecutionPlan execution = Plan.plan(doc, registry, workspace);
 
         Map<Integer, List<Execute.StepObservation>> observed = new HashMap<>();
         Execute.ExecutePorts ports = new Execute.ExecutePorts(
                 diagnostic -> {}, // diagnostics are already captured in the plan artifact
-                createContext,
+                contexts.createContext(),
+                contexts.releaseContext(),
                 observation -> observed.computeIfAbsent(observation.exampleIndex(), k -> new ArrayList<>())
                         .add(observation));
 
@@ -241,10 +254,12 @@ public final class Conformance {
         for (int k = 0; k < queue.size(); k++) {
             Execute.QueuedExample queued = queue.get(k);
             String outcome = "pass";
+            List<Throwable> released = List.of();
             try {
                 queued.run().run();
             } catch (Throwable t) {
                 outcome = "fail";
+                released = Release.releaseFailures(t);
             }
 
             Plan.PlannedExample planned = execution.examples().get(k);
@@ -287,6 +302,21 @@ public final class Conformance {
             exampleTrace.put("name", queued.name());
             exampleTrace.put("outcome", outcome);
             exampleTrace.put("steps", steps);
+            if (!released.isEmpty()) {
+                // A release error has no step, so its line is the example's first line in this
+                // oath, as the run result has it: a step a reference block spliced in has its
+                // line in another document. Unlike a step's "thrown", its message IS pinned.
+                int firstLine = firstLine(planned);
+                List<Object> releaseFailures = new ArrayList<>(released.size());
+                for (Throwable e : released) {
+                    Map<String, Object> rf = new LinkedHashMap<>();
+                    rf.put("kind", "thrown");
+                    rf.put("line", firstLine);
+                    rf.put("message", Release.messageOf(e));
+                    releaseFailures.add(rf);
+                }
+                exampleTrace.put("releaseFailures", releaseFailures);
+            }
             traceExamples.add(exampleTrace);
         }
 
@@ -294,6 +324,16 @@ public final class Conformance {
         trace.put("examples", traceExamples);
 
         return new BundleArtifacts(toDocArtifact(doc), toRegistryArtifact(registry), toPlanArtifact(execution), trace);
+    }
+
+    /** The example's first line in this oath: its first step not spliced in from another. */
+    private static int firstLine(Plan.PlannedExample planned) {
+        for (Plan.PlannedStep step : planned.steps()) {
+            if (step.docPath() == null) return step.matchSpan().startLine();
+        }
+        return planned.steps().isEmpty()
+                ? 0
+                : planned.steps().get(0).matchSpan().startLine();
     }
 
     /**

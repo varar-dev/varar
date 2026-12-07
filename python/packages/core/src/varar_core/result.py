@@ -37,7 +37,10 @@ class AnchorRange:
 
 @dataclass(frozen=True, slots=True)
 class ExampleFailure:
-    """The failure payload inside an ExampleResult."""
+    """The failure payload inside an ExampleResult: a step's failure, or a
+    release error (ADR 0021). A release error has no step and no source span,
+    so its ``line`` is the example's first line and it has no ``cells``,
+    ``anchor`` or ``doc_path``."""
 
     line: int
     message: str
@@ -68,16 +71,28 @@ class ExampleResult:
     """Run result for a single BDD example."""
 
     name: str
+    # ``failed`` when the example has a ``failure`` or any ``release_failures``.
     status: Literal["passed", "failed"]
     lines: tuple[int, ...]
+    # What failed in the example's steps. None when they passed — also when
+    # only releasing the state failed.
     failure: ExampleFailure | None = None
+    # Errors raised while releasing the example's state (ADR 0021), reported in
+    # addition to ``failure``, never instead of it. Empty when there were none
+    # (and then absent from the wire).
+    release_failures: tuple[ExampleFailure, ...] = ()
+
+
+# The wire-format version of .varar/<oath>.json this port writes (ADR 0014;
+# 3 adds ``releaseFailures``, ADR 0021).
+RESULTS_VERSION = 3
 
 
 @dataclass(frozen=True, slots=True)
 class OathResults:
     """The persisted run result for one oath file (.varar/<oath>.json)."""
 
-    version: int  # always 2
+    version: int  # always RESULTS_VERSION
     oath_path: str  # POSIX separators, relative to cwd
     source_hash: str  # hashSource(oath source) at run time
     examples: tuple[ExampleResult, ...]
@@ -113,6 +128,8 @@ def to_wire(results: OathResults) -> dict:
         out: dict = {"name": e.name, "status": e.status, "lines": list(e.lines)}
         if e.failure is not None:
             out["failure"] = failure(e.failure)
+        if e.release_failures:
+            out["releaseFailures"] = [failure(f) for f in e.release_failures]
         return out
 
     out: dict = {

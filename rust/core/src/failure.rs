@@ -46,6 +46,32 @@ pub fn to_failure(failure: &StepFailure, oath_path: &str, fallback_line: i64) ->
     }
 }
 
+/// What an example that failed reports in its run result: `failure` for what
+/// failed in its steps, and the release failures for what failed while
+/// releasing its state (ADR 0021). An example whose steps passed and whose
+/// release failed has only release failures. A release error has no step, so
+/// its `line` is `first_line`, the example's first line.
+pub fn to_example_failures(
+    failure: &StepFailure,
+    oath_path: &str,
+    first_line: i64,
+) -> (Option<ExampleFailure>, Vec<ExampleFailure>) {
+    let own = (!failure.is_release_only()).then(|| to_failure(failure, oath_path, first_line));
+    let released = failure
+        .release_failures
+        .iter()
+        .map(|e| ExampleFailure {
+            line: first_line,
+            message: e.message.clone(),
+            stack: e.message.clone(),
+            cells: None,
+            anchor: None,
+            doc_path: None,
+        })
+        .collect();
+    (own, released)
+}
+
 /// Display-only rendering of the failure's location (the Java `stack` field is
 /// rendered from structural data, not scraped from it).
 fn render_stack(failure: &StepFailure) -> String {

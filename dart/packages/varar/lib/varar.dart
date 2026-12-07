@@ -13,3 +13,4 @@
 library;
 
 export 'src/internal.dart' show Steps, steps;
+export 'src/run_context.dart' show RunContext;

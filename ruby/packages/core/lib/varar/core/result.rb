@@ -17,7 +17,8 @@ module Varar
     # failed rather than the whole line it sits on.
     AnchorRange = Data.define(:from, :to)
 
-    # The failure payload of a failed ExampleResult. `cells` and `anchor` are
+    # The failure payload of a failed ExampleResult — also of a release error
+    # (ADR 0021), which has no step, so no `cells`, `anchor` or `doc_path`. `cells` and `anchor` are
     # nil when they do not apply, and serialize as absent (not null), so a
     # reader that predates them still parses the file. `stack` is deliberately
     # runtime-shaped — no consumer parses it.
@@ -31,10 +32,16 @@ module Varar
     end
 
     # The run result for one BDD example. `lines` are the 1-based source lines
-    # of its steps (the editor's line-wash anchors).
-    ExampleResult = Data.define(:name, :status, :lines, :failure) do
-      def initialize(name:, status:, lines:, failure: nil)
-        super
+    # of its steps (the editor's line-wash anchors). `failure` is what failed in
+    # its steps — nil when they passed, also when only releasing the state
+    # failed. `release_failures` are the errors raised while releasing its state
+    # (ADR 0021), reported in addition to `failure`, never instead of it; empty
+    # when there were none, and then absent on the wire. `status` is `failed`
+    # when the example has a `failure` or any `release_failures`.
+    ExampleResult = Data.define(:name, :status, :lines, :failure, :release_failures) do
+      def initialize(name:, status:, lines:, failure: nil, release_failures: [])
+        super(name: name, status: status, lines: lines, failure: failure,
+              release_failures: release_failures.dup.freeze)
       end
     end
 
@@ -77,6 +84,9 @@ module Varar
       def example_to_wire(example)
         out = { 'name' => example.name, 'status' => example.status, 'lines' => example.lines.to_a }
         out['failure'] = failure_to_wire(example.failure) if example.failure
+        unless example.release_failures.empty?
+          out['releaseFailures'] = example.release_failures.map { |f| failure_to_wire(f) }
+        end
         out
       end
 

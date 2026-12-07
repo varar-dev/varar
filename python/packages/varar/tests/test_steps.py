@@ -104,8 +104,8 @@ def test_context_factory_returns_callable_that_invokes_registered_factory() -> N
         pass
 
     r = build_registry()
-    # context_factory() returns a callable(step_file) -> state
-    cf = context_factory()
+    # context_factory().create_context(step_file) -> state
+    cf = context_factory().create_context
     step_file = r.steps[0].expression_source_file
     state = cf(step_file)
     assert state == {"count": 42}
@@ -114,7 +114,7 @@ def test_context_factory_returns_callable_that_invokes_registered_factory() -> N
 def test_context_factory_returns_empty_dict_for_unknown_file() -> None:
     _reset_builder()
 
-    cf = context_factory()
+    cf = context_factory().create_context
     result = cf("nonexistent_file.py")
     assert result == {}
 
@@ -135,7 +135,7 @@ def test_steps_without_factory_registers_steps_against_empty_state() -> None:
     r = build_registry()
     assert len(r.steps) == 2
     # The factory is keyed by THIS file (the caller), and produces a fresh {}.
-    cf = context_factory()
+    cf = context_factory().create_context
     state = cf(r.steps[0].expression_source_file)
     assert state == {}
     assert cf(r.steps[0].expression_source_file) is not state

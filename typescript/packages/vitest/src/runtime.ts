@@ -7,13 +7,15 @@ import {
   detectDrift,
   driftDiagnostics,
   isCellMismatchError,
+  isReleaseError,
   type NewExample,
   newExamples,
   type OathBaseline,
   type OathWorkspace,
   parse,
   type Reporter,
-  toFailure,
+  readReleaseFailures,
+  toExampleFailures,
 } from '@varar/core'
 import { examplesWithRuns, planOath } from '@varar/runner'
 import { buildRegistry, contextFactory, stepFilesCalled } from '@varar/varar/registry'
@@ -288,6 +290,19 @@ function renderCells(cells: ReadonlyArray<CellDiff>, key: 'expected' | 'actual')
     : `[${cells.map((c) => JSON.stringify(c[key])).join(', ')}]`
 }
 
+// vitest shows one error per test. When releasing the state also failed (ADR
+// 0021), the example's own failure stays the error shown, and the release
+// errors are appended to its message so they are on screen too. The run result
+// was built before this, so it carries them separately and unaltered. A passed
+// example whose release failed throws a ReleaseError, which already says so.
+function withReleaseFailures(error: unknown): unknown {
+  const released = readReleaseFailures(error)
+  if (released.length === 0 || isReleaseError(error) || !(error instanceof Error)) return error
+  const lines = released.map((r) => `  - ${r instanceof Error ? r.message : String(r)}`)
+  error.message += `\n\nReleasing the example's state also failed:\n${lines.join('\n')}`
+  return error
+}
+
 // vitest renders a `- Expected / + Received` diff for any thrown error that
 // carries `expected` and `actual` (and the VS Code vitest extension shows the
 // same pair in its diff peek), so project the mismatch's structured diff onto
@@ -361,10 +376,10 @@ export function vararTestBody(
         name,
         status: 'failed',
         lines,
-        failure: toFailure(error, path, lines[0] ?? 0),
+        ...toExampleFailures(error, path, lines[0] ?? 0),
       }
       attachExpectedActual(error)
-      throw error
+      throw withReleaseFailures(error)
     }
   }
 }

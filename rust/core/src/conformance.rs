@@ -12,6 +12,7 @@ use crate::execute::{ExecutePorts, StepObservation, StepOutcome, collect_example
 use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep, plan};
 use crate::reference::OathWorkspace;
 use crate::registry::Registry;
+use crate::release::RunContext;
 use crate::span::Span;
 use crate::value::Value;
 use std::any::Any;
@@ -408,8 +409,9 @@ fn file_stem(path: &str) -> String {
 pub fn run_conformance(
     doc: &Doc,
     registry: &Registry,
-    // Maps a step file (as its registrations name it) to its fresh state.
-    context_factory: &dyn Fn(&str) -> Rc<dyn Any>,
+    // Maps a step file (as its registrations name it) to its fresh state, given
+    // the example's run context. Each state is released by dropping it (ADR 0021).
+    context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
     // The other oaths in the bundle, for a bundle whose oath references them
     // (ADR 0016). A single-document bundle passes `&empty_workspace()`.
     workspace: &OathWorkspace,
@@ -422,6 +424,7 @@ pub fn run_conformance(
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         create_context: Some(Box::new(context_factory)),
+        release_context: None,
         observer: Some(Box::new(move |o: StepObservation| {
             observed_writer
                 .borrow_mut()
@@ -434,11 +437,9 @@ pub fn run_conformance(
     let queue = collect_examples(&execution, &ports);
     let mut trace_examples = Vec::with_capacity(queue.len());
     for (k, queued) in queue.iter().enumerate() {
-        let outcome = if queued.run().is_err() {
-            "fail"
-        } else {
-            "pass"
-        };
+        let result = queued.run();
+        let outcome = if result.is_err() { "fail" } else { "pass" };
+        let released = result.err().map(|f| f.release_failures).unwrap_or_default();
 
         let planned = &execution.examples[k];
         let empty = Vec::new();
@@ -483,11 +484,36 @@ pub fn run_conformance(
             steps.push(obj(step_pairs));
         }
 
-        trace_examples.push(obj(vec![
+        let mut example_pairs = vec![
             ("name", Value::from(queued.name.as_str())),
             ("outcome", Value::from(outcome)),
             ("steps", Value::List(steps)),
-        ]));
+        ];
+        // Errors raised while releasing the example's state (ADR 0021), absent
+        // when there were none. A release error has no step, so its line is the
+        // example's first line in this oath — a step a reference block spliced
+        // in has its line in another document. Unlike a step's `thrown`, the
+        // message IS pinned: it is how the trace tells which release failed.
+        if !released.is_empty() {
+            let first_line = planned
+                .steps
+                .iter()
+                .find(|s| s.doc_path.is_none())
+                .or(planned.steps.first())
+                .map_or(0, |s| s.match_span.start_line);
+            let failures = released
+                .iter()
+                .map(|e| {
+                    obj(vec![
+                        ("kind", Value::from("thrown")),
+                        ("line", vint(first_line)),
+                        ("message", Value::from(e.message.as_str())),
+                    ])
+                })
+                .collect();
+            example_pairs.push(("releaseFailures", Value::List(failures)));
+        }
+        trace_examples.push(obj(example_pairs));
     }
 
     let trace = obj(vec![("examples", Value::List(trace_examples))]);

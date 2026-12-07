@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'varar/core'
+require 'varar/run_context'
 
 module Varar
   # The module-scope step-registration accumulator behind the block DSL
@@ -9,6 +10,11 @@ module Varar
   # block registers into these accumulators. The runner/harness then reads
   # them via build_registry / context_factory.
   module Internal
+    # The two context ports the core's executor calls (ADR 0021): create a step
+    # file's state for one example, and release what its factory `use`d once
+    # the example ends.
+    StateContexts = Data.define(:create_context, :release_context)
+
     @steps = []
     @context_factories_by_file = {}
     @custom_types = []
@@ -47,13 +53,33 @@ module Varar
         nil
       end
 
-      # (step_file) -> state: invoke the file's factory, or {} if none.
+      # The StateContexts for the core's executor. +create_context+ invokes the
+      # file's factory ({} if none), handing it the example's RunContext when it
+      # takes an argument — a factory written `-> { ... }` keeps working.
+      # +release_context+ runs the release blocks that factory registered with
+      # `use`. `scope` tells one example's run from another's.
       def context_factory
         factories = @context_factories_by_file.dup
-        lambda do |step_file|
+        runs = {}.compare_by_identity
+        lock = Mutex.new
+        create = lambda do |step_file, scope|
+          run = ExampleRun.new
+          lock.synchronize { (runs[scope] ||= {})[step_file] = run }
           factory = factories[step_file]
-          factory ? factory.call : {}
+          next {} unless factory
+
+          factory.arity.zero? ? factory.call : factory.call(run.context)
         end
+        release = lambda do |step_file, _state, failure, scope|
+          run = lock.synchronize do
+            by_file = runs[scope]
+            found = by_file&.delete(step_file)
+            runs.delete(scope) if by_file && by_file.empty?
+            found
+          end
+          run ? run.release(failure) : []
+        end
+        StateContexts.new(create_context: create, release_context: release)
       end
 
       # Build a Core::Registry: custom parameter types first (so expressions

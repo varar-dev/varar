@@ -48,4 +48,21 @@ public static class Failures
             // above is then relative to THAT document.
             DocPath: FailureAnchor.AttachedDocPath(error));
     }
+
+    /// <summary>
+    /// What an example that failed reports in its run result: <c>Failure</c> for what failed in its
+    /// steps, <c>ReleaseFailures</c> for what failed while releasing its state (ADR 0021). An
+    /// example whose steps passed and whose release threw has only <c>ReleaseFailures</c>. A
+    /// release error has no step, so its line is the example's first line.
+    /// </summary>
+    public static (ExampleFailure? Failure, ImmutableArray<ExampleFailure> ReleaseFailures) ToExampleFailures(
+        Exception error,
+        string oathPath,
+        int firstLine)
+    {
+        var released = Releases.Read(error)
+            .Select(e => new ExampleFailure(firstLine, e.Message, e.StackTrace ?? e.Message))
+            .ToImmutableArray();
+        return (error is ReleaseError ? null : ToFailure(error, oathPath, firstLine), released);
+    }
 }

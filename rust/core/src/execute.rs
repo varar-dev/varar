@@ -13,6 +13,7 @@ use crate::handler::{Handler, StepOutput, StepReturn};
 use crate::offsets::utf16_len;
 use crate::param_diff::compare_params_with_formats;
 use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep};
+use crate::release::{RunContext, drop_state, take_pending};
 use crate::result::AnchorRange;
 use crate::step_kind::StepKind;
 use crate::value::Value;
@@ -56,18 +57,34 @@ pub struct StepObservation {
 
 /// The ports [`collect_examples`]/[`execute_plan`] need. `create_context` maps a
 /// step-file to its fresh initial state (`None` → a unit state per file);
-/// `observer` is optional per-step instrumentation. The lifetime lets the port
-/// closures borrow caller locals (e.g. a conformance observer's accumulator).
+/// `release_context` is its counterpart (`None` → [`drop_state`], i.e. Rust's
+/// own `Drop`); `observer` is optional per-step instrumentation. The lifetime
+/// lets the port closures borrow caller locals (e.g. a conformance observer's
+/// accumulator).
 pub struct ExecutePorts<'a> {
     pub reporter: Reporter<'a>,
     pub create_context: Option<ContextFactory<'a>>,
+    pub release_context: Option<ContextReleaser<'a>>,
     pub observer: Option<Observer<'a>>,
 }
 
 /// Receives every diagnostic collected during planning.
 pub type Reporter<'a> = Box<dyn Fn(&Diagnostic) + 'a>;
-/// Maps a step-file to its fresh initial state.
-pub type ContextFactory<'a> = Box<dyn Fn(&str) -> Rc<dyn Any> + 'a>;
+/// Maps a step-file to its fresh initial state, given the example's
+/// [`RunContext`] — one per example run, shared by its step files, which is
+/// also how a shell tells one example's run from another's. A factory that
+/// panics fails the step that needed its state.
+pub type ContextFactory<'a> = Box<dyn Fn(&str, &RunContext) -> Rc<dyn Any> + 'a>;
+/// Releases what the state of a step file acquired (ADR 0021). Called once per
+/// example for every step file whose factory was called — with `None` when that
+/// factory panicked — after the last step, whatever happened, last created
+/// first. `failure` is what failed the example (`None` when it passed), decided
+/// before any release runs and already on the [`RunContext`]. Returns the
+/// release errors, reported IN ADDITION to the example's own failure; a panic
+/// is caught and reported the same way.
+pub type ContextReleaser<'a> = Box<
+    dyn Fn(&str, Option<Rc<dyn Any>>, Option<&StepFailure>, &RunContext) -> Vec<HandlerError> + 'a,
+>;
 /// Per-step instrumentation (conformance trace mode).
 pub type Observer<'a> = Box<dyn Fn(StepObservation) + 'a>;
 
@@ -77,6 +94,7 @@ impl<'a> ExecutePorts<'a> {
         ExecutePorts {
             reporter,
             create_context: None,
+            release_context: None,
             observer: None,
         }
     }
@@ -96,7 +114,8 @@ pub struct QueuedExample<'a> {
 }
 
 impl QueuedExample<'_> {
-    /// Runs the example's steps; `Err` on the first failure.
+    /// Runs the example's steps, then releases its state. `Err` on the first
+    /// failure, or when releasing failed (see [`StepFailure::release_failures`]).
     pub fn run(&self) -> Result<(), StepFailure> {
         (self.run)()
     }
@@ -146,20 +165,23 @@ fn run_example(
     let path = &plan.doc.path;
     let steps = &ex.steps;
 
+    // One run context per example run: what its factories receive, and where
+    // the verdict is put before release (ADR 0021).
+    let run = RunContext::new();
+    // A release error recorded outside any example belongs to none.
+    take_pending();
     let mut state_by_file: HashMap<String, Rc<dyn Any>> = HashMap::new();
+    // The step files whose factory was called, in order — including one whose
+    // factory panicked, which has no state to release.
+    let mut created: Vec<String> = Vec::new();
+    // Release errors raised before the end: a state a stimulus replaced, whose
+    // drop then panicked.
+    let mut release_errors: Vec<HandlerError> = Vec::new();
     let mut last_return: Option<Value> = None;
     let mut thrown: Option<StepFailure> = None;
 
     for (i, step) in steps.iter().enumerate() {
         let file = &step.step_def.expression_source_file;
-        let state = match state_by_file.get(file) {
-            Some(s) => s.clone(),
-            None => {
-                let created = create_context(ports, file);
-                state_by_file.insert(file.clone(), created.clone());
-                created
-            }
-        };
 
         // A trailing data table / doc string is the last handler argument.
         let mut call_args = step.args.clone();
@@ -169,40 +191,63 @@ fn run_example(
             call_args.push(Value::from(fence.body.as_str()));
         }
 
-        let step_error: Option<StepError> =
-            match invoke_resolve(&step.step_def.handler, state, call_args) {
-                Err(he) => Some(StepError::Handler(he)),
-                Ok(output) => {
-                    last_return = output.compared().cloned();
-                    match step.step_def.kind {
-                        Some(StepKind::Stimulus) => {
-                            // A stimulus's output IS the next state (full
-                            // replacement). The facade yields `State`; the core's
-                            // Value-state conveniences yield `Compared`, which for
-                            // a stimulus means the same thing. Returning nothing
-                            // (`Compared(None)`) leaves state unchanged — it is not
-                            // the same as returning `Value::Null`.
-                            let next: Option<Rc<dyn Any>> = match output {
-                                StepOutput::State(next) => Some(next),
-                                StepOutput::Compared(v) => v.map(|v| Rc::new(v) as Rc<dyn Any>),
-                            };
-                            if let Some(next) = next {
-                                state_by_file.insert(file.clone(), next);
-                            }
+        // A factory that panics fails the step that needed its state.
+        let mut factory_error: Option<HandlerError> = None;
+        if !created.contains(file) {
+            created.push(file.clone());
+            match catch_quietly(|| create_context(ports, file, &run)) {
+                Ok(state) => {
+                    state_by_file.insert(file.clone(), state);
+                }
+                Err(payload) => factory_error = Some(HandlerError::from_panic(payload)),
+            }
+        }
+        let invoked = match (factory_error, state_by_file.get(file)) {
+            (None, Some(state)) => invoke_resolve(&step.step_def.handler, state.clone(), call_args),
+            (Some(error), _) => Err(error),
+            // Unreachable: a factory that panicked failed its step, which ends
+            // the example.
+            (None, None) => Err(HandlerError::new(format!("no state for step file {file}"))),
+        };
+
+        let step_error: Option<StepError> = match invoked {
+            Err(he) => Some(StepError::Handler(he)),
+            Ok(output) => {
+                last_return = output.compared().cloned();
+                match step.step_def.kind {
+                    Some(StepKind::Stimulus) => {
+                        // A stimulus's output IS the next state (full
+                        // replacement). The facade yields `State`; the core's
+                        // Value-state conveniences yield `Compared`, which for
+                        // a stimulus means the same thing. Returning nothing
+                        // (`Compared(None)`) leaves state unchanged — it is not
+                        // the same as returning `Value::Null`.
+                        let next: Option<Rc<dyn Any>> = match output {
+                            StepOutput::State(next) => Some(next),
+                            StepOutput::Compared(v) => v.map(|v| Rc::new(v) as Rc<dyn Any>),
+                        };
+                        if let Some(next) = next {
+                            // The state it replaces is dropped now. What it
+                            // shares with the next one lives on; what only it
+                            // held is released here, and a panic in that
+                            // drop is a release error like any other.
+                            let replaced = state_by_file.insert(file.clone(), next);
+                            release_errors.extend(drop_state(replaced));
+                        }
+                        None
+                    }
+                    Some(StepKind::Sensor) => {
+                        // Header-bound rows are checked after the loop via row_checks.
+                        if ex.row_checks.is_none() {
+                            check_sensor_return(step, output.compared().cloned()).err()
+                        } else {
                             None
                         }
-                        Some(StepKind::Sensor) => {
-                            // Header-bound rows are checked after the loop via row_checks.
-                            if ex.row_checks.is_none() {
-                                check_sensor_return(step, output.compared().cloned()).err()
-                            } else {
-                                None
-                            }
-                        }
-                        None => Some(StepError::ReturnShape("unknown step kind: null".to_string())),
                     }
+                    None => Some(StepError::ReturnShape("unknown step kind: null".to_string())),
                 }
-            };
+            }
+        };
 
         match step_error {
             None => observe(
@@ -268,35 +313,61 @@ fn run_example(
         }
     }
 
-    // Error-fence inversion.
-    if ex.expected_outcome.as_deref() == Some("fail") {
-        match thrown {
-            None => {
-                return Err(match steps.last() {
-                    Some(last) => attach_location(StepError::UnexpectedPass, last, path),
-                    None => StepFailure::bare(StepError::UnexpectedPass),
-                });
-            }
-            Some(failure) => {
-                if let Some(expected_msg) = &ex.expected_error_message {
-                    if !failure.error.message().contains(expected_msg) {
-                        return Err(failure);
-                    }
-                }
-                return Ok(());
-            }
-        }
-    }
+    // The example's verdict, decided before release: what it will report.
+    let failure = verdict(ex, thrown, path);
 
-    match thrown {
-        Some(failure) => Err(failure),
-        None => Ok(()),
+    // Release every state that was created, last first (ADR 0021). One release
+    // that fails does not stop the others.
+    run.set_failure(failure.clone());
+    for file in created.iter().rev() {
+        let state = state_by_file.remove(file);
+        let errors = match &ports.release_context {
+            Some(release) => match catch_quietly(|| release(file, state, failure.as_ref(), &run)) {
+                Ok(errors) => errors,
+                Err(payload) => vec![HandlerError::from_panic(payload)],
+            },
+            None => drop_state(state),
+        };
+        release_errors.extend(errors);
+    }
+    // Recorded while a factory's panic unwound what it had acquired.
+    release_errors.extend(take_pending());
+
+    match failure {
+        Some(mut failure) => {
+            failure.release_failures = release_errors;
+            Err(failure)
+        }
+        None if release_errors.is_empty() => Ok(()),
+        None => Err(StepFailure {
+            error: StepError::Release,
+            location: None,
+            release_failures: release_errors,
+        }),
     }
 }
 
-fn create_context(ports: &ExecutePorts, file: &str) -> Rc<dyn Any> {
+/// What failed the example, with the error-fence inversion applied: `None` when
+/// it passed — also when an `error`-fenced example failed as expected.
+fn verdict(ex: &PlannedExample, thrown: Option<StepFailure>, path: &str) -> Option<StepFailure> {
+    if ex.expected_outcome.as_deref() != Some("fail") {
+        return thrown;
+    }
+    match thrown {
+        None => Some(match ex.steps.last() {
+            Some(last) => attach_location(StepError::UnexpectedPass, last, path),
+            None => StepFailure::bare(StepError::UnexpectedPass),
+        }),
+        Some(failure) => match &ex.expected_error_message {
+            Some(expected) if !failure.error.message().contains(expected) => Some(failure),
+            _ => None,
+        },
+    }
+}
+
+fn create_context(ports: &ExecutePorts, file: &str, run: &RunContext) -> Rc<dyn Any> {
     match &ports.create_context {
-        Some(cc) => cc(file),
+        Some(cc) => cc(file, run),
         None => Rc::new(()) as Rc<dyn Any>,
     }
 }
@@ -322,6 +393,7 @@ fn attach_location(error: StepError, step: &PlannedStep, oath_path: &str) -> Ste
     let label = truncate_label(&step.text);
     StepFailure {
         error,
+        release_failures: Vec::new(),
         // A step a reference block spliced in (ADR 0016) has spans in the
         // document it was WRITTEN in, so the location must name that file —
         // otherwise a renderer points at the running oath's line N, which is
@@ -479,20 +551,27 @@ fn invoke_resolve(
     state: Rc<dyn Any>,
     args: Vec<Value>,
 ) -> Result<StepOutput, HandlerError> {
-    install_hook();
-    let caught = SUPPRESS_PANIC.with(|s| {
-        s.set(true);
-        let r = std::panic::catch_unwind(AssertUnwindSafe(|| match handler.call(state, args) {
-            StepReturn::Ready(r) => r,
-            StepReturn::Pending(fut) => block_on(fut),
-        }));
-        s.set(false);
-        r
+    let caught = catch_quietly(|| match handler.call(state, args) {
+        StepReturn::Ready(r) => r,
+        StepReturn::Pending(fut) => block_on(fut),
     });
     match caught {
         Ok(r) => r,
         Err(payload) => Err(HandlerError::from_panic(payload)),
     }
+}
+
+/// Runs `f`, catching a panic without the default stderr print — for the
+/// panics the executor deliberately turns into failures: a handler's, a state
+/// factory's, and a state's `drop` (ADR 0021).
+pub(crate) fn catch_quietly<R>(f: impl FnOnce() -> R) -> std::thread::Result<R> {
+    install_hook();
+    SUPPRESS_PANIC.with(|s| {
+        let outer = s.replace(true);
+        let r = std::panic::catch_unwind(AssertUnwindSafe(f));
+        s.set(outer);
+        r
+    })
 }
 
 /// A minimal `block_on`: polls the future, parking the thread until its waker

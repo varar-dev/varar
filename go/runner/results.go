@@ -121,7 +121,7 @@ func (r *Results) FlushAll(root string) {
 		}
 		sort.Slice(documents, func(i, j int) bool { return documents[i].Path < documents[j].Path })
 		_, _ = WriteOathResults(root, core.OathResults{
-			Version:    2,
+			Version:    core.ResultsVersion,
 			OathPath:   oathPath,
 			SourceHash: core.HashSource(r.sources[oathPath]),
 			Documents:  documents,

@@ -77,6 +77,18 @@ public static class ResultJson
             WriteFailure(writer, example.Failure);
         }
 
+        // Absent when releasing the example's state raised nothing (ADR 0021).
+        if (!example.ReleaseFailures.IsDefaultOrEmpty)
+        {
+            writer.WriteStartArray("releaseFailures");
+            foreach (var failure in example.ReleaseFailures)
+            {
+                WriteFailure(writer, failure);
+            }
+
+            writer.WriteEndArray();
+        }
+
         writer.WriteEndObject();
     }
 

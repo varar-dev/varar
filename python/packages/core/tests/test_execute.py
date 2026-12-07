@@ -195,7 +195,7 @@ def test_execute_plan_invokes_create_context_once_per_example() -> None:
         def example(self, name: str, run: Any, info: Any = None) -> None:
             runs.append(run)
 
-    def _create_ctx(_file: str) -> dict:
+    def _create_ctx(_file: str, _scope: Any) -> dict:
         calls[0] += 1
         return {"greeting": "", "n": calls[0]}
 
@@ -750,7 +750,7 @@ def test_context_action_return_merges_into_state_and_threads_forward() -> None:
             handler=lambda state: seen.append(state),
         )
 
-    caught = _run_capturing_error("# X\n\nI greet\nobserve\n", register, lambda _: {})
+    caught = _run_capturing_error("# X\n\nI greet\nobserve\n", register, lambda *_: {})
     assert caught[0] is None
     assert len(seen) == 1
     assert seen[0] == {"greeting": "hi", "count": 1}
@@ -787,7 +787,7 @@ def test_stimulus_return_fully_replaces_state() -> None:
         )
 
     caught = _run_capturing_error(
-        "# X\n\nstep one\nstep two\nobserve\n", register, lambda _: {}
+        "# X\n\nstep one\nstep two\nobserve\n", register, lambda *_: {}
     )
     assert caught[0] is None
     # Under the full-replacement model {"b": 3} IS the next state: "a" is gone.
@@ -807,7 +807,7 @@ def test_stimulus_returning_a_non_dict_is_a_return_shape_error() -> None:
             handler=lambda *_: 42,
         )
 
-    caught = _run_capturing_error("# X\n\nstep one\n", register, lambda _: {})
+    caught = _run_capturing_error("# X\n\nstep one\n", register, lambda *_: {})
     assert isinstance(caught[0], ReturnShapeError)
     assert "complete next state" in str(caught[0])
 
@@ -835,7 +835,7 @@ def test_undefined_return_from_context_action_is_no_op() -> None:
         )
 
     caught = _run_capturing_error(
-        "# X\n\nnoop\nobserve\n", register, lambda _: {"a": 1}
+        "# X\n\nnoop\nobserve\n", register, lambda *_: {"a": 1}
     )
     assert caught[0] is None
     assert seen[0] == {"a": 1}
@@ -859,7 +859,7 @@ def test_factory_state_reaches_the_handler_as_the_author_own_dict() -> None:
             handler=_observe,
         )
 
-    caught = _run_capturing_error("# X\n\nobserve\n", register, lambda _: made)
+    caught = _run_capturing_error("# X\n\nobserve\n", register, lambda *_: made)
     assert caught[0] is None
     assert seen[0] is made
     assert type(seen[0]) is dict
@@ -891,7 +891,7 @@ def test_state_a_stimulus_returns_is_threaded_on_by_identity() -> None:
             handler=_observe,
         )
 
-    caught = _run_capturing_error("# X\n\nstep one\nobserve\n", register, lambda _: {})
+    caught = _run_capturing_error("# X\n\nstep one\nobserve\n", register, lambda *_: {})
     assert caught[0] is None
     assert seen[0] is nxt
     assert type(seen[0]) is dict

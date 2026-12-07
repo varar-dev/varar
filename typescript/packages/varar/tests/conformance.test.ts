@@ -40,7 +40,7 @@ for (const name of readdirSync(BUNDLES, { withFileTypes: true })
         await import(pathToFileURL(resolve(dir, f)).href)
       }
       const registry = buildRegistry()
-      const createContext = contextFactory()
+      const contexts = contextFactory()
       // A bundle is one oath (example.md) plus, for a bundle that exercises
       // reference blocks (ADR 0016), the other oaths it links to — every other
       // `.md` in the bundle directory. They are parsed under their bare file
@@ -54,7 +54,7 @@ for (const name of readdirSync(BUNDLES, { withFileTypes: true })
       const artifacts = await runConformance(
         doc,
         registry,
-        createContext,
+        contexts,
         _customParameterTypes(),
         buildWorkspace(docs),
       )

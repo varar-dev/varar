@@ -41,12 +41,12 @@ module Varar
         RegistryGlue.reset_builder
         steps_rbs.each { |steps_rb| load steps_rb }
         registry = RegistryGlue.build_registry
-        create_context = RegistryGlue.context_factory
+        contexts = RegistryGlue.context_factory
         docs = bundle_docs(File.join(corpus, bundle))
         doc = docs.find { |d| d.path == 'example.md' }
         artifacts = Core::Conformance.run_conformance(
-          doc, registry, create_context, RegistryGlue.custom_parameter_types,
-          Core::Reference.build_workspace(docs)
+          doc, registry, contexts.create_context, RegistryGlue.custom_parameter_types,
+          Core::Reference.build_workspace(docs), release_context: contexts.release_context
         )
         actual = artifacts[:trace]
         expect(actual).to eq(JSON.parse(File.read(golden, encoding: 'UTF-8')))

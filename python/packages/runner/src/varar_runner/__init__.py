@@ -10,6 +10,7 @@ from varar_runner.run import (
     diagnostic_failures,
     examples_with_runs,
     plan_oath,
+    with_release_failures,
 )
 from varar_runner.steps import LoadedSteps, load_steps
 
@@ -24,4 +25,5 @@ __all__ = [
     "DiagnosticFailure",
     "diagnostic_failures",
     "render_failure",
+    "with_release_failures",
 ]

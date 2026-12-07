@@ -9,7 +9,7 @@ import pytest
 from varar_config import read_config
 from varar_core.diagnostics import drift_detected
 from varar_core.drift import new_example_notice, prune_baselines, reconcile_drift
-from varar_core.failure import to_failure
+from varar_core.failure import to_example_failures
 from varar_core.result import ExampleResult
 from varar_runner.baseline_store import create_file_baseline_store
 from varar_core.parse import parse
@@ -21,6 +21,7 @@ from varar_runner.run import (
     diagnostic_failures,
     examples_with_runs,
     plan_oath,
+    with_release_failures,
 )
 from varar_runner.steps import load_steps
 from varar_pytest.fixtures import _active_request, get_active_request, wrap_registry_for_fixtures
@@ -152,7 +153,9 @@ class OathFile(pytest.File):
         # The oath's workspace-relative POSIX path, not its basename: doc.path
         # is an oath's identity in every port (ADR 0016).
         execution_plan = plan_oath(_oath_path(self.path, root), source, loaded.registry, workspace)
-        pairs = examples_with_runs(execution_plan, loaded.create_context, RecordingReporter())
+        pairs = examples_with_runs(
+            execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
+        )
         seen: dict[str, int] = {}
         for example, run in pairs:
             # The example's name is the item name (ADR 0017): its innermost
@@ -281,6 +284,9 @@ class OathItem(pytest.Item):
         try:
             self._run()
         except BaseException as error:
+            failure, released = to_example_failures(
+                error, self._oath_path, lines[0] if lines else 0
+            )
             self._results.record(
                 self._oath_path,
                 self._source,
@@ -288,11 +294,18 @@ class OathItem(pytest.Item):
                     name=self._example.name,
                     status="failed",
                     lines=lines,
-                    failure=to_failure(error, self._oath_path, lines[0] if lines else 0),
+                    failure=failure,
+                    release_failures=released,
                 ),
                 self._referenced_sources,
             )
-            raise
+            # When releasing the example's state failed too (ADR 0021), every
+            # release error is raised beside the example's own failure, in one
+            # exception group.
+            reported = with_release_failures(error)
+            if reported is error:
+                raise
+            raise reported from None
         self._results.record(
             self._oath_path,
             self._source,

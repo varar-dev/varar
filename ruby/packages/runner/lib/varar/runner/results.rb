@@ -71,7 +71,7 @@ module Varar
           Core::ReferencedDocument.new(path: path, source_hash: Core::Hash32.hash_source(text))
         end
         self.class.write(root, Core::OathResults.new(
-                                 version: 2,
+                                 version: 3,
                                  oath_path: oath_path,
                                  source_hash: Core::Hash32.hash_source(@sources[oath_path]),
                                  examples: self.class.document_order(recorded),

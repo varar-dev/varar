@@ -1,6 +1,6 @@
-import 'dart:async';
-
 import 'package:varar_core/varar_core.dart';
+
+import 'run_context.dart';
 
 /// The steps of one step file, bound to that file's per-example state.
 ///
@@ -23,7 +23,9 @@ import 'package:varar_core/varar_core.dart';
 final class Steps<C> {
   Steps._(this._factory, this._file);
 
-  final FutureOr<C> Function()? _factory;
+  // `FutureOr<C> Function()` or `FutureOr<C> Function(RunContext)`, checked
+  // by [steps].
+  final Function? _factory;
   final String _file;
   final _entries = <_Entry>[];
   final _params = <_Param>[];
@@ -69,9 +71,32 @@ final class Steps<C> {
 /// Start a step file. [factory] creates the state each example starts from;
 /// leave it out when the steps are pure and need none.
 ///
+/// The factory takes no argument, or the example's [RunContext]. A factory
+/// that acquires something registers its release with `run.use` (ADR 0021),
+/// and Varar releases it when the example ends, whatever happened:
+///
+/// ```dart
+/// final library = steps<Ctx>((RunContext run) async {
+///   final server = run.use(await Server.start(), (s) => s.stop());
+///   return (server: server, fee: 0);
+/// });
+/// ```
+///
 /// Call it once per file — the state belongs to the file, and steps in
 /// different files never see each other's.
-Steps<C> steps<C>([FutureOr<C> Function()? factory]) => Steps<C>._(factory, _callerLocation().$1);
+Steps<C> steps<C>([Function? factory]) {
+  // Only the parameters are checked: the factory is a plain `Function`, so its
+  // return type was inferred without `C` as context, and a literal can be
+  // narrower than `C` while every value it makes is a `C`.
+  if (factory != null && factory is! Function() && factory is! Function(RunContext)) {
+    throw ArgumentError.value(
+      factory,
+      'factory',
+      'a state factory takes no argument, or the RunContext',
+    );
+  }
+  return Steps<C>._(factory, _callerLocation().$1);
+}
 
 final class _Entry {
   _Entry(this.expression, this.handler, this.kind, this.line);
@@ -107,13 +132,14 @@ final class _Param {
   }
 }
 
-/// A registry built from a project's step files, and the factory that hands
-/// each of them its fresh state. Opaque to adapters: they pass both on to the
-/// runner.
+/// A registry built from a project's step files, the factory that hands each
+/// of them its fresh state, and the release of what that factory acquired
+/// (ADR 0021). Opaque to adapters: they pass them on to the core.
 final class LoadedSteps {
-  const LoadedSteps(this.registry, this.createContext);
+  const LoadedSteps(this.registry, this.createContext, this.releaseContext);
   final Registry registry;
   final CreateContext createContext;
+  final ReleaseContext releaseContext;
 }
 
 /// Build the registry for a run from every step file's [Steps].
@@ -146,7 +172,26 @@ LoadedSteps loadSteps(Iterable<Steps<Object?>> all) {
           ),
     ],
   );
-  return LoadedSteps(registry, (file) => byFile[file]?._factory?.call());
+  // One run context per (example, step file): the scope tells one example's
+  // run from another's, even when examples run concurrently.
+  final runs = Expando<Map<String, ExampleRun>>();
+  return LoadedSteps(
+    registry,
+    (file, scope) {
+      final run = ExampleRun();
+      (runs[scope] ??= {})[file] = run;
+      return switch (byFile[file]?._factory) {
+        null => null,
+        final Function() f => f(),
+        final Function f => Function.apply(f, [run.context]),
+      };
+    },
+    (file, state, failure, scope) {
+      final run = runs[scope]?[file];
+      // The author sees what failed the example, not where it was caught.
+      return run?.release(failure is StepFailure ? failure.error : failure) ?? const [];
+    },
+  );
 }
 
 // Whether a function can be called with exactly N positional arguments. A

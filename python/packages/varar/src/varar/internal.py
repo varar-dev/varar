@@ -2,12 +2,17 @@
 from __future__ import annotations
 
 import sys
+import weakref
+from dataclasses import dataclass
 from re import Pattern
 from typing import Any, Callable, Optional
 
 from varar_core.registry import ParameterTypeDefinition, Registry, StepDefinition
 from varar_core.registry import build_registry as _core_build_registry
+from varar_core.release import ExampleScope
 from varar_core.step_role import StepKind
+
+from varar.run_context import ExampleRun
 
 # ---------------------------------------------------------------------------
 # Module-level mutable builder state (mirrors the module-scope vars in internal.ts)
@@ -15,7 +20,7 @@ from varar_core.step_role import StepKind
 
 _steps: list[dict[str, Any]] = []
 # One factory per step-file; keyed by the FACTORY's __code__.co_filename
-_context_factories_by_file: dict[str, Callable[[], Any]] = {}
+_context_factories_by_file: dict[str, Callable[..., Any]] = {}
 _custom_types: list[dict[str, Any]] = []
 
 
@@ -25,7 +30,7 @@ _custom_types: list[dict[str, Any]] = []
 
 
 def steps(
-    factory: Optional[Callable[[], Any]] = None,
+    factory: Optional[Callable[..., Any]] = None,
 ) -> tuple[
     Callable[..., None],
     Callable[[str], Callable[[Callable], Callable]],
@@ -36,6 +41,13 @@ def steps(
     *factory* is optional: a step file whose steps are pure (nothing to
     arrange, nothing to evolve) calls ``steps()`` bare and its handlers
     receive an empty ``dict`` as state.
+
+    *factory* runs once per example, the first time a step from this file
+    runs. It receives the example's ``RunContext`` if it accepts an argument.
+    A factory that acquires something is a generator (or async generator)
+    that ``yield``s the state, as a pytest fixture does: what follows the
+    ``yield`` is the release, run when the example ends, whatever happened
+    (ADR 0021). See ``varar.run_context``.
 
     Returns ``(param, stimulus, sensor)``:
 
@@ -107,20 +119,46 @@ def steps(
     return param, _make_decorator("stimulus"), _make_decorator("sensor")
 
 
-def context_factory() -> Callable[[str], Any]:
-    """Return a callable ``(step_file: str) -> state`` that invokes the
-    registered factory for *step_file*, or ``{}`` if none is registered.
+@dataclass(frozen=True, slots=True)
+class StateContexts:
+    """The two context ports the core's ``execute_plan`` calls (ADR 0021):
+    create a step file's state for one example, and release what its factory
+    acquired once the example ends. ``scope`` tells one example's run from
+    another's."""
+
+    create_context: Callable[..., Any]
+    release_context: Callable[[str, Any, Any, ExampleScope], Any]
+
+
+def context_factory() -> StateContexts:
+    """Return the ``create_context`` / ``release_context`` ports over the
+    registered factories. A step file without one gets ``{}``.
 
     Mirrors ``contextFactory()`` in ``internal.ts``.
     """
     # Snapshot at call time (mirrors TS semantics where the map is closed over)
     factories = dict(_context_factories_by_file)
+    runs: weakref.WeakKeyDictionary[ExampleScope, dict[str, ExampleRun]] = (
+        weakref.WeakKeyDictionary()
+    )
 
-    def _invoke(step_file: str) -> Any:
+    def create_context(step_file: str, scope: ExampleScope | None = None) -> Any:
         f = factories.get(step_file)
-        return f() if f is not None else {}
+        if f is None:
+            return {}
+        run = ExampleRun(step_file)
+        if scope is not None:
+            runs.setdefault(scope, {})[step_file] = run
+        return run.create(f)
 
-    return _invoke
+    def release_context(
+        step_file: str, _state: Any, failure: Any, scope: ExampleScope
+    ) -> Any:
+        by_file = runs.get(scope)
+        run = by_file.pop(step_file, None) if by_file is not None else None
+        return run.release(failure) if run is not None else []
+
+    return StateContexts(create_context=create_context, release_context=release_context)
 
 
 def build_registry() -> Registry:

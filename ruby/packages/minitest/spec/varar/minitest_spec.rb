@@ -235,5 +235,61 @@ module Varar
         end
       end
     end
+
+    # ADR 0021: a release error is reported beside the example's own failure,
+    # never instead of it, and fails an example that passed.
+    describe 'state release' do
+      # Every example opens a door that jams on release.
+      let(:oath) do
+        "# R\n\n## passes\n\nI open a jammed door.\n\n" \
+          "## fails\n\nI open a jammed door. The roof falls in.\n\n" \
+          "## mismatches\n\nI open a jammed door. The answer is 41.\n"
+      end
+
+      let(:step_file) do
+        <<~RUBY
+          # frozen_string_literal: true
+          require 'varar'
+          steps(->(run) { { door: run.use({ jammed: false }) { |d| raise 'the door jammed' if d[:jammed] } } }) do
+            stimulus('I open a jammed door') do |state|
+              state[:door][:jammed] = true
+              nil
+            end
+            stimulus('The roof falls in') { |_state| raise 'the roof fell in' }
+            sensor('The answer is {int}') { |_state, _n| 42 }
+          end
+        RUBY
+      end
+
+      def outcomes(tmp)
+        FileUtils.mkdir_p(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"]}')
+        File.write(File.join(tmp, 'r.md'), oath)
+        File.write(File.join(tmp, 'steps', 'r.steps.rb'), step_file)
+        namespace = Module.new
+        described_class.generate_tests(namespace, root: tmp)
+        klass = namespace.constants.map { |c| namespace.const_get(c) }.first
+        klass.instance_methods(false).grep(/^test_/).to_h do |m|
+          klass.new(m.to_s).public_send(m)
+          [m.to_s, nil]
+        rescue StandardError, ::Minitest::Assertion => e
+          [m.to_s, e.message]
+        end
+      end
+
+      it 'fails a passing example whose release raised, and appends release errors to a failure' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp)
+          expect(result['test_passes']).to eq("releasing the example's state failed: the door jammed")
+          expect(result['test_fails']).to eq(
+            "the roof fell in\n\nReleasing the example's state also failed:\n  - the door jammed"
+          )
+          expect(result['test_mismatches']).to end_with(
+            "\n\nReleasing the example's state also failed:\n  - the door jammed"
+          )
+        end
+      end
+    end
   end
 end

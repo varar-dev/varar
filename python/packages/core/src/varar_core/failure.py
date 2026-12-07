@@ -10,6 +10,7 @@ from typing import Any
 
 from varar_core.cell_diff import is_cell_mismatch_error
 from varar_core.failure_anchor import read_failure_anchor, read_failure_doc_path
+from varar_core.release import is_release_error, read_release_failures
 from varar_core.result import AnchorRange, CellFailure, ExampleFailure
 
 
@@ -76,4 +77,31 @@ def to_failure(
             else AnchorRange(from_=anchor.start_offset, to=anchor.end_offset)
         ),
         doc_path=doc_path,
+    )
+
+
+def to_example_failures(
+    error: Any,
+    oath_path: str,
+    first_line: int,
+) -> tuple[ExampleFailure | None, tuple[ExampleFailure, ...]]:
+    """What an example that raised reports in its run result: ``failure`` for
+    what failed in its steps, ``release_failures`` for what failed while
+    releasing its state (ADR 0021).
+
+    An example whose steps passed and whose release raised has only release
+    failures. A release error has no step, so its ``line`` is the example's
+    first line.
+    """
+    released = tuple(_release_failure(e, first_line) for e in read_release_failures(error))
+    failure = None if is_release_error(error) else to_failure(error, oath_path, first_line)
+    return failure, released
+
+
+def _release_failure(error: Any, line: int) -> ExampleFailure:
+    raw_stack = getattr(error, "stack", None)
+    return ExampleFailure(
+        line=line,
+        message=str(error),
+        stack=raw_stack if isinstance(raw_stack, str) else str(error),
     )

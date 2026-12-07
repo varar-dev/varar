@@ -217,6 +217,6 @@ Because the diffs are anchored to source spans (`startOffset`/`endOffset`), edit
 ## What's intentionally absent
 
 - No `Given`/`When`/`Then` named exports — two role functions (`stimulus`/`sensor`, bound to a per-example state: `steps(factory)` in TypeScript/Python/Ruby/Kotlin/Dart, `Steps.state(factory)` in Java/.NET) chosen by what a step does, not by a keyword. Keywords are author-side narration, never matched. The arrange/act (given/when) concepts remain useful narration, but they share one mechanism: `stimulus`.
-- No lifecycle hooks in the BDD layer — use the adapter's native `beforeEach`/`afterEach`.
+- No lifecycle hooks in the BDD layer — no before/after hooks and nothing global; use the adapter's native `beforeEach`/`afterEach` for the run. What exists (ADR 0021) is narrower: a state that acquires can release, the language's own way — `AutoCloseable`/`IDisposable`/`Drop` on the state type in Java, Kotlin, C# and Rust; registered at acquisition in the factory (`use`, or a Python generator) elsewhere. The core only calls the `releaseContext` port; the example's failure is visible to release alone, on the run context.
 - No tags in v1.
 - No Gherkin AST, no `cucumber-messages`. The parser emits its own minimal immutable AST.

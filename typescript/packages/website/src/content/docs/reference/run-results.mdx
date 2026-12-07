@@ -40,7 +40,7 @@ A run-result file is a serialized `OathResults`:
 
 ```ts
 type OathResults = {
-  readonly version: 1
+  readonly version: 3
   readonly oathPath: string   // POSIX separators, relative to the workspace root
   readonly sourceHash: string // fingerprint of the oath source as run
   readonly examples: ReadonlyArray<ExampleResult>
@@ -59,7 +59,7 @@ failing by throwing:
 
 ```json
 {
-  "version": 1,
+  "version": 3,
   "oathPath": "varar/library.md",
   "sourceHash": "fnv1a:1622dfca",
   "examples": [
@@ -102,9 +102,32 @@ optional member works that way.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The example's primary paragraph, line breaks collapsed and trailing punctuation stripped |
-| `status` | `'passed' \| 'failed'` | Whether every step in the example passed |
+| `status` | `'passed' \| 'failed'` | `'failed'` when the example has a `failure` or any `releaseFailures` |
 | `lines` | `ReadonlyArray<number>` | 1-based source lines of the example's steps, in document order |
-| `failure?` | object | Present only when `status` is `'failed'` |
+| `failure?` | object | What failed in the example's steps. Absent when they all passed |
+| `releaseFailures?` | `ReadonlyArray<failure>` | Errors raised while [releasing what the state acquired](/reference/stimuli/#releasing-what-the-state-acquired). Absent when there were none |
+
+### `releaseFailures`
+
+A release error is reported **in addition** to the example's own failure, never
+instead of it. An example whose steps all passed but whose release threw has
+`status: 'failed'`, no `failure`, and its release errors here. An example whose
+step failed keeps that `failure`, with the release errors beside it.
+
+Each entry has the shape of `failure`. A release error has no step and no
+source span, so its `line` is the example's first line, and it has no `cells`
+or `anchor`.
+
+```json
+{
+  "name": "Kai borrowed *Beloved*",
+  "status": "failed",
+  "lines": [24, 25],
+  "releaseFailures": [
+    { "line": 24, "message": "the server did not stop", "stack": "<stack>" }
+  ]
+}
+```
 
 ### `failure`
 
@@ -222,7 +245,7 @@ paragraph keeps its identity, and the acknowledgment workflow — see
 
 ## Stability policy
 
-Both records carry a version: `1` in `OathResults`, and `v3` in
+Both records carry a version: `3` in `OathResults`, and `v3` in
 `varar.lock`'s header line.
 
 | Rule | Applies to |
@@ -234,7 +257,7 @@ Both records carry a version: `1` in `OathResults`, and `v3` in
 | The hash algorithm is versioned independently, by its prefix. A format bump may leave the hash alone, and the hash may change within one format version. | `sourceHash` |
 
 So a tool that consumes run records — a supervising agent, a CI gate, an
-attestation pipeline storing evidence for years — can rely on any `version: 1`
+attestation pipeline storing evidence for years — can rely on any `version: 3`
 record staying readable as Varar keeps adding optional fields.
 
 ## Cross-port guarantees

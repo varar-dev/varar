@@ -1,0 +1,529 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 17,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 55,
+            "endLine": 8,
+            "endOffset": 460,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 17
+          },
+          "text": "A step file's factory may acquire things for an example — a server, a page, a\nconnection — and whatever it acquired is released when the example ends: after\na pass, after a failure, and when the factory itself throws. Resources are\nreleased last acquired first, and step files last created first. A release sees\nwhat failed the example, and an error while releasing is reported beside the\nexample's own outcome, never instead of it (ADR 0021)."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release"
+      ],
+      "span": {
+        "endCol": 55,
+        "endLine": 8,
+        "endOffset": 460,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 17
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 462,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 63,
+            "endLine": 11,
+            "endOffset": 604,
+            "startCol": 1,
+            "startLine": 10,
+            "startOffset": 462
+          },
+          "text": "Every house acquires a door and then a window, and numbers itself. Each acquire\nand release is written to a log, which the last example reads."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "State release"
+      ],
+      "span": {
+        "endCol": 63,
+        "endLine": 11,
+        "endOffset": 604,
+        "startCol": 1,
+        "startLine": 10,
+        "startOffset": 462
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 663,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 43,
+            "endLine": 15,
+            "endOffset": 705,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 663
+          },
+          "text": "I build a house. The house has 2 openings."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A passing example releases what its factory acquired"
+      ],
+      "span": {
+        "endCol": 43,
+        "endLine": 15,
+        "endOffset": 705,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 663
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 776,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 36,
+            "endLine": 19,
+            "endOffset": 811,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 776
+          },
+          "text": "I build a house. The roof falls in."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A failing step does not stop the release, which sees the failure"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 19,
+        "endOffset": 811,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 776
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 884,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 62,
+            "endLine": 23,
+            "endOffset": 945,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 884
+          },
+          "text": "I build a house. I paint the house. The house has 2 openings."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A stimulus that replaces the state does not lose what was acquired"
+      ],
+      "span": {
+        "endCol": 62,
+        "endLine": 23,
+        "endOffset": 945,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 884
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1021,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 45,
+            "endLine": 27,
+            "endOffset": 1065,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 1021
+          },
+          "text": "The next house falls down while it is built."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A factory that throws still releases what it acquired before throwing"
+      ],
+      "span": {
+        "endCol": 45,
+        "endLine": 27,
+        "endOffset": 1065,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 1021
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1072,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 31,
+            "endOffset": 1088,
+            "startCol": 1,
+            "startLine": 31,
+            "startOffset": 1072
+          },
+          "text": "I build a house."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A factory that throws still releases what it acquired before throwing"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 31,
+        "endOffset": 1088,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 1072
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1171,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 37,
+            "endLine": 36,
+            "endOffset": 1263,
+            "startCol": 1,
+            "startLine": 35,
+            "startOffset": 1171
+          },
+          "text": "I build a house with a jammed door and a jammed window.\nI plant a garden with a jammed gate."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "Step files are released in reverse order of creation, and every release runs"
+      ],
+      "span": {
+        "endCol": 37,
+        "endLine": 36,
+        "endOffset": 1263,
+        "startCol": 1,
+        "startLine": 35,
+        "startOffset": 1171
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1315,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 36,
+            "endLine": 40,
+            "endOffset": 1350,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 1315
+          },
+          "text": "I build a house with a jammed door."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A release that throws fails a passing example"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 40,
+        "endOffset": 1350,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 1315
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1423,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 55,
+            "endLine": 44,
+            "endOffset": 1477,
+            "startCol": 1,
+            "startLine": 44,
+            "startOffset": 1423
+          },
+          "text": "I build a house with a jammed door. The roof falls in."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "A release that throws is reported beside the example's own failure"
+      ],
+      "span": {
+        "endCol": 55,
+        "endLine": 44,
+        "endOffset": 1477,
+        "startCol": 1,
+        "startLine": 44,
+        "startOffset": 1423
+      }
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1491,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 15,
+            "endLine": 48,
+            "endOffset": 1505,
+            "startCol": 1,
+            "startLine": 48,
+            "startOffset": 1491
+          },
+          "text": "The log reads:"
+        },
+        {
+          "body": "house 1: acquire door\nhouse 1: acquire window\nhouse 1: release window\nhouse 1: release door\nhouse 2: acquire door\nhouse 2: acquire window\nhouse 2: release window, seeing: the roof fell in\nhouse 2: release door, seeing: the roof fell in\nhouse 3: acquire door\nhouse 3: acquire window\nhouse 3: release window\nhouse 3: release door\nhouse 4: acquire door\nhouse 4: acquire window\nhouse 4: release window\nhouse 4: release door\nhouse 5: acquire door\nhouse 5: release door, seeing: house 5 fell down\nhouse 6: acquire door\nhouse 6: acquire window\nhouse 6: release window\nhouse 6: release door\nhouse 7: acquire door\nhouse 7: acquire window\nhouse 7: release window\nhouse 7: release door\nhouse 8: acquire door\nhouse 8: acquire window\nhouse 8: release window, seeing: the roof fell in\nhouse 8: release door, seeing: the roof fell in\nhouse 9: acquire door\nhouse 9: acquire window\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 83,
+            "endOffset": 2380,
+            "startCol": 1,
+            "startLine": 51,
+            "startOffset": 1515
+          },
+          "info": "text",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 83,
+            "endOffset": 2383,
+            "startCol": 1,
+            "startLine": 50,
+            "startOffset": 1507
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "State release",
+        "The log"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 83,
+        "endOffset": 2383,
+        "startCol": 1,
+        "startLine": 48,
+        "startOffset": 1491
+      }
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 16,
+        "endLine": 1,
+        "endOffset": 15,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "State release"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 56,
+        "endLine": 13,
+        "endOffset": 661,
+        "startCol": 1,
+        "startLine": 13,
+        "startOffset": 606
+      },
+      "text": "A passing example releases what its factory acquired"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 68,
+        "endLine": 17,
+        "endOffset": 774,
+        "startCol": 1,
+        "startLine": 17,
+        "startOffset": 707
+      },
+      "text": "A failing step does not stop the release, which sees the failure"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 70,
+        "endLine": 21,
+        "endOffset": 882,
+        "startCol": 1,
+        "startLine": 21,
+        "startOffset": 813
+      },
+      "text": "A stimulus that replaces the state does not lose what was acquired"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 73,
+        "endLine": 25,
+        "endOffset": 1019,
+        "startCol": 1,
+        "startLine": 25,
+        "startOffset": 947
+      },
+      "text": "A factory that throws still releases what it acquired before throwing"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 80,
+        "endLine": 33,
+        "endOffset": 1169,
+        "startCol": 1,
+        "startLine": 33,
+        "startOffset": 1090
+      },
+      "text": "Step files are released in reverse order of creation, and every release runs"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 49,
+        "endLine": 38,
+        "endOffset": 1313,
+        "startCol": 1,
+        "startLine": 38,
+        "startOffset": 1265
+      },
+      "text": "A release that throws fails a passing example"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 70,
+        "endLine": 42,
+        "endOffset": 1421,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 1352
+      },
+      "text": "A release that throws is reported beside the example's own failure"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 11,
+        "endLine": 46,
+        "endOffset": 1489,
+        "startCol": 1,
+        "startLine": 46,
+        "startOffset": 1479
+      },
+      "text": "The log"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md"
+}

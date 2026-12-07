@@ -27,7 +27,7 @@ module Varar
                                                  })
         execution = Plan.plan(Parse.parse('l.md', source), registry, Reference.empty_workspace)
         caught = nil
-        Execute.collect_examples(execution, create_context: ->(_file) {}).each do |q|
+        Execute.collect_examples(execution, create_context: ->(_file, _scope) {}).each do |q|
           q.run.call
         rescue StandardError => e
           caught = e

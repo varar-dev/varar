@@ -36,7 +36,7 @@ function isOathResults(v: unknown): v is OathResults {
   if (typeof v !== 'object' || v === null) return false
   const o = v as Record<string, unknown>
   return (
-    (o.version === 1 || o.version === 2) &&
+    (o.version === 1 || o.version === 2 || o.version === 3) &&
     typeof o.oathPath === 'string' &&
     typeof o.sourceHash === 'string' &&
     Array.isArray(o.examples)

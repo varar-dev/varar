@@ -32,7 +32,7 @@ class ExecuteIntegrationTest {
         val ports =
             Execute.ExecutePorts(
                 Execute.Reporter {},
-                Function { bound.stateFactory()!!.get() },
+                Function { bound.stateFactory()!!.apply(null) },
                 null,
             )
         Execute.executePlan(plan, ports)

@@ -97,7 +97,11 @@ List<VararCase> collectVarar(
   for (final MapEntry(key: oathPath, value: source) in sources.entries) {
     final doc = docs[oathPath]!;
     final executionPlan = plan(doc, loaded.registry, workspace);
-    final queued = collectExamples(executionPlan, createContext: loaded.createContext);
+    final queued = collectExamples(
+      executionPlan,
+      createContext: loaded.createContext,
+      releaseContext: loaded.releaseContext,
+    );
     final names = exampleNames(executionPlan);
     final referenced = referencedSources(executionPlan, workspace);
     for (var i = 0; i < queued.length; i++) {
@@ -218,6 +222,14 @@ void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclare
           try {
             await run();
           } catch (error, stackTrace) {
+            // Built from the failure itself: it carries the anchor the
+            // executor resolved, so an editor underlines the failing step —
+            // and, beside it, whatever failed while releasing the state.
+            final failures = toExampleFailures(
+              error,
+              c.oathPath,
+              c.lines.isEmpty ? 0 : c.lines.first,
+            );
             results.record(
               c.oathPath,
               c.source,
@@ -225,9 +237,8 @@ void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclare
                 name: c.exampleName,
                 passed: false,
                 lines: c.lines,
-                // Built from the failure itself: it carries the anchor the
-                // executor resolved, so an editor underlines the failing step.
-                failure: toFailure(error, c.oathPath, c.lines.isEmpty ? 0 : c.lines.first),
+                failure: failures.failure,
+                releaseFailures: failures.releaseFailures,
               ),
               c.referenced,
             );

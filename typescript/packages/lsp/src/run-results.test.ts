@@ -4,7 +4,7 @@ import { createRunResultsStore, runLspDiagnostics } from './run-results.ts'
 
 const SOURCE = 'x 6 y'
 const OATH: OathResults = {
-  version: 2,
+  version: 3,
   oathPath: 'docs/a.md',
   sourceHash: hashSource(SOURCE),
   examples: [
@@ -68,7 +68,7 @@ describe('RunResultsStore', () => {
 describe('a failure spliced in from another oath', () => {
   const SHARED = 'shelve 3 books'
   const REFERRING: OathResults = {
-    version: 2,
+    version: 3,
     oathPath: 'varar/fees.md',
     sourceHash: hashSource('the fee is 50p'),
     documents: [{ path: 'varar/shared.md', sourceHash: hashSource(SHARED) }],
@@ -119,7 +119,7 @@ describe('a failure spliced in from another oath', () => {
 // document the previous record named must be cleared when the new one drops it.
 describe('RunResultsStore: which URIs a result change affects', () => {
   const REFERRING: OathResults = {
-    version: 2,
+    version: 3,
     oathPath: 'varar/fees.md',
     sourceHash: hashSource('the fee is 50p'),
     documents: [{ path: 'varar/shared.md', sourceHash: hashSource('shelve 3 books') }],

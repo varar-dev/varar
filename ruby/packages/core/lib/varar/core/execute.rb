@@ -5,6 +5,7 @@ require 'varar/core/cell_diff'
 require 'varar/core/doc_string_diff'
 require 'varar/core/param_diff'
 require 'varar/core/failure_anchor'
+require 'varar/core/release'
 
 module Varar
   module Core
@@ -32,36 +33,56 @@ module Varar
       module_function
 
       # Collect all examples into an ordered Array of QueuedExamples.
-      def collect_examples(plan, create_context:, observer: nil, reporter: nil)
+      def collect_examples(plan, create_context:, release_context: nil, observer: nil, reporter: nil)
         queue = []
         sink = ->(name, run, _info) { queue << QueuedExample.new(name: name, run: run) }
-        execute_plan(plan, sink: sink, create_context: create_context, observer: observer, reporter: reporter)
+        execute_plan(plan, sink: sink, create_context: create_context, release_context: release_context,
+                           observer: observer, reporter: reporter)
         queue
       end
 
-      def execute_plan(plan, sink:, create_context:, observer: nil, reporter: nil)
+      # The context ports (ADR 0021):
+      #
+      # - +create_context+ is `(step_file, scope) -> state`, called lazily once
+      #   per (example, step file). A factory that raises fails the step that
+      #   needed its state.
+      # - +release_context+ is `(step_file, state, failure, scope) -> errors`,
+      #   its counterpart: called once per example for every step file whose
+      #   factory was called — also when that factory raised, with state nil —
+      #   after the last step, whatever happened, last created first. `failure`
+      #   is what failed the example (nil when it passed), decided before any
+      #   release runs. A release reports its errors by returning them (so every
+      #   resource is released even when one fails) or by raising; either way
+      #   they are reported IN ADDITION to the example's own failure.
+      #
+      # `scope` is a fresh, opaque object per example run, so a shell that
+      # remembers what a factory acquired can tell one example's resources from
+      # another's. The core never reads it.
+      def execute_plan(plan, sink:, create_context:, release_context: nil, observer: nil, reporter: nil)
         plan.diagnostics.each { |d| reporter.call(d) } if reporter
-        create_ctx = create_context || ->(_file) { {} }
+        ports = { create: create_context || ->(_file, _scope) { {} }, release: release_context }
         oath_path = plan.doc.path
 
         plan.examples.each_with_index do |ex, example_index|
           seen_lines = {}
           ex.steps.each { |s| seen_lines[s.match_span.start_line] = true }
           info = { lines: seen_lines.keys }
-          sink.call(ex.name, build_run(ex, example_index, create_ctx, observer, oath_path), info)
+          sink.call(ex.name, build_run(ex, example_index, ports, observer, oath_path), info)
         end
       end
 
-      def build_run(ex, example_index, create_ctx, observer, oath_path)
+      def build_run(ex, example_index, ports, observer, oath_path)
         lambda do
           state_by_file = {}
+          # The step files whose factory was called, in order — including one
+          # whose factory raised, which may still have acquired something.
+          created = []
+          scope = Object.new
           last_return = nil
           thrown = nil
 
           ex.steps.each_with_index do |step, i|
             file = step.step_def.expression_source_file
-            state_by_file[file] = create_ctx.call(file) unless state_by_file.key?(file)
-            state = state_by_file[file]
 
             extra = []
             if step.data_table
@@ -71,6 +92,12 @@ module Varar
             end
 
             begin
+              # A factory that raises fails the step that needed its state.
+              unless created.include?(file)
+                created << file
+                state_by_file[file] = ports[:create].call(file, scope)
+              end
+              state = state_by_file[file]
               returned = step.step_def.handler.call(state, *step.args, *extra)
               last_return = returned
               case step.step_def.kind
@@ -124,19 +151,40 @@ module Varar
             end
           end
 
-          # Expected-failure inversion.
-          if ex.expected_outcome == 'fail'
-            if thrown.nil?
-              error = UnexpectedPassError.new
-              last = ex.steps.last
-              raise(last ? augment_stack(error, last, oath_path) : error)
-            end
-            raise thrown if ex.expected_error_message && !thrown.message.include?(ex.expected_error_message)
-
-            return # satisfied expected-failure → pass
+          failure = verdict(ex, thrown, oath_path)
+          release_errors = release_all(ports[:release], created, state_by_file, failure, scope)
+          if failure
+            Release.attach(failure, release_errors) unless release_errors.empty?
+            raise failure
           end
+          raise ReleaseError, release_errors unless release_errors.empty?
+        end
+      end
 
-          raise thrown if thrown
+      # The example's verdict, decided before release: the error it will raise,
+      # or nil when it passed (an expected failure that happened passed).
+      def verdict(ex, thrown, oath_path)
+        return thrown unless ex.expected_outcome == 'fail'
+
+        if thrown.nil?
+          error = UnexpectedPassError.new
+          last = ex.steps.last
+          return last ? augment_stack(error, last, oath_path) : error
+        end
+        return thrown if ex.expected_error_message && !thrown.message.include?(ex.expected_error_message)
+
+        nil
+      end
+
+      # Release every state that was created, last first (ADR 0021). One
+      # release that fails does not stop the others; every error is returned.
+      def release_all(release_context, created, state_by_file, failure, scope)
+        return [] if release_context.nil?
+
+        created.reverse.flat_map do |file|
+          Array(release_context.call(file, state_by_file[file], failure, scope))
+        rescue StandardError => e
+          [e]
         end
       end
 

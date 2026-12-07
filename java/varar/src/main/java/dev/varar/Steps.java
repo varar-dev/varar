@@ -1,11 +1,15 @@
 package dev.varar;
 
+import dev.varar.core.Execute;
 import dev.varar.core.Registry;
 import dev.varar.core.StepKind;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -61,7 +65,7 @@ public final class Steps<C extends State> {
 
     private final List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
     private final List<Registry.StepDeclaration> steps = new ArrayList<>();
-    private Supplier<? extends State> stateFactory = () -> State.Empty.INSTANCE;
+    private Function<RunContext, ? extends State> stateFactory = run -> State.Empty.INSTANCE;
 
     /** stimulus handler with no captures: observe {@code state}, return new state. */
     @FunctionalInterface
@@ -149,8 +153,27 @@ public final class Steps<C extends State> {
      * Declares this step file's initial-state factory — a fresh state per example. A step
      * file whose steps are pure need not call this; handlers are then bound to {@link
      * State.Empty}.
+     *
+     * <p>A state that acquires something implements {@link AutoCloseable}: Varar closes the
+     * last state (the one the last stimulus returned) when the example ends, whatever happened
+     * (ADR 0021). A factory that throws has no state to close, so it releases whatever it had
+     * acquired itself before throwing.
      */
     public Steps<C> state(Supplier<C> factory) {
+        this.stateFactory = run -> factory.get();
+        return this;
+    }
+
+    /**
+     * As {@link #state(Supplier)}, for a state that wants to know how the example went: the
+     * factory receives the example's {@link RunContext}, which the state keeps and reads {@link
+     * RunContext#failure()} from in {@code close()}.
+     *
+     * <pre>{@code
+     * s.state(run -> new Browser(openPage(), run));
+     * }</pre>
+     */
+    public Steps<C> state(Function<RunContext, C> factory) {
         this.stateFactory = factory;
         return this;
     }
@@ -246,7 +269,7 @@ public final class Steps<C extends State> {
     }
 
     /** The registered state factory. Package-private: tests in this package only. */
-    Supplier<? extends State> stateFactory() {
+    Function<RunContext, ? extends State> stateFactory() {
         return stateFactory;
     }
 
@@ -279,7 +302,7 @@ public final class Steps<C extends State> {
     public record Bound(
             List<Registry.ParameterTypeDefinition> parameterTypes,
             List<Registry.StepDeclaration> steps,
-            Supplier<? extends State> stateFactory) {
+            Function<RunContext, ? extends State> stateFactory) {
 
         public Bound {
             parameterTypes = List.copyOf(parameterTypes);
@@ -320,7 +343,7 @@ public final class Steps<C extends State> {
         // duplicate steps rather than its (equally duplicated) source file.
         Registry registry = Registry.build(parameterTypes, steps);
 
-        Map<String, Supplier<? extends State>> factoriesByFile = new HashMap<>();
+        Map<String, Function<RunContext, ? extends State>> factoriesByFile = new HashMap<>();
         for (Bound bound : bounds) {
             // Every step a class registers reports the same source file, so the first
             // one names the key for that class's state factory. A class with no steps
@@ -335,25 +358,72 @@ public final class Steps<C extends State> {
                 }
             }
         }
-        Map<String, Supplier<? extends State>> factories = Map.copyOf(factoriesByFile);
-        Function<String, Object> createContext = file -> {
-            Supplier<? extends State> factory = factories.get(file);
+        Map<String, Function<RunContext, ? extends State>> factories = Map.copyOf(factoriesByFile);
+        // The run context each (example, step file) factory was handed, so release can set its
+        // failure before closing. Weak keys: an example's scope is dropped once it has run.
+        Map<Execute.ExampleScope, Map<String, ExampleRunContext>> runs =
+                Collections.synchronizedMap(new WeakHashMap<>());
+        Execute.CreateContext create = (file, scope) -> {
+            Function<RunContext, ? extends State> factory = factories.get(file);
             if (factory == null) {
                 throw new IllegalStateException(
                         "no state factory registered for step-definition file \"" + file + "\"");
             }
-            return factory.get();
+            ExampleRunContext run = new ExampleRunContext();
+            runs.computeIfAbsent(scope, k -> new HashMap<>()).put(file, run);
+            return factory.apply(run);
         };
-        return new Merged(registry, createContext);
+        Execute.ReleaseContext release = (file, state, failure, scope) -> {
+            Map<String, ExampleRunContext> byFile = runs.get(scope);
+            ExampleRunContext run = byFile == null ? null : byFile.remove(file);
+            if (byFile != null && byFile.isEmpty()) runs.remove(scope);
+            if (run != null) run.failure = failure;
+            return close(state);
+        };
+        return new Merged(registry, new Execute.StateContexts(create, release));
     }
 
     /**
-     * A project's step classes, merged: the one registry, and the per-step-file initial
-     * state lookup {@code Execute} expects (keyed by a step's {@code expressionSourceFile}).
+     * Closes {@code state} if it is {@link AutoCloseable}, and returns what that threw: the
+     * exception, then each one suppressed on it — try-with-resources' way of reporting that
+     * closing several things failed more than once, so every one is reported (ADR 0021).
+     */
+    static List<Throwable> close(Object state) {
+        if (!(state instanceof AutoCloseable closeable)) return List.of();
+        try {
+            closeable.close();
+            return List.of();
+        } catch (Throwable t) {
+            List<Throwable> errors = new ArrayList<>();
+            errors.add(t);
+            Collections.addAll(errors, t.getSuppressed());
+            return List.copyOf(errors);
+        }
+    }
+
+    /** The shell's side of one example's run context for one step file. */
+    private static final class ExampleRunContext implements RunContext {
+        private volatile Throwable failure;
+
+        @Override
+        public Optional<Throwable> failure() {
+            return Optional.ofNullable(failure);
+        }
+    }
+
+    /**
+     * A project's step classes, merged: the one registry, and the per-step-file state ports
+     * {@code Execute} expects (keyed by a step's {@code expressionSourceFile}): create a fresh
+     * state for an example, and close it when the example ends.
      *
      * <p>Runner/adapter plumbing — authors never construct this.
      */
-    public record Merged(Registry registry, Function<String, Object> createContext) {}
+    public record Merged(Registry registry, Execute.StateContexts contexts) {
+        /** A fresh initial state for {@code file}, outside any example run — for tests. */
+        public Function<String, Object> createContext() {
+            return file -> contexts.createContext().create(file, new Execute.ExampleScope());
+        }
+    }
 
     private Steps<C> define(
             String name, Pattern regexp, Function<String[], Object> parse, Function<Object, String> format) {

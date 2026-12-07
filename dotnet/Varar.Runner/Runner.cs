@@ -40,6 +40,13 @@ public static class Runner
         Execute.RunExample(plan, plan.Examples[index], createContext, []);
 
     /// <summary>
+    /// Run a single example by index, releasing its states when it ends (ADR 0021); returns what
+    /// the example reports (null = pass) — see <see cref="Execute.RunExample(ExecutionPlan, PlannedExample, ExampleContexts, List{StepObservation})"/>.
+    /// </summary>
+    public static Exception? RunExample(ExecutionPlan plan, ExampleContexts contexts, int index) =>
+        Execute.RunExample(plan, plan.Examples[index], contexts, []);
+
+    /// <summary>
     /// Build a registry by folding every <c>static void Register(Steps)</c> in the assembly. The
     /// classes register in order of full type name (which fixes the order of the registry's steps),
     /// but nothing is compiled until all of them have, so a parameter type declared in any class is
@@ -62,7 +69,26 @@ public static class Runner
     }
 
     /// <summary>Human-readable failure rendering anchored to the <c>.md</c>. Reuses the core diff payloads.</summary>
+    /// <remarks>
+    /// Errors raised while releasing the example's state (ADR 0021) follow the example's own
+    /// failure, never replace it; when only releasing failed, they are the whole message.
+    /// </remarks>
     public static string RenderFailure(Exception error, string path)
+    {
+        if (error is ReleaseError)
+        {
+            return error.Message;
+        }
+
+        var own = RenderStepFailure(error, path);
+        var released = Releases.Read(error);
+        return released.IsEmpty
+            ? own
+            : own + "\n\nReleasing the example's state also failed:\n" +
+              string.Join("\n", released.Select(e => $"  - {e.Message}"));
+    }
+
+    private static string RenderStepFailure(Exception error, string path)
     {
         switch (error)
         {

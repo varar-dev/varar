@@ -79,16 +79,34 @@ public final class Result {
      */
     public record ReferencedDocument(String path, String sourceHash) {}
 
+    /** The run-result wire-format version this port writes (ADR 0014). */
+    public static final int VERSION = 3;
+
     /**
-     * The run result for one BDD example.
+     * The run result for one BDD example. Its {@code status} is {@code FAILED} when it has a
+     * {@code failure} or any {@code releaseFailures}.
      *
      * @param lines 1-based source lines of this example's steps (the line-wash anchors).
-     * @param failure {@code null} when {@code status} is {@code PASSED} (TS's optional {@code
-     *     failure?}).
+     * @param failure what failed in the example's steps; {@code null} when they passed — also
+     *     when only releasing the state failed (TS's optional {@code failure?}).
+     * @param releaseFailures errors raised while releasing the example's state (ADR 0021),
+     *     reported in addition to {@code failure}, never instead of it. A release error has no
+     *     step, so its {@code line} is the example's first line and it has no cells, anchor or
+     *     docPath. Empty when there were none (absent on the wire).
      */
-    public record ExampleResult(String name, Status status, List<Integer> lines, ExampleFailure failure) {
+    public record ExampleResult(
+            String name,
+            Status status,
+            List<Integer> lines,
+            ExampleFailure failure,
+            List<ExampleFailure> releaseFailures) {
         public ExampleResult {
             lines = List.copyOf(lines);
+            releaseFailures = releaseFailures == null ? List.of() : List.copyOf(releaseFailures);
+        }
+
+        public ExampleResult(String name, Status status, List<Integer> lines, ExampleFailure failure) {
+            this(name, status, lines, failure, List.of());
         }
     }
 
@@ -145,6 +163,13 @@ public final class Result {
         out.put("lines", List.copyOf(example.lines()));
         if (example.failure() != null) {
             out.put("failure", failureToWire(example.failure()));
+        }
+        if (!example.releaseFailures().isEmpty()) {
+            out.put(
+                    "releaseFailures",
+                    example.releaseFailures().stream()
+                            .map(f -> (Object) failureToWire(f))
+                            .toList());
         }
         return out;
     }

@@ -10,7 +10,7 @@ import {
   plan,
   reconcileDrift,
   type TestSink,
-  toFailure,
+  toExampleFailures,
 } from '@varar/core'
 import { buildRegistry, contextFactory } from '@varar/varar/registry'
 
@@ -46,7 +46,7 @@ export async function runRegisteredOath(
   const out: ExampleResult[] = new Array(examples.length)
   const pending: Promise<void>[] = []
   let i = 0
-  const createContext = contextFactory()
+  const contexts = contextFactory()
   const sink: TestSink = {
     example(name, run) {
       const idx = i++
@@ -63,7 +63,7 @@ export async function runRegisteredOath(
               name,
               status: 'failed',
               lines,
-              failure: toFailure(err, oathPath, lines[0] ?? 0),
+              ...toExampleFailures(err, oathPath, lines[0] ?? 0),
             }
           }
         })(),
@@ -71,10 +71,10 @@ export async function runRegisteredOath(
     },
   }
 
-  executePlan(toRun, { sink, reporter: { diagnostic() {} }, createContext })
+  executePlan(toRun, { sink, reporter: { diagnostic() {} }, ...contexts })
   await Promise.all(pending)
   const results: OathResults = {
-    version: 2,
+    version: 3,
     oathPath: oathPath,
     sourceHash: hashSource(varSource),
     examples: out,

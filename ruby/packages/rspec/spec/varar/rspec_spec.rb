@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'json'
 require 'tmpdir'
 require 'varar/rspec'
 
@@ -219,6 +220,79 @@ module Varar
           result = outcomes(tmp, "the answer is 42.\n")
           expect(result.keys.grep(/varar:diagnostic:/)).to be_empty
           expect(result.values).to all(be_nil)
+        end
+      end
+    end
+
+    # ADR 0021: a release error is reported beside the example's own failure,
+    # never instead of it, and fails an example that passed.
+    describe 'state release' do
+      around do |example|
+        registered = ::RSpec.world.example_groups.dup
+        example.run
+        ::RSpec.world.example_groups.replace(registered)
+      end
+
+      # Every example opens a door that jams on release.
+      let(:oath) do
+        "# R\n\n## passes\n\nI open a jammed door.\n\n" \
+          "## fails\n\nI open a jammed door. The roof falls in.\n\n" \
+          "## mismatches\n\nI open a jammed door. The answer is 41.\n"
+      end
+
+      let(:step_file) do
+        <<~RUBY
+          # frozen_string_literal: true
+          require 'varar'
+          steps(->(run) { { door: run.use({ jammed: false }) { |d| raise 'the door jammed' if d[:jammed] } } }) do
+            stimulus('I open a jammed door') do |state|
+              state[:door][:jammed] = true
+              nil
+            end
+            stimulus('The roof falls in') { |_state| raise 'the roof fell in' }
+            sensor('The answer is {int}') { |_state, _n| 42 }
+          end
+        RUBY
+      end
+
+      def outcomes(tmp)
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"]}')
+        File.write(File.join(tmp, 'r.md'), oath)
+        Dir.mkdir(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'steps', 'r.steps.rb'), step_file)
+        existing = ::RSpec.world.example_groups.dup
+        described_class.generate(root: tmp)
+        group = (::RSpec.world.example_groups - existing).find { |g| g.description == 'r.md' }
+        group.run(::RSpec::Core::NullReporter)
+        group.examples.to_h { |ex| [ex.description, ex.execution_result.exception&.message] }
+      end
+
+      it 'fails a passing example whose release raised, and appends release errors to a failure' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp)
+          expect(result['passes']).to eq("releasing the example's state failed: the door jammed")
+          expect(result['fails']).to eq(
+            "the roof fell in\n\nReleasing the example's state also failed:\n  - the door jammed"
+          )
+          expect(result['mismatches']).to end_with(
+            "\n\nReleasing the example's state also failed:\n  - the door jammed"
+          )
+        end
+      end
+
+      it 'writes releaseFailures in the run result, beside the failure' do
+        Dir.mktmpdir do |tmp|
+          outcomes(tmp)
+          written = JSON.parse(File.read(File.join(tmp, '.varar', 'r.md.json')))
+          expect(written['version']).to eq(3)
+          by_name = written['examples'].to_h { |e| [e['name'], e] }
+          expect(by_name['passes']).not_to have_key('failure')
+          expect(by_name['passes']['status']).to eq('failed')
+          expect(by_name['passes']['releaseFailures'].map { |f| [f['line'], f['message']] })
+            .to eq([[5, 'the door jammed']])
+          expect(by_name['fails']['failure']['message']).to eq('the roof fell in')
+          expect(by_name['fails']['releaseFailures'].map { |f| f['message'] }).to eq(['the door jammed'])
         end
       end
     end
