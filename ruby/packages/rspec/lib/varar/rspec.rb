@@ -12,7 +12,7 @@ module Varar
   #   require "varar/rspec"
   #   Varar::RSpec.generate
   module RSpec
-    VERSION = '0.9.1'
+    VERSION = '0.10.0'
 
     module_function
 

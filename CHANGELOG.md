@@ -9,7 +9,58 @@ This file is generated from conventional commit messages by
 [git-cliff](https://git-cliff.org) — do not edit it by hand. It is written at
 release time by `make prepare`; preview the next release with `make changelog`.
 
-## [0.9.1] - 2026-12-03
+## [0.10.0] - 2026-12-07
+
+### TypeScript (npm)
+
+- Added: **cli:** Varar mcp tells the agent when a newer Varar is released
+- Added: **varar:** Param() declares a parameter type once, and .param(definition) types it in every step file that uses it
+- Added: Add an example to a group's selection file from the editor, `varar group add` or the add_to_group MCP tool
+
+### Python (PyPI)
+
+- Fixed: **runner:** A docs or group glob ending in ** finds its oaths on Python 3.12
+
+### Java & Kotlin (Maven Central)
+
+- Fixed: **kotest:** Examples outside the VARAR_GROUP group are skipped with a reason
+
+### Rust (crates.io)
+
+- ⚠️ **Breaking:** Define_parameter_type rejects a duplicate or built-in name, and Steps::from_registry is gone
+  varar_core::registry::define_parameter_type and define_parameter_type_with_format return a Result — add ? or .unwrap(). Steps::from_registry and varar_core::registry::extend_registry are removed: register every step file on one builder, re-typed per file with Steps::with_state, and call into_registry once.
+- Fixed: {float}, {double}, {byte}, {short}, {long}, {biginteger}, {bigdecimal} and {} exist, as in every other port
+- Fixed: **cargotest:** An example outside VARAR_GROUP never passes under --ignored, and a name filter leaves it out of the run record
+
+### C# / .NET (NuGet)
+
+- Fixed: {byte}, {short}, {long}, {biginteger} and {bigdecimal} exist, as in every other port
+
+### Go (Go modules)
+
+- ⚠️ **Breaking:** DefineParameterType rejects a duplicate or built-in name, and FromRegistry is gone
+  core.DefineParameterType and core.DefineParameterTypeWithFormat return (Registry, error). varar.FromRegistry is removed: register every step file on one builder, using varar.Rebind for step files with another state type. core.BuildRegistry drops its base argument: BuildRegistry(parameterTypes, steps).
+- Fixed: {float}, {double}, {byte}, {short}, {long}, {biginteger}, {bigdecimal} and {} work as in every other port
+
+### Coding agents (Claude Code plugin, skills)
+
+- Added: Varar-analyze skill finds the first oaths in an existing codebase
+- Added: Varar-setup offers to share the plugin with the project and keep it updated
+- Added: Skills route rule questions to the person who owns them, and varar-analyze covers prototypes
+- Added: The varar skill knows tag comments, groups, VARAR_GROUP and releasing a state's resources
+
+### Specification (all ports)
+
+- ⚠️ **Breaking:** A parameter type declared in one step file is usable in every step file, in any order
+  In Java, Kotlin, C#, Rust and Go a bad declaration (an undeclared or duplicate parameter type, a duplicate step) is now reported when the registry is built, after every step file has registered, not at the param/stimulus/sensor call, and its message and exception type changed (IllegalArgumentException in Java, InvalidOperationException in C#). The wording of these errors changed in every port. Java: Steps.Bound now holds uncompiled declarations (registry() is a method) and step classes are combined with Steps.merge. Rust: RegistryError has a new DuplicateParameterType variant and varar_core::conformance::run_conformance takes a per-step-file context factory. Go and Rust now reject a parameter type declared twice or under a built-in name.
+- ⚠️ **Breaking:** A state factory's resources are released when the example ends, the language's own way
+  run-result files are now version 3; a consumer that reads them must accept version 3 and an example that is `failed` with only `releaseFailures`. A factory that throws now fails the step that needed its state instead of escaping the example.
+- ⚠️ **Breaking:** An HTML comment of @name tokens tags the oath, section or example after it
+  a line starting with `<!--` no longer belongs to the paragraph around it. An example whose paragraph contained such a line gets a new key: accept the drift once with `VARAR_UPDATE=1`.
+- Added: Varar.config.json declares groups, each selecting examples by glob, selection file or tag
+- Added: VARAR_GROUP runs only the examples of one group, and reports the rest as skipped
+
+## [0.9.1] - 2026-12-04
 
 ### TypeScript (npm)
 

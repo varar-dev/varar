@@ -16,7 +16,7 @@
         "source": "git-subdir",
         "url": "https://github.com/varar-dev/varar.git",
         "path": "agents/claude/varar",
-        "ref": "v0.9.1"
+        "ref": "v0.10.0"
       }
     }
   ]
