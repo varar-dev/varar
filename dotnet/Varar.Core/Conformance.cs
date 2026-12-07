@@ -155,6 +155,7 @@ public static class Conformance
             new("key", Value.Of(ex.Key)),
             new("scopeStack", Value.List(ex.ScopeStack.Select(Value.Of))),
             new("span", SpanValue(ex.Span)),
+            new("tags", Value.List(ex.Tags.Select(Value.Of))),
             new("expectedOutcome", Value.Of(ex.ExpectedFail ? "fail" : "pass")),
         };
         if (ex.ExpectedErrorMessage is not null)
@@ -208,13 +209,34 @@ public static class Conformance
         ("path", Value.Of(doc.Path)),
         ("examples", List(doc.Examples, ExampleValue)),
         ("orphanAttachments", List(doc.OrphanAttachments, BlockValue)),
-        ("headings", List(doc.Headings, h => BlockValue(h))));
+        ("headings", List(doc.Headings, h => BlockValue(h))),
+
+        // The tag comments and what each tags (ADR 0020). Pinned so a port that parses comments
+        // but attaches tags differently goes red.
+        ("tagComments", List(doc.TagComments, TagCommentValue)));
+
+    private static Value TagCommentValue(TagComment comment)
+    {
+        var entries = new List<KeyValuePair<string, Value>>
+        {
+            new("tags", Value.List(comment.Tags.Select(Value.Of))),
+            new("span", SpanValue(comment.Span)),
+            new("target", Value.Of(comment.Target)),
+        };
+        if (comment.Example is { } example)
+        {
+            entries.Add(new("example", Value.Of(example)));
+        }
+
+        return Value.Map(entries);
+    }
 
     private static Value ExampleValue(Example example) => Map(
         ("scopeStack", Value.List(example.ScopeStack.Select(Value.Of))),
         ("span", SpanValue(example.Span)),
         ("precededByDelimiter", Value.Of(example.PrecededByDelimiter)),
-        ("body", List(example.Body, BlockValue)));
+        ("body", List(example.Body, BlockValue)),
+        ("tags", Value.List(example.Tags.Select(Value.Of))));
 
     private static Value BlockValue(Block block) => block switch
     {

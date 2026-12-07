@@ -15,6 +15,7 @@ fn kind_of(b: &Block) -> &'static str {
         Block::Table(_) => "table",
         Block::Fence(_) => "fence",
         Block::ThematicBreak(_) => "thematic_break",
+        Block::Comment(_) => "comment",
     }
 }
 

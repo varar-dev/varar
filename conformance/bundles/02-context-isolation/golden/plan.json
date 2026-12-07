@@ -60,7 +60,8 @@
           ],
           "text": "The count is 1"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -121,7 +122,8 @@
           ],
           "text": "The count is 1"
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

@@ -176,6 +176,11 @@ ends it — the steps after the prose start a fresh example and do not see the
 earlier state. Keep narration before or after an example, not in the middle of
 it.
 
+An **HTML comment** (`<!-- … -->` starting a line) is none of these: it is not
+prose and not a delimiter, and it never becomes part of the paragraph next to
+it. Two matching paragraphs with only a comment between them are one example.
+To separate them, use a `---` or a heading.
+
 ## Reference blocks
 
 There is a fourth kind of block, beside an example, prose, and an attachment: a

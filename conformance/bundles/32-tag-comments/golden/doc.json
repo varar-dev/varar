@@ -1,0 +1,1040 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 34,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 70,
+            "endLine": 7,
+            "endOffset": 339,
+            "startCol": 1,
+            "startLine": 4,
+            "startOffset": 34
+          },
+          "text": "An HTML comment is not prose and not a delimiter (ADR 0020). A comment whose\nwhole content is `@name` tokens tags what comes next: the whole oath when it sits\nabove the first heading, a section when a heading follows it, and an example\nwhen a paragraph does. Tags are not part of an example's name or key."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments"
+      ],
+      "span": {
+        "endCol": 70,
+        "endLine": 7,
+        "endOffset": 339,
+        "startCol": 1,
+        "startLine": 4,
+        "startOffset": 34
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 341,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 9,
+            "endOffset": 365,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 341
+          },
+          "text": "I add 1. The total is 1."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Tag comments"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 9,
+        "endOffset": 365,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 341
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 412,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 14,
+            "endOffset": 436,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 412
+          },
+          "text": "I add 2. The total is 2."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 14,
+        "endOffset": 436,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 412
+      },
+      "tags": [
+        "browser",
+        "library",
+        "slow"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 484,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 18,
+            "endOffset": 508,
+            "startCol": 1,
+            "startLine": 18,
+            "startOffset": 484
+          },
+          "text": "I add 3. The total is 3."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section",
+        "A subsection inherits its section's tags"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 18,
+        "endOffset": 508,
+        "startCol": 1,
+        "startLine": 18,
+        "startOffset": 484
+      },
+      "tags": [
+        "browser",
+        "library",
+        "slow"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 531,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 23,
+            "endOffset": 555,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 531
+          },
+          "text": "I add 4. The total is 4."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section",
+        "A subsection inherits its section's tags"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 23,
+        "endOffset": 555,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 531
+      },
+      "tags": [
+        "browser",
+        "library",
+        "slow",
+        "smoke"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 595,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 27,
+            "endOffset": 619,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 595
+          },
+          "text": "I add 5. The total is 5."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 27,
+        "endOffset": 619,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 595
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 664,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 32,
+            "endOffset": 688,
+            "startCol": 1,
+            "startLine": 32,
+            "startOffset": 664
+          },
+          "text": "I add 6. The total is 6."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 32,
+        "endOffset": 688,
+        "startCol": 1,
+        "startLine": 32,
+        "startOffset": 664
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 718,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 37,
+            "endOffset": 742,
+            "startCol": 1,
+            "startLine": 37,
+            "startOffset": 718
+          },
+          "text": "I add 7. The total is 7."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A section with no tags of its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 37,
+        "endOffset": 742,
+        "startCol": 1,
+        "startLine": 37,
+        "startOffset": 718
+      },
+      "tags": [
+        "library",
+        "smoke"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 777,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 9,
+            "endLine": 41,
+            "endOffset": 785,
+            "startCol": 1,
+            "startLine": 41,
+            "startOffset": 777
+          },
+          "text": "I add 8."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A comment is not a delimiter"
+      ],
+      "span": {
+        "endCol": 9,
+        "endLine": 41,
+        "endOffset": 785,
+        "startCol": 1,
+        "startLine": 41,
+        "startOffset": 777
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 801,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 16,
+            "endLine": 43,
+            "endOffset": 816,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 801
+          },
+          "text": "The total is 8."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Tag comments",
+        "A comment is not a delimiter"
+      ],
+      "span": {
+        "endCol": 16,
+        "endLine": 43,
+        "endOffset": 816,
+        "startCol": 1,
+        "startLine": 43,
+        "startOffset": 801
+      },
+      "tags": [
+        "late",
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 857,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 76,
+            "endLine": 47,
+            "endOffset": 932,
+            "startCol": 1,
+            "startLine": 47,
+            "startOffset": 857
+          },
+          "text": "I add 9. The total is 9. A note <!-- nine --> in the text stays in the key."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A comment inside a line stays text"
+      ],
+      "span": {
+        "endCol": 76,
+        "endLine": 47,
+        "endOffset": 932,
+        "startCol": 1,
+        "startLine": 47,
+        "startOffset": 857
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1016,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 31,
+            "endLine": 52,
+            "endOffset": 1046,
+            "startCol": 1,
+            "startLine": 52,
+            "startOffset": 1016
+          },
+          "text": "I add amount and expect total:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 9,
+                "endLine": 54,
+                "endOffset": 1056,
+                "startCol": 3,
+                "startLine": 54,
+                "startOffset": 1050
+              },
+              {
+                "endCol": 17,
+                "endLine": 54,
+                "endOffset": 1064,
+                "startCol": 12,
+                "startLine": 54,
+                "startOffset": 1059
+              }
+            ],
+            "cells": [
+              "amount",
+              "total"
+            ],
+            "span": {
+              "endCol": 19,
+              "endLine": 54,
+              "endOffset": 1066,
+              "startCol": 1,
+              "startLine": 54,
+              "startOffset": 1048
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 56,
+                  "endOffset": 1090,
+                  "startCol": 3,
+                  "startLine": 56,
+                  "startOffset": 1088
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 56,
+                  "endOffset": 1099,
+                  "startCol": 12,
+                  "startLine": 56,
+                  "startOffset": 1097
+                }
+              ],
+              "cells": [
+                "10",
+                "10"
+              ],
+              "span": {
+                "endCol": 19,
+                "endLine": 56,
+                "endOffset": 1104,
+                "startCol": 1,
+                "startLine": 56,
+                "startOffset": 1086
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 5,
+                  "endLine": 57,
+                  "endOffset": 1109,
+                  "startCol": 3,
+                  "startLine": 57,
+                  "startOffset": 1107
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 57,
+                  "endOffset": 1118,
+                  "startCol": 12,
+                  "startLine": 57,
+                  "startOffset": 1116
+                }
+              ],
+              "cells": [
+                "11",
+                "11"
+              ],
+              "span": {
+                "endCol": 19,
+                "endLine": 57,
+                "endOffset": 1123,
+                "startCol": 1,
+                "startLine": 57,
+                "startOffset": 1105
+              }
+            }
+          ],
+          "span": {
+            "endCol": 19,
+            "endLine": 57,
+            "endOffset": 1123,
+            "startCol": 1,
+            "startLine": 54,
+            "startOffset": 1048
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "Every row of a header-bound table carries its paragraph's tags"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 57,
+        "endOffset": 1123,
+        "startCol": 1,
+        "startLine": 52,
+        "startOffset": 1016
+      },
+      "tags": [
+        "library",
+        "rows"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1195,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 35,
+            "endLine": 62,
+            "endOffset": 1229,
+            "startCol": 1,
+            "startLine": 62,
+            "startOffset": 1195
+          },
+          "text": "[Shared](./shared.md#shared-setup)"
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A referenced section lends its steps, not its tags"
+      ],
+      "span": {
+        "endCol": 35,
+        "endLine": 62,
+        "endOffset": 1229,
+        "startCol": 1,
+        "startLine": 62,
+        "startOffset": 1195
+      },
+      "tags": [
+        "here",
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1231,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 64,
+            "endOffset": 1247,
+            "startCol": 1,
+            "startLine": 64,
+            "startOffset": 1231
+          },
+          "text": "The total is 12."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Tag comments",
+        "A referenced section lends its steps, not its tags"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 64,
+        "endOffset": 1247,
+        "startCol": 1,
+        "startLine": 64,
+        "startOffset": 1231
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1372,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 45,
+            "endLine": 77,
+            "endOffset": 1416,
+            "startCol": 1,
+            "startLine": 77,
+            "startOffset": 1372
+          },
+          "text": "This paragraph is prose: it matches no step."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "Tags that tag nothing"
+      ],
+      "span": {
+        "endCol": 45,
+        "endLine": 77,
+        "endOffset": 1416,
+        "startCol": 1,
+        "startLine": 77,
+        "startOffset": 1372
+      },
+      "tags": [
+        "before-prose",
+        "library"
+      ]
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 15,
+        "endLine": 2,
+        "endOffset": 32,
+        "startCol": 1,
+        "startLine": 2,
+        "startOffset": 18
+      },
+      "text": "Tag comments"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 20,
+        "endLine": 12,
+        "endOffset": 410,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 391
+      },
+      "text": "A tagged section"
+    },
+    {
+      "kind": "heading",
+      "level": 3,
+      "span": {
+        "endCol": 45,
+        "endLine": 16,
+        "endOffset": 482,
+        "startCol": 1,
+        "startLine": 16,
+        "startOffset": 438
+      },
+      "text": "A subsection inherits its section's tags"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 37,
+        "endLine": 25,
+        "endOffset": 593,
+        "startCol": 1,
+        "startLine": 25,
+        "startOffset": 557
+      },
+      "text": "A section with no tags of its own"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 32,
+        "endLine": 39,
+        "endOffset": 775,
+        "startCol": 1,
+        "startLine": 39,
+        "startOffset": 744
+      },
+      "text": "A comment is not a delimiter"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 38,
+        "endLine": 45,
+        "endOffset": 855,
+        "startCol": 1,
+        "startLine": 45,
+        "startOffset": 818
+      },
+      "text": "A comment inside a line stays text"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 66,
+        "endLine": 49,
+        "endOffset": 999,
+        "startCol": 1,
+        "startLine": 49,
+        "startOffset": 934
+      },
+      "text": "Every row of a header-bound table carries its paragraph's tags"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 54,
+        "endLine": 59,
+        "endOffset": 1178,
+        "startCol": 1,
+        "startLine": 59,
+        "startOffset": 1125
+      },
+      "text": "A referenced section lends its steps, not its tags"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 25,
+        "endLine": 66,
+        "endOffset": 1273,
+        "startCol": 1,
+        "startLine": 66,
+        "startOffset": 1249
+      },
+      "text": "Tags that tag nothing"
+    }
+  ],
+  "orphanAttachments": [
+    {
+      "header": {
+        "cellSpans": [
+          {
+            "endCol": 4,
+            "endLine": 69,
+            "endOffset": 1303,
+            "startCol": 3,
+            "startLine": 69,
+            "startOffset": 1302
+          }
+        ],
+        "cells": [
+          "a"
+        ],
+        "span": {
+          "endCol": 6,
+          "endLine": 69,
+          "endOffset": 1305,
+          "startCol": 1,
+          "startLine": 69,
+          "startOffset": 1300
+        }
+      },
+      "kind": "table",
+      "rows": [
+        {
+          "cellSpans": [
+            {
+              "endCol": 4,
+              "endLine": 71,
+              "endOffset": 1315,
+              "startCol": 3,
+              "startLine": 71,
+              "startOffset": 1314
+            }
+          ],
+          "cells": [
+            "1"
+          ],
+          "span": {
+            "endCol": 6,
+            "endLine": 71,
+            "endOffset": 1317,
+            "startCol": 1,
+            "startLine": 71,
+            "startOffset": 1312
+          }
+        }
+      ],
+      "span": {
+        "endCol": 6,
+        "endLine": 71,
+        "endOffset": 1317,
+        "startCol": 1,
+        "startLine": 69,
+        "startOffset": 1300
+      }
+    }
+  ],
+  "path": "example.md",
+  "tagComments": [
+    {
+      "span": {
+        "endCol": 18,
+        "endLine": 1,
+        "endOffset": 17,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "tags": [
+        "library"
+      ],
+      "target": "oath"
+    },
+    {
+      "span": {
+        "endCol": 24,
+        "endLine": 11,
+        "endOffset": 390,
+        "startCol": 1,
+        "startLine": 11,
+        "startOffset": 367
+      },
+      "tags": [
+        "slow",
+        "browser"
+      ],
+      "target": "section"
+    },
+    {
+      "example": 4,
+      "span": {
+        "endCol": 16,
+        "endLine": 22,
+        "endOffset": 530,
+        "startCol": 1,
+        "startLine": 22,
+        "startOffset": 515
+      },
+      "tags": [
+        "smoke"
+      ],
+      "target": "example"
+    },
+    {
+      "example": 7,
+      "span": {
+        "endCol": 23,
+        "endLine": 36,
+        "endOffset": 717,
+        "startCol": 1,
+        "startLine": 36,
+        "startOffset": 695
+      },
+      "tags": [
+        "smoke",
+        "smoke"
+      ],
+      "target": "example"
+    },
+    {
+      "example": 9,
+      "span": {
+        "endCol": 15,
+        "endLine": 42,
+        "endOffset": 800,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 786
+      },
+      "tags": [
+        "late"
+      ],
+      "target": "example"
+    },
+    {
+      "example": 11,
+      "span": {
+        "endCol": 15,
+        "endLine": 51,
+        "endOffset": 1015,
+        "startCol": 1,
+        "startLine": 51,
+        "startOffset": 1001
+      },
+      "tags": [
+        "rows"
+      ],
+      "target": "example"
+    },
+    {
+      "example": 12,
+      "span": {
+        "endCol": 15,
+        "endLine": 61,
+        "endOffset": 1194,
+        "startCol": 1,
+        "startLine": 61,
+        "startOffset": 1180
+      },
+      "tags": [
+        "here"
+      ],
+      "target": "example"
+    },
+    {
+      "span": {
+        "endCol": 25,
+        "endLine": 68,
+        "endOffset": 1299,
+        "startCol": 1,
+        "startLine": 68,
+        "startOffset": 1275
+      },
+      "tags": [
+        "before-a-table"
+      ],
+      "target": "nothing"
+    },
+    {
+      "span": {
+        "endCol": 25,
+        "endLine": 73,
+        "endOffset": 1343,
+        "startCol": 1,
+        "startLine": 73,
+        "startOffset": 1319
+      },
+      "tags": [
+        "before-a-break"
+      ],
+      "target": "nothing"
+    },
+    {
+      "example": 14,
+      "span": {
+        "endCol": 23,
+        "endLine": 76,
+        "endOffset": 1371,
+        "startCol": 1,
+        "startLine": 76,
+        "startOffset": 1349
+      },
+      "tags": [
+        "before-prose"
+      ],
+      "target": "example"
+    },
+    {
+      "span": {
+        "endCol": 21,
+        "endLine": 79,
+        "endOffset": 1438,
+        "startCol": 1,
+        "startLine": 79,
+        "startOffset": 1418
+      },
+      "tags": [
+        "at-the-end"
+      ],
+      "target": "nothing"
+    }
+  ]
+}

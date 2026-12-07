@@ -34,6 +34,12 @@ export function scan(
       i = fence.next
       continue
     }
+    const comment = tryComment(source, lineStarts, lines, i)
+    if (comment) {
+      blocks.push(comment.comment)
+      i = comment.next
+      continue
+    }
     const tableResult = tryTable(lineStarts, lines, i)
     if (tableResult) {
       blocks.push(tableResult.table)
@@ -212,6 +218,7 @@ function consumeParagraph(
     if (FENCE_RE.test(candidate.text)) break
     if (ROW_RE.test(candidate.text)) break
     if (THEMATIC_RE.test(candidate.text)) break
+    if (COMMENT_RE.test(candidate.text)) break
     endIdx++
   }
   const last = lines[endIdx]
@@ -230,6 +237,49 @@ function consumeParagraph(
 }
 
 const FENCE_RE = /^(`{3,})\s*(\S*)\s*$/
+
+// ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
+// starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
+// ends on the line holding `-->` (the end of the source when none does).
+const COMMENT_RE = /^ {0,3}<!--/
+
+function tryComment(
+  source: string,
+  lineStarts: LineIndex,
+  lines: ReadonlyArray<RawLine>,
+  startIdx: number,
+): { comment: Block; next: number } | undefined {
+  const start = lines[startIdx]
+  if (!start || !COMMENT_RE.test(start.text)) return undefined
+  const open = start.startOffset + start.text.indexOf('<!--') + 4
+  let i = startIdx
+  let close = -1
+  while (i < lines.length) {
+    const ln = lines[i] as RawLine
+    const from = i === startIdx ? open - ln.startOffset : 0
+    const at = ln.text.indexOf('-->', from)
+    if (at >= 0) {
+      close = ln.startOffset + at
+      break
+    }
+    i++
+  }
+  const last = lines[Math.min(i, lines.length - 1)] as RawLine
+  // Anything after `-->` on its line still belongs to the block; it makes the
+  // content more than tags, so the text keeps it.
+  const text =
+    close >= 0
+      ? source.slice(open, close) + source.slice(close + 3, last.endOffset)
+      : source.slice(open, last.endOffset)
+  return {
+    comment: {
+      kind: 'comment',
+      text,
+      span: spanAt(lineStarts, start.startOffset, last.endOffset),
+    },
+    next: i + 1,
+  }
+}
 
 function tryFence(
   source: string,

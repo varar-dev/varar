@@ -49,6 +49,7 @@ public static class ConformanceFixtures
             // Two step files again, in name order: the garden, then the house.
             ["31-state-release"] = InOrder(Corpus.B31.GardenSteps.Register, Corpus.B31.HouseSteps.Register),
             ["30-float-parameter"] = Corpus.B30.HalvesSteps.Register,
+            ["32-tag-comments"] = Corpus.B32.TotalSteps.Register,
         };
 
     /// <summary>
@@ -168,6 +169,7 @@ public static class ConformanceFixtures
                 ("flights.steps", Corpus.B29.FlightsSteps.State),
                 ("places.steps", Corpus.B29.PlacesSteps.State)),
             ["30-float-parameter"] = One(Corpus.B30.HalvesSteps.State),
+            ["32-tag-comments"] = One(Corpus.B32.TotalSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>

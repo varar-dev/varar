@@ -26,6 +26,8 @@ Map<String, Object?> toDocArtifact(Doc doc) => {
   'examples': [for (final e in doc.examples) e.toJson()],
   'orphanAttachments': [for (final b in doc.orphanAttachments) b.toJson()],
   'headings': [for (final h in doc.headings) h.toJson()],
+  // The tag comments and what each tags (ADR 0020).
+  'tagComments': [for (final c in doc.tagComments) c.toJson()],
 };
 
 Map<String, Object?> toRegistryArtifact(Registry registry) => {
@@ -46,6 +48,7 @@ Map<String, Object?> toPlanArtifact(ExecutionPlan plan) => {
         'key': ex.key,
         'scopeStack': ex.scopeStack,
         'span': ex.span.toJson(),
+        'tags': ex.tags,
         'expectedOutcome': ex.expectedFail ? 'fail' : 'pass',
         if (ex.expectedErrorMessage != null) 'expectedErrorMessage': ex.expectedErrorMessage,
         'steps': [for (final step in ex.steps) _stepArtifact(step)],

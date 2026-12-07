@@ -40,15 +40,46 @@ module Varar
       def kind = 'thematic_break'
     end
 
+    # An HTML comment block (ADR 0020): a line that starts with `<!--` (after
+    # up to three spaces) opens it, and the line holding `-->` ends it, as in
+    # CommonMark. It is not prose, not a delimiter, and never part of a
+    # neighbouring paragraph. +text+ is what sits between `<!--` and `-->`.
+    Comment = Data.define(:text, :span) do
+      def kind = 'comment'
+    end
+
+    # A comment whose whole content is `@name` tokens (ADR 0020), and what the
+    # block after it made it tag:
+    # - 'oath': it sits above the oath's first heading, so every example carries it;
+    # - 'section': the heading after it, with its subsections;
+    # - 'example': the candidate after it — +example+ is its index in +examples+;
+    # - 'nothing': anything else followed it, or nothing did.
+    TagComment = Data.define(:tags, :span, :target, :example) do
+      def initialize(tags:, span:, target:, example: nil)
+        super
+      end
+    end
+
     # +preceded_by_delimiter+ is true when a heading or thematic break (`---`)
     # sits between this candidate and the previous one (also true for the first
     # candidate). The planner uses it to group adjacent matching candidates into
     # one example. See ADR 0012.
-    Example = Data.define(:scope_stack, :span, :body, :preceded_by_delimiter)
+    # +tags+: the tags this candidate carries (ADR 0020) — its own tag
+    # comment's, its enclosing sections', and the oath's — sorted, de-duplicated.
+    Example = Data.define(:scope_stack, :span, :body, :preceded_by_delimiter, :tags) do
+      def initialize(scope_stack:, span:, body:, preceded_by_delimiter:, tags: [])
+        super
+      end
+    end
 
     # +headings+ is every heading in the document in source order — the same
     # Heading values the scanner produced. The planner uses it to tell whether
     # a reference anchor names one section or several (ADR 0016).
-    Doc = Data.define(:path, :source, :examples, :orphan_attachments, :headings)
+    # +tag_comments+ is every tag comment, in order, with what it tags (ADR 0020).
+    Doc = Data.define(:path, :source, :examples, :orphan_attachments, :headings, :tag_comments) do
+      def initialize(path:, source:, examples:, orphan_attachments:, headings:, tag_comments: [])
+        super
+      end
+    end
   end
 end

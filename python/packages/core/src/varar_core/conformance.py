@@ -24,6 +24,7 @@ from varar_core.ast import (
     Row,
     SegmentOffset,
     Table,
+    TagComment,
     ThematicBreak,
     Doc,
 )
@@ -182,7 +183,19 @@ def _example(ex: Example) -> dict[str, Any]:
         "span": _span(ex.span),  # type: ignore[arg-type]
         "body": [_block(b) for b in ex.body],
         "precededByDelimiter": ex.preceded_by_delimiter,
+        "tags": list(ex.tags),
     }
+
+
+def _tag_comment(c: TagComment) -> dict[str, Any]:
+    result: dict[str, Any] = {
+        "tags": list(c.tags),
+        "span": _span(c.span),
+        "target": c.target,
+    }
+    if c.example is not None:
+        result["example"] = c.example
+    return result
 
 
 def to_doc_artifact(doc: Doc) -> dict[str, Any]:
@@ -192,6 +205,9 @@ def to_doc_artifact(doc: Doc) -> dict[str, Any]:
         "examples": [_example(ex) for ex in doc.examples],
         "orphanAttachments": [_block(b) for b in doc.orphan_attachments],
         "headings": [_block(h) for h in doc.headings],
+        # The tag comments and what each tags (ADR 0020). Pinned so a port that
+        # parses comments but attaches tags differently goes red.
+        "tagComments": [_tag_comment(c) for c in doc.tag_comments],
     }
 
 
@@ -245,6 +261,7 @@ def to_plan_artifact(plan: ExecutionPlan) -> dict[str, Any]:
             "key": ex.key,
             "scopeStack": list(ex.scope_stack),
             "span": _span(ex.span),
+            "tags": list(ex.tags),
             "expectedOutcome": ex.expected_outcome if ex.expected_outcome is not None else "pass",
         }
         if ex.expected_error_message is not None:

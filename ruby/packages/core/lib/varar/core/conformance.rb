@@ -81,6 +81,12 @@ module Varar
             'body' => block.body,
             'bodySpan' => span_hash(block.body_span)
           }
+        when 'comment'
+          {
+            'kind' => block.kind,
+            'text' => block.text,
+            'span' => span_hash(block.span)
+          }
         when 'thematic_break'
           {
             'kind' => block.kind,
@@ -96,7 +102,8 @@ module Varar
           'scopeStack' => example.scope_stack,
           'span' => span_hash(example.span),
           'body' => example.body.map { |b| block_hash(b) },
-          'precededByDelimiter' => example.preceded_by_delimiter
+          'precededByDelimiter' => example.preceded_by_delimiter,
+          'tags' => example.tags
         }
       end
 
@@ -106,8 +113,17 @@ module Varar
           'path' => doc.path,
           'examples' => doc.examples.map { |ex| example_hash(ex) },
           'orphanAttachments' => doc.orphan_attachments.map { |b| block_hash(b) },
-          'headings' => doc.headings.map { |h| block_hash(h) }
+          'headings' => doc.headings.map { |h| block_hash(h) },
+          # The tag comments and what each tags (ADR 0020). Pinned so a port
+          # that parses comments but attaches tags differently goes red.
+          'tagComments' => doc.tag_comments.map { |c| tag_comment_hash(c) }
         }
+      end
+
+      def tag_comment_hash(comment)
+        result = { 'tags' => comment.tags, 'span' => span_hash(comment.span), 'target' => comment.target }
+        result['example'] = comment.example unless comment.example.nil?
+        result
       end
 
       # Parameter-type names in source order from a compiled CucumberExpression.
@@ -155,6 +171,7 @@ module Varar
           'key' => example.key,
           'scopeStack' => example.scope_stack,
           'span' => span_hash(example.span),
+          'tags' => example.tags,
           'expectedOutcome' => example.expected_outcome || 'pass'
         }
         result['expectedErrorMessage'] = example.expected_error_message if example.expected_error_message

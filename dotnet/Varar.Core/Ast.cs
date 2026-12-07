@@ -74,6 +74,28 @@ public sealed record ThematicBreak(Span Span) : Block
 }
 
 /// <summary>
+/// An HTML comment block (ADR 0020): a line that starts with <c>&lt;!--</c> (after up to three
+/// spaces) opens it, and the line holding <c>--&gt;</c> ends it, as in CommonMark. It is not prose,
+/// not a delimiter, and never part of a neighbouring paragraph. <c>Text</c> is what sits between
+/// <c>&lt;!--</c> and <c>--&gt;</c>, plus anything after <c>--&gt;</c> on its line.
+/// </summary>
+public sealed record Comment(string Text, Span Span) : Block
+{
+    public override string Kind => "comment";
+
+    public override Span Span { get; } = Span;
+}
+
+/// <summary>
+/// A comment whose whole content is <c>@name</c> tokens (ADR 0020), and what the block after it
+/// made it tag: <c>oath</c> (it sits above the oath's first heading, so every example carries it),
+/// <c>section</c> (the heading after it, with its subsections), <c>example</c> (the candidate after
+/// it — <c>Example</c> is its index in <see cref="Doc.Examples"/>), or <c>nothing</c> (anything
+/// else followed it, or nothing did).
+/// </summary>
+public sealed record TagComment(ImmutableArray<string> Tags, Span Span, string Target, int? Example = null);
+
+/// <summary>
 /// A candidate example: the chain of enclosing heading texts (outer→inner), the span, a
 /// non-empty body (a primary block, then any attached tables/fences), and whether a syntactic
 /// delimiter (heading or thematic break) sits between this candidate and the previous one (also
@@ -85,7 +107,15 @@ public sealed record Example(
     ImmutableArray<string> ScopeStack,
     Span Span,
     ImmutableArray<Block> Body,
-    bool PrecededByDelimiter);
+    bool PrecededByDelimiter,
+    ImmutableArray<string> Tags = default)
+{
+    /// <summary>
+    /// The tags this candidate carries (ADR 0020): its own tag comment's, its enclosing sections',
+    /// and the oath's — sorted, de-duplicated.
+    /// </summary>
+    public ImmutableArray<string> Tags { get; init; } = Tags.IsDefault ? [] : Tags;
+}
 
 /// <summary>
 /// The parsed document. <c>Source</c> is kept for the runner but not projected to doc.json.
@@ -99,7 +129,12 @@ public sealed record Doc(
     string Source,
     ImmutableArray<Example> Examples,
     ImmutableArray<Block> OrphanAttachments,
-    ImmutableArray<Heading> Headings);
+    ImmutableArray<Heading> Headings,
+    ImmutableArray<TagComment> TagComments = default)
+{
+    /// <summary>Every tag comment, in order, with what it tags (ADR 0020).</summary>
+    public ImmutableArray<TagComment> TagComments { get; init; } = TagComments.IsDefault ? [] : TagComments;
+}
 
 /// <summary>A raw source line: its text and source offsets.</summary>
 public sealed record RawLine(string Text, int StartOffset, int EndOffset);

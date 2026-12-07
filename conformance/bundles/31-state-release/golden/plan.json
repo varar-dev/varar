@@ -60,7 +60,8 @@
           ],
           "text": "The house has 2 openings"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -107,7 +108,8 @@
           "paramSpans": [],
           "text": "The roof falls in"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -182,7 +184,8 @@
           ],
           "text": "The house has 2 openings"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -215,7 +218,8 @@
           "paramSpans": [],
           "text": "The next house falls down while it is built"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -248,7 +252,8 @@
           "paramSpans": [],
           "text": "I build a house"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -295,7 +300,8 @@
           "paramSpans": [],
           "text": "I plant a garden with a jammed gate"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -328,7 +334,8 @@
           "paramSpans": [],
           "text": "I build a house with a jammed door"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -375,7 +382,8 @@
           "paramSpans": [],
           "text": "The roof falls in"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -420,7 +428,8 @@
           "paramSpans": [],
           "text": "The log reads:"
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

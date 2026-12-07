@@ -7,6 +7,7 @@ require 'varar/core/diagnostics'
 require 'varar/core/matcher'
 require 'varar/core/reference'
 require 'varar/core/sentences'
+require 'varar/core/structurer'
 
 module Varar
   module Core
@@ -32,9 +33,12 @@ module Varar
     # equal. Presentation only, never an identity.
     # key: the example's identity — its first paragraph's normalised text (see
     # Plan.derive_example_key). Stable under heading edits and renumbering.
-    PlannedExample = Data.define(:name, :key, :scope_stack, :span, :steps, :header_binding, :row_checks,
+    # tags: the example's tags (ADR 0020) — those of the paragraphs it is made
+    # of, of the sections enclosing it and of the oath — sorted, de-duplicated.
+    # Not part of its name or key: adding or removing a tag is never drift.
+    PlannedExample = Data.define(:name, :key, :scope_stack, :span, :steps, :tags, :header_binding, :row_checks,
                                  :expected_outcome, :expected_error_message) do
-      def initialize(name:, key:, scope_stack:, span:, steps:, header_binding: nil, row_checks: nil,
+      def initialize(name:, key:, scope_stack:, span:, steps:, tags: [], header_binding: nil, row_checks: nil,
                      expected_outcome: nil, expected_error_message: nil)
         super
       end
@@ -78,8 +82,8 @@ module Varar
       # steps are spliced in here (ADR 0016). Never prose, so it does not close
       # the open example. Its span and scope stack are the referring
       # document's: the example it opens lives here, not in the section.
-      ReferenceUnit = Data.define(:reference, :preceded_by_delimiter, :span, :scope_stack)
-      StepsUnit = Data.define(:matched, :preceded_by_delimiter, :key, :scope_stack, :span, :steps,
+      ReferenceUnit = Data.define(:reference, :preceded_by_delimiter, :span, :scope_stack, :tags)
+      StepsUnit = Data.define(:matched, :preceded_by_delimiter, :key, :scope_stack, :span, :steps, :tags,
                               :expected_outcome, :expected_error_message)
 
       # An open, merging example being built up across adjacent matching
@@ -88,7 +92,7 @@ module Varar
       # (referenced) paragraph and is waiting to be replaced by the example's
       # own first matching paragraph.
       MergedExample = Struct.new(:key, :scope_stack, :start_offset, :end_offset, :steps,
-                                 :expected_outcome, :expected_error_message, :key_from_reference)
+                                 :expected_outcome, :expected_error_message, :key_from_reference, :tags)
 
       module_function
 
@@ -107,8 +111,18 @@ module Varar
         end
 
         # Phase 1: plan each candidate paragraph independently into a "unit".
-        units = doc.examples.reject { |ex| consumed.call(ex) }
-                   .map { |ex| plan_candidate(ex, doc, ctx, diagnostics) }
+        # Each unit is paired with its candidate's index in doc.examples.
+        units = doc.examples.each_with_index.reject { |ex, _| consumed.call(ex) }
+                   .map { |ex, index| [plan_candidate(ex, doc, ctx, diagnostics), index] }
+
+        # ADR 0020: the candidates a tag comment sits directly above, and that
+        # comment's span, to report a tag that ends up tagging nothing or
+        # merging into the example before it.
+        tagged_by = {}
+        doc.tag_comments.each do |c|
+          diagnostics << Diagnostics.tag_attaches_to_nothing(c.span) if c.target == 'nothing'
+          tagged_by[c.example] = c.span if c.target == 'example' && !c.example.nil?
+        end
 
         # Phase 2: group adjacent candidates into examples. A matching candidate
         # continues the open example when no delimiter (heading / `---`) precedes
@@ -121,7 +135,8 @@ module Varar
           examples << finish_merged(open, ctx.index_of(doc)) if open
           open = nil
         end
-        units.each do |unit|
+        units.each do |unit, index|
+          tag_comment = tagged_by[index]
           if unit.is_a?(HeaderBoundUnit)
             flush.call
             examples.concat(unit.rows)
@@ -135,6 +150,11 @@ module Varar
             resolve_reference(unit, doc, ctx, workspace, diagnostics, []).each_with_index do |spliced, i|
               if open && (i.positive? || !unit.preceded_by_delimiter)
                 merge_into(open, spliced, from_reference: true)
+                if i.zero?
+                  # The reference block's own tags join the open example.
+                  open.tags = Structurer.union(open.tags, unit.tags)
+                  diagnostics << Diagnostics.tag_merges_into_example(tag_comment) if tag_comment
+                end
               else
                 flush.call
                 open = start_merged(spliced)
@@ -144,6 +164,8 @@ module Varar
                 open.key_from_reference = true
                 open.scope_stack = unit.scope_stack
                 open.start_offset = unit.span.start_offset
+                # A referenced section lends its steps, not its tags.
+                open.tags = unit.tags
               end
               # A spliced unit's span is in the referenced document; the
               # example's span is in this one. It ends at the reference block
@@ -154,11 +176,14 @@ module Varar
           end
           unless unit.matched
             # Prose paragraph — a delimiter. Drop it and end the open example.
+            # A tag comment above it tags nothing.
+            diagnostics << Diagnostics.tag_attaches_to_nothing(tag_comment) if tag_comment
             flush.call
             next
           end
           if open && !unit.preceded_by_delimiter
             merge_into(open, unit)
+            diagnostics << Diagnostics.tag_merges_into_example(tag_comment) if tag_comment
           else
             flush.call
             open = start_merged(unit)
@@ -260,7 +285,7 @@ module Varar
 
       def start_merged(unit)
         MergedExample.new(unit.key, unit.scope_stack, unit.span.start_offset, unit.span.end_offset,
-                          unit.steps.dup, unit.expected_outcome, unit.expected_error_message, false)
+                          unit.steps.dup, unit.expected_outcome, unit.expected_error_message, false, unit.tags)
       end
 
       def merge_into(open, unit, from_reference: false)
@@ -271,6 +296,8 @@ module Varar
         end
         open.end_offset = unit.span.end_offset
         open.steps.concat(unit.steps)
+        # A spliced paragraph's tags belong to the section it was written in.
+        open.tags = Structurer.union(open.tags, unit.tags) unless from_reference
         # Any error fence in a merged part marks the whole example
         # expected-to-fail; keep the first message we see.
         return unless unit.expected_outcome == 'fail'
@@ -290,6 +317,7 @@ module Varar
           scope_stack: open.scope_stack,
           span: span,
           steps: open.steps,
+          tags: open.tags,
           expected_outcome: open.expected_outcome,
           expected_error_message: open.expected_error_message
         )
@@ -306,7 +334,7 @@ module Varar
           ref = Reference.reference_of(primary.text, doc.path)
           if ref
             return ReferenceUnit.new(reference: ref, preceded_by_delimiter: ex.preceded_by_delimiter,
-                                     span: ex.span, scope_stack: ex.scope_stack)
+                                     span: ex.span, scope_stack: ex.scope_stack, tags: ex.tags)
           end
         end
 
@@ -383,6 +411,8 @@ module Varar
               scope_stack: ex.scope_stack + [binding_step.text],
               span: row.span,
               steps: [row_step],
+              # Every row carries its binding paragraph's tags.
+              tags: ex.tags,
               header_binding: header_binding,
               row_checks: row_checks
             )
@@ -443,6 +473,7 @@ module Varar
           scope_stack: ex.scope_stack,
           span: ex.span,
           steps: runnable_steps,
+          tags: ex.tags,
           expected_outcome: expected_outcome,
           expected_error_message: expected_error_message
         )

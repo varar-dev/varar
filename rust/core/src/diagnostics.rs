@@ -3,7 +3,7 @@
 
 use crate::span::Span;
 
-/// Diagnostic severity. Only `Error` is constructed today.
+/// Diagnostic severity. `Info` is not constructed today.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Severity {
     Error,
@@ -25,6 +25,10 @@ pub enum DiagnosticCode {
     ReferenceEmpty,
     ReferenceCycle,
     AmbiguousAnchor,
+    /// Tag comments (ADR 0020): one that tags nothing, and one whose paragraph
+    /// merges into the example already open.
+    TagAttachesToNothing,
+    TagMergesIntoExample,
 }
 
 /// One diagnostic: its code, severity, the human-readable message (worded as
@@ -49,6 +53,8 @@ impl DiagnosticCode {
             DiagnosticCode::ReferenceEmpty => "reference-empty",
             DiagnosticCode::ReferenceCycle => "reference-cycle",
             DiagnosticCode::AmbiguousAnchor => "ambiguous-anchor",
+            DiagnosticCode::TagAttachesToNothing => "tag-attaches-to-nothing",
+            DiagnosticCode::TagMergesIntoExample => "tag-merges-into-example",
         }
     }
 }
@@ -66,6 +72,31 @@ fn error(code: DiagnosticCode, message: String, span: Span) -> Diagnostic {
         code,
         severity: Severity::Error,
         message,
+        span,
+    }
+}
+
+/// A tag comment (ADR 0020) whose next block is not a heading or a paragraph
+/// that belongs to an example: it tags nothing. An error, because a selection
+/// by tag would quietly shrink by the examples its author meant to tag.
+pub fn tag_attaches_to_nothing(span: Span) -> Diagnostic {
+    error(
+        DiagnosticCode::TagAttachesToNothing,
+        "This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an example."
+            .to_string(),
+        span,
+    )
+}
+
+/// A tag comment above a paragraph that joins the example already open — a
+/// comment is not a delimiter, so the two paragraphs are one example. The tags
+/// still apply to that whole example; the author most likely forgot a `---`.
+pub fn tag_merges_into_example(span: Span) -> Diagnostic {
+    Diagnostic {
+        code: DiagnosticCode::TagMergesIntoExample,
+        severity: Severity::Warning,
+        message: "This tag comment is above a paragraph that continues the example before it, so it tags that whole example. Add a `---` or a heading above the comment to start a new example."
+            .to_string(),
         span,
     }
 }

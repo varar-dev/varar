@@ -221,7 +221,8 @@
           ],
           "text": "the basket contains 1 user and 1 asset"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -279,7 +280,8 @@
           ],
           "text": "the basket contains 0 users and 0 assets"
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

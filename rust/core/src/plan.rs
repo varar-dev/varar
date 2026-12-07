@@ -3,11 +3,12 @@
 //! table/fence nodes, handles the ```` ```error ```` fence, expands header-bound
 //! tables into one example per row, and collects diagnostics.
 
-use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table};
+use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table, TagTarget};
 use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
     Candidate, Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step,
-    reference_cycle, reference_empty, reference_not_found,
+    reference_cycle, reference_empty, reference_not_found, tag_attaches_to_nothing,
+    tag_merges_into_example,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
@@ -49,6 +50,10 @@ pub struct PlannedExample {
     pub scope_stack: Vec<String>,
     pub span: Span,
     pub steps: Vec<PlannedStep>,
+    /// The example's tags (ADR 0020): those of the paragraphs it is made of, of
+    /// the sections enclosing it and of the oath — sorted, de-duplicated. Not
+    /// part of its name or key: adding or removing a tag is never drift.
+    pub tags: Vec<String>,
     pub header_binding: Option<HeaderBinding>,
     pub row_checks: Option<Vec<RowCheck>>,
     pub expected_outcome: Option<String>,
@@ -105,12 +110,27 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
     };
 
     // Phase 1: plan each candidate paragraph independently into a "unit".
-    let units: Vec<CandidateUnit> = doc
+    let units: Vec<(usize, CandidateUnit)> = doc
         .examples
         .iter()
-        .filter(|ex| !consumed(ex))
-        .map(|ex| plan_candidate(ex, doc, &ctx, &mut diagnostics))
+        .enumerate()
+        .filter(|(_, ex)| !consumed(ex))
+        .map(|(i, ex)| (i, plan_candidate(ex, doc, &ctx, &mut diagnostics)))
         .collect();
+
+    // ADR 0020: the candidates a tag comment sits directly above, and that
+    // comment's span, to report a tag that ends up tagging nothing or merging
+    // into the example before it.
+    let mut tagged_by: HashMap<usize, Span> = HashMap::new();
+    for c in &doc.tag_comments {
+        match c.target {
+            TagTarget::Nothing => diagnostics.push(tag_attaches_to_nothing(c.span)),
+            TagTarget::Example(i) => {
+                tagged_by.insert(i, c.span);
+            }
+            TagTarget::Oath | TagTarget::Section => {}
+        }
+    }
 
     // Phase 2: group adjacent candidates into examples. A matching candidate
     // continues the open example when no delimiter (heading / `---`) precedes it;
@@ -119,7 +139,8 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
     // candidate is standalone — it already emits one example per row. See ADR 0012.
     let mut examples: Vec<PlannedExample> = Vec::new();
     let mut open: Option<MergedExample> = None;
-    for unit in units {
+    for (unit_index, unit) in units {
+        let tag_comment = tagged_by.get(&unit_index).copied();
         match unit {
             CandidateUnit::HeaderBound { rows } => {
                 if let Some(m) = open.take() {
@@ -140,6 +161,13 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                     let current = if mergeable {
                         let m = open.as_mut().expect("an example is open");
                         merge_into(m, spliced, true);
+                        if i == 0 {
+                            // The reference block's own tags join the open example.
+                            m.tags = union(&m.tags, &unit.tags);
+                            if let Some(span) = tag_comment {
+                                diagnostics.push(tag_merges_into_example(span));
+                            }
+                        }
                         m
                     } else {
                         if let Some(m) = open.take() {
@@ -153,6 +181,8 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
                         fresh.key_from_reference = true;
                         fresh.scope_stack = unit.scope_stack.clone();
                         fresh.start_offset = unit.span.start_offset;
+                        // A referenced section lends its steps, not its tags.
+                        fresh.tags = unit.tags.clone();
                         open.insert(fresh)
                     };
                     // A spliced unit's span is in the referenced document; the
@@ -164,14 +194,23 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
             }
             CandidateUnit::Steps(unit) => {
                 if !unit.matched {
-                    // Prose paragraph — a delimiter. Drop it and end the open example.
+                    // Prose paragraph — a delimiter. Drop it and end the open
+                    // example. A tag comment above it tags nothing.
+                    if let Some(span) = tag_comment {
+                        diagnostics.push(tag_attaches_to_nothing(span));
+                    }
                     if let Some(m) = open.take() {
                         examples.push(finish_merged(m, &index));
                     }
                     continue;
                 }
                 match open.as_mut() {
-                    Some(m) if !unit.preceded_by_delimiter => merge_into(m, unit, false),
+                    Some(m) if !unit.preceded_by_delimiter => {
+                        merge_into(m, unit, false);
+                        if let Some(span) = tag_comment {
+                            diagnostics.push(tag_merges_into_example(span));
+                        }
+                    }
                     _ => {
                         if let Some(m) = open.take() {
                             examples.push(finish_merged(m, &index));
@@ -303,6 +342,7 @@ struct MergedExample {
     start_offset: usize,
     end_offset: usize,
     steps: Vec<PlannedStep>,
+    tags: Vec<String>,
     expected_outcome: Option<String>,
     expected_error_message: Option<String>,
     /// True while the key came from a spliced (referenced) paragraph and is
@@ -329,6 +369,7 @@ struct ReferenceUnit {
     /// The referring document's headings at the reference block: an example
     /// the block opens sits under THESE, not the referenced section's.
     scope_stack: Vec<String>,
+    tags: Vec<String>,
 }
 
 struct StepsUnit {
@@ -338,8 +379,19 @@ struct StepsUnit {
     scope_stack: Vec<String>,
     span: Span,
     steps: Vec<PlannedStep>,
+    tags: Vec<String>,
     expected_outcome: Option<String>,
     expected_error_message: Option<String>,
+}
+
+/// The sorted, de-duplicated union of two tag lists.
+fn union(a: &[String], b: &[String]) -> Vec<String> {
+    a.iter()
+        .chain(b)
+        .cloned()
+        .collect::<std::collections::BTreeSet<String>>()
+        .into_iter()
+        .collect()
 }
 
 fn start_merged(unit: StepsUnit) -> MergedExample {
@@ -349,6 +401,7 @@ fn start_merged(unit: StepsUnit) -> MergedExample {
         start_offset: unit.span.start_offset,
         end_offset: unit.span.end_offset,
         steps: unit.steps,
+        tags: unit.tags,
         expected_outcome: unit.expected_outcome,
         expected_error_message: unit.expected_error_message,
         key_from_reference: false,
@@ -363,6 +416,10 @@ fn merge_into(open: &mut MergedExample, unit: StepsUnit, from_reference: bool) {
     }
     open.end_offset = unit.span.end_offset;
     open.steps.extend(unit.steps);
+    // A spliced paragraph's tags belong to the section it was written in.
+    if !from_reference {
+        open.tags = union(&open.tags, &unit.tags);
+    }
     // Any error fence in a merged part marks the whole example expected-to-fail;
     // keep the first message we see.
     if unit.expected_outcome.as_deref() == Some("fail") {
@@ -382,6 +439,7 @@ fn finish_merged(open: MergedExample, index: &SourceIndex) -> PlannedExample {
         scope_stack: open.scope_stack,
         span,
         steps: open.steps,
+        tags: open.tags,
         header_binding: None,
         row_checks: None,
         expected_outcome: open.expected_outcome,
@@ -506,6 +564,7 @@ fn plan_candidate(
                 preceded_by_delimiter: ex.preceded_by_delimiter,
                 span: ex.span,
                 scope_stack: ex.scope_stack.clone(),
+                tags: ex.tags.clone(),
             });
         }
     }
@@ -614,6 +673,8 @@ fn plan_candidate(
                 scope_stack: nested_scope,
                 span: row.span,
                 steps: vec![row_step],
+                // Every row carries its binding paragraph's tags.
+                tags: ex.tags.clone(),
                 header_binding: Some(HeaderBinding {
                     match_span: header_binding.match_span,
                     param_spans: header_binding.param_spans.clone(),
@@ -707,6 +768,7 @@ fn plan_candidate(
         scope_stack: ex.scope_stack.clone(),
         span: ex.span,
         steps: runnable_steps,
+        tags: ex.tags.clone(),
         expected_outcome,
         expected_error_message,
     })

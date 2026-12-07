@@ -87,6 +87,17 @@ pub struct ThematicBreak {
     pub span: Span,
 }
 
+/// An HTML comment block (ADR 0020): a line that starts with `<!--` (after up
+/// to three spaces) opens it, and the line holding `-->` ends it, as in
+/// CommonMark. It is not prose, not a delimiter, and never part of a
+/// neighbouring paragraph. `text` is what sits between `<!--` and `-->` (plus
+/// anything after `-->` on its line).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comment {
+    pub text: String,
+    pub span: Span,
+}
+
 /// A markdown block node — the closed union the structurer matches over.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Block {
@@ -97,6 +108,42 @@ pub enum Block {
     Table(Table),
     Fence(Fence),
     ThematicBreak(ThematicBreak),
+    Comment(Comment),
+}
+
+/// What a tag comment (ADR 0020) tags, decided by the block after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TagTarget {
+    /// It sits above the oath's first heading: every example carries it.
+    Oath,
+    /// The heading after it, with its subsections.
+    Section,
+    /// The candidate after it — its index in [`Doc::examples`].
+    Example(usize),
+    /// Anything else followed it, or nothing did.
+    Nothing,
+}
+
+impl TagTarget {
+    /// The target's wire name.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TagTarget::Oath => "oath",
+            TagTarget::Section => "section",
+            TagTarget::Example(_) => "example",
+            TagTarget::Nothing => "nothing",
+        }
+    }
+}
+
+/// A comment whose whole content is `@name` tokens (ADR 0020), and what the
+/// block after it made it tag. `tags` keeps the comment's own order and
+/// repeats.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TagComment {
+    pub tags: Vec<String>,
+    pub span: Span,
+    pub target: TagTarget,
 }
 
 impl Block {
@@ -110,6 +157,7 @@ impl Block {
             Block::Table(t) => t.span,
             Block::Fence(f) => f.span,
             Block::ThematicBreak(t) => t.span,
+            Block::Comment(c) => c.span,
         }
     }
 }
@@ -134,6 +182,9 @@ pub struct Example {
     /// matching candidate with this false merges into the open example rather
     /// than starting a new one. See ADR 0012.
     pub preceded_by_delimiter: bool,
+    /// The tags this candidate carries (ADR 0020): its own tag comment's, its
+    /// enclosing sections', and the oath's — sorted, de-duplicated.
+    pub tags: Vec<String>,
 }
 
 /// A parsed source file: its matched examples plus unattached table/fence blocks.
@@ -147,4 +198,6 @@ pub struct Doc {
     /// scanner produced. The planner reads them to tell whether a reference
     /// anchor names exactly one section (ADR 0016).
     pub headings: Vec<Heading>,
+    /// Every tag comment, in order, with what it tags (ADR 0020).
+    pub tag_comments: Vec<TagComment>,
 }

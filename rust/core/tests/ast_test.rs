@@ -160,6 +160,7 @@ fn example_exposes_fields() {
         span: SPAN,
         body: vec![Block::ThematicBreak(ThematicBreak { span: SPAN })],
         preceded_by_delimiter: true,
+        tags: vec![],
     };
     assert_eq!(vec!["Feature".to_string(), "Scenario".to_string()], example.scope_stack);
     assert_eq!(SPAN, example.span);
@@ -174,6 +175,7 @@ fn doc_exposes_fields() {
         span: SPAN,
         body: vec![Block::ThematicBreak(ThematicBreak { span: SPAN })],
         preceded_by_delimiter: true,
+        tags: vec![],
     };
     let orphan = TableOrFence::Fence(Fence {
         span: SPAN,
@@ -187,6 +189,7 @@ fn doc_exposes_fields() {
         examples: vec![example],
         orphan_attachments: vec![orphan],
         headings: vec![],
+        tag_comments: vec![],
     };
     assert_eq!("oath.md", doc.path);
     assert_eq!("# Title", doc.source);

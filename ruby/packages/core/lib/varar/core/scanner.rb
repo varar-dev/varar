@@ -23,6 +23,11 @@ module Varar
       DELIM_RE = /^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$/
       HEADING_RE = /^(\#{1,6})\s+(.*?)(?:\s+\#+)?\s*$/
       PARA_HEADING_RE = /^\#{1,6}\s+/
+      # ADR 0020: an HTML comment block, as CommonMark has it — it opens on a
+      # line starting with `<!--` (up to three spaces in), may interrupt a
+      # paragraph, and ends on the line holding `-->` (the end of the source
+      # when none does).
+      COMMENT_RE = /\A {0,3}<!--/
 
       module_function
 
@@ -51,6 +56,13 @@ module Varar
           if fence_result
             blocks << fence_result[0]
             i = fence_result[1]
+            next
+          end
+
+          comment_result = try_comment(idx, lines, i)
+          if comment_result
+            blocks << comment_result[0]
+            i = comment_result[1]
             next
           end
 
@@ -256,6 +268,7 @@ module Varar
           break if FENCE_RE.match?(candidate.text)
           break if ROW_RE.match?(candidate.text)
           break if THEMATIC_RE.match?(candidate.text)
+          break if COMMENT_RE.match?(candidate.text)
           break if run_plugins(idx, lines, candidate_idx, plugins)
 
           end_idx += 1
@@ -272,6 +285,34 @@ module Varar
           ),
           end_idx + 1
         ]
+      end
+
+      def try_comment(idx, lines, start_idx)
+        start = lines[start_idx]
+        return nil unless start && COMMENT_RE.match?(start.text)
+
+        open_cp = start.text.index('<!--') + 4
+        open = start.start_offset + Offsets.to_utf16_offset(start.text, open_cp)
+        i = start_idx
+        close = nil
+        while i < lines.length
+          ln = lines[i]
+          at = ln.text.index('-->', i == start_idx ? open_cp : 0)
+          if at
+            close = ln.start_offset + Offsets.to_utf16_offset(ln.text, at)
+            break
+          end
+          i += 1
+        end
+        last = lines[[i, lines.length - 1].min]
+        # Anything after `-->` on its line still belongs to the block; it makes
+        # the content more than tags, so the text keeps it.
+        text = if close
+                 Offsets.slice_at(idx, open, close) + Offsets.slice_at(idx, close + 3, last.end_offset)
+               else
+                 Offsets.slice_at(idx, open, last.end_offset)
+               end
+        [Comment.new(text: text, span: Offsets.span_at(idx, start.start_offset, last.end_offset)), i + 1]
       end
 
       def try_fence(idx, lines, start_idx)

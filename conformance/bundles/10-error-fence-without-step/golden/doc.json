@@ -53,7 +53,8 @@
         "startCol": 1,
         "startLine": 3,
         "startOffset": 8
-      }
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -72,5 +73,6 @@
     }
   ],
   "orphanAttachments": [],
-  "path": "example.md"
+  "path": "example.md",
+  "tagComments": []
 }

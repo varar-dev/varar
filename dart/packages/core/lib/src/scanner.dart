@@ -28,6 +28,12 @@ List<Block> scan(String source, [LineIndex? lineStarts]) {
       i = fence.$2;
       continue;
     }
+    final comment = _tryComment(source, starts, lines, i);
+    if (comment != null) {
+      blocks.add(comment.$1);
+      i = comment.$2;
+      continue;
+    }
     final table = _tryTable(starts, lines, i);
     if (table != null) {
       blocks.add(table.$1);
@@ -199,6 +205,7 @@ Block? _tryListItem(LineIndex lineStarts, _RawLine line) {
     if (_fenceRe.hasMatch(candidate)) break;
     if (_rowRe.hasMatch(candidate)) break;
     if (_thematicRe.hasMatch(candidate)) break;
+    if (_commentRe.hasMatch(candidate)) break;
     endIdx++;
   }
   final startOffset = first.startOffset;
@@ -211,6 +218,37 @@ Block? _tryListItem(LineIndex lineStarts, _RawLine line) {
     ),
     endIdx + 1,
   );
+}
+
+// ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
+// starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
+// ends on the line holding `-->` (the end of the source when none does).
+final _commentRe = RegExp(r'^ {0,3}<!--');
+
+(Block, int)? _tryComment(String source, LineIndex lineStarts, List<_RawLine> lines, int startIdx) {
+  final start = lines[startIdx];
+  if (!_commentRe.hasMatch(start.text)) return null;
+  final open = start.startOffset + start.text.indexOf('<!--') + 4;
+  var i = startIdx;
+  var close = -1;
+  while (i < lines.length) {
+    final ln = lines[i];
+    final from = i == startIdx ? open - ln.startOffset : 0;
+    final at = ln.text.indexOf('-->', from);
+    if (at >= 0) {
+      close = ln.startOffset + at;
+      break;
+    }
+    i++;
+  }
+  final last = lines[i < lines.length ? i : lines.length - 1];
+  // Anything after `-->` on its line still belongs to the block; it makes the
+  // content more than tags, so the text keeps it.
+  final text =
+      close >= 0
+          ? source.substring(open, close) + source.substring(close + 3, last.endOffset)
+          : source.substring(open, last.endOffset);
+  return (Comment(text: text, span: spanAt(lineStarts, start.startOffset, last.endOffset)), i + 1);
 }
 
 (Block, int)? _tryFence(String source, LineIndex lineStarts, List<_RawLine> lines, int startIdx) {

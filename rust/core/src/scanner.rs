@@ -7,7 +7,7 @@
 //! scanner-plugin hook in this port.
 
 use crate::ast::{
-    Block, Blockquote, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset, Table,
+    Block, Blockquote, Comment, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset, Table,
     ThematicBreak,
 };
 use crate::offsets::{java_trim, utf16_index, utf16_len};
@@ -42,6 +42,10 @@ static DELIM_RE: LazyLock<Regex> =
 static HEADING_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$").unwrap());
 static HEADING_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6}\s+").unwrap());
+// ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
+// starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
+// ends on the line holding `-->` (the end of the source when none does).
+static COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}<!--").unwrap());
 
 /// Scans `source` into a list of [`Block`] nodes.
 pub fn scan(source: &str) -> Vec<Block> {
@@ -62,6 +66,11 @@ pub fn scan_indexed(source: &str, index: &SourceIndex) -> Vec<Block> {
         }
         if let Some((fence, next)) = try_fence(source, index, &lines, i) {
             blocks.push(Block::Fence(fence));
+            i = next;
+            continue;
+        }
+        if let Some((comment, next)) = try_comment(source, index, &lines, i) {
+            blocks.push(Block::Comment(comment));
             i = next;
             continue;
         }
@@ -239,6 +248,7 @@ fn consume_paragraph(
             || FENCE_RE.is_match(t)
             || ROW_RE.is_match(t)
             || THEMATIC_RE.is_match(t)
+            || COMMENT_RE.is_match(t)
         {
             break;
         }
@@ -251,6 +261,47 @@ fn consume_paragraph(
         segment_map: vec![SegmentOffset::new(0, first.start_offset)],
     };
     (paragraph, end_idx + 1)
+}
+
+fn try_comment(
+    source: &str,
+    index: &SourceIndex,
+    lines: &[RawLine],
+    start_idx: usize,
+) -> Option<(Comment, usize)> {
+    let start = &lines[start_idx];
+    if !COMMENT_RE.is_match(&start.text) {
+        return None;
+    }
+    // Byte offsets into `source`: where the content starts, and where `-->` is.
+    let open = start.start_byte + start.text.find("<!--").unwrap() + 4;
+    let mut i = start_idx;
+    let mut close: Option<usize> = None;
+    while i < lines.len() {
+        let ln = &lines[i];
+        let from = if i == start_idx {
+            open - ln.start_byte
+        } else {
+            0
+        };
+        if let Some(at) = ln.text[from..].find("-->") {
+            close = Some(ln.start_byte + from + at);
+            break;
+        }
+        i += 1;
+    }
+    let last = &lines[i.min(lines.len() - 1)];
+    // Anything after `-->` on its line still belongs to the block; it makes the
+    // content more than tags, so the text keeps it.
+    let text = match close {
+        Some(c) => format!("{}{}", &source[open..c], &source[c + 3..last.end_byte]),
+        None => source[open..last.end_byte].to_string(),
+    };
+    let comment = Comment {
+        text,
+        span: index.span(start.start_offset, last.end_offset),
+    };
+    Some((comment, i + 1))
 }
 
 fn try_fence(

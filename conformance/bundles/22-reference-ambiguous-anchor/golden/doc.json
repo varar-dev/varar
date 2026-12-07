@@ -32,7 +32,8 @@
         "startCol": 1,
         "startLine": 3,
         "startOffset": 13
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -66,7 +67,8 @@
         "startCol": 1,
         "startLine": 6,
         "startOffset": 160
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -100,7 +102,8 @@
         "startCol": 1,
         "startLine": 8,
         "startOffset": 212
-      }
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -119,5 +122,6 @@
     }
   ],
   "orphanAttachments": [],
-  "path": "example.md"
+  "path": "example.md",
+  "tagComments": []
 }

@@ -5,13 +5,43 @@ module Varar
     # A planning/run diagnostic on the shared rail. code is one of
     # "ambiguous-match", "error-fence-without-step", "drift",
     # "reference-not-found", "reference-empty", "reference-cycle",
-    # "ambiguous-anchor". Port of diagnostics.ts.
+    # "ambiguous-anchor", "near-miss", "tag-attaches-to-nothing",
+    # "tag-merges-into-example". Port of diagnostics.ts.
     Diagnostic = Data.define(:code, :severity, :message, :span)
     Candidate = Data.define(:expression, :source_file, :source_line)
     AmbiguousInput = Data.define(:text, :span, :candidates)
 
     module Diagnostics
       module_function
+
+      # A tag comment (ADR 0020) whose next block is not a heading or a
+      # paragraph that belongs to an example: it tags nothing. An error, because
+      # a selection by tag would quietly shrink by the examples its author meant
+      # to tag.
+      def tag_attaches_to_nothing(span)
+        Diagnostic.new(
+          severity: 'error',
+          code: 'tag-attaches-to-nothing',
+          message: 'This tag comment tags nothing: put it directly above a heading, ' \
+                   'or above a paragraph that is an example.',
+          span: span
+        )
+      end
+
+      # A tag comment above a paragraph that joins the example already open — a
+      # comment is not a delimiter, so the two paragraphs are one example. The
+      # tags still apply to that whole example; the author most likely forgot a
+      # `---`.
+      def tag_merges_into_example(span)
+        Diagnostic.new(
+          severity: 'warning',
+          code: 'tag-merges-into-example',
+          message: 'This tag comment is above a paragraph that continues the example before it, ' \
+                   'so it tags that whole example. Add a `---` or a heading above the comment ' \
+                   'to start a new example.',
+          span: span
+        )
+      end
 
       def ambiguous_match(input)
         lines = input.candidates.map do |c|

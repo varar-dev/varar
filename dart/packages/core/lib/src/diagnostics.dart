@@ -13,7 +13,7 @@ final class Diagnostic {
 
   /// One of `ambiguous-match`, `error-fence-without-step`, `drift`,
   /// `reference-not-found`, `reference-empty`, `reference-cycle`,
-  /// `ambiguous-anchor`.
+  /// `ambiguous-anchor`, `tag-attaches-to-nothing`, `tag-merges-into-example`.
   final String code;
   final String message;
   final Span span;
@@ -41,6 +41,28 @@ Diagnostic ambiguousMatch({
     span: span,
   );
 }
+
+/// A tag comment (ADR 0020) whose next block is not a heading or a paragraph
+/// that belongs to an example: it tags nothing. An error, because a selection
+/// by tag would quietly shrink by the examples its author meant to tag.
+Diagnostic tagAttachesToNothing({required Span span}) => Diagnostic(
+  severity: Severity.error,
+  code: 'tag-attaches-to-nothing',
+  message:
+      'This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an example.',
+  span: span,
+);
+
+/// A tag comment above a paragraph that joins the example already open — a
+/// comment is not a delimiter, so the two paragraphs are one example. The tags
+/// still apply to that whole example; the author most likely forgot a `---`.
+Diagnostic tagMergesIntoExample({required Span span}) => Diagnostic(
+  severity: Severity.warning,
+  code: 'tag-merges-into-example',
+  message:
+      'This tag comment is above a paragraph that continues the example before it, so it tags that whole example. Add a `---` or a heading above the comment to start a new example.',
+  span: span,
+);
 
 /// A paragraph the baseline recorded as an example no longer matches any step.
 Diagnostic driftDetected({required String name, required Span span}) => Diagnostic(

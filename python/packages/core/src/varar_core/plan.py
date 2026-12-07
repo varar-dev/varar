@@ -23,6 +23,8 @@ from varar_core.diagnostics import (
     reference_cycle,
     reference_empty,
     reference_not_found,
+    tag_attaches_to_nothing,
+    tag_merges_into_example,
 )
 from varar_core.matcher import Hit, find_hits, resolve_hits
 from varar_core.reference import (
@@ -108,6 +110,10 @@ class PlannedExample:
     scope_stack: tuple[str, ...]
     span: Span
     steps: tuple[PlannedStep, ...]
+    # The example's tags (ADR 0020): those of the paragraphs it is made of, of
+    # the sections enclosing it and of the oath — sorted, de-duplicated. Not
+    # part of its name or key: adding or removing a tag is never drift.
+    tags: tuple[str, ...] = ()
     header_binding: HeaderBinding | None = None
     row_checks: tuple[RowCheck, ...] | None = None
     expected_outcome: Literal["fail"] | None = None
@@ -419,6 +425,7 @@ class _ReferenceUnit:
     # example this reference opens belongs here, not to the section.
     scope_stack: tuple[str, ...]
     span: Span
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -431,6 +438,7 @@ class _StepsUnit:
     scope_stack: tuple[str, ...]
     span: Span
     steps: tuple[PlannedStep, ...]
+    tags: tuple[str, ...] = ()
     expected_outcome: Literal["fail"] | None = None
     expected_error_message: str | None = None
 
@@ -448,11 +456,16 @@ class _MergedExample:
     start_offset: int
     end_offset: int
     steps: list[PlannedStep]
+    tags: tuple[str, ...] = ()
     expected_outcome: Literal["fail"] | None = None
     expected_error_message: str | None = None
     # True while the key came from a spliced (referenced) paragraph and is
     # waiting to be replaced by the example's own first matching paragraph.
     key_from_reference: bool = False
+
+
+def _union(a: tuple[str, ...], b: tuple[str, ...]) -> tuple[str, ...]:
+    return tuple(sorted(set(a) | set(b)))
 
 
 def _start_merged(unit: _StepsUnit) -> _MergedExample:
@@ -462,6 +475,7 @@ def _start_merged(unit: _StepsUnit) -> _MergedExample:
         start_offset=unit.span.start_offset,
         end_offset=unit.span.end_offset,
         steps=list(unit.steps),
+        tags=unit.tags,
         expected_outcome=unit.expected_outcome,
         expected_error_message=unit.expected_error_message,
     )
@@ -476,6 +490,9 @@ def _merge_into(
         open_ex.key_from_reference = False
     open_ex.end_offset = unit.span.end_offset
     open_ex.steps.extend(unit.steps)
+    # A spliced paragraph's tags belong to the section it was written in.
+    if not from_reference:
+        open_ex.tags = _union(open_ex.tags, unit.tags)
     # Any error fence in a merged part marks the whole example expected-to-fail;
     # keep the first message we see.
     if unit.expected_outcome == "fail":
@@ -496,6 +513,7 @@ def _finish_merged(open_ex: _MergedExample, source_index: SourceIndex) -> Planne
         scope_stack=open_ex.scope_stack,
         span=span,
         steps=tuple(open_ex.steps),
+        tags=open_ex.tags,
         expected_outcome=open_ex.expected_outcome,
         expected_error_message=open_ex.expected_error_message,
     )
@@ -522,11 +540,22 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
         )
 
     # Phase 1: plan each candidate paragraph independently into a "unit".
+    # Each unit is paired with its candidate's index in doc.examples.
     units = [
-        _plan_candidate(ex, doc, ctx, diagnostics)
-        for ex in doc.examples
+        (_plan_candidate(ex, doc, ctx, diagnostics), index_)
+        for index_, ex in enumerate(doc.examples)
         if not consumed(ex)
     ]
+
+    # ADR 0020: the candidates a tag comment sits directly above, and that
+    # comment's span, to report a tag that ends up tagging nothing or merging
+    # into the example before it.
+    tagged_by: dict[int, Span] = {}
+    for c in doc.tag_comments:
+        if c.target == "nothing":
+            diagnostics.append(tag_attaches_to_nothing(c.span))
+        if c.target == "example" and c.example is not None:
+            tagged_by[c.example] = c.span
 
     # Phase 2: group adjacent candidates into examples. A matching candidate
     # continues the open example when no delimiter (heading / `---`) precedes it;
@@ -542,7 +571,8 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
             examples.append(_finish_merged(open_ex, ctx.index_of(doc)))
         open_ex = None
 
-    for unit in units:
+    for unit, unit_index in units:
+        tag_comment = tagged_by.get(unit_index)
         if isinstance(unit, _HeaderBoundUnit):
             flush()
             examples.extend(unit.rows)
@@ -557,6 +587,11 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
                 current: _MergedExample
                 if open_ex is not None and (i > 0 or not unit.preceded_by_delimiter):
                     _merge_into(open_ex, spliced, from_reference=True)
+                    if i == 0:
+                        # The reference block's own tags join the open example.
+                        open_ex.tags = _union(open_ex.tags, unit.tags)
+                        if tag_comment is not None:
+                            diagnostics.append(tag_merges_into_example(tag_comment))
                     current = open_ex
                 else:
                     flush()
@@ -568,6 +603,8 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
                     current.key_from_reference = True
                     current.scope_stack = unit.scope_stack
                     current.start_offset = unit.span.start_offset
+                    # A referenced section lends its steps, not its tags.
+                    current.tags = unit.tags
                     open_ex = current
                 # A spliced unit's span is in the referenced document; the
                 # example's span is in this one. It ends at the reference block
@@ -576,10 +613,15 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
             continue
         if not unit.matched:
             # Prose paragraph — a delimiter. Drop it and end the open example.
+            # A tag comment above it tags nothing.
+            if tag_comment is not None:
+                diagnostics.append(tag_attaches_to_nothing(tag_comment))
             flush()
             continue
         if open_ex is not None and not unit.preceded_by_delimiter:
             _merge_into(open_ex, unit)
+            if tag_comment is not None:
+                diagnostics.append(tag_merges_into_example(tag_comment))
         else:
             flush()
             open_ex = _start_merged(unit)
@@ -688,6 +730,7 @@ def _plan_candidate(
                 preceded_by_delimiter=ex.preceded_by_delimiter,
                 scope_stack=ex.scope_stack,
                 span=ex.span,
+                tags=ex.tags,
             )
 
     had_ambiguous = False
@@ -800,6 +843,8 @@ def _plan_candidate(
                     scope_stack=(*ex.scope_stack, binding_step.text),
                     span=row.span,  # type: ignore[arg-type]
                     steps=(row_step,),
+                    # Every row carries its binding paragraph's tags.
+                    tags=ex.tags,
                     header_binding=header_binding,
                     row_checks=row_checks,
                 )
@@ -881,6 +926,7 @@ def _plan_candidate(
         scope_stack=ex.scope_stack,
         span=ex.span,  # type: ignore[arg-type]
         steps=runnable_steps,
+        tags=ex.tags,
         expected_outcome=expected_outcome,
         expected_error_message=expected_error_message,
     )

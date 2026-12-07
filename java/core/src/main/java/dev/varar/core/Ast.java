@@ -40,7 +40,8 @@ public final class Ast {
      * matching over {@code Block} replaces TS's {@code kind}-discriminated union
      * narrowing, with the compiler enforcing exhaustiveness.
      */
-    public sealed interface Block permits Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak {}
+    public sealed interface Block
+            permits Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak, Comment {}
 
     /** A markdown heading ({@code #}..{@code ######}); {@code level} is 1-6. */
     public record Heading(int level, String text, Span span) implements Block {}
@@ -96,6 +97,37 @@ public final class Ast {
     public record ThematicBreak(Span span) implements Block {}
 
     /**
+     * An HTML comment block (ADR 0020): a line that starts with {@code <!--} (after up to three
+     * spaces) opens it, and the line holding {@code -->} ends it, as in CommonMark. It is not
+     * prose, not a delimiter, and never part of a neighbouring paragraph. {@code text} is what
+     * sits between {@code <!--} and {@code -->}.
+     */
+    public record Comment(String text, Span span) implements Block {}
+
+    /** What a {@link TagComment} tags, decided by the block after it (ADR 0020). */
+    public enum TagTarget {
+        /** It sits above the oath's first heading, so every example carries it. */
+        OATH,
+        /** The heading after it, with its subsections. */
+        SECTION,
+        /** The candidate after it. */
+        EXAMPLE,
+        /** Anything else followed it, or nothing did. */
+        NOTHING
+    }
+
+    /**
+     * A comment whose whole content is {@code @name} tokens (ADR 0020), and what the block after
+     * it made it tag. {@code example} is the tagged candidate's index in {@link Doc#examples} when
+     * {@code target} is {@link TagTarget#EXAMPLE}, {@code null} otherwise.
+     */
+    public record TagComment(List<String> tags, Span span, TagTarget target, Integer example) {
+        public TagComment {
+            tags = List.copyOf(tags);
+        }
+    }
+
+    /**
      * One matched example.
      *
      * @param scopeStack the chain of heading texts above this block, outer→inner.
@@ -111,29 +143,51 @@ public final class Ast {
      *     The planner uses it to decide grouping: a matching candidate with this
      *     false merges into the open example rather than starting a new one. See
      *     ADR 0012.
+     * @param tags the tags this candidate carries (ADR 0020): its own tag comment's, its
+     *     enclosing sections', and the oath's — sorted, de-duplicated.
      */
-    public record Example(List<String> scopeStack, Span span, List<Block> body, boolean precededByDelimiter) {
+    public record Example(
+            List<String> scopeStack, Span span, List<Block> body, boolean precededByDelimiter, List<String> tags) {
         public Example {
             scopeStack = List.copyOf(scopeStack);
             body = List.copyOf(body);
+            tags = List.copyOf(tags);
+        }
+
+        /** An untagged candidate. */
+        public Example(List<String> scopeStack, Span span, List<Block> body, boolean precededByDelimiter) {
+            this(scopeStack, span, body, precededByDelimiter, List.of());
         }
     }
 
     /**
      * A parsed source file: its matched examples, any table/fence blocks not attached to one, and
      * every heading in source order (the same {@link Heading} blocks the scanner produced), so a
-     * reference resolver can tell when two headings share an anchor (ADR 0016).
+     * reference resolver can tell when two headings share an anchor (ADR 0016), and every tag
+     * comment, in order, with what it tags (ADR 0020).
      */
     public record Doc(
             String path,
             String source,
             List<Example> examples,
             List<TableOrFence> orphanAttachments,
-            List<Heading> headings) {
+            List<Heading> headings,
+            List<TagComment> tagComments) {
         public Doc {
             examples = List.copyOf(examples);
             orphanAttachments = List.copyOf(orphanAttachments);
             headings = List.copyOf(headings);
+            tagComments = List.copyOf(tagComments);
+        }
+
+        /** A document with no tag comments. */
+        public Doc(
+                String path,
+                String source,
+                List<Example> examples,
+                List<TableOrFence> orphanAttachments,
+                List<Heading> headings) {
+            this(path, source, examples, orphanAttachments, headings, List.of());
         }
     }
 }

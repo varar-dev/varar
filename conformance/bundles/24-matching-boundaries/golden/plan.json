@@ -46,7 +46,8 @@
           ],
           "text": "it weighs 5kg"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -121,7 +122,8 @@
           ],
           "text": "I have 3 cucumbers in my belly"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -154,7 +156,8 @@
           "paramSpans": [],
           "text": "the light is green"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -187,7 +190,8 @@
           "paramSpans": [],
           "text": "log in"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -234,7 +238,8 @@
           ],
           "text": "the café serves 3 crêpes today"
         }
-      ]
+      ],
+      "tags": []
     },
     {
       "expectedOutcome": "pass",
@@ -281,7 +286,8 @@
           ],
           "text": "12%"
         }
-      ]
+      ],
+      "tags": []
     }
   ]
 }

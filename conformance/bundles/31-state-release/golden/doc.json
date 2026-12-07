@@ -32,7 +32,8 @@
         "startCol": 1,
         "startLine": 3,
         "startOffset": 17
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -66,7 +67,8 @@
         "startCol": 1,
         "startLine": 10,
         "startOffset": 462
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -101,7 +103,8 @@
         "startCol": 1,
         "startLine": 15,
         "startOffset": 663
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -136,7 +139,8 @@
         "startCol": 1,
         "startLine": 19,
         "startOffset": 776
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -171,7 +175,8 @@
         "startCol": 1,
         "startLine": 23,
         "startOffset": 884
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -206,7 +211,8 @@
         "startCol": 1,
         "startLine": 27,
         "startOffset": 1021
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -241,7 +247,8 @@
         "startCol": 1,
         "startLine": 31,
         "startOffset": 1072
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -276,7 +283,8 @@
         "startCol": 1,
         "startLine": 35,
         "startOffset": 1171
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -311,7 +319,8 @@
         "startCol": 1,
         "startLine": 40,
         "startOffset": 1315
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -346,7 +355,8 @@
         "startCol": 1,
         "startLine": 44,
         "startOffset": 1423
-      }
+      },
+      "tags": []
     },
     {
       "body": [
@@ -402,7 +412,8 @@
         "startCol": 1,
         "startLine": 48,
         "startOffset": 1491
-      }
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -525,5 +536,6 @@
     }
   ],
   "orphanAttachments": [],
-  "path": "example.md"
+  "path": "example.md",
+  "tagComments": []
 }

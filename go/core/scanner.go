@@ -31,6 +31,9 @@ var (
 	delimRE       = regexp.MustCompile(`^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$`)
 	headingRE     = regexp.MustCompile(`^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$`)
 	headingPrefRE = regexp.MustCompile(`^#{1,6}\s+`)
+	// ADR 0020: an HTML comment block opens on a line starting with `<!--`, up
+	// to three spaces in, and may interrupt a paragraph.
+	commentRE = regexp.MustCompile(`^ {0,3}<!--`)
 )
 
 // scan scans the indexed source into a list of Block nodes. Every span is taken
@@ -47,6 +50,11 @@ func scan(idx *sourceIndex) []Block {
 		}
 		if fence, next, ok := tryFence(idx, lines, i); ok {
 			blocks = append(blocks, fence)
+			i = next
+			continue
+		}
+		if comment, next, ok := tryComment(idx, lines, i); ok {
+			blocks = append(blocks, comment)
 			i = next
 			continue
 		}
@@ -216,7 +224,8 @@ func consumeParagraph(idx *sourceIndex, lines []rawLine, startIdx int) (Block, i
 			bqRE.MatchString(t) ||
 			fenceRE.MatchString(t) ||
 			rowRE.MatchString(t) ||
-			thematicRE.MatchString(t) {
+			thematicRE.MatchString(t) ||
+			commentRE.MatchString(t) {
 			break
 		}
 		endIdx++
@@ -228,6 +237,43 @@ func consumeParagraph(idx *sourceIndex, lines []rawLine, startIdx int) (Block, i
 		SegmentMap: []SegmentOffset{{TextOffset: 0, SourceOffset: first.startOffset}},
 	}
 	return paragraph, endIdx + 1
+}
+
+// tryComment reads an HTML comment block (ADR 0020), as CommonMark has it: it
+// ends on the line holding `-->`, or at the end of the source when none does.
+func tryComment(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
+	start := lines[startIdx]
+	if !commentRE.MatchString(start.text) {
+		return nil, 0, false
+	}
+	openByte := start.startByte + strings.Index(start.text, "<!--") + 4
+	i := startIdx
+	closeByte := -1
+	for i < len(lines) {
+		ln := lines[i]
+		from := 0
+		if i == startIdx {
+			from = openByte - ln.startByte
+		}
+		if at := strings.Index(ln.text[from:], "-->"); at >= 0 {
+			closeByte = ln.startByte + from + at
+			break
+		}
+		i++
+	}
+	last := lines[min(i, len(lines)-1)]
+	// Anything after `-->` on its line still belongs to the block; it makes the
+	// content more than tags, so the text keeps it.
+	var text string
+	if closeByte >= 0 {
+		text = idx.source[openByte:closeByte] + idx.source[closeByte+3:last.endByte]
+	} else {
+		text = idx.source[openByte:last.endByte]
+	}
+	return Comment{
+		Text: text,
+		Span: idx.spanAt(start.startOffset, last.endOffset),
+	}, i + 1, true
 }
 
 func tryFence(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
