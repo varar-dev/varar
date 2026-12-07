@@ -94,7 +94,66 @@ export type McpServer = {
   handle(message: Request): Promise<Response | undefined>
 }
 
-export function createMcpServer(workspace: VararWorkspace, cwd: string): McpServer {
+// How the server learns the newest released version: undefined when it can't
+// (offline, opted out). A port, so the server itself never touches the network.
+export type LatestVersion = () => Promise<string | undefined>
+
+// What to tell the agent when a newer Varar is out, or undefined when these
+// tools are current. `plugin` says who installed the server, which decides the
+// command that updates it: only the Claude Code plugin has one.
+export function updateNotice(
+  current: string,
+  latest: string | undefined,
+  plugin: string | undefined,
+): string | undefined {
+  if (latest === undefined || !isNewer(latest, current)) return undefined
+  const how =
+    plugin === 'claude'
+      ? 'To update, the user runs `claude plugin marketplace update varar && claude plugin update varar@varar` then /reload-plugins. Turning on auto-update for the varar marketplace (/plugin > Marketplaces) keeps it current.'
+      : 'To update, raise the @varar/cli version in the MCP configuration that starts this server, and refresh the skills with `npx skills add varar-dev/varar`.'
+  return `Varar ${latest} is released; these tools and the Varar skills are ${current}. ${how} Tell the user once, then carry on.`
+}
+
+// Released versions only: anything that isn't x.y.z (a prerelease, a typo in
+// a registry answer) is never "newer".
+function isNewer(candidate: string, current: string): boolean {
+  const parse = (v: string) => /^(\d+)\.(\d+)\.(\d+)$/.exec(v)?.slice(1).map(Number)
+  const a = parse(candidate)
+  const b = parse(current)
+  if (!a || !b) return false
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return (a[i] ?? 0) > (b[i] ?? 0)
+  }
+  return false
+}
+
+export type McpOptions = {
+  readonly latestVersion?: LatestVersion
+  readonly plugin?: string
+}
+
+export function createMcpServer(
+  workspace: VararWorkspace,
+  cwd: string,
+  options: McpOptions = {},
+): McpServer {
+  // Asked once, when the server starts, and never awaited: a tool call must
+  // not wait on the network. The notice rides on the first result after the
+  // answer is in, once, so it informs without nagging.
+  let notice: string | undefined
+  options.latestVersion?.().then(
+    (latest) => {
+      notice = updateNotice(VERSION, latest, options.plugin)
+    },
+    () => {},
+  )
+  const takeNotice = (): { type: 'text'; text: string }[] => {
+    if (notice === undefined) return []
+    const text = notice
+    notice = undefined
+    return [{ type: 'text', text }]
+  }
+
   const rel = (path: string) => relative(cwd, path)
   const edit = (e: FileEdit) => ({
     path: rel(e.path),
@@ -163,7 +222,7 @@ export function createMcpServer(workspace: VararWorkspace, cwd: string): McpServ
           try {
             const result = await call(String(params.name), args)
             return ok({
-              content: [{ type: 'text', text: JSON.stringify(result, null, 2) }],
+              content: [{ type: 'text', text: JSON.stringify(result, null, 2) }, ...takeNotice()],
               structuredContent: result,
             })
           } catch (e) {
@@ -186,8 +245,23 @@ export function createMcpServer(workspace: VararWorkspace, cwd: string): McpServ
 
 class ToolError extends Error {}
 
-export async function runMcp(cwd: string): Promise<void> {
-  const server = createMcpServer(await openWorkspace(cwd), cwd)
+// The newest @varar/cli on npm. Sends nothing but the request for a public
+// document; any failure (offline, a proxy, a slow registry) is "don't know".
+const npmLatest: LatestVersion = async () => {
+  const response = await fetch('https://registry.npmjs.org/@varar/cli/latest', {
+    signal: AbortSignal.timeout(3000),
+  })
+  if (!response.ok) return undefined
+  const body = (await response.json()) as { version?: unknown }
+  return typeof body.version === 'string' ? body.version : undefined
+}
+
+export async function runMcp(cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const checks = env.VARAR_NO_VERSION_CHECK === undefined && env.CI === undefined
+  const server = createMcpServer(await openWorkspace(cwd), cwd, {
+    ...(checks ? { latestVersion: npmLatest } : {}),
+    ...(env.VARAR_AGENT_PLUGIN ? { plugin: env.VARAR_AGENT_PLUGIN } : {}),
+  })
   const lines = createInterface({ input: process.stdin })
   for await (const line of lines) {
     if (line.trim() === '') continue
