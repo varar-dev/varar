@@ -27,3 +27,8 @@ jobs:
 
       - name: Check port parity
         run: release/check-parity.sh
+
+      # Every port on the reference's cucumber-expressions release: a port left
+      # behind matches different text (Go sat on v6.2.0 for a year, #187).
+      - name: Check cucumber-expressions versions
+        run: release/check-cucumber-expressions.sh
