@@ -2,12 +2,15 @@ package dev.varar.junit;
 
 import dev.varar.config.Config;
 import dev.varar.core.Drift;
+import dev.varar.core.Select;
 import dev.varar.runner.BaselineStores;
 import dev.varar.runner.Discovery;
+import dev.varar.runner.Group;
 import dev.varar.runner.StepLoader;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.platform.engine.EngineDiscoveryRequest;
 import org.junit.platform.engine.ExecutionRequest;
@@ -34,6 +37,19 @@ import org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine;
  */
 public final class OathTestEngine extends HierarchicalTestEngine<OathEngineExecutionContext> {
 
+    /** Where {@code VARAR_GROUP} is read from: the process environment, but for tests. */
+    private final Map<String, String> env;
+
+    /** The engine the {@code ServiceLoader} finds: reads this process's environment. */
+    public OathTestEngine() {
+        this(System.getenv());
+    }
+
+    /** An engine that reads {@code VARAR_GROUP} from {@code env} — for tests. */
+    OathTestEngine(Map<String, String> env) {
+        this.env = Map.copyOf(env);
+    }
+
     @Override
     public String getId() {
         return "varar";
@@ -43,13 +59,34 @@ public final class OathTestEngine extends HierarchicalTestEngine<OathEngineExecu
     public TestDescriptor discover(EngineDiscoveryRequest discoveryRequest, UniqueId uniqueId) {
         OathEngineDescriptor engineDescriptor = new OathEngineDescriptor(uniqueId);
         Config config = ConfigBridge.fromConfigurationParameters(discoveryRequest.getConfigurationParameters());
+        Path root = ConfigBridge.rootFrom(discoveryRequest.getConfigurationParameters());
+        // The group VARAR_GROUP picked (ADR 0020), and its selector resolved against the project.
+        // An undeclared group, a missing selection file, or a selection file line naming no
+        // discovered oath fails the run here, before any example runs: the engine's only child is
+        // then the failing leaf that says so. Lines naming a discovered oath are checked when that
+        // oath plans.
+        String group = Group.fromEnv(env);
+        Select.ResolvedSelector selector = null;
+        if (group != null) {
+            List<String> oathPaths = oathPathsOnDisk(config, root);
+            try {
+                selector = Group.resolve(root, config, group, oathPaths);
+                Group.checkStrayLines(selector, oathPaths);
+            } catch (Group.GroupException | Select.SelectionException e) {
+                engineDescriptor.addChild(new GroupErrorDescriptor(
+                        uniqueId.append(GroupErrorDescriptor.SEGMENT_TYPE, group),
+                        "varar:group: " + e.getMessage(),
+                        null,
+                        e.getMessage()));
+                return engineDescriptor;
+            }
+        }
         StepLoader.LoadedSteps loadedSteps =
-                StepLoader.loadSteps(config.steps(), Thread.currentThread().getContextClassLoader());
+                StepLoader.loadSteps(config.steps(), Thread.currentThread().getContextClassLoader(), group);
         engineDescriptor.setLoadedSteps(loadedSteps);
         DiscoveryIssueReporter issueReporter =
                 DiscoveryIssueReporter.forwarding(discoveryRequest.getDiscoveryListener(), uniqueId);
-        Path root = ConfigBridge.rootFrom(discoveryRequest.getConfigurationParameters());
-        new DiscoverySelectorResolver(config, root, loadedSteps)
+        new DiscoverySelectorResolver(config, root, loadedSteps, group, selector)
                 .resolveSelectors(discoveryRequest, engineDescriptor, issueReporter);
         pruneStaleBaselines(engineDescriptor, config, root);
         return engineDescriptor;
@@ -78,24 +115,27 @@ public final class OathTestEngine extends HierarchicalTestEngine<OathEngineExecu
      * pruning on that basis could delete every live baseline.
      */
     private static void pruneStaleBaselines(OathEngineDescriptor engineDescriptor, Config config, Path root) {
-        List<Path> onDisk = Discovery.findOaths(config.docsInclude(), config.docsExclude(), root);
+        List<String> onDisk = oathPathsOnDisk(config, root);
         if (onDisk.isEmpty()) {
             return;
         }
-        Set<String> keep = new LinkedHashSet<>();
-        for (Path oath : onDisk) {
-            keep.add(root.toAbsolutePath()
-                    .normalize()
-                    .relativize(oath.toAbsolutePath().normalize())
-                    .toString()
-                    .replace('\\', '/'));
-        }
+        Set<String> keep = new LinkedHashSet<>(onDisk);
         for (TestDescriptor child : engineDescriptor.getChildren()) {
             if (child instanceof OathFileDescriptor fileDescriptor) {
                 keep.add(fileDescriptor.oathPath());
             }
         }
         Drift.pruneBaselines(BaselineStores.file(root.toAbsolutePath().normalize()), keep, updateMode());
+    }
+
+    /** The oaths the {@code docs} globs discover under {@code root}: relative, POSIX-separated. */
+    private static List<String> oathPathsOnDisk(Config config, Path root) {
+        Path base = root.toAbsolutePath().normalize();
+        return Discovery.findOaths(config.docsInclude(), config.docsExclude(), root).stream()
+                .map(oath -> base.relativize(oath.toAbsolutePath().normalize())
+                        .toString()
+                        .replace('\\', '/'))
+                .toList();
     }
 
     /** Same acknowledgment switch the resolver honours: {@code -Dvarar.update} / {@code VARAR_UPDATE}. */

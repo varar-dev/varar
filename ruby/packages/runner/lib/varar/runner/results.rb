@@ -15,22 +15,31 @@ module Varar
     # collector and cannot drift from each other, or from the TypeScript
     # reporter this is a port of.
     class Results
-      def initialize
+      # +group+ is the group the run picked with VARAR_GROUP (ADR 0020), or nil
+      # when it ran every example. It goes in every payload, and puts the files
+      # under `.varar/<group>/`.
+      def initialize(group: nil)
+        @group = group
         @sources = {}
         @examples = {}
         # Per oath: the other documents its steps were spliced in from (ADR 0016).
         @documents = {}
       end
 
-      # `<root>/.varar/<oath_path>.json` — the file the LSP watches.
-      def self.result_file_path(root, oath_path)
-        File.join(root, '.varar', "#{oath_path}.json")
+      # `<root>/.varar/<oath_path>.json` — the file the LSP watches. A run that
+      # picked a group (ADR 0020) writes under `.varar/<group>/`, so it never
+      # overwrites the full run's result and each level's verdict can be read
+      # side by side.
+      def self.result_file_path(root, oath_path, group = nil)
+        return File.join(root, '.varar', "#{oath_path}.json") if group.nil?
+
+        File.join(root, '.varar', group, "#{oath_path}.json")
       end
 
       # Writes one oath's results: 2-space indent plus a trailing newline,
       # matching `JSON.stringify(results, null, 2)` in the TypeScript port.
       def self.write(root, results)
-        out = result_file_path(root, results.oath_path)
+        out = result_file_path(root, results.oath_path, results.group)
         FileUtils.mkdir_p(File.dirname(out))
         File.write(out, "#{JSON.pretty_generate(Core::Results.to_wire(results))}\n", encoding: 'UTF-8')
         out
@@ -75,7 +84,8 @@ module Varar
                                  oath_path: oath_path,
                                  source_hash: Core::Hash32.hash_source(@sources[oath_path]),
                                  examples: self.class.document_order(recorded),
-                                 documents: documents
+                                 documents: documents,
+                                 group: @group
                                ))
       end
 

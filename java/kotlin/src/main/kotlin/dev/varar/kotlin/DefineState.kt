@@ -53,6 +53,13 @@ interface RunContext {
      * cannot change the verdict.
      */
     val failure: Throwable?
+
+    /**
+     * The group picked for this run with `VARAR_GROUP` (ADR 0020), or `null` when none was: every
+     * example runs. One switch can then drive both which examples run and which driver the state is
+     * assembled from: `steps({ run: RunContext -> Library(openDriver(run.group ?: "direct")) })`.
+     */
+    val group: String?
 }
 
 /** A state factory that receives the example's [RunContext]; see [steps]. */
@@ -96,6 +103,8 @@ fun <C : Any> steps(
                         object : RunContext {
                             override val failure: Throwable?
                                 get() = run.failure().orElse(null)
+
+                            override val group: String? = run.group().orElse(null)
                         }
                     )
                 )

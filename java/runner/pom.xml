@@ -15,14 +15,19 @@
   <name>varar-runner (Java) — shared imperative shell</name>
   <description>
     Config, discovery, step loading, run orchestration, and failure rendering for
-    Varar test-runner adapters. Depends only on varar (no JUnit-Platform types —
-    that is varar-junit's job).
+    Varar test-runner adapters. Depends only on varar and its config reader (no
+    JUnit-Platform types — that is varar-junit's job).
   </description>
 
   <dependencies>
     <dependency>
       <groupId>dev.varar</groupId>
       <artifactId>varar</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>dev.varar</groupId>
+      <artifactId>config</artifactId>
       <version>${project.version}</version>
     </dependency>
   </dependencies>

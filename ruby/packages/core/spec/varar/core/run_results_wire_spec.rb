@@ -18,6 +18,7 @@ module Varar
       let(:results) do
         OathResults.new(
           version: 3,
+          group: 'browser',
           oath_path: 'varar/library.md',
           source_hash: 'fnv1a:1622dfca',
           documents: [
@@ -77,7 +78,10 @@ module Varar
                 ExampleFailure.new(line: 28, message: 'the page did not close', stack: '<stack>'),
                 ExampleFailure.new(line: 28, message: 'the server did not stop', stack: '<stack>')
               ]
-            )
+            ),
+            # The run picked a group this example is not in (ADR 0020): it did
+            # not run, and has neither failure nor release_failures.
+            ExampleResult.new(name: 'Lea borrowed *Persuasion*', status: 'skipped', lines: [31, 32])
           ]
         )
       end

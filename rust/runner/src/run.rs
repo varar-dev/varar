@@ -54,8 +54,20 @@ pub fn run_example(
     context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
     index: usize,
 ) -> Result<(), StepFailure> {
+    run_example_in_group(plan, context_factory, index, None)
+}
+
+/// As [`run_example`], in a run that picked `group` with `VARAR_GROUP` (ADR
+/// 0020): the factory finds it on the run context.
+pub fn run_example_in_group(
+    plan: &ExecutionPlan,
+    context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
+    index: usize,
+    group: Option<&str>,
+) -> Result<(), StepFailure> {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: group.map(str::to_string),
         create_context: Some(Box::new(|file: &str, run: &RunContext| context_factory(file, run))),
         release_context: None,
         observer: None,

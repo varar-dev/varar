@@ -22,6 +22,10 @@ export interface RunContext {
   // release runs, so a release can capture evidence (a screenshot, a server
   // log). Read-only: looking cannot change the verdict.
   readonly failure?: unknown
+  // The group picked for this run with `VARAR_GROUP` (ADR 0020), or absent
+  // when none was: every example runs. One switch can then drive both which
+  // examples run and which driver the state is assembled from.
+  readonly group?: string
 }
 
 // The shell's side of one example's run context for one step file.
@@ -31,9 +35,10 @@ export class ExampleRun {
   #released = false
   readonly context: RunContext
 
-  constructor() {
+  constructor(group?: string) {
     const self = this
     this.context = Object.freeze({
+      ...(group !== undefined ? { group } : {}),
       use<T extends Releasable>(resource: T): T {
         if (self.#released) {
           throw new Error("use() was called after the example's state was released")

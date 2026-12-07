@@ -21,6 +21,10 @@ module Varar
   # error for a sensor. nil while the example runs and when it passed; set
   # before any release runs, so a release can capture evidence (a screenshot, a
   # server log). Read-only: looking cannot change the verdict.
+  #
+  # +group+ is the group picked for this run with VARAR_GROUP (ADR 0020), or
+  # nil when none was: every example runs. One switch can then drive both which
+  # examples run and which driver the state is assembled from.
   class RunContext
     def initialize(run)
       @run = run
@@ -37,13 +41,18 @@ module Varar
     def failure
       @run.failure
     end
+
+    def group
+      @run.group
+    end
   end
 
   # The shell's side of one example's run context for one step file.
   class ExampleRun
-    attr_reader :context, :failure
+    attr_reader :context, :failure, :group
 
-    def initialize
+    def initialize(group = nil)
+      @group = group&.dup&.freeze
       @releases = []
       @released = false
       @failure = nil

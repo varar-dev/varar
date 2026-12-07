@@ -23,7 +23,7 @@
 
 use std::any::Any;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
@@ -38,8 +38,10 @@ use varar_core::reference::{OathWorkspace, build_workspace};
 use varar_core::registry::Registry;
 pub use varar_core::release::RunContext;
 use varar_core::result::{ExampleResult, Status};
+use varar_core::select::{ResolvedSelector, SelectableExample, select_examples};
 use varar_runner::{
-    FileBaselineStore, Results, example_names, find_oaths, plan_oath, render_failure, run_example,
+    FileBaselineStore, Results, example_names, find_oaths, group_from_env, plan_oath,
+    render_failure, resolve_group, run_example, run_example_in_group,
 };
 
 /// Build a registry (`fn`, not a closure — must be `Send + Copy`).
@@ -136,6 +138,7 @@ fn cached_run<M>(
     context: impl StateFactory<M>,
     index: usize,
     workspace: &Arc<OathWorkspace>,
+    group: Option<&str>,
 ) -> Result<(), varar_core::error::StepFailure> {
     let execution = PLANS.with(|plans| {
         if let Some(cached) = plans.borrow().get(oath_file)
@@ -159,7 +162,7 @@ fn cached_run<M>(
         execution
     });
     let context_factory = move |file: &str, run: &RunContext| context.create(file, run);
-    run_example(&execution, &context_factory, index)
+    run_example_in_group(&execution, &context_factory, index, group)
 }
 
 /// The failing trial each error-severity plan diagnostic becomes (ADR 0016), as
@@ -195,6 +198,24 @@ pub fn trials<M>(
     trials
 }
 
+/// Every example (and any drift) as trials, in a run that picked `group` with
+/// `VARAR_GROUP` (ADR 0020) — `None` runs every example. An example outside the
+/// group becomes an IGNORED trial, `cargo test`'s own skip, and is recorded in
+/// `results` as skipped right away: an ignored trial never runs. Planning,
+/// diagnostics and drift still cover every example, whatever the group.
+///
+/// `Err` — before any example runs — when the config declares no such group,
+/// its selection file is missing, or a line of it selects nothing.
+pub fn trials_in_group<M>(
+    root: &Path,
+    build_registry: BuildRegistry,
+    context: impl StateFactory<M>,
+    group: Option<&str>,
+    results: &Arc<Mutex<Results>>,
+) -> Result<(Vec<Trial>, Vec<String>), String> {
+    trials_recording(root, build_registry, context, group, results)
+}
+
 /// As [`trials`], but returning the new-example notices (#120) instead of
 /// printing them: one line per paragraph that became an example since the
 /// baseline this run rewrote. Never gated — [`run`] prints them to stderr.
@@ -203,7 +224,10 @@ pub fn trials_and_notices<M>(
     build_registry: BuildRegistry,
     context: impl StateFactory<M>,
 ) -> (Vec<Trial>, Vec<String>) {
-    trials_recording(root, build_registry, context, &Arc::new(Mutex::new(Results::new())))
+    let group = group_from_env();
+    let results = Arc::new(Mutex::new(Results::in_group(group.clone())));
+    trials_recording(root, build_registry, context, group.as_deref(), &results)
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn print_notices(notices: &[String]) {
@@ -218,9 +242,10 @@ fn trials_recording<M>(
     root: &Path,
     build_registry: BuildRegistry,
     context: impl StateFactory<M>,
+    group: Option<&str>,
     results: &Arc<Mutex<Results>>,
-) -> (Vec<Trial>, Vec<String>) {
-    let config = read_config(root);
+) -> Result<(Vec<Trial>, Vec<String>), String> {
+    let config = varar_config::read_config(root)?;
     let update = matches!(std::env::var("VARAR_UPDATE").as_deref(), Ok("1") | Ok("true"));
     let mut trials = Vec::new();
     let mut notices = Vec::new();
@@ -240,6 +265,15 @@ fn trials_recording<M>(
                 .replace('\\', "/")
         })
         .collect();
+
+    // The group this run picked (ADR 0020), resolved before anything is
+    // touched: an undeclared group or a missing selection file fails the run
+    // before any example runs.
+    let selector = match group {
+        Some(group) => Some(resolve_group(root, &config, group, &keep)?),
+        None => None,
+    };
+
     prune_baselines(&mut FileBaselineStore::new(root), &keep, update);
 
     // Whether a section is a standalone example depends on whether another oath
@@ -247,20 +281,29 @@ fn trials_recording<M>(
     // config globs — the full set, for the same reason baseline pruning is.
     let workspace = Arc::new(project_workspace(&oaths, root));
 
-    for oath_path in oaths {
-        let source = std::fs::read_to_string(&oath_path).unwrap_or_default();
-        // An oath's identity is its workspace-relative POSIX path, not its
-        // basename: `doc.path` means the same string in every port, so a
-        // relative reference from one oath to another resolves alike and two
-        // same-named oaths stay distinct (ADR 0016).
-        let rel = oath_path
-            .strip_prefix(root)
-            .unwrap_or(&oath_path)
-            .to_string_lossy()
-            .replace('\\', "/");
+    // Every oath is planned before any trial is made, so the group selects
+    // from the whole project at once — and a selection that fails, fails the
+    // run before any example runs. An oath's identity is its workspace-relative
+    // POSIX path (`keep`), not its basename: `doc.path` means the same string
+    // in every port, so a relative reference from one oath to another resolves
+    // alike and two same-named oaths stay distinct (ADR 0016).
+    let planned: Vec<(String, String, ExecutionPlan)> = oaths
+        .iter()
+        .zip(&keep)
+        .map(|(oath_path, rel)| {
+            let source = std::fs::read_to_string(oath_path).unwrap_or_default();
+            let registry = build_registry();
+            let execution = plan_oath(rel, &source, &registry, &workspace);
+            (rel.clone(), source, execution)
+        })
+        .collect();
+    let selected = match &selector {
+        Some(selector) => Some(selected_examples(selector, &planned)?),
+        None => None,
+    };
+    let group: Option<Arc<str>> = group.map(Arc::from);
 
-        let registry = build_registry();
-        let execution = plan_oath(&rel, &source, &registry, &workspace);
+    for (rel, source, execution) in planned {
         for (name, message) in diagnostic_failures(&rel, &execution) {
             trials.push(Trial::test(name, move || Err(Failed::from(message))));
         }
@@ -287,10 +330,32 @@ fn trials_recording<M>(
                 .map(|s| s.match_span.start_line)
                 .collect();
             lines.dedup();
+            let trial_name = format!("{rel}::{display}");
+            if let Some(selected) = &selected
+                && !selected.contains(&(rel.clone(), example.key.clone()))
+            {
+                // Outside the group: libtest's own skip. An ignored trial never
+                // runs, so it is recorded here. Run anyway with `--ignored`, it
+                // still runs nothing: the group decides what runs.
+                if let Ok(mut results) = results.lock() {
+                    let skipped = ExampleResult {
+                        name,
+                        status: Status::Skipped,
+                        lines,
+                        failure: None,
+                        release_failures: Vec::new(),
+                    };
+                    results.record(&path, &src, skipped, &referenced);
+                }
+                trials.push(Trial::test(trial_name, || Ok(())).with_ignored_flag(true));
+                continue;
+            }
             let recorder = Arc::clone(results);
             let ws = Arc::clone(&workspace);
-            trials.push(Trial::test(format!("{rel}::{display}"), move || {
-                let outcome = cached_run(&path, &src, build_registry, context, index, &ws);
+            let group = group.clone();
+            trials.push(Trial::test(trial_name, move || {
+                let outcome =
+                    cached_run(&path, &src, build_registry, context, index, &ws, group.as_deref());
                 let recorded = match &outcome {
                     Ok(()) => ExampleResult {
                         name: name.clone(),
@@ -339,28 +404,60 @@ fn trials_recording<M>(
             }));
         }
     }
-    (trials, notices)
+    Ok((trials, notices))
+}
+
+/// The `(oath path, key)` of every example the group selects, chosen from the
+/// whole project at once. A selection file line that selects nothing is an
+/// error (ADR 0020): the selection must not shrink quietly.
+fn selected_examples(
+    selector: &ResolvedSelector,
+    planned: &[(String, String, ExecutionPlan)],
+) -> Result<HashSet<(String, String)>, String> {
+    let selectable: Vec<SelectableExample> = planned
+        .iter()
+        .flat_map(|(rel, _, execution)| {
+            execution.examples.iter().map(|ex| SelectableExample {
+                oath_path: rel.clone(),
+                key: ex.key.clone(),
+                tags: ex.tags.clone(),
+            })
+        })
+        .collect();
+    let chosen = select_examples(selector, &selectable).map_err(|e| e.message)?;
+    Ok(chosen
+        .into_iter()
+        .map(|ex| (ex.oath_path.clone(), ex.key.clone()))
+        .collect())
 }
 
 /// The `harness = false` entry point: parse `cargo test` args, build the trials,
 /// run, and exit with the appropriate status. Never returns.
 pub fn run<M>(root: &Path, build_registry: BuildRegistry, context: impl StateFactory<M>) {
     let args = Arguments::from_args();
-    let results = Arc::new(Mutex::new(Results::new()));
-    let (trials, notices) = trials_recording(root, build_registry, context, &results);
+    let group = group_from_env();
+    let results = Arc::new(Mutex::new(Results::in_group(group.clone())));
+    let (trials, notices) =
+        match trials_recording(root, build_registry, context, group.as_deref(), &results) {
+            Ok(made) => made,
+            // A broken config or group fails the run before any example runs.
+            Err(message) => {
+                eprintln!("error: {message}");
+                std::process::exit(101);
+            }
+        };
     let conclusion = libtest_mimic::run(&args, trials);
     // `cargo test` has no end-of-run hook, so this is the moment: every trial has
-    // finished, and nothing has exited yet (ADR 0014).
-    if let Ok(mut results) = results.lock() {
+    // finished, and nothing has exited yet (ADR 0014). Listing runs nothing, so
+    // it records nothing either.
+    if !args.list
+        && let Ok(mut results) = results.lock()
+    {
         results.flush_all(root);
     }
     // After the test output, where it is seen rather than scrolled past.
     print_notices(&notices);
     conclusion.exit();
-}
-
-fn read_config(root: &Path) -> varar_config::Config {
-    varar_config::read_config(root).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// Parse every discovered oath so references resolve and consumed sections are

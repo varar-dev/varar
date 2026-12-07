@@ -39,6 +39,7 @@ final class VararCase {
     this.exampleName = '',
     this.lines = const [],
     this.referenced = const {},
+    this.selected = true,
   });
 
   /// The oath's path relative to the project root, POSIX separators.
@@ -61,6 +62,23 @@ final class VararCase {
 
   /// The other documents this example's steps were spliced in from, by path.
   final Map<String, String> referenced;
+
+  /// False when the run picked a group (ADR 0020) this example is not in: it
+  /// is declared skipped, recorded as `skipped`, and never runs. Findings are
+  /// always selected — drift and diagnostics are checked whatever the group.
+  final bool selected;
+}
+
+// A planned example as the core's selectExamples sees it.
+final class _Selectable implements SelectableExample {
+  const _Selectable(this.oathPath, this.example);
+  @override
+  final String oathPath;
+  final PlannedExample example;
+  @override
+  String get key => example.key;
+  @override
+  List<String> get tags => example.tags;
 }
 
 /// Enumerate every example (and every finding) of the oaths under [root],
@@ -70,33 +88,55 @@ final class VararCase {
 /// and unless [update] is set each drifted paragraph becomes a failing case.
 /// Each paragraph that became an example as the baseline was rewritten is
 /// written to [notices] (#120) — a notice, never a failure.
+///
+/// [group] is the group the run picked (ADR 0020): the examples outside it
+/// are collected unselected. A group the config does not declare, a missing
+/// selection file, or a selection file line that selects nothing throws a
+/// [SelectionError] before anything is written.
 List<VararCase> collectVarar(
   Iterable<Steps<Object?>> steps, {
   String root = '.',
   bool update = false,
   StringSink? notices,
+  String? group,
 }) {
   final config = readConfig(root);
-  final loaded = loadSteps(steps);
   final store = FileBaselineStore(root);
   final files = findOaths(config, root);
   final sources = {for (final f in files) toOathPath(root, f): File(f).readAsStringSync()};
+  final selector = group == null ? null : resolveGroup(root, config, group, sources.keys);
+  final loaded = loadSteps(steps, group: group);
 
   // Drop baselines for oaths the config no longer discovers (#70). Once per
   // run, against everything the docs globs match — which this always is:
   // `dart test --name` filters the tests, not the discovery.
-  final pruned = pruneLock(lockText: store.read(), keepPaths: sources.keys, update: update);
-  if (pruned.lockText != null) store.write(pruned.lockText!);
-
   // Whether a section is a standalone example depends on whether another oath
   // references it, which is whole-project knowledge (ADR 0016).
   final docs = {for (final e in sources.entries) e.key: parse(e.key, e.value)};
   final workspace = buildWorkspace(docs.values.toList());
+  final plans = {
+    for (final MapEntry(:key, :value) in docs.entries) key: plan(value, loaded.registry, workspace),
+  };
+
+  // The whole project is planned at once, so the group selects from every
+  // example in one call — a selection file line naming an example of no oath
+  // fails here, before any example runs or the lock is touched. Planning,
+  // diagnostics and drift still cover every example.
+  final selected =
+      selector == null
+          ? null
+          : selectExamples(selector, [
+            for (final MapEntry(:key, :value) in plans.entries)
+              for (final example in value.examples) _Selectable(key, example),
+          ]).map((s) => s.example).toSet();
+
+  final pruned = pruneLock(lockText: store.read(), keepPaths: sources.keys, update: update);
+  if (pruned.lockText != null) store.write(pruned.lockText!);
 
   final cases = <VararCase>[];
   for (final MapEntry(key: oathPath, value: source) in sources.entries) {
     final doc = docs[oathPath]!;
-    final executionPlan = plan(doc, loaded.registry, workspace);
+    final executionPlan = plans[oathPath]!;
     final queued = collectExamples(
       executionPlan,
       createContext: loaded.createContext,
@@ -115,6 +155,7 @@ List<VararCase> collectVarar(
           exampleName: example.name,
           lines: exampleLines(example),
           referenced: referenced,
+          selected: selected == null || selected.contains(example),
         ),
       );
     }
@@ -196,17 +237,20 @@ T fixture<T>() {
 /// directory `dart test` runs in), grouped by oath. [steps] is every step
 /// file's `Steps`.
 ///
-/// Set `VARAR_UPDATE=1` to accept drift and re-record `varar.lock`.
+/// Set `VARAR_UPDATE=1` to accept drift and re-record `varar.lock`, and
+/// `VARAR_GROUP=<name>` to run only the examples of a group `varar.config.json`
+/// declares (ADR 0020) — every other example is reported skipped.
 ///
 /// By default each example is a plain `test`. Pass [declare] to declare them
 /// another way — `declare: testWidgets` runs every example as a Flutter widget
 /// test, with the `WidgetTester` available to its steps through [fixture].
 void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclarer<F>? declare}) {
   final update = const {'1', 'true'}.contains(Platform.environment['VARAR_UPDATE']);
-  final cases = collectVarar(steps, root: root, update: update);
+  final picked = groupFromEnv(Platform.environment);
+  final cases = collectVarar(steps, root: root, update: update, group: picked);
   // Run results for the language server (ADR 0014), written once every test
-  // has finished.
-  final results = ResultsCollector();
+  // has finished — under .varar/<group>/ for a group run.
+  final results = ResultsCollector(group: picked);
   tearDownAll(() => results.flush(root));
 
   final byOath = <String, List<VararCase>>{};
@@ -216,6 +260,18 @@ void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclare
   for (final MapEntry(key: oathPath, value: oathCases) in byOath.entries) {
     group(oathPath, () {
       for (final c in oathCases) {
+        if (!c.selected) {
+          // package:test's own skip, declared rather than decided in the body:
+          // the example never runs, not even a `declare:` function's setup.
+          results.record(
+            c.oathPath,
+            c.source,
+            ExampleResult.skipped(name: c.exampleName, lines: c.lines),
+            c.referenced,
+          );
+          test(c.name, () {}, skip: 'not in the group picked with VARAR_GROUP=$picked');
+          continue;
+        }
         Future<void> body() async {
           final run = c.run;
           if (run == null) fail(c.message!);

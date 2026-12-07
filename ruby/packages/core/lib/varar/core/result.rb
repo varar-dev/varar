@@ -37,7 +37,9 @@ module Varar
     # failed. `release_failures` are the errors raised while releasing its state
     # (ADR 0021), reported in addition to `failure`, never instead of it; empty
     # when there were none, and then absent on the wire. `status` is `failed`
-    # when the example has a `failure` or any `release_failures`.
+    # when the example has a `failure` or any `release_failures`, and `skipped`
+    # when the run picked a group the example is not in (ADR 0020): it did not
+    # run, and has neither.
     ExampleResult = Data.define(:name, :status, :lines, :failure, :release_failures) do
       def initialize(name:, status:, lines:, failure: nil, release_failures: [])
         super(name: name, status: status, lines: lines, failure: failure,
@@ -53,8 +55,10 @@ module Varar
     # source hash as run (ADR 0016).
     ReferencedDocument = Data.define(:path, :source_hash)
 
-    OathResults = Data.define(:version, :oath_path, :source_hash, :examples, :documents) do
-      def initialize(version:, oath_path:, source_hash:, examples:, documents: [])
+    # `group` is the group the run picked with VARAR_GROUP (ADR 0020); nil when
+    # it ran every example, and then absent on the wire.
+    OathResults = Data.define(:version, :oath_path, :source_hash, :examples, :documents, :group) do
+      def initialize(version:, oath_path:, source_hash:, examples:, documents: [], group: nil)
         super
       end
     end
@@ -69,11 +73,10 @@ module Varar
       module_function
 
       def to_wire(results)
-        out = {
-          'version' => results.version,
-          'oathPath' => results.oath_path,
-          'sourceHash' => results.source_hash
-        }
+        out = { 'version' => results.version }
+        out['group'] = results.group unless results.group.nil?
+        out['oathPath'] = results.oath_path
+        out['sourceHash'] = results.source_hash
         unless results.documents.empty?
           out['documents'] = results.documents.map { |d| { 'path' => d.path, 'sourceHash' => d.source_hash } }
         end

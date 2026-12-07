@@ -30,7 +30,7 @@ bound by matching phrases in the text.
 | `World` and untyped state | `steps` — a typed state factory per oath; every example starts fresh. |
 | `Before` / `After` hooks | None in Varar. Use your test runner's own `beforeEach` / `afterEach` for the whole run. What one example's state acquires, its factory [releases](/reference/stimuli/#releasing-what-the-state-acquired), the language's own way. |
 | `Background:` | A [**reference block**](/how-to/share-setup-between-examples/): a link to the section that describes the shared world state splices its steps in. It also works mid-example and at the end, across files, and is visible at the point of use. |
-| Tags | Not in v1. |
+| Tags and `--tags` expressions | [Tag comments](/reference/examples/#tags) (`<!-- @smoke -->`), invisible when the Markdown is rendered. There is no tag expression language: `varar.config.json` declares named [groups](/reference/configuration/#groups) — by tag, by glob or by a selection file — and `VARAR_GROUP` picks one. Examples outside it are reported as skipped. |
 | A separate test-run artefact | The document *is* the test. There is no report that drifts from the docs, because the docs are what ran. |
 
 ## Migrating from Cucumber

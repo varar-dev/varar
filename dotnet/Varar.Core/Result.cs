@@ -20,6 +20,12 @@ public enum ExampleStatus
 {
     Passed,
     Failed,
+
+    /// <summary>
+    /// The run picked a group the example is not in (ADR 0020): it did not run, and has neither a
+    /// failure nor release failures.
+    /// </summary>
+    Skipped,
 }
 
 /// <summary>
@@ -75,12 +81,17 @@ public sealed record ExampleResult(
 /// Every OTHER document this run's steps came from — the oaths a reference block pulled steps in
 /// from (ADR 0016), with their hashes as run. Empty when no step was spliced in.
 /// </param>
+/// <param name="Group">
+/// The group the run picked with <c>VARAR_GROUP</c> (ADR 0020), whose results are written under
+/// <c>.varar/&lt;group&gt;/</c>. Null when the run ran every example, and then absent from the file.
+/// </param>
 public sealed record OathResults(
     int Version,
     string OathPath,
     string SourceHash,
     ImmutableArray<ExampleResult> Examples,
-    ImmutableArray<ReferencedDocument> Documents = default)
+    ImmutableArray<ReferencedDocument> Documents = default,
+    string? Group = null)
 {
     /// <summary>The wire-format version this port writes (3: ADR 0020/0021).</summary>
     public const int CurrentVersion = 3;

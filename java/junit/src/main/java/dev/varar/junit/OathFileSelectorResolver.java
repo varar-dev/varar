@@ -7,8 +7,10 @@ import dev.varar.core.Drift;
 import dev.varar.core.Parse;
 import dev.varar.core.Plan;
 import dev.varar.core.Reference;
+import dev.varar.core.Select;
 import dev.varar.runner.BaselineStores;
 import dev.varar.runner.Discovery;
+import dev.varar.runner.Group;
 import dev.varar.runner.Run;
 import dev.varar.runner.StepLoader;
 import java.io.IOException;
@@ -100,10 +102,22 @@ final class OathFileSelectorResolver implements SelectorResolver {
     private final Drift.BaselineStore baselineStore;
     private final boolean update;
 
-    OathFileSelectorResolver(Config config, Path root, StepLoader.LoadedSteps loadedSteps) {
+    /** The group the run picked (ADR 0020) and its resolved selector; both {@code null} for none. */
+    private final String group;
+
+    private final Select.ResolvedSelector selector;
+
+    OathFileSelectorResolver(
+            Config config,
+            Path root,
+            StepLoader.LoadedSteps loadedSteps,
+            String group,
+            Select.ResolvedSelector selector) {
         this.config = config;
         this.root = root.toAbsolutePath().normalize();
         this.loadedSteps = loadedSteps;
+        this.group = group;
+        this.selector = selector;
         this.baselineStore = BaselineStores.file(this.root);
         this.update = "true".equals(System.getProperty("varar.update"))
                 || "1".equals(System.getenv("VARAR_UPDATE"))
@@ -363,9 +377,30 @@ final class OathFileSelectorResolver implements SelectorResolver {
         UniqueId uniqueId = parent.getUniqueId().append(OathFileDescriptor.SEGMENT_TYPE, oathPath);
         String content = readContent(source);
         Plan.ExecutionPlan plan = Run.planOath(oathPath, content, loadedSteps.registry(), workspace());
+        // Which of this oath's examples the group selects (ADR 0020); null when the run picked no
+        // group. A selection file line of this oath that selects nothing fails the oath with one
+        // varar:selection leaf, and none of its examples run: the selection must not shrink
+        // quietly. Planning, drift and diagnostics below still cover every example.
+        Set<String> selected = null;
+        String selectionError = null;
+        if (selector != null) {
+            try {
+                selected = Group.selectedKeys(selector, oathPath, plan.examples());
+            } catch (Select.SelectionException e) {
+                selected = Set.of();
+                selectionError = e.getMessage();
+            }
+        }
         OathFileDescriptor fileDescriptor =
-                new OathFileDescriptor(uniqueId, oathPath, source, content, loadedSteps, plan, root);
+                new OathFileDescriptor(uniqueId, oathPath, source, content, loadedSteps, plan, root, group, selected);
         mergeChildren(fileDescriptor, source, onlyLine);
+        if (selectionError != null) {
+            fileDescriptor.addChild(new GroupErrorDescriptor(
+                    uniqueId.append(GroupErrorDescriptor.SEGMENT_TYPE, "selection"),
+                    "varar:selection",
+                    source,
+                    selectionError));
+        }
         // Reconcile drift once per oath (only on a full-file discovery — never a single-example
         // re-run, where onlyLine is set): a clean run records/updates varar.lock; a paragraph
         // that was an example and no longer matches becomes a failing drift leaf.

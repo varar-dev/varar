@@ -11,6 +11,7 @@ import dev.varar.core.Reference;
 import dev.varar.core.Release;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -124,5 +125,25 @@ class RunContextTest {
     @Test
     void aStateThatIsNotCloseableHasNothingToRelease() {
         assertEquals(List.of(), Steps.close(new Plain(0)));
+    }
+
+    /** A state that remembers the group its factory was handed (ADR 0020). */
+    record Grouped(Optional<String> group) implements State {}
+
+    static final class GroupedSteps implements StepDefinitions<Grouped> {
+        @Override
+        public void register(Steps<Grouped> s) {
+            s.state(run -> new Grouped(run.group()));
+            s.stimulus("nothing happens", (Grouped g) -> g);
+        }
+    }
+
+    @Test
+    void theFactoryReceivesTheGroupPickedForTheRunAndNothingWithoutOne() {
+        Steps.Merged picked = Steps.merge(List.of(Steps.bind(new GroupedSteps())), "browser");
+        Steps.Merged none = Steps.merge(List.of(Steps.bind(new GroupedSteps())));
+        String file = "RunContextTest.java";
+        assertEquals(Optional.of("browser"), ((Grouped) picked.createContext().apply(file)).group());
+        assertEquals(Optional.empty(), ((Grouped) none.createContext().apply(file)).group());
     }
 }

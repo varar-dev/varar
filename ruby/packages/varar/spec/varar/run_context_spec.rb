@@ -123,5 +123,16 @@ module Varar
       steps(-> { { count: 0 } }) { nil }
       expect(contexts.create_context.call(__FILE__, Object.new)).to eq({ count: 0 })
     end
+
+    it 'hands the factory the group picked for the run, and nil when none was' do
+      seen = []
+      steps(lambda do |run|
+        seen << run.group
+        {}
+      end) { nil }
+      RegistryGlue.context_factory('browser').create_context.call(__FILE__, Object.new)
+      contexts.create_context.call(__FILE__, Object.new)
+      expect(seen).to eq(['browser', nil])
+    end
   end
 end

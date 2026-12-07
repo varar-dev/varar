@@ -152,6 +152,7 @@ fn threads_full_replacement_state_and_sensor_compares_return_against_last_captur
     let p = plan_of("# Adding\n\nI add 5. I add 3. the total is 8.", &r);
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(|_, _| Rc::new(Value::Int(0)) as Rc<dyn Any>)),
         release_context: None,
         observer: None,
@@ -351,6 +352,7 @@ fn create_context_is_called_fresh_once_per_example() {
     });
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(create),
         release_context: None,
         observer: None,
@@ -397,6 +399,7 @@ fn state_is_threaded_across_steps_sharing_the_same_file_no_new_context_per_step(
     });
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(create),
         release_context: None,
         observer: None,
@@ -783,6 +786,7 @@ fn observer_receives_a_fail_observation_when_a_sensor_panics() {
     let obs2 = obs.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
@@ -811,6 +815,7 @@ fn observer_receives_a_pass_observation_per_executed_step() {
     let obs2 = obs.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
@@ -841,6 +846,7 @@ fn observer_receives_a_fail_observation_when_a_step_throws() {
     let obs2 = obs.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),

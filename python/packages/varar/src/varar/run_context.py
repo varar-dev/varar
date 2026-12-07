@@ -18,7 +18,8 @@ make of the state. An ``async def`` generator works the same way. A plain
 
 The factory receives the example's :class:`RunContext` if it accepts an
 argument. Its ``failure`` is what failed the example, set before release runs,
-so a release can capture evidence (a screenshot, a server log).
+so a release can capture evidence (a screenshot, a server log). Its ``group``
+is the group the run picked with ``VARAR_GROUP`` (ADR 0020), or None.
 """
 from __future__ import annotations
 
@@ -30,10 +31,18 @@ from typing import Any
 class RunContext:
     """The run context of one example, as one step file's factory sees it."""
 
-    __slots__ = ("_failure",)
+    __slots__ = ("_failure", "_group")
 
-    def __init__(self) -> None:
+    def __init__(self, group: str | None = None) -> None:
         self._failure: BaseException | None = None
+        self._group = group
+
+    @property
+    def group(self) -> str | None:
+        """The group picked for this run with ``VARAR_GROUP`` (ADR 0020), or
+        None when none was: every example runs. One switch can then drive both
+        which examples run and which driver the state is assembled from."""
+        return self._group
 
     @property
     def failure(self) -> BaseException | None:
@@ -66,8 +75,8 @@ class ExampleRun:
     """The shell's side of one example's run context for one step file: calls
     the factory, and later resumes it to release what it acquired."""
 
-    def __init__(self, label: str) -> None:
-        self.context = RunContext()
+    def __init__(self, label: str, group: str | None = None) -> None:
+        self.context = RunContext(group)
         self._label = label
         self._generator: Generator[Any, None, None] | None = None
         self._async_generator: AsyncGenerator[Any, None] | None = None

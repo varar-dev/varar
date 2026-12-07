@@ -57,9 +57,14 @@ void main() {
     expect(() => run.context.use(1, (_) {}), throwsStateError);
   });
 
+  test('the run context carries the picked group, and none when no group was picked', () {
+    expect(ExampleRun(group: 'browser').context.group, 'browser');
+    expect(ExampleRun().context.group, isNull);
+  });
+
   group('through steps()', () {
-    Future<Object?> runOne(String markdown, Steps<Object?> s) async {
-      final loaded = loadSteps([s]);
+    Future<Object?> runOne(String markdown, Steps<Object?> s, {String? group}) async {
+      final loaded = loadSteps([s], group: group);
       final example =
           collectExamples(
             plan(parse('t.md', markdown), loaded.registry, emptyWorkspace()),
@@ -108,6 +113,13 @@ void main() {
         ..sensor('the name is {word} indeed', (Ctx c) => c.name);
       final err = await runOne('# X\n\nthe name is plain indeed.\n', s);
       expect(err, isNull);
+    });
+
+    test('a factory taking the run context receives the picked group', () async {
+      final s = steps<Ctx>((RunContext run) => (name: '${run.group}'))
+        ..sensor('the group is {word} indeed', (Ctx c) => c.name);
+      expect(await runOne('# X\n\nthe group is browser indeed.\n', s, group: 'browser'), isNull);
+      expect(await runOne('# X\n\nthe group is null indeed.\n', s), isNull);
     });
 
     test('a factory of any other shape is refused', () {

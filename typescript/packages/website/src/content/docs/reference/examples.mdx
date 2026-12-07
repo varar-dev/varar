@@ -267,6 +267,48 @@ A dangling reference is deliberately *not* [drift](#drift-detection): drift is
 because prose is a legitimate destination. A link-only block that resolves to
 nothing has no legitimate reading.
 
+## Tags
+
+A tag puts examples in a [group](/reference/configuration/#groups) by name.
+It is written as an HTML comment whose whole content is `@name` tokens, so it
+is invisible wherever the Markdown is rendered:
+
+```markdown
+<!-- @library -->
+# The library
+
+<!-- @browser @smoke -->
+## Borrowing
+
+<!-- @slow -->
+Maya borrowed *Emma*, due back on June 1, 2026.
+```
+
+A tag comment tags what comes right after it:
+
+- above the oath's **first heading**: every example in the oath;
+- above a **heading**: that section, including its subsections;
+- above a **paragraph** that is an example: that example.
+
+An example carries its own tags plus those of every section around it and of
+the oath. Every row of a [header-bound table](#header-bound-tables) carries the
+tags of the paragraph that binds it. A [reference block](#reference-blocks)
+lends its section's steps, not its tags.
+
+A tag name is lower-case letters, digits and hyphens, not starting with a
+hyphen. A comment with anything else in it is an ordinary comment and tags
+nothing. Tags are never part of an example's name or key, so adding or
+removing one is not drift.
+
+Two mistakes are reported:
+
+- **`tag-attaches-to-nothing`** (error): the comment sits above a table, a
+  fence, a `---`, prose, or the end of the file.
+- **`tag-merges-into-example`** (warning): the tagged paragraph continues the
+  example before it, because a comment does not separate examples. The tags
+  then apply to that whole example. Put a `---` or a heading above the comment
+  if you meant to start a new one.
+
 ## Tables and doc strings
 
 A table or a fenced code block (a **doc string**) is not an example on its own.

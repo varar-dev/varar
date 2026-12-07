@@ -27,6 +27,7 @@ import (
 
 // RunContext is one example's run, as one step file's factory sees it.
 type RunContext struct {
+	group    string
 	mu       sync.Mutex
 	closers  []io.Closer
 	failure  error
@@ -59,6 +60,19 @@ func Use[T io.Closer](run *RunContext, closer T) T {
 	run.Use(closer)
 	return closer
 }
+
+// Group is the group picked for this run with VARAR_GROUP (ADR 0020), or ""
+// when none was: every example runs. One switch can then drive both which
+// examples run and which driver the state is assembled from:
+//
+//	func State(file string, run *varar.RunContext) (any, error) {
+//	    level := run.Group()
+//	    if level == "" {
+//	        level = "direct"
+//	    }
+//	    return Ctx{Library: openDriver(level)}, nil
+//	}
+func (r *RunContext) Group() string { return r.group }
 
 // Failure is what failed the example: the error a step returned or panicked
 // with, or the mismatch for a sensor (a *core.FailureError, to errors.As for
@@ -116,9 +130,15 @@ type Factory interface {
 // factory: each example gets fresh run contexts, one per step file, released
 // when the example ends.
 func States[F Factory](factory F) func() core.ExampleStates {
+	return GroupStates(factory, "")
+}
+
+// GroupStates is States for a run that picked group (ADR 0020): every run
+// context it creates carries the group. An empty group is no group.
+func GroupStates[F Factory](factory F, group string) func() core.ExampleStates {
 	create := asStateFactory(factory)
 	return func() core.ExampleStates {
-		return &exampleStates{factory: create, runs: map[string]*RunContext{}}
+		return &exampleStates{factory: create, group: group, runs: map[string]*RunContext{}}
 	}
 }
 
@@ -136,11 +156,12 @@ func asStateFactory[F Factory](factory F) StateFactory {
 
 type exampleStates struct {
 	factory StateFactory
+	group   string
 	runs    map[string]*RunContext
 }
 
 func (e *exampleStates) Create(file string) (any, error) {
-	run := &RunContext{}
+	run := &RunContext{group: e.group}
 	e.runs[file] = run
 	return e.factory(file, run)
 }

@@ -11,16 +11,21 @@ namespace Varar.Runner;
 /// </summary>
 public static class StateContexts
 {
-    /// <summary>States from the factories the step classes declared with <c>Steps.State</c>.</summary>
-    public static ExampleContexts Of(Registry registry) =>
-        Of((file, run) => registry.ContextFactories.TryGetValue(file, out var factory) ? factory(run) : Value.Null);
+    /// <summary>
+    /// States from the factories the step classes declared with <c>Steps.State</c>. Each factory's
+    /// run context carries <paramref name="group"/>, the group picked for the run (ADR 0020).
+    /// </summary>
+    public static ExampleContexts Of(Registry registry, string? group = null) =>
+        Of(
+            (file, run) => registry.ContextFactories.TryGetValue(file, out var factory) ? factory(run) : Value.Null,
+            group);
 
     /// <summary>
     /// States from <paramref name="factory"/>, given the step file and its run context. On release
     /// the run context's <see cref="RunContext.Failure"/> is set first, then the last state is
-    /// disposed.
+    /// disposed. Every run context carries <paramref name="group"/> (ADR 0020).
     /// </summary>
-    public static ExampleContexts Of(Func<string, RunContext, Value> factory)
+    public static ExampleContexts Of(Func<string, RunContext, Value> factory, string? group = null)
     {
         // One run context per (example run, step file). Keyed weakly by the example's scope, so a
         // finished example's contexts go with it.
@@ -28,7 +33,7 @@ public static class StateContexts
         return new ExampleContexts(
             (file, scope) =>
             {
-                var run = new RunContext();
+                var run = new RunContext { Group = group };
                 runs.GetOrCreateValue(scope)[file] = run;
                 return factory(file, run);
             },

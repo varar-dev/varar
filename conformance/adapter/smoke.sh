@@ -201,6 +201,15 @@ run_contract() {
   #    The goldens pin that the diagnostic is in the plan; only this pins that it fails.
   assert_diagnostic_fails "$dir" "$command"
 
+  # 8. group-skips — VARAR_GROUP filters the run (ADR 0020). The group's examples run, every
+  #    other example is reported as SKIPPED rather than dropped or passed, and the run result
+  #    goes to .varar/<group>/ so it does not overwrite the full run's.
+  assert_group_skips "$dir" "$command"
+
+  # 9. unknown-group-fails — a group the config does not declare must fail the run before
+  #    any example runs. Falling back to running everything (or nothing) is the failure.
+  assert_unknown_group_fails "$dir" "$command"
+
   # Between projects, not just at exit — --all must not leave A's probe behind while B runs.
   restore_lock
 }
@@ -249,6 +258,57 @@ assert_diagnostic_fails() {
       "Got:" "$(tail -n 20 <<<"$output")"
   fi
   pass "diagnostic-fails ($code)"
+}
+
+# Run with the probe group picked: the suite stays green, and the group's result records say
+# which examples ran and which were skipped. Every project declares the group as a tag group,
+# and tags one example of varar/library.md with it — that oath must show a passed example
+# and a skipped one, and every record must carry the group.
+assert_group_skips() {
+  local dir="$1" command="$2" group output status oath record
+  local abs="$REPO_ROOT/$dir"
+  group="$(jq -r '.probe.group' "$MANIFEST")"
+  rm -rf "$abs/.varar/$group"
+  output="$(cd "$abs" && VARAR_GROUP="$group" eval "$command" 2>&1)" && status=0 || status=$?
+  if [ "$status" -ne 0 ]; then
+    fail "$dir: the suite failed with VARAR_GROUP=$group" \
+      "Examples outside the group are skipped, never failed." \
+      "Got:" "$(tail -n 20 <<<"$output")"
+  fi
+  while IFS= read -r oath; do
+    record="$abs/.varar/$group/$oath.json"
+    [ -f "$record" ] || fail "$dir: the group run wrote no .varar/$group/$oath.json" \
+      "A run that picked a group writes its results under .varar/<group>/ (ADR 0020)."
+    jq -e --arg g "$group" '.version == 3 and .group == $g' "$record" >/dev/null ||
+      fail "$dir: .varar/$group/$oath.json does not name the group" \
+        "Got: $(jq -c '{version, group}' "$record")"
+  done <<<"$(oaths_on_disk "$dir")"
+  record="$abs/.varar/$group/varar/library.md.json"
+  jq -e '([.examples[] | select(.status == "passed")] | length) >= 1
+         and ([.examples[] | select(.status == "skipped")] | length) >= 1
+         and ([.examples[] | select(.status == "skipped" and has("failure"))] | length) == 0' \
+    "$record" >/dev/null ||
+    fail "$dir: the group run did not report the library's untagged examples as skipped" \
+      "Expected a passed example (tagged @$group) and skipped ones, with no failure." \
+      "Got: $(jq -c '[.examples[] | {name, status}]' "$record")"
+  pass "group-skips ($group)"
+}
+
+assert_unknown_group_fails() {
+  local dir="$1" command="$2" group output status
+  local abs="$REPO_ROOT/$dir"
+  group="$(jq -r '.probe.unknownGroup' "$MANIFEST")"
+  output="$(cd "$abs" && VARAR_GROUP="$group" eval "$command" 2>&1)" && status=0 || status=$?
+  if [ "$status" -eq 0 ]; then
+    fail "$dir: the suite PASSED with VARAR_GROUP=$group, a group nobody declared" \
+      "An unknown group must fail the run before any example runs (ADR 0020)."
+  fi
+  if ! grep -qF "VARAR_GROUP=$group" <<<"$output"; then
+    fail "$dir: the suite failed, but not attributably on the unknown group" \
+      "Expected the output to name it: VARAR_GROUP=$group" \
+      "Got:" "$(tail -n 20 <<<"$output")"
+  fi
+  pass "unknown-group-fails"
 }
 
 # The oath paths a varar.lock lists (ADR 0017): the first tab-separated field of every line

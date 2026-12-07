@@ -33,7 +33,9 @@
     "name": "You're really not going to like it",
     "stalePath": "deep-thought.md",
     "diagnosticOath": "varar/zz-diagnostic-probe.md",
-    "diagnosticCode": "reference-not-found"
+    "diagnosticCode": "reference-not-found",
+    "group": "smoke",
+    "unknownGroup": "no-such-group"
   },
   "projects": [
     {

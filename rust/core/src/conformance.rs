@@ -453,6 +453,7 @@ pub fn run_conformance(
     let observed_writer = observed.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
+        group: None,
         create_context: Some(Box::new(context_factory)),
         release_context: None,
         observer: Some(Box::new(move |o: StepObservation| {

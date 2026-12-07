@@ -85,8 +85,12 @@ public class RunResultsWireTests
                     new ExampleFailure(28, "the page did not close", "<stack>"),
                     new ExampleFailure(28, "the server did not stop", "<stack>"),
                 ]),
+
+            // Not in the group the run picked (ADR 0020): it did not run, so it has no failure.
+            new ExampleResult("Lea borrowed *Persuasion*", ExampleStatus.Skipped, [31, 32]),
         ],
-        [new ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")]);
+        [new ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")],
+        "browser");
 
     [Fact]
     public void TheWireFormatMatchesTheCrossPortFixture()

@@ -52,15 +52,17 @@ internal static class VararAdapter
     /// or the drift is accepted with <c>VARAR_UPDATE=1</c>.
     /// </remarks>
     public static IEnumerable<TestCase> Discover(string source, IMessageLogger? logger) =>
-        Discover(source, Workspace.Load, logger);
+        Discover(source, Workspace.Load, logger, Group.FromEnv());
 
     /// <summary>
     /// <see cref="Discover(string, IMessageLogger?)"/> with the workspace loader injected, so the
     /// discovery + drift-reconciliation logic can be unit-tested over a temp directory instead of a
-    /// built assembly. Same seam rationale as <see cref="ITestReporter"/>.
+    /// built assembly. Same seam rationale as <see cref="ITestReporter"/>. <paramref name="group"/>
+    /// is the group picked with <c>VARAR_GROUP</c> (ADR 0020), passed in so a test need not set the
+    /// process environment.
     /// </summary>
     internal static IEnumerable<TestCase> Discover(
-        string source, Func<string, Workspace?> loadWorkspace, IMessageLogger? logger)
+        string source, Func<string, Workspace?> loadWorkspace, IMessageLogger? logger, string? group = null)
     {
         Workspace? workspace;
         try
@@ -95,6 +97,23 @@ internal static class VararAdapter
         // which is whole-project knowledge (ADR 0016). Built from the config globs — the full set,
         // for the same reason baseline pruning is.
         var oathWorkspace = ProjectWorkspace(oaths, workspace.Root);
+
+        // A group the run cannot use — undeclared, a missing selection file, or a selection file
+        // line naming no discovered oath — fails the run with one test, and no example is
+        // discovered, so none runs (ADR 0020). Planning, diagnostics and drift still cover every
+        // oath: varar.lock never depends on the group.
+        var (selector, groupError) = ResolveGroup(workspace, oaths, group);
+        if (groupError is not null)
+        {
+            var groupCase = new TestCase("varar:group", new Uri(ExecutorUri), source)
+            {
+                DisplayName = "varar:group",
+                CodeFilePath = Path.Combine(workspace.Root, "varar.config.json"),
+                LineNumber = 1,
+            };
+            groupCase.SetPropertyValue(DiagnosticMessageProperty, groupError);
+            yield return groupCase;
+        }
 
         foreach (var oath in oaths)
         {
@@ -140,7 +159,22 @@ internal static class VararAdapter
                 yield return testCase;
             }
 
-            for (int i = 0; i < plan.Examples.Length; i++)
+            // A selection file line of this oath that selects nothing fails the oath with one
+            // test, the way a diagnostic does: the selection must not shrink quietly (ADR 0020).
+            if (selector is not null && SelectionErrorOf(selector, relName, plan) is { } selectionError)
+            {
+                var selectionCase = new TestCase($"{relName}::varar:selection", new Uri(ExecutorUri), source)
+                {
+                    DisplayName = "varar:selection",
+                    CodeFilePath = oath,
+                    LineNumber = 1,
+                };
+                selectionCase.SetPropertyValue(OathPathProperty, relName);
+                selectionCase.SetPropertyValue(DiagnosticMessageProperty, selectionError);
+                yield return selectionCase;
+            }
+
+            for (int i = 0; groupError is null && i < plan.Examples.Length; i++)
             {
                 var ex = plan.Examples[i];
                 var testCase = new TestCase($"{relName}::{ex.Name}", new Uri(ExecutorUri), source)
@@ -215,7 +249,7 @@ internal static class VararAdapter
 
     /// <summary>Execute the given test cases, grouped by source, reporting one result each.</summary>
     public static void Run(IEnumerable<TestCase> tests, ITestReporter reporter, IMessageLogger? logger) =>
-        Run(tests, Workspace.Load, reporter, logger);
+        Run(tests, Workspace.Load, reporter, logger, Group.FromEnv());
 
     /// <summary>
     /// <see cref="Run(IEnumerable{TestCase}, ITestReporter, IMessageLogger?)"/> with the workspace
@@ -225,7 +259,8 @@ internal static class VararAdapter
         IEnumerable<TestCase> tests,
         Func<string, Workspace?> loadWorkspace,
         ITestReporter reporter,
-        IMessageLogger? logger)
+        IMessageLogger? logger,
+        string? group = null)
     {
         foreach (var bySource in tests.GroupBy(t => t.Source))
         {
@@ -251,11 +286,18 @@ internal static class VararAdapter
             // Run results for the language server (ADR 0014). VSTest reports test by test with no
             // end-of-run hook, so results accumulate here and are written once this source's
             // test cases are done.
-            var results = new Results();
+            // A group run's results go under .varar/<group>/, beside the full run's (ADR 0020).
+            var results = new Results(group);
             var sourceCache = new Dictionary<string, string>(StringComparer.Ordinal);
             // Each example's states come from the step classes' factories, and are disposed when
-            // it ends (ADR 0021).
-            var contexts = StateContexts.Of(registry);
+            // it ends (ADR 0021). Every factory's run context carries the group (ADR 0020).
+            var contexts = StateContexts.Of(registry, group);
+            // The group's selector, resolved against the oaths on disk now: the run, not an
+            // earlier discovery, decides what runs. Null with no group picked.
+            var (selector, groupError) = ResolveGroup(
+                workspace, Discovery.FindOaths(workspace.Config, workspace.Root), group);
+            // Per oath, the keys of the examples the group selects.
+            var selectedCache = new Dictionary<string, ImmutableHashSet<string>>(StringComparer.Ordinal);
 
             foreach (var testCase in bySource)
             {
@@ -286,6 +328,16 @@ internal static class VararAdapter
 
                 reporter.RecordStart(testCase);
                 var result = new TestResult(testCase);
+                if (groupError is not null)
+                {
+                    // The group cannot be used: no example runs (ADR 0020).
+                    result.Outcome = TestOutcome.Failed;
+                    result.ErrorMessage = groupError;
+                    reporter.RecordResult(result);
+                    reporter.RecordEnd(testCase, result.Outcome);
+                    continue;
+                }
+
                 try
                 {
                     // Built once per run: whether a section is a standalone example depends on
@@ -315,6 +367,35 @@ internal static class VararAdapter
                     var source = sourceCache.TryGetValue(oathPath, out var cached)
                         ? cached
                         : sourceCache[oathPath] = File.ReadAllText(Path.Combine(workspace.Root, oathPath));
+
+                    if (selector is not null)
+                    {
+                        if (!selectedCache.TryGetValue(oathPath, out var selected))
+                        {
+                            // A selection error selects nothing here; the oath's varar:selection
+                            // test is what fails.
+                            selected = SelectionErrorOf(selector, oathPath, plan) is null
+                                ? Group.SelectedKeys(selector, oathPath, plan.Examples)
+                                : [];
+                            selectedCache[oathPath] = selected;
+                        }
+
+                        if (!selected.Contains(example.Key))
+                        {
+                            // Outside the group: VSTest's own skip, so the count of what didn't
+                            // run is on screen, and `skipped` in the run result (ADR 0020).
+                            result.Outcome = TestOutcome.Skipped;
+                            result.ErrorMessage = $"not in the group picked with VARAR_GROUP={group}";
+                            results.Record(
+                                oathPath,
+                                source,
+                                new ExampleResult(example.Name, ExampleStatus.Skipped, lines),
+                                referenced);
+                            reporter.RecordResult(result);
+                            reporter.RecordEnd(testCase, result.Outcome);
+                            continue;
+                        }
+                    }
 
                     var failure = RunnerApi.RunExample(plan, contexts, index);
                     if (failure is null)
@@ -369,7 +450,46 @@ internal static class VararAdapter
         }
     }
 
-    /// <summary>The built test assembly plus its workspace root (nearest <c>varar.config.json</c>) and registry.</summary>
+    /// <summary>
+    /// The selector of the picked <paramref name="group"/> (null when none was picked), or the
+    /// message of why the run cannot use it: an undeclared group, a missing selection file, or a
+    /// selection file line naming no discovered oath (ADR 0020).
+    /// </summary>
+    private static (ResolvedSelector? Selector, string? Error) ResolveGroup(
+        Workspace workspace, IReadOnlyList<string> oaths, string? group)
+    {
+        if (group is null)
+        {
+            return (null, null);
+        }
+
+        var oathPaths = oaths.Select(oath => Discovery.RelPosix(oath, workspace.Root)).ToList();
+        try
+        {
+            var selector = Group.Resolve(workspace.Root, workspace.Config, group, oathPaths);
+            Group.CheckStrayLines(selector, oathPaths);
+            return (selector, null);
+        }
+        catch (Exception e) when (e is GroupException or SelectionError)
+        {
+            return (null, e.Message);
+        }
+    }
+
+    /// <summary>Why <paramref name="selector"/> fails this oath (a selection file line selecting nothing), or null.</summary>
+    private static string? SelectionErrorOf(ResolvedSelector selector, string oathPath, ExecutionPlan plan)
+    {
+        try
+        {
+            Group.SelectedKeys(selector, oathPath, plan.Examples);
+            return null;
+        }
+        catch (SelectionError e)
+        {
+            return e.Message;
+        }
+    }
+
     /// <summary>
     /// The source of every oath this plan's steps were spliced in from (ADR 0016). Their hashes go
     /// in the run record, so a consumer can tell a stale failure from a live one.
@@ -412,6 +532,7 @@ internal static class VararAdapter
         return Reference_.BuildWorkspace(docs);
     }
 
+    /// <summary>The built test assembly plus its workspace root (nearest <c>varar.config.json</c>) and registry.</summary>
     internal sealed class Workspace
     {
         internal Workspace(string root, ParsedConfig config, Registry registry)

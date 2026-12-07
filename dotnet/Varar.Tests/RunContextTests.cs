@@ -99,6 +99,19 @@ public class RunContextTests
     {
         var setter = typeof(RunContext).GetProperty(nameof(RunContext.Failure))!.SetMethod;
         Assert.False(setter is { IsPublic: true });
+        var groupSetter = typeof(RunContext).GetProperty(nameof(RunContext.Group))!.SetMethod;
+        Assert.False(groupSetter is { IsPublic: true });
+    }
+
+    [Fact]
+    public void TheFactoryReceivesTheGroupPickedForTheRunOrNullWhenNone()
+    {
+        // ADR 0020: one switch drives both which examples run and which driver the state is
+        // assembled from.
+        var r = Registered(s => s.State(run => Value.Of(run.Group ?? "direct")));
+
+        Assert.Equal(Value.Of("browser"), StateContexts.Of(r, "browser").Create(File(r), new ExampleScope()));
+        Assert.Equal(Value.Of("direct"), StateContexts.Of(r).Create(File(r), new ExampleScope()));
     }
 
     private sealed record Resource(string Name, List<string> Log, RunContext Run) : Value, IDisposable

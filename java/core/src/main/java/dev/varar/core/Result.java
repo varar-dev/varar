@@ -21,13 +21,16 @@ public final class Result {
     public record CellFailure(int from, int to, String actual) {}
 
     /**
-     * An example's run outcome. Mirrors TS's {@code 'passed' | 'failed'} string-literal union
-     * (see {@code Diagnostics.Severity}/{@code DiagnosticCode} for the same enum-for-closed-union
-     * convention used elsewhere in this port).
+     * An example's run outcome. Mirrors TS's {@code 'passed' | 'failed' | 'skipped'} string-literal
+     * union (see {@code Diagnostics.Severity}/{@code DiagnosticCode} for the same
+     * enum-for-closed-union convention used elsewhere in this port). {@code SKIPPED} when the run
+     * picked a group the example is not in (ADR 0020): it did not run, and has neither a failure
+     * nor release failures.
      */
     public enum Status {
         PASSED,
-        FAILED
+        FAILED,
+        SKIPPED
     }
 
     /**
@@ -115,16 +118,29 @@ public final class Result {
      * @param documents every OTHER document this run's steps came from — the oaths a reference
      *     block pulled steps in from (ADR 0016), with their hashes as run. Empty when no step was
      *     spliced in, which is the common case.
+     * @param group the group the run picked with {@code VARAR_GROUP} (ADR 0020); {@code null} when
+     *     it ran every example (absent on the wire).
      */
     public record OathResults(
             int version,
             String oathPath,
             String sourceHash,
             List<ExampleResult> examples,
-            List<ReferencedDocument> documents) {
+            List<ReferencedDocument> documents,
+            String group) {
         public OathResults {
             examples = List.copyOf(examples);
             documents = documents == null ? List.of() : List.copyOf(documents);
+        }
+
+        /** The result of a run that picked no group. */
+        public OathResults(
+                int version,
+                String oathPath,
+                String sourceHash,
+                List<ExampleResult> examples,
+                List<ReferencedDocument> documents) {
+            this(version, oathPath, sourceHash, examples, documents, null);
         }
 
         public OathResults(int version, String oathPath, String sourceHash, List<ExampleResult> examples) {
@@ -141,6 +157,9 @@ public final class Result {
     public static Map<String, Object> toWire(OathResults results) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", results.version());
+        if (results.group() != null) {
+            out.put("group", results.group());
+        }
         out.put("oathPath", results.oathPath());
         out.put("sourceHash", results.sourceHash());
         if (!results.documents().isEmpty()) {
@@ -159,7 +178,13 @@ public final class Result {
     private static Map<String, Object> exampleToWire(ExampleResult example) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", example.name());
-        out.put("status", example.status() == Status.PASSED ? "passed" : "failed");
+        out.put(
+                "status",
+                switch (example.status()) {
+                    case PASSED -> "passed";
+                    case FAILED -> "failed";
+                    case SKIPPED -> "skipped";
+                });
         out.put("lines", List.copyOf(example.lines()));
         if (example.failure() != null) {
             out.put("failure", failureToWire(example.failure()));

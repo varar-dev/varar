@@ -1,5 +1,6 @@
 //! Immutable run-result records — port of `result.ts` / `Result.java`. The
-//! persisted `.varar/<oath>.json` file is a serialized [`OathResults`].
+//! persisted `.varar/<oath>.json` file (`.varar/<group>/<oath>.json` for a run
+//! that picked a group) is a serialized [`OathResults`].
 
 use crate::json_escape;
 use std::fmt::Write;
@@ -28,6 +29,9 @@ impl CellFailure {
 pub enum Status {
     Passed,
     Failed,
+    /// The run picked a group the example is not in (ADR 0020): it did not
+    /// run, and has neither `failure` nor `release_failures`.
+    Skipped,
 }
 
 /// Where a failure points in the source: an offset range, `to` exclusive. The
@@ -91,6 +95,9 @@ pub struct ExampleResult {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OathResults {
     pub version: u32,
+    /// The group the run picked with `VARAR_GROUP` (ADR 0020). `None` when it
+    /// ran every example; written as `group`, absent then.
+    pub group: Option<String>,
     pub oath_path: String,
     pub source_hash: String,
     /// Every OTHER document this run's steps came from — the oaths a reference
@@ -111,6 +118,9 @@ pub fn to_wire_json(results: &OathResults) -> String {
     let mut out = String::new();
     out.push_str("{\n");
     field(&mut out, 1, "version", &results.version.to_string(), true);
+    if let Some(group) = &results.group {
+        string_field(&mut out, 1, "group", group, true);
+    }
     string_field(&mut out, 1, "oathPath", &results.oath_path, true);
     string_field(&mut out, 1, "sourceHash", &results.source_hash, true);
     if !results.documents.is_empty() {
@@ -153,6 +163,7 @@ fn write_examples(out: &mut String, examples: &[ExampleResult], depth: usize) {
         let status = match example.status {
             Status::Passed => "passed",
             Status::Failed => "failed",
+            Status::Skipped => "skipped",
         };
         string_field(out, depth + 2, "status", status, true);
         indent(out, depth + 2);

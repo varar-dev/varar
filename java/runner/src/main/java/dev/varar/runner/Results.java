@@ -30,17 +30,44 @@ public final class Results {
     /** Per oath: the other documents its steps were spliced in from (ADR 0016), path → source. */
     private final Map<String, Map<String, String>> documents = new LinkedHashMap<>();
 
+    /** The group this run picked (ADR 0020), or {@code null} when it ran every example. */
+    private final String group;
+
+    /** A collector for a run that picked no group. */
+    public Results() {
+        this(null);
+    }
+
+    /**
+     * A collector for a run that picked {@code group} with {@code VARAR_GROUP} (ADR 0020), or
+     * {@code null} for none: every payload it writes names the group, under {@code .varar/<group>/}.
+     */
+    public Results(String group) {
+        this.group = group;
+    }
+
     /** {@code <root>/.varar/<oathPath>.json} — the file the LSP watches. */
     public static Path resultFilePath(Path root, String oathPath) {
-        return root.resolve(".varar").resolve(oathPath + ".json");
+        return resultFilePath(root, oathPath, null);
+    }
+
+    /**
+     * As {@link #resultFilePath(Path, String)}, for a run that picked {@code group} (ADR 0020):
+     * {@code <root>/.varar/<group>/<oathPath>.json}, so a group run never overwrites the full run's
+     * result and each level's verdict can be read side by side. {@code null}: no group.
+     */
+    public static Path resultFilePath(Path root, String oathPath, String group) {
+        Path dir = root.resolve(".varar");
+        return (group == null ? dir : dir.resolve(group)).resolve(oathPath + ".json");
     }
 
     /**
      * Writes one oath's results: 2-space indent plus a trailing newline, matching {@code
-     * JSON.stringify(results, null, 2)} in the TypeScript port.
+     * JSON.stringify(results, null, 2)} in the TypeScript port. A group run's results go under
+     * {@code .varar/<group>/}.
      */
     public static Path write(Path root, Result.OathResults results) {
-        Path out = resultFilePath(root, results.oathPath());
+        Path out = resultFilePath(root, results.oathPath(), results.group());
         try {
             Files.createDirectories(out.getParent());
             Files.writeString(out, JsonWriter.stringifyInOrder(Result.toWire(results)) + "\n", StandardCharsets.UTF_8);
@@ -85,7 +112,12 @@ public final class Results {
         write(
                 root,
                 new Result.OathResults(
-                        Result.VERSION, oathPath, Hash.hashSource(sources.get(oathPath)), List.copyOf(recorded), docs));
+                        Result.VERSION,
+                        oathPath,
+                        Hash.hashSource(sources.get(oathPath)),
+                        List.copyOf(recorded),
+                        docs,
+                        group));
     }
 
     /** Writes every oath still held — for a runner with no per-file completion hook. */

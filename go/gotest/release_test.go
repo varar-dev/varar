@@ -50,7 +50,7 @@ func runReleaseCases(t *testing.T, oath string) ([][]string, core.OathResults) {
 		}
 	}
 	results.FlushAll(root)
-	written, err := os.ReadFile(runner.ResultFilePath(root, "oath.md"))
+	written, err := os.ReadFile(runner.ResultFilePath(root, "", "oath.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

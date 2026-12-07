@@ -23,6 +23,16 @@ varar/library.md
   → .varar/varar/library.md.json
 ```
 
+A run that picked a [group](/reference/configuration/#groups-and-varar_group)
+with `VARAR_GROUP` writes under `.varar/<group>/` instead, so it never
+overwrites the full run's result, and each group's verdict can be read side by
+side:
+
+```
+VARAR_GROUP=browser
+  → .varar/browser/varar/library.md.json
+```
+
 - `oathPath` is relative to the workspace root, always with POSIX separators —
   a result written on Windows resolves on Linux and back.
 - Written at the **end of every run**, for every oath that ran — passing runs
@@ -41,6 +51,7 @@ A run-result file is a serialized `OathResults`:
 ```ts
 type OathResults = {
   readonly version: 3
+  readonly group?: string     // the group VARAR_GROUP picked; absent when none was
   readonly oathPath: string   // POSIX separators, relative to the workspace root
   readonly sourceHash: string // fingerprint of the oath source as run
   readonly examples: ReadonlyArray<ExampleResult>
@@ -102,7 +113,7 @@ optional member works that way.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The example's primary paragraph, line breaks collapsed and trailing punctuation stripped |
-| `status` | `'passed' \| 'failed'` | `'failed'` when the example has a `failure` or any `releaseFailures` |
+| `status` | `'passed' \| 'failed' \| 'skipped'` | `'failed'` when the example has a `failure` or any `releaseFailures`. `'skipped'` when the run picked a group the example is not in: it did not run, and has neither |
 | `lines` | `ReadonlyArray<number>` | 1-based source lines of the example's steps, in document order |
 | `failure?` | object | What failed in the example's steps. Absent when they all passed |
 | `releaseFailures?` | `ReadonlyArray<failure>` | Errors raised while [releasing what the state acquired](/reference/stimuli/#releasing-what-the-state-acquired). Absent when there were none |

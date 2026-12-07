@@ -4,5 +4,11 @@
     "include": ["varar/**/*.md"],
     "exclude": []
   },
-  "steps": ["src/varar/**/*.steps.ts"]
+  "steps": ["src/varar/**/*.steps.ts"],
+  "groups": {
+    "smoke": {
+      "select": "tag",
+      "tags": ["smoke"]
+    }
+  }
 }

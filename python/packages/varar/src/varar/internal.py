@@ -130,9 +130,11 @@ class StateContexts:
     release_context: Callable[[str, Any, Any, ExampleScope], Any]
 
 
-def context_factory() -> StateContexts:
+def context_factory(group: str | None = None) -> StateContexts:
     """Return the ``create_context`` / ``release_context`` ports over the
-    registered factories. A step file without one gets ``{}``.
+    registered factories. A step file without one gets ``{}``. ``group`` is the
+    group picked for the run (ADR 0020); every factory receives it on its run
+    context.
 
     Mirrors ``contextFactory()`` in ``internal.ts``.
     """
@@ -146,7 +148,7 @@ def context_factory() -> StateContexts:
         f = factories.get(step_file)
         if f is None:
             return {}
-        run = ExampleRun(step_file)
+        run = ExampleRun(step_file, group)
         if scope is not None:
             runs.setdefault(scope, {})[step_file] = run
         return run.create(f)

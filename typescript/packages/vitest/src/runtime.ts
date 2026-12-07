@@ -8,13 +8,16 @@ import {
   driftDiagnostics,
   isCellMismatchError,
   isReleaseError,
+  isSelectionError,
   type NewExample,
   newExamples,
   type OathBaseline,
   type OathWorkspace,
   parse,
   type Reporter,
+  type ResolvedSelector,
   readReleaseFailures,
+  selectExamples,
   toExampleFailures,
 } from '@varar/core'
 import { examplesWithRuns, planOath } from '@varar/runner'
@@ -57,6 +60,10 @@ export type CollectPorts = {
   // sees the shell's environment (#121), so the plugin's answer wins; only a
   // caller that passes nothing (a unit test) falls back to this environment.
   readonly update?: boolean
+  // The group this run picked and its selector, resolved by the plugin (ADR
+  // 0020). Null or absent: every example runs.
+  readonly group?: string | null
+  readonly selector?: ResolvedSelector | null
 }
 
 // Baselines derived at collection time, keyed by oath path, waiting for a test
@@ -102,6 +109,9 @@ export type CollectedExample = {
   // (ADR 0016) contributes none: its line belongs to that document, and a
   // line-wash renderer would otherwise decorate an unrelated sentence here.
   readonly lines: ReadonlyArray<number>
+  // False when the run picked a group this example is not in: it is reported
+  // as skipped, with vitest's own skip, and never runs.
+  readonly selected: boolean
   readonly run: () => void | Promise<void>
 }
 
@@ -158,9 +168,12 @@ export function collectVararExamples(
     pendingBaselines.set(path, deriveOathBaseline(p.doc, p))
     pendingNewExamples.set(path, newExamples(ports.baseline ?? undefined, p.doc, p))
   }
-  const examples = examplesWithRuns(p, contextFactory(), reporter).map(({ example, run }) => ({
+  const selected = selectedKeys(path, p.examples, ports.selector ?? undefined)
+  const group = ports.group ?? undefined
+  const examples = examplesWithRuns(p, contextFactory(group), reporter).map(({ example, run }) => ({
     name: example.name,
     key: example.key,
+    selected: selected === undefined || selected.has(example.key),
     lines: [
       ...new Set(
         example.steps.filter((s) => s.docPath === undefined).map((s) => s.matchSpan.startLine),
@@ -177,6 +190,28 @@ export function collectVararExamples(
     })
   }
   return examples
+}
+
+// The keys of this oath's examples the group selects, or undefined when no
+// group was picked. A selection file line of this oath that selects nothing
+// fails the oath with one test, the way a diagnostic does: the selection must
+// not shrink quietly.
+function selectedKeys(
+  path: string,
+  examples: ReadonlyArray<{ readonly key: string; readonly tags: ReadonlyArray<string> }>,
+  selector: ResolvedSelector | undefined,
+): ReadonlySet<string> | undefined {
+  if (selector === undefined) return undefined
+  const selectable = examples.map((ex) => ({ oathPath: path, key: ex.key, tags: ex.tags }))
+  try {
+    return new Set(selectExamples(selector, selectable).map((ex) => ex.key))
+  } catch (error) {
+    if (!isSelectionError(error)) throw error
+    test('varar:selection', () => {
+      throw error
+    })
+    return new Set()
+  }
 }
 
 // The build-time plan and the runtime plan disagree. Either the step files
@@ -250,6 +285,7 @@ export function stepsOutsideGlobsMessage(input: {
 // test) and the derived baseline (once per file) without importing vitest types
 // into the runtime.
 type TaskContext = {
+  readonly skip?: (note?: string) => never
   readonly task: {
     readonly meta: { vararResult?: unknown }
     readonly file?: { readonly meta: Record<string, unknown> }
@@ -368,6 +404,11 @@ export function vararTestBody(
       )
     }
     const { name, lines } = ex
+    if (!ex.selected) {
+      ctx.task.meta.vararResult = { name, status: 'skipped', lines }
+      ctx.skip?.('not in the group picked with VARAR_GROUP')
+      return
+    }
     try {
       await ex.run()
       ctx.task.meta.vararResult = { name, status: 'passed', lines }

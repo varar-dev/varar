@@ -24,6 +24,7 @@ EXPECTED = Path(__file__).resolve().parents[4] / "conformance/run-results/expect
 
 RESULTS = OathResults(
     version=RESULTS_VERSION,
+    group="browser",
     oath_path="varar/library.md",
     source_hash="fnv1a:1622dfca",
     documents=(
@@ -94,6 +95,9 @@ RESULTS = OathResults(
                 ExampleFailure(line=28, message="the server did not stop", stack="<stack>"),
             ),
         ),
+        # The run picked a group this example is not in (ADR 0020): it did not
+        # run, so it has neither failure nor release_failures.
+        ExampleResult(name="Lea borrowed *Persuasion*", status="skipped", lines=(31, 32)),
     ),
 )
 

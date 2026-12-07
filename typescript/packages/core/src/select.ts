@@ -28,6 +28,10 @@ export class SelectionError extends Error {
   override readonly name = 'SelectionError'
 }
 
+export function isSelectionError(e: unknown): e is SelectionError {
+  return e instanceof SelectionError
+}
+
 // The examples a selector picks, in the order given.
 export function selectExamples<E extends SelectableExample>(
   selector: ResolvedSelector,

@@ -296,5 +296,78 @@ module Varar
         end
       end
     end
+
+    # ADR 0020: VARAR_GROUP picks a group; examples outside it are skipped
+    # with RSpec's own skip, and the factory sees the group.
+    describe 'groups' do
+      around do |example|
+        registered = ::RSpec.world.example_groups.dup
+        example.run
+        ::RSpec.world.example_groups.replace(registered)
+      end
+
+      let(:oath) do
+        "# G\n\n## tagged\n\n<!-- @smoke -->\nI note the group.\n\n## untagged\n\nI note the group again.\n"
+      end
+
+      let(:step_file) do
+        <<~RUBY
+          # frozen_string_literal: true
+          require 'varar'
+          steps(->(run) { { group: run.group } }) do
+            stimulus('I note the group( again)') do |state|
+              $varar_groups_seen << state[:group]
+              nil
+            end
+          end
+        RUBY
+      end
+
+      def project(tmp, group)
+        FileUtils.mkdir_p(File.join(tmp, 'steps'))
+        File.write(File.join(tmp, 'varar.config.json'),
+                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"],' \
+                   '"groups":{"smoke":{"select":"tag","tags":["smoke"]}}}')
+        File.write(File.join(tmp, 'g.md'), oath)
+        File.write(File.join(tmp, 'steps', 'g.steps.rb'), step_file)
+        ENV['VARAR_GROUP'] = group
+      end
+
+      around do |example|
+        $varar_groups_seen = [] # rubocop:disable Style/GlobalVars
+        example.run
+      ensure
+        ENV.delete('VARAR_GROUP')
+      end
+
+      def run_group(tmp)
+        existing = ::RSpec.world.example_groups.dup
+        described_class.generate(root: tmp)
+        group = (::RSpec.world.example_groups - existing).find { |g| g.description == 'g.md' }
+        group.run(::RSpec::Core::NullReporter)
+        group.examples.to_h { |ex| [ex.description, ex.execution_result.status] }
+      end
+
+      it 'runs the selected examples, skips the others, and writes under .varar/<group>/' do
+        Dir.mktmpdir do |tmp|
+          project(tmp, 'smoke')
+          expect(run_group(tmp)).to eq({ 'tagged' => :passed, 'untagged' => :pending })
+          expect($varar_groups_seen).to eq(['smoke']) # rubocop:disable Style/GlobalVars
+          written = JSON.parse(File.read(File.join(tmp, '.varar', 'smoke', 'g.md.json')))
+          expect(written['group']).to eq('smoke')
+          expect(written['examples'].map { |e| [e['name'], e['status']] })
+            .to eq([%w[tagged passed], %w[untagged skipped]])
+          expect(File).not_to exist(File.join(tmp, '.varar', 'g.md.json'))
+        end
+      end
+
+      it 'fails an undeclared group before any example runs' do
+        Dir.mktmpdir do |tmp|
+          project(tmp, 'nope')
+          expect { described_class.generate(root: tmp) }
+            .to raise_error(ArgumentError, /\AVARAR_GROUP=nope names no group in varar.config.json/)
+        end
+      end
+    end
   end
 end

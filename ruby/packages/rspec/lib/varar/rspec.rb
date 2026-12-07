@@ -20,14 +20,19 @@ module Varar
       root ||= File.dirname(caller_locations(1, 1).first.path)
       root = File.expand_path(root)
       cfg = Config.read_config(root)
-      loaded = Runner.load_steps(cfg.steps, root)
+      oaths = Runner.find_oaths(cfg.docs_include, cfg.docs_exclude, root)
+      # The group VARAR_GROUP picked (ADR 0020). An undeclared group or a
+      # missing selection file raises here, while the spec file loads — before
+      # any example runs.
+      group = Runner.group_from_env
+      selector = group && Runner.resolve_group(root, cfg, group, oaths.map { |p| Runner.rel_posix(p, root) })
+      loaded = Runner.load_steps(cfg.steps, root, group: group)
       store = Runner.create_file_baseline_store(root)
       update = %w[1 true].include?(ENV.fetch('VARAR_UPDATE', nil))
 
-      oaths = Runner.find_oaths(cfg.docs_include, cfg.docs_exclude, root)
       # Run results for the language server (ADR 0014). RSpec has no per-oath
       # completion hook here, so each group flushes its own oath in after(:all).
-      results = Runner::Results.new
+      results = Runner::Results.new(group: group)
 
       # Drop baselines for oaths the config no longer discovers. Reconciliation is
       # per-oath and never sees a path that has gone, so the lock would otherwise
@@ -38,8 +43,14 @@ module Varar
 
       workspace = project_workspace(oaths, root)
 
-      oaths.each do |oath_path|
-        define_group(oath_path, root, loaded, store, update, results, workspace)
+      # Every oath is planned whatever the group — diagnostics and drift cover
+      # them all — and the group selects over the whole project at once, so a
+      # selection file line that selects nothing raises before any example runs.
+      planned = Runner.plan_oaths(oaths, root, loaded.registry, workspace)
+      selection = Runner.selection(group, selector, planned)
+
+      planned.each do |oath|
+        define_group(oath, root, loaded, store, update, results, workspace, selection)
       end
     end
 
@@ -65,13 +76,10 @@ module Varar
       Core::Reference.build_workspace(docs)
     end
 
-    def define_group(oath_path, root, loaded, store, update, results, workspace)
-      rel = Runner.rel_posix(oath_path, root)
-      source = File.read(oath_path, encoding: 'UTF-8')
-      # `rel`, not the basename: doc.path is an oath's identity in every port,
-      # so a relative reference resolves alike and two same-named oaths in
-      # different directories stay distinct (ADR 0016).
-      plan = Runner.plan_oath(rel, source, loaded.registry, workspace)
+    def define_group(oath, root, loaded, store, update, results, workspace, selection)
+      rel = oath.path
+      source = oath.source
+      plan = oath.plan
       referenced = referenced_sources(plan, workspace)
       pairs = Runner.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new)
       # A paragraph that became an example (#120) is named on stderr when the
@@ -86,6 +94,18 @@ module Varar
           # another oath (ADR 0016) contributes none, since its line is not in
           # this file.
           lines = example.steps.reject(&:doc_path).map { |s| s.match_span.start_line }.uniq
+          # Outside the group the run picked (ADR 0020): RSpec's own skip, and
+          # `skipped` in the run result — never run, never failed.
+          unless selection.selected?(rel, example.key)
+            it(example.name) do
+              results.record(rel, source, Core::ExampleResult.new(
+                                            name: example.name, status: 'skipped', lines: lines
+                                          ), referenced)
+              skip(Runner.not_in_group_message(selection.group))
+            end
+            next
+          end
+
           # A var diff surfaces as a failure carrying the span-anchored render;
           # any other exception propagates. RSpec reports both as failures.
           it(example.name) do

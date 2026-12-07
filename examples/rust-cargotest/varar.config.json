@@ -1,12 +1,14 @@
 {
   "$schema": "../../conformance/config/varar.config.schema.json",
   "docs": {
-    "include": [
-      "varar/**/*.md"
-    ],
+    "include": ["varar/**/*.md"],
     "exclude": []
   },
-  "steps": [
-    "src/varar/*.steps.rs"
-  ]
+  "steps": ["src/varar/*.steps.rs"],
+  "groups": {
+    "smoke": {
+      "select": "tag",
+      "tags": ["smoke"]
+    }
+  }
 }

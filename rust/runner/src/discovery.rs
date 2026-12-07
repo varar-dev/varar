@@ -148,17 +148,28 @@ pub fn match_oath(path: &Path, include: &[String], exclude: &[String], root: &Pa
 /// Files under `root` matching any `docs.include` glob and no `docs.exclude`,
 /// sorted.
 pub fn find_oaths(config: &Config, root: &Path) -> Vec<PathBuf> {
-    if config.docs_include.is_empty() {
+    find_files(root, &config.docs_include, &config.docs_exclude)
+}
+
+/// Files under `root` matching any `include` glob and no `exclude`, sorted —
+/// the one glob resolution `docs` and a glob group (ADR 0020) share.
+pub fn find_files(root: &Path, include: &[String], exclude: &[String]) -> Vec<PathBuf> {
+    if include.is_empty() {
         return Vec::new();
     }
     let mut files = Vec::new();
-    walk(root, root, &config.docs_include, &config.docs_exclude, &mut files);
+    walk(root, root, include, exclude, &mut files);
     let mut kept: Vec<PathBuf> = files
         .into_iter()
-        .filter(|p| match_oath(p, &config.docs_include, &config.docs_exclude, root))
+        .filter(|p| match_oath(p, include, exclude, root))
         .collect();
     kept.sort();
     kept
+}
+
+/// `path` relative to `root`, forward-slashed: an oath's identity (ADR 0016).
+pub fn oath_path(path: &Path, root: &Path) -> String {
+    rel_posix(path, root)
 }
 
 #[cfg(test)]

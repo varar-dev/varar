@@ -85,6 +85,15 @@ public final class StepLoader {
      * @throws IllegalStateException if a resolved class can't be instantiated or invoked
      */
     public static LoadedSteps loadSteps(List<String> stepClassNames, ClassLoader loader) {
+        return loadSteps(stepClassNames, loader, null);
+    }
+
+    /**
+     * As {@link #loadSteps(List, ClassLoader)}, for a run that picked {@code group} with {@code
+     * VARAR_GROUP} (ADR 0020): every state factory receives it on its run context. {@code null}
+     * when the run picked none.
+     */
+    public static LoadedSteps loadSteps(List<String> stepClassNames, ClassLoader loader, String group) {
         List<String> resolvedClassNames = new ArrayList<>();
         for (String entry : stepClassNames) {
             resolvedClassNames.addAll(resolveEntry(entry, loader));
@@ -97,7 +106,7 @@ public final class StepLoader {
                 bounds.add(Steps.bind(instance));
             }
         }
-        Steps.Merged merged = Steps.merge(bounds);
+        Steps.Merged merged = Steps.merge(bounds, group);
         return new LoadedSteps(merged.registry(), merged.contexts());
     }
 
