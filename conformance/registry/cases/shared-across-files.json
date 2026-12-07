@@ -1,0 +1,25 @@
+{
+  "parameterTypes": [
+    {
+      "name": "airport",
+      "regexp": "[A-Z]{3}",
+      "sourceFile": "varar/places.steps",
+      "sourceLine": 3
+    }
+  ],
+  "steps": [
+    {
+      "kind": "stimulus",
+      "expression": "I fly to {airport}",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 7
+    },
+    {
+      "kind": "stimulus",
+      "expression": "I check in at {airport}",
+      "sourceFile": "varar/places.steps",
+      "sourceLine": 9
+    }
+  ],
+  "error": null
+}

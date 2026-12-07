@@ -1,10 +1,12 @@
 """Registry for step definitions — port of typescript/packages/core/src/registry.ts."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from re import Pattern
-from typing import Any, Callable, Mapping, Optional, Union
+from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
+from cucumber_expressions.errors import UndefinedParameterTypeError
 from cucumber_expressions.expression import CucumberExpression
 from cucumber_expressions.parameter_type import ParameterType
 from cucumber_expressions.parameter_type_registry import ParameterTypeRegistry
@@ -79,6 +81,10 @@ def create_registry() -> Registry:
     return _seed_builtins(empty)
 
 
+# The expression library reports the undefined name only inside its message.
+_UNDEFINED_NAME = re.compile(r"Undefined parameter type '([^']*)'")
+
+
 def add_step(
     registry: Registry,
     *,
@@ -93,7 +99,9 @@ def add_step(
     Returns a new Registry; the original is unchanged (ParameterTypeRegistry is
     shared by reference — see note in TS source — but never mutated here).
 
-    Raises ValueError on duplicate expressions, mirroring the TS error message.
+    Raises ValueError on duplicate expressions, mirroring the TS error message,
+    and on an expression naming a parameter type nobody declared — naming the
+    type, the step and where the step was defined.
     """
     duplicate = next((s for s in registry.steps if s.expression == expression), None)
     if duplicate is not None:
@@ -102,7 +110,15 @@ def add_step(
             f"{duplicate.expression_source_file}:{duplicate.expression_source_line} and "
             f"{expression_source_file}:{expression_source_line}"
         )
-    compiled = CucumberExpression(expression, registry.parameter_types)
+    try:
+        compiled = CucumberExpression(expression, registry.parameter_types)
+    except UndefinedParameterTypeError as e:
+        undefined = _UNDEFINED_NAME.search(str(e))
+        name = undefined.group(1) if undefined else "?"
+        raise ValueError(
+            f'Undefined parameter type {{{name}}} in step "{expression}" at '
+            f"{expression_source_file}:{expression_source_line}: no step file declares it"
+        ) from e
     reg = StepRegistration(
         expression=expression,
         expression_source_file=expression_source_file,
@@ -165,3 +181,85 @@ def define_parameter_type(
         parameter_types=registry.parameter_types,
         formats={**registry.formats, name: format},
     )
+
+
+@dataclass(frozen=True)
+class ParameterTypeDefinition:
+    """A parameter type as a step file declared it: the type, plus where."""
+
+    name: str
+    regexp: RegexpInput
+    parse: Optional[Callable[..., Any]] = None
+    format: Optional[ParameterFormat] = None
+    source_file: Optional[str] = None
+    source_line: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class StepDefinition:
+    """A step as a step file declared it, before its expression is compiled."""
+
+    expression: str
+    expression_source_file: str
+    expression_source_line: int
+    handler: StepHandler
+    kind: Optional[StepKind] = None
+
+
+def _at(file: Optional[str], line: Optional[int]) -> str:
+    return "<unknown>" if file is None else f"{file}:{line or 0}"
+
+
+def build_registry(
+    parameter_types: Sequence[ParameterTypeDefinition],
+    steps: Sequence[StepDefinition],
+) -> Registry:
+    """Build a registry from everything a project's step files declared.
+
+    Parameter types are defined FIRST, then every step is compiled against all
+    of them, so a type is usable by any step whatever order the files loaded in
+    — the cross-port contract conformance bundle 29 pins. ``add_step`` and
+    ``define_parameter_type`` are the order-dependent folds this is made of.
+
+    A project has one set of parameter types, so three declarations are errors
+    here rather than surprises later (``ValueError``, worded as
+    ``conformance/registry`` pins): a name declared twice, a name that
+    redeclares a built-in, and a step naming a type nobody declared.
+    Parameter-type errors are reported before step errors.
+    """
+    registry = create_registry()
+    declared: dict[str, ParameterTypeDefinition] = {}
+    for definition in parameter_types:
+        name = definition.name
+        where = _at(definition.source_file, definition.source_line)
+        earlier = declared.get(name)
+        if earlier is not None:
+            raise ValueError(
+                f"duplicate parameter type {{{name}}} at "
+                f"{_at(earlier.source_file, earlier.source_line)} and {where}: "
+                "a parameter type is declared once for the whole project"
+            )
+        # Anything the seeded registry already knows is a built-in: the
+        # expression library's own ({int}, {word}, …) or Varar's {emph}.
+        if registry.parameter_types.lookup_by_type_name(name) is not None:
+            raise ValueError(
+                f"parameter type {{{name}}} at {where} redeclares a built-in parameter type"
+            )
+        declared[name] = definition
+        registry = define_parameter_type(
+            registry,
+            name=name,
+            regexp=definition.regexp,
+            parse=definition.parse,
+            format=definition.format,
+        )
+    for step in steps:
+        registry = add_step(
+            registry,
+            expression=step.expression,
+            expression_source_file=step.expression_source_file,
+            expression_source_line=step.expression_source_line,
+            handler=step.handler,
+            kind=step.kind,
+        )
+    return registry

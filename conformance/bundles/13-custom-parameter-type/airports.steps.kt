@@ -4,8 +4,7 @@
 // (bundle 13-custom-parameter-type) — exercises StepsScope.param: a
 // custom {airport} type (IATA code, lowercased by the parse function). The
 // lowercasing is asserted by the sensor (the .md says "lhr"), so an identity
-// parse fails this bundle. param MUST precede the steps —
-// expressions compile eagerly.
+// parse fails this bundle.
 package dev.varar.kotlin.conformance.bundle13
 
 import dev.varar.kotlin.stimulus

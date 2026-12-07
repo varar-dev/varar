@@ -22,7 +22,7 @@ public class StepsTests
     // Mirror the runner's loader: hand the fixture a builder, read back the registry.
     private static Registry BuildCounter()
     {
-        var s = Steps.From(Registry.Create());
+        var s = new Steps();
         CounterSteps.Register(s);
         return s.ToRegistry();
     }
@@ -47,7 +47,7 @@ public class StepsTests
     [Fact]
     public void RegistersHandlersWithThreeFourAndFiveCaptures()
     {
-        var s = Steps.From(Registry.Create());
+        var s = new Steps();
         s.Stimulus("s3 {int} {int} {int}", (state, a, b, c) => state);
         s.Stimulus("s4 {int} {int} {int} {int}", (state, a, b, c, d) => state);
         s.Stimulus("s5 {int} {int} {int} {int} {int}", (state, a, b, c, d, e) => state);
@@ -96,7 +96,7 @@ public class StepsTests
     [Fact]
     public void CallerFilePathCapturesThisFixtureFilesStem()
     {
-        var r = Steps.From(Registry.Create())
+        var r = new Steps()
             .Stimulus("noop", _ => null)
             .ToRegistry();
 
@@ -105,10 +105,91 @@ public class StepsTests
         Assert.True(r.Steps[0].ExpressionSourceLine > 0);
     }
 
+    // Two step classes sharing one parameter type: Flights uses {airport}, Places declares it.
+    private static void RegisterFlights(Steps s) =>
+        s.Sensor("I fly to {airport}", (state, airport) => airport);
+
+    private static void RegisterPlaces(Steps s) =>
+        s.Param("airport", "[A-Z]{3}", g => Value.Of(g[0]!.ToLowerInvariant()));
+
+    /// <summary>
+    /// Parameter types live in one registry for the whole project, so the class that declares a
+    /// type may register after the class that uses it — nothing compiles until all have registered.
+    /// </summary>
+    [Fact]
+    public void AParameterTypeDeclaredByALaterClassIsUsableInAnEarlierOne()
+    {
+        var s = new Steps();
+        RegisterFlights(s);
+        RegisterPlaces(s);
+        var r = s.ToRegistry();
+
+        Assert.Equal("airport", Assert.Single(r.CustomParameterTypes).Name);
+
+        // The step really is bound to the declared type: its parse function (lowercasing) runs.
+        var plan = Plan.Run(Parse.Run("x.md", "# T\n\n## E\n\nI fly to OSL.\n"), r, Reference_.EmptyWorkspace());
+        var step = Assert.Single(Assert.Single(plan.Examples).Steps);
+        Assert.Equal(Value.Of("osl"), Assert.Single(step.Args));
+    }
+
+    [Fact]
+    public void DeclaringOneParameterTypeNameInTwoClassesFailsNamingBothDeclarations()
+    {
+        var s = new Steps();
+        RegisterPlaces(s);
+        s.Param("airport", "[a-z]{3}");
+
+        var e = Assert.Throws<InvalidOperationException>(() => s.ToRegistry());
+        Assert.StartsWith("duplicate parameter type {airport} at ", e.Message, StringComparison.Ordinal);
+        Assert.Equal(2, e.Message.Split("StepsTests.cs:").Length - 1);
+        Assert.EndsWith(
+            ": a parameter type is declared once for the whole project", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DeclaringOneParameterTypeNameTwiceInOneClassFails()
+    {
+        var s = new Steps().Param("airport", "[A-Z]{3}").Param("airport", "[A-Z]{3}");
+
+        var e = Assert.Throws<InvalidOperationException>(() => s.ToRegistry());
+        Assert.StartsWith("duplicate parameter type {airport} at ", e.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("int")]
+    [InlineData("float")]
+    [InlineData("double")]
+    [InlineData("word")]
+    [InlineData("string")]
+    [InlineData("emph")]
+    [InlineData("")]
+    public void DeclaringACustomTypeUnderABuiltInNameFailsNamingTheTypeAndWhere(string builtIn)
+    {
+        var s = new Steps().Param(builtIn, "x+");
+
+        var e = Assert.Throws<InvalidOperationException>(() => s.ToRegistry());
+        Assert.StartsWith("parameter type {" + builtIn + "} at ", e.Message, StringComparison.Ordinal);
+        Assert.Contains("StepsTests.cs:", e.Message, StringComparison.Ordinal);
+        Assert.EndsWith(" redeclares a built-in parameter type", e.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnExpressionNamingAnUndeclaredParameterTypeFailsNamingTheStepAndItsLocation()
+    {
+        var s = new Steps();
+        RegisterFlights(s);
+
+        var e = Assert.Throws<InvalidOperationException>(() => s.ToRegistry());
+        Assert.StartsWith(
+            "Undefined parameter type {airport} in step \"I fly to {airport}\" at ", e.Message, StringComparison.Ordinal);
+        Assert.Contains("StepsTests.cs:", e.Message, StringComparison.Ordinal);
+        Assert.EndsWith(": no step file declares it", e.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ParamDeclaresACustomTypeUsableInLaterExpressions()
     {
-        var r = Steps.From(Registry.Create())
+        var r = new Steps()
             .Param("airport", "[A-Z]{3}", g => Value.Of(g[0]!.ToLowerInvariant()))
             .Sensor("I fly to {airport}", (state, a) => a)
             .ToRegistry();

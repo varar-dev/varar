@@ -408,7 +408,8 @@ fn file_stem(path: &str) -> String {
 pub fn run_conformance(
     doc: &Doc,
     registry: &Registry,
-    context_factory: &dyn Fn() -> Rc<dyn Any>,
+    // Maps a step file (as its registrations name it) to its fresh state.
+    context_factory: &dyn Fn(&str) -> Rc<dyn Any>,
     // The other oaths in the bundle, for a bundle whose oath references them
     // (ADR 0016). A single-document bundle passes `&empty_workspace()`.
     workspace: &OathWorkspace,
@@ -420,7 +421,7 @@ pub fn run_conformance(
     let observed_writer = observed.clone();
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
-        create_context: Some(Box::new(|_| context_factory())),
+        create_context: Some(Box::new(context_factory)),
         observer: Some(Box::new(move |o: StepObservation| {
             observed_writer
                 .borrow_mut()

@@ -5,7 +5,9 @@
 //
 // Fixtures live alongside every other language's *.steps.* in
 // conformance/bundles/<n>/<stem>.steps.go, symlinked into ../conformance/bNN
-// (each its own `package fixture`), and dispatched by bundle name below.
+// (each its own `package fixture`), and dispatched by bundle name below. A
+// bundle with several step files symlinks them all into the one bNN package,
+// each exporting its own Register<Stem> func and state (see registerB29).
 package conformance_test
 
 import (
@@ -45,42 +47,73 @@ import (
 	b26 "github.com/varar-dev/varar/go/conformance/b26"
 	b27 "github.com/varar-dev/varar/go/conformance/b27"
 	b28 "github.com/varar-dev/varar/go/conformance/b28"
+	b29 "github.com/varar-dev/varar/go/conformance/b29"
 )
 
 type fixture struct {
 	register func(*varar.Steps[varar.Value])
-	state    func() varar.Value
+	// state yields the fresh state of the step file asking (its source path).
+	state func(stepFile string) any
 }
 
 var fixtures = map[string]fixture{
-	"01-roman-numerals":             {b01.Register, b01.State},
-	"02-context-isolation":          {b02.Register, b02.State},
-	"03-expected-failure":           {b03.Register, b03.State},
-	"04-tables-and-docstrings":      {b04.Register, b04.State},
-	"05-ambiguous-match":            {b05.Register, b05.State},
-	"06-doc-string-mismatch":        {b06.Register, b06.State},
-	"07-row-check-mismatch":         {b07.Register, b07.State},
-	"08-string-capture":             {b08.Register, b08.State},
-	"09-expected-message-mismatch":  {b09.Register, b09.State},
-	"10-error-fence-without-step":   {b10.Register, b10.State},
-	"11-emoji-offsets":              {b11.Register, b11.State},
-	"12-combining-marks":            {b12.Register, b12.State},
-	"13-custom-parameter-type":      {b13.Register, b13.State},
-	"14-stateless-steps":            {b14.Register, b14.State},
-	"15-custom-parameter-format":    {b15.Register, b15.State},
-	"16-stimulus-state-replacement": {b16.Register, b16.State},
-	"17-unexpected-pass":            {b17.Register, b17.State},
-	"18-multi-table-example":        {b18.Register, b18.State},
-	"19-emphasis-parameter":         {b19.Register, b19.State},
-	"20-reference-splice":           {b20.Register, b20.State},
-	"25-reference-param-mismatch":   {b25.Register, b25.State},
-	"21-reference-consumed":         {b21.Register, b21.State},
-	"23-reference-only-example":     {b23.Register, b23.State},
-	"22-reference-ambiguous-anchor": {b22.Register, b22.State},
-	"24-matching-boundaries":        {b24.Register, b24.State},
-	"26-partial-table-records":      {b26.Register, b26.State},
-	"27-stimulus-returns-nothing":   {b27.Register, b27.State},
-	"28-stimulus-returns-non-state": {b28.Register, b28.State},
+	"01-roman-numerals":             {b01.Register, oneState(b01.State)},
+	"02-context-isolation":          {b02.Register, oneState(b02.State)},
+	"03-expected-failure":           {b03.Register, oneState(b03.State)},
+	"04-tables-and-docstrings":      {b04.Register, oneState(b04.State)},
+	"05-ambiguous-match":            {b05.Register, oneState(b05.State)},
+	"06-doc-string-mismatch":        {b06.Register, oneState(b06.State)},
+	"07-row-check-mismatch":         {b07.Register, oneState(b07.State)},
+	"08-string-capture":             {b08.Register, oneState(b08.State)},
+	"09-expected-message-mismatch":  {b09.Register, oneState(b09.State)},
+	"10-error-fence-without-step":   {b10.Register, oneState(b10.State)},
+	"11-emoji-offsets":              {b11.Register, oneState(b11.State)},
+	"12-combining-marks":            {b12.Register, oneState(b12.State)},
+	"13-custom-parameter-type":      {b13.Register, oneState(b13.State)},
+	"14-stateless-steps":            {b14.Register, oneState(b14.State)},
+	"15-custom-parameter-format":    {b15.Register, oneState(b15.State)},
+	"16-stimulus-state-replacement": {b16.Register, oneState(b16.State)},
+	"17-unexpected-pass":            {b17.Register, oneState(b17.State)},
+	"18-multi-table-example":        {b18.Register, oneState(b18.State)},
+	"19-emphasis-parameter":         {b19.Register, oneState(b19.State)},
+	"20-reference-splice":           {b20.Register, oneState(b20.State)},
+	"25-reference-param-mismatch":   {b25.Register, oneState(b25.State)},
+	"21-reference-consumed":         {b21.Register, oneState(b21.State)},
+	"23-reference-only-example":     {b23.Register, oneState(b23.State)},
+	"22-reference-ambiguous-anchor": {b22.Register, oneState(b22.State)},
+	"24-matching-boundaries":        {b24.Register, oneState(b24.State)},
+	"26-partial-table-records":      {b26.Register, oneState(b26.State)},
+	"27-stimulus-returns-nothing":   {b27.Register, oneState(b27.State)},
+	"28-stimulus-returns-non-state": {b28.Register, oneState(b28.State)},
+	"29-shared-parameter-type":      {registerB29, stateB29},
+}
+
+// oneState adapts a single-step-file bundle's State func: whichever step file
+// asks, the answer is that one file's fresh state.
+func oneState(state func() varar.Value) func(string) any {
+	return func(string) any { return state() }
+}
+
+// Bundle 29 has two step files, each with its own state type: flights USES
+// {airport}, places DECLARES it. Go compiles step files in rather than
+// discovering them, so the order every port loads a bundle's step files in —
+// file-name order, flights before places — is spelled out here. Rebind gives
+// each file a builder of its own state type over the one set of registrations,
+// which is what lets the type declared in places resolve in flights.
+func registerB29(s *varar.Steps[varar.Value]) {
+	b29.RegisterFlights(varar.Rebind[b29.Flights](s))
+	b29.RegisterPlaces(varar.Rebind[b29.Places](s))
+}
+
+// stateB29 picks the fresh state by the step file that asks for it.
+func stateB29(stepFile string) any {
+	switch filepath.Base(stepFile) {
+	case "flights.steps.go":
+		return b29.FlightsState()
+	case "places.steps.go":
+		return b29.PlacesState()
+	}
+	panic("bundle 29: no state for step file " + stepFile)
 }
 
 func bundlesDir() string { return filepath.Join("..", "..", "conformance", "bundles") }
@@ -157,7 +190,7 @@ func TestTraceMatchesGolden(t *testing.T) {
 			s := varar.NewSteps[varar.Value]()
 			f.register(s)
 			doc, workspace := bundleDocs(t, name)
-			artifacts := core.RunConformance(doc, s.Registry(), func() any { return f.state() }, workspace)
+			artifacts := core.RunConformancePerStepFile(doc, s.Registry(), f.state, workspace)
 			assertMatchesGolden(t, name, "trace.json", artifacts.Trace, golden(t, name, "trace.json"))
 		})
 	}

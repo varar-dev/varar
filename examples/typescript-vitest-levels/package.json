@@ -1,0 +1,26 @@
+{
+  "name": "@varar/example-typescript-vitest-levels",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:http": "LIBRARY_DRIVER=http vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@varar/core": "workspace:*",
+    "@varar/varar": "workspace:*",
+    "@varar/vitest": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/varar-dev/varar.git",
+    "directory": "examples/typescript-vitest-levels"
+  }
+}

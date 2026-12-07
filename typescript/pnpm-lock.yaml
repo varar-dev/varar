@@ -231,6 +231,27 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  ../examples/typescript-vitest-levels:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.11
+        version: 26.6.11
+      '@varar/core':
+        specifier: workspace:*
+        version: link:../../typescript/packages/core
+      '@varar/varar':
+        specifier: workspace:*
+        version: link:../../typescript/packages/varar
+      '@varar/vitest':
+        specifier: workspace:*
+        version: link:../../typescript/packages/vitest
+      typescript:
+        specifier: ^7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/cli:
     dependencies:
       '@varar/config':

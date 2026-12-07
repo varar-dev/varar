@@ -21,14 +21,16 @@ module Varar
 
     Dir.children(corpus).sort.each do |bundle|
       golden = File.join(corpus, bundle, 'golden', 'registry.json')
-      steps_rb = Dir.glob(File.join(corpus, bundle, '*.steps.rb')).first
+      # A bundle may carry several step files (29-shared-parameter-type); they
+      # load in name order (Dir.glob sorts), as in every port's harness.
+      steps_rbs = Dir.glob(File.join(corpus, bundle, '*.steps.rb'))
 
       it "#{bundle} — registry.json matches golden" do
         raise "no golden for bundle #{bundle}: #{golden}" unless File.exist?(golden)
-        raise "no Ruby step fixture (*.steps.rb) for bundle #{bundle}" unless steps_rb
+        raise "no Ruby step fixture (*.steps.rb) for bundle #{bundle}" if steps_rbs.empty?
 
         RegistryGlue.reset_builder
-        load steps_rb
+        steps_rbs.each { |steps_rb| load steps_rb }
         registry = RegistryGlue.build_registry
         actual = Core::Conformance.to_registry_artifact(registry, RegistryGlue.custom_parameter_types)
         expect(actual).to eq(JSON.parse(File.read(golden, encoding: 'UTF-8')))

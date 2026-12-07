@@ -2,6 +2,10 @@ package dev.varar;
 
 import dev.varar.core.Registry;
 import dev.varar.core.StepKind;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -41,6 +45,12 @@ import java.util.regex.Pattern;
  * overloads are disambiguated by lambda arity rather than parameter type, write the
  * parameter types explicitly: {@code (Ctx ctx, Integer n) -> …}, not {@code (ctx, n) -> …}.
  *
+ * <p>A {@code Steps} only <em>collects</em> what a class declares — parameter types and
+ * steps, as data. Nothing is compiled until every step class of the project has
+ * registered: {@link #merge} then builds the project's one registry, defining every
+ * parameter type before compiling any expression. That is what lets a {@code {name}}
+ * declared in one step class be used in every other, whatever order they load in.
+ *
  * <p>Source location is captured via {@link StackWalker}, walking past this class's own
  * frames and any {@link StepsGlue}-annotated facade (e.g. varar-kotlin's {@code StepsScope})
  * to find the author's actual call site.
@@ -49,7 +59,8 @@ import java.util.regex.Pattern;
  */
 public final class Steps<C extends State> {
 
-    private Registry registry = Registry.createRegistry();
+    private final List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
+    private final List<Registry.StepDeclaration> steps = new ArrayList<>();
     private Supplier<? extends State> stateFactory = () -> State.Empty.INSTANCE;
 
     /** stimulus handler with no captures: observe {@code state}, return new state. */
@@ -148,12 +159,13 @@ public final class Steps<C extends State> {
      * Declare a custom cucumber-expression parameter type with an identity parse — the
      * argument a handler receives for {@code {name}} is the matched text.
      *
-     * <p>A parameter type must be declared BEFORE any step whose expression uses
-     * {@code {name}}, because each expression is compiled eagerly.
+     * <p>Parameter types live in one registry for the whole project: a type declared here
+     * is usable as {@code {name}} in every step class, and in this one before or after
+     * this call — expressions are compiled only once every step class has registered.
+     * Declaring the same name twice, in one class or two, is an error.
      */
     public Steps<C> param(String name, Pattern regexp) {
-        registry = Registry.defineParameterType(registry, name, regexp, groups -> groups[0]);
-        return this;
+        return define(name, regexp, groups -> groups[0], null);
     }
 
     /**
@@ -161,8 +173,7 @@ public final class Steps<C extends State> {
      * group(s) to the argument value a handler receives.
      */
     public <T> Steps<C> param(String name, Pattern regexp, Parse<T> parse) {
-        registry = Registry.defineParameterType(registry, name, regexp, groups -> parse.apply(groups));
-        return this;
+        return define(name, regexp, groups -> parse.apply(groups), null);
     }
 
     /**
@@ -171,8 +182,9 @@ public final class Steps<C extends State> {
      * notation. Display-only: it never affects matching or the comparison verdict.
      */
     public <T> Steps<C> param(String name, Pattern regexp, Parse<T> parse, Function<T, String> format) {
-        registry = Registry.defineParameterType(registry, name, regexp, groups -> parse.apply(groups), format);
-        return this;
+        @SuppressWarnings("unchecked")
+        Function<Object, String> erased = (Function<Object, String>) format;
+        return define(name, regexp, groups -> parse.apply(groups), erased);
     }
 
     public Steps<C> stimulus(String expression, Stimulus0<C> handler) {
@@ -225,9 +237,12 @@ public final class Steps<C extends State> {
 
     // ─── runner plumbing: not part of the authoring surface ───────────────────
 
-    /** The registry built so far. Package-private: tests in this package only. */
+    /**
+     * The registry of what this {@code Steps} has collected so far, alone — as if it were
+     * the project's only step class. Package-private: tests in this package only.
+     */
     Registry registry() {
-        return registry;
+        return Registry.build(parameterTypes, steps);
     }
 
     /** The registered state factory. Package-private: tests in this package only. */
@@ -236,9 +251,10 @@ public final class Steps<C extends State> {
     }
 
     /**
-     * Instantiates nothing and mutates nothing global: registers {@code definitions} into
-     * a fresh {@code Steps} and returns what the runner needs. The wildcard capture lives
-     * here so callers can hold a {@code StepDefinitions<?>} without naming its state type.
+     * Instantiates nothing, compiles nothing and mutates nothing global: registers {@code
+     * definitions} into a fresh {@code Steps} and returns what it declared, as data. The
+     * wildcard capture lives here so callers can hold a {@code StepDefinitions<?>} without
+     * naming its state type.
      *
      * <p>Runner/adapter plumbing — authors never call this.
      */
@@ -249,22 +265,116 @@ public final class Steps<C extends State> {
     private static <C extends State> Bound bindCaptured(StepDefinitions<C> definitions) {
         Steps<C> steps = new Steps<>();
         definitions.register(steps);
-        return new Bound(steps.registry, steps.stateFactory);
+        return new Bound(steps.parameterTypes, steps.steps, steps.stateFactory);
     }
 
     /**
-     * What a registered step-definition class yields: the immutable core registry plus
-     * this file's state factory (a facade-only concern — the core registry knows about
-     * step expressions and handlers, not per-file state factories).
+     * What one registered step-definition class declared, uncompiled: its parameter types,
+     * its steps, and its state factory (a facade-only concern — the core registry knows
+     * about step expressions and handlers, not per-file state factories). {@link #merge}
+     * turns every class's {@code Bound} into the project's one registry.
      *
      * <p>Runner/adapter plumbing — authors never construct this.
      */
-    public record Bound(Registry registry, Supplier<? extends State> stateFactory) {}
+    public record Bound(
+            List<Registry.ParameterTypeDefinition> parameterTypes,
+            List<Registry.StepDeclaration> steps,
+            Supplier<? extends State> stateFactory) {
+
+        public Bound {
+            parameterTypes = List.copyOf(parameterTypes);
+            steps = List.copyOf(steps);
+        }
+
+        /**
+         * This class's registry <em>alone</em>, as if it were the project's only step class
+         * — so an expression naming a parameter type another class declares fails here. A
+         * project with several step classes goes through {@link #merge} instead.
+         */
+        public Registry registry() {
+            return Registry.build(parameterTypes, steps);
+        }
+    }
+
+    /**
+     * Builds the project's one registry from every step class's {@link Bound}: all their
+     * parameter types are defined first, then every step expression is compiled against
+     * the whole set — so a type one class declares is usable in every other, whatever
+     * order {@code bounds} is in. The order decides only the order of the registry's steps.
+     *
+     * <p>Runner/adapter plumbing — authors never call this.
+     *
+     * @throws IllegalArgumentException if two classes declare the same parameter-type name
+     *     or the same step expression, if an expression names a parameter type no class
+     *     declares, or if two {@code Bound}s' steps report the same source file (one {@code
+     *     Steps} per step-definition file — the file is what keys a state factory)
+     */
+    public static Merged merge(List<Bound> bounds) {
+        List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
+        List<Registry.StepDeclaration> steps = new ArrayList<>();
+        for (Bound bound : bounds) {
+            parameterTypes.addAll(bound.parameterTypes());
+            steps.addAll(bound.steps());
+        }
+        // Built before the state factories are keyed, so a class loaded twice reports its
+        // duplicate steps rather than its (equally duplicated) source file.
+        Registry registry = Registry.build(parameterTypes, steps);
+
+        Map<String, Supplier<? extends State>> factoriesByFile = new HashMap<>();
+        for (Bound bound : bounds) {
+            // Every step a class registers reports the same source file, so the first
+            // one names the key for that class's state factory. A class with no steps
+            // has no key, and needs none: only a step's own file is ever looked up.
+            if (!bound.steps().isEmpty()) {
+                String file = bound.steps().get(0).sourceFile();
+                if (factoriesByFile.putIfAbsent(file, bound.stateFactory()) != null) {
+                    throw new IllegalArgumentException(
+                            "more than one steps registration reports the step-definition file \""
+                                    + file
+                                    + "\" (one steps per step-definition file)");
+                }
+            }
+        }
+        Map<String, Supplier<? extends State>> factories = Map.copyOf(factoriesByFile);
+        Function<String, Object> createContext = file -> {
+            Supplier<? extends State> factory = factories.get(file);
+            if (factory == null) {
+                throw new IllegalStateException(
+                        "no state factory registered for step-definition file \"" + file + "\"");
+            }
+            return factory.get();
+        };
+        return new Merged(registry, createContext);
+    }
+
+    /**
+     * A project's step classes, merged: the one registry, and the per-step-file initial
+     * state lookup {@code Execute} expects (keyed by a step's {@code expressionSourceFile}).
+     *
+     * <p>Runner/adapter plumbing — authors never construct this.
+     */
+    public record Merged(Registry registry, Function<String, Object> createContext) {}
+
+    private Steps<C> define(
+            String name, Pattern regexp, Function<String[], Object> parse, Function<Object, String> format) {
+        StackWalker.StackFrame caller = authorFrame();
+        parameterTypes.add(new Registry.ParameterTypeDefinition(
+                name, regexp, parse, format, caller.getFileName(), caller.getLineNumber()));
+        return this;
+    }
 
     private Steps<C> add(String expression, StepKind kind, Object handler) {
+        StackWalker.StackFrame caller = authorFrame();
+        steps.add(
+                new Registry.StepDeclaration(expression, caller.getFileName(), caller.getLineNumber(), handler, kind));
+        return this;
+    }
+
+    /** The author's call site: the first frame outside this class and any registration glue. */
+    private static StackWalker.StackFrame authorFrame() {
         String thisClass = Steps.class.getName();
         String nestedPrefix = thisClass + "$";
-        StackWalker.StackFrame caller = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
+        return StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
                 .walk(frames -> frames.filter(f -> {
                             Class<?> declaring = f.getDeclaringClass();
                             String cn = declaring.getName();
@@ -275,8 +385,6 @@ public final class Steps<C extends State> {
                         })
                         .findFirst()
                         .orElseThrow());
-        registry = Registry.addStep(registry, expression, caller.getFileName(), caller.getLineNumber(), handler, kind);
-        return this;
     }
 
     /**

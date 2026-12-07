@@ -108,6 +108,11 @@ Registry addStep(
   final CompiledExpression compiled;
   try {
     compiled = CompiledExpression(expression, registry.parameterTypes);
+  } on UndefinedParameterTypeException catch (e) {
+    throw RegistryError(
+      'Undefined parameter type {${e.undefinedParameterTypeName}} in step "$expression" '
+      'at $expressionSourceFile:$expressionSourceLine: no step file declares it',
+    );
   } on CucumberExpressionException catch (e) {
     throw RegistryError('$expressionSourceFile:$expressionSourceLine: $e');
   }
@@ -126,6 +131,113 @@ Registry addStep(
     formats: registry.formats,
     parameterTypeDefs: registry.parameterTypeDefs,
   );
+}
+
+/// Whether [name] is taken by a built-in parameter type: one of the expression
+/// library's own (`{int}`, `{word}`, `{string}`, …) or Varar's `{emph}`.
+///
+/// The library's registry offers no lookup by name, so ask it the only way it
+/// answers: an expression that is just `{name}` compiles against a freshly
+/// seeded registry exactly when the name is already defined there.
+bool isBuiltinParameterType(String name) {
+  try {
+    CompiledExpression('{$name}', createRegistry().parameterTypes);
+    return true;
+  } on CucumberExpressionException {
+    return false;
+  }
+}
+
+/// A parameter type as a step file declared it: the type, plus where.
+final class ParameterTypeDefinition {
+  const ParameterTypeDefinition({
+    required this.name,
+    required this.regexp,
+    this.parse,
+    this.format,
+    this.sourceFile,
+    this.sourceLine,
+  });
+  final String name;
+
+  /// A [RegExp] or its source.
+  final Object regexp;
+  final Object? Function(List<String?> groups)? parse;
+  final ParameterFormat? format;
+  final String? sourceFile;
+  final int? sourceLine;
+
+  /// Where it was declared, as error messages print it.
+  String get at => sourceFile == null ? '<unknown>' : '$sourceFile:${sourceLine ?? 0}';
+}
+
+/// A step as a step file declared it, before its expression is compiled.
+final class StepDefinition {
+  const StepDefinition({
+    required this.expression,
+    required this.expressionSourceFile,
+    required this.expressionSourceLine,
+    required this.handler,
+    required this.kind,
+  });
+  final String expression;
+  final String expressionSourceFile;
+  final int expressionSourceLine;
+  final StepHandler handler;
+  final StepKind kind;
+}
+
+/// Build a registry from everything a project's step files declared.
+///
+/// Parameter types are defined FIRST, then every step is compiled against all
+/// of them, so a type is usable by any step whatever order the files loaded in
+/// — the cross-port contract conformance bundle 29 pins. [addStep] and
+/// [defineParameterType] are the order-dependent folds this is made of.
+///
+/// A project has one set of parameter types, so three declarations are a
+/// [RegistryError] here rather than a surprise later (worded as
+/// `conformance/registry` pins): a name declared twice, a name that redeclares
+/// a built-in, and a step naming a type nobody declared. Parameter-type errors
+/// are reported before step errors.
+Registry buildRegistry({
+  required Iterable<ParameterTypeDefinition> parameterTypes,
+  required Iterable<StepDefinition> steps,
+}) {
+  var registry = createRegistry();
+  final declared = <String, ParameterTypeDefinition>{};
+  for (final type in parameterTypes) {
+    final earlier = declared[type.name];
+    if (earlier != null) {
+      throw RegistryError(
+        'duplicate parameter type {${type.name}} at ${earlier.at} and ${type.at}: '
+        'a parameter type is declared once for the whole project',
+      );
+    }
+    if (isBuiltinParameterType(type.name)) {
+      throw RegistryError(
+        'parameter type {${type.name}} at ${type.at} redeclares a built-in parameter type',
+      );
+    }
+    declared[type.name] = type;
+    registry = defineParameterType(
+      registry,
+      name: type.name,
+      regexp: type.regexp,
+      parse: type.parse,
+      format: type.format,
+    );
+  }
+  for (final step in steps) {
+    registry = addStep(
+      registry,
+      expression: step.expression,
+      expressionSourceFile: step.expressionSourceFile,
+      expressionSourceLine: step.expressionSourceLine,
+      handler: step.handler,
+      kind: step.kind,
+    );
+  }
+  return registry;
 }
 
 /// Define a custom parameter type. `regexp` is a [RegExp] or its source.

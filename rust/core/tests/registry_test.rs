@@ -5,7 +5,10 @@
 use std::rc::Rc;
 use varar_core::error::RegistryError;
 use varar_core::handler::Handler;
-use varar_core::registry::{CustomParameterType, add_step, create_registry, define_parameter_type};
+use varar_core::registry::{
+    CustomParameterType, Definitions, ParameterTypeDefinition, StepDefinition, add_step,
+    build_registry, create_registry, define_parameter_type,
+};
 use varar_core::step_kind::StepKind;
 use varar_core::value::Value;
 
@@ -96,4 +99,92 @@ fn define_parameter_type_records_the_custom_type_immutably() {
     assert_eq!(vec![CustomParameterType::new("airport", "[A-Z]{3}")], r1.custom_parameter_types);
     // The original registry value is untouched.
     assert_eq!(Vec::<CustomParameterType>::new(), r0.custom_parameter_types);
+}
+
+fn step_at(expression: &str, file: &str, line: usize) -> StepDefinition {
+    StepDefinition {
+        expression: expression.to_string(),
+        source_file: file.to_string(),
+        source_line: line,
+        handler: Handler::noop(),
+        kind: Some(StepKind::Stimulus),
+    }
+}
+
+fn airport_at(file: &str, line: usize) -> ParameterTypeDefinition {
+    ParameterTypeDefinition {
+        name: "airport".to_string(),
+        regexp: "[A-Z]{3}".to_string(),
+        parse: Rc::new(|g: &[&str]| Value::from(g[0].to_lowercase())),
+        format: None,
+        source_file: file.to_string(),
+        source_line: line,
+    }
+}
+
+#[test]
+fn build_registry_resolves_a_type_declared_after_the_step_that_uses_it() {
+    let definitions = Definitions::new()
+        .with_step(step_at("I fly to {airport}", "flights.steps.rs", 3))
+        .with_parameter_type(airport_at("places.steps.rs", 7))
+        .with_step(step_at("I check in at {airport}", "places.steps.rs", 9));
+
+    let r = build_registry(&definitions).unwrap();
+
+    let expressions: Vec<&str> = r.steps.iter().map(|s| s.expression.as_str()).collect();
+    assert_eq!(vec!["I fly to {airport}", "I check in at {airport}"], expressions);
+    assert_eq!(vec![CustomParameterType::new("airport", "[A-Z]{3}")], r.custom_parameter_types);
+    let args = r.steps[0].compiled.match_whole("I fly to OSL").unwrap();
+    assert_eq!(Value::from("osl"), args[0].value);
+}
+
+#[test]
+fn definitions_are_persistent_values() {
+    let d0 = Definitions::new();
+    let d1 = d0.with_step(step_at("I have {int} cukes", "a.steps.rs", 1));
+    assert_eq!(0, d0.steps.len());
+    assert_eq!(1, d1.steps.len());
+}
+
+#[test]
+fn build_registry_rejects_a_parameter_type_declared_twice_listing_both_positions() {
+    let definitions = Definitions::new()
+        .with_parameter_type(airport_at("places.steps.rs", 7))
+        .with_parameter_type(airport_at("flights.steps.rs", 2));
+
+    let Err(RegistryError::DuplicateParameterType(msg)) = build_registry(&definitions) else {
+        panic!("expected a duplicate parameter type error");
+    };
+    assert_eq!(
+        "duplicate parameter type {airport} at places.steps.rs:7 and flights.steps.rs:2: \
+         a parameter type is declared once for the whole project",
+        msg
+    );
+}
+
+#[test]
+fn build_registry_rejects_an_undeclared_parameter_type_naming_the_step_position() {
+    let definitions =
+        Definitions::new().with_step(step_at("I fly to {airport}", "flights.steps.rs", 3));
+
+    let Err(RegistryError::Expression(msg)) = build_registry(&definitions) else {
+        panic!("expected an expression error");
+    };
+    assert_eq!(
+        "Undefined parameter type {airport} in step \"I fly to {airport}\" at flights.steps.rs:3: \
+         no step file declares it",
+        msg
+    );
+}
+
+#[test]
+fn build_registry_still_rejects_a_duplicate_step_expression() {
+    let definitions = Definitions::new()
+        .with_step(step_at("I have {int} cukes", "a.steps.rs", 3))
+        .with_step(step_at("I have {int} cukes", "b.steps.rs", 9));
+
+    let Err(RegistryError::DuplicateStep(msg)) = build_registry(&definitions) else {
+        panic!("expected a duplicate step error");
+    };
+    assert!(msg.contains("a.steps.rs:3") && msg.contains("b.steps.rs:9"), "{msg}");
 }

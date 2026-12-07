@@ -12,6 +12,7 @@ whole team, and checked against the code on every test run.
 | Project | Stack | Run with | CI |
 | --- | --- | --- | --- |
 | [`typescript-vitest`](typescript-vitest) | TypeScript + vitest | `pnpm test` | [![typescript-vitest](https://github.com/varar-dev/varar-examples/actions/workflows/typescript-vitest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/typescript-vitest.yml) |
+| [`typescript-vitest-levels`](typescript-vitest-levels) | TypeScript + vitest, two drivers | `pnpm test`, `pnpm test:http` | [![typescript-vitest-levels](https://github.com/varar-dev/varar-examples/actions/workflows/typescript-vitest-levels.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/typescript-vitest-levels.yml) |
 | [`kotlin-junit`](kotlin-junit) | Kotlin + JUnit + Gradle | `./gradlew test` | [![kotlin-junit](https://github.com/varar-dev/varar-examples/actions/workflows/kotlin-junit.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/kotlin-junit.yml) |
 | [`kotlin-kotest`](kotlin-kotest) | Kotlin + Kotest + Gradle | `./gradlew test` | [![kotlin-kotest](https://github.com/varar-dev/varar-examples/actions/workflows/kotlin-kotest.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/kotlin-kotest.yml) |
 | [`java-junit-maven`](java-junit-maven) | Java + JUnit + Maven | `mvn test` | [![java-junit-maven](https://github.com/varar-dev/varar-examples/actions/workflows/java-junit-maven.yml/badge.svg)](https://github.com/varar-dev/varar-examples/actions/workflows/java-junit-maven.yml) |
@@ -33,6 +34,11 @@ doc strings), `yahtzee` and `roman-numerals` (header-bound table rows), and
 `library` (custom parameter types that pair `parse` with `format`, so a
 mismatch renders in the document's own notation — money, dates, and an
 emphasised title where the markup *is* the parameter).
+
+`typescript-vitest-levels` is a different kind of sample. It runs the `library`
+oath against two levels of one system — the domain directly, and an HTTP API —
+with the same steps and a driver chosen by an environment variable. Its copies
+of the oaths are plain files, not symlinks.
 
 ## Where these files live
 

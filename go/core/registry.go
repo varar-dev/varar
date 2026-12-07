@@ -5,6 +5,11 @@ import "fmt"
 // Step registry — port of registry.ts / registry.rs. Persistent-value
 // semantics: AddStep / DefineParameterType return a new Registry; the argument
 // is unchanged.
+//
+// These are the low-level folds: AddStep compiles its expression on the spot,
+// so here a parameter type must be defined before a step that names it.
+// Authors never meet that rule — see BuildRegistry (build_registry.go), which
+// compiles collected registrations against the full set of parameter types.
 
 // FormatFn is a parameter-type display formatter (the inverse of parse): it
 // renders a value back in the document's notation. ok=false → fall through to

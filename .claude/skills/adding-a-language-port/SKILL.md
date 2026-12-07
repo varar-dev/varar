@@ -547,6 +547,17 @@ point. So add the new port to `languages.json` first and the gate lists the
 sentences that need it. Run it (or `make typescript`) to find what you still
 owe.
 
+## Registry conformance corpus (a distinct gate)
+
+The core's build-a-registry-from-declarations function has its own corpus at
+`conformance/registry/cases/*.json`: parameter types and steps in, and either a
+registry or one exact error message out (`conformance/registry/README.md`). It
+holds the rules bundle `29-shared-parameter-type` relies on — every parameter
+type is defined before any step is compiled, a name is declared once, a
+built-in's name cannot be reused, an undeclared type names its step and
+location. The message must match the corpus character for character, so write
+the port's wording from the cases, not from another port's source.
+
 ## Config conformance corpus (a distinct gate)
 
 `varar-config` has its own corpus at `conformance/config/cases/*/`, separate from

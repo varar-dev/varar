@@ -13,6 +13,7 @@ import dev.varar.runner.fixtures.ContextOnlySteps;
 import dev.varar.runner.fixtures.DeltaSteps;
 import dev.varar.runner.fixtures.EpsilonSteps;
 import dev.varar.runner.fixtures.GammaSteps;
+import dev.varar.runner.fixtures.ZetaSteps;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -153,6 +154,35 @@ class StepLoaderTest {
         IllegalArgumentException e = assertThrows(
                 IllegalArgumentException.class,
                 () -> StepLoader.loadSteps(List.of(GammaSteps.class.getName(), EpsilonSteps.class.getName()), LOADER));
-        assertTrue(e.getMessage().contains("duplicate custom parameter-type name \"color\""));
+        assertTrue(e.getMessage().contains("duplicate parameter type {color} at "));
+        assertTrue(e.getMessage().contains("GammaSteps.java:"), e.getMessage());
+        assertTrue(e.getMessage().contains("EpsilonSteps.java:"), e.getMessage());
+    }
+
+    @Test
+    void aParameterTypeDeclaredInOneClassIsUsableInAClassLoadedEarlier() {
+        // ZetaSteps uses {color}; GammaSteps, loaded AFTER it, declares it.
+        LoadedSteps loaded =
+                StepLoader.loadSteps(List.of(ZetaSteps.class.getName(), GammaSteps.class.getName()), LOADER);
+
+        Registry.StepRegistration zeta = loaded.registry().steps().get(0);
+        assertEquals("zeta paints it {color}", zeta.expression());
+        assertEquals(
+                "green",
+                zeta.compiled()
+                        .match("zeta paints it green")
+                        .orElseThrow()
+                        .get(0)
+                        .getValue());
+        // Gamma's regexp, not an anonymous catch-all.
+        assertTrue(zeta.compiled().match("zeta paints it purple").isEmpty());
+    }
+
+    @Test
+    void aParameterTypeNoLoadedClassDeclaresThrowsNamingTheStepsSourceLocation() {
+        IllegalArgumentException e = assertThrows(
+                IllegalArgumentException.class, () -> StepLoader.loadSteps(List.of(ZetaSteps.class.getName()), LOADER));
+        assertTrue(e.getMessage().contains("Undefined parameter type {color}"), e.getMessage());
+        assertTrue(e.getMessage().contains("ZetaSteps.java:"), e.getMessage());
     }
 }
