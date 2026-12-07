@@ -127,6 +127,7 @@ export default defineConfig({
             'explanation/one-oath-many-levels',
             'explanation/markup-is-yours',
             'explanation/no-theatre',
+            'explanation/where-a-team-meets',
             'explanation/varar-for-cucumber-users',
           ],
         },

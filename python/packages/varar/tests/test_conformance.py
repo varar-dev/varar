@@ -61,35 +61,38 @@ def test_doc_matches_golden(bundle: Path) -> None:
     assert artifact == expected
 
 
-def _find_steps_file(bundle: Path) -> Path | None:
-    """Return the canonical step file for *bundle*.
+def _find_steps_files(bundle: Path) -> list[Path]:
+    """Return the step files of *bundle*, in name order.
 
     Prefers ``<name>.steps.py`` (mirroring the TypeScript ``<name>.steps.ts``
-    convention) so the stem matches the golden ``stepFile`` values.  Falls back
+    convention) so the stem matches the golden ``stepFile`` values. A bundle
+    may carry several (29-shared-parameter-type): they load in name order, as
+    in every port's harness, which is what fixes the registry order. Falls back
     to the legacy ``steps.py`` name so existing bundles without a renamed file
     still work.
     """
     candidates = sorted(bundle.glob("*.steps.py"))
     if candidates:
-        return candidates[0]
+        return candidates
     legacy = bundle / "steps.py"
-    return legacy if legacy.exists() else None
+    return [legacy] if legacy.exists() else []
 
 
 def _import_steps(bundle: Path) -> None:
-    """Import the step file from *bundle* as a fresh module (unique name each call).
+    """Import every step file from *bundle* as a fresh module (unique name each call).
 
     Using ``spec_from_file_location`` with a unique module name ensures
     ``steps`` sees a different ``co_filename`` per import, and also
     prevents Python's import cache from returning a stale module across bundles.
     """
-    steps_py = _find_steps_file(bundle)
-    assert steps_py is not None, f"Cannot find a step file in {bundle}"
-    module_name = f"_steps_{bundle.name}"
-    spec = importlib.util.spec_from_file_location(module_name, steps_py)
-    assert spec is not None and spec.loader is not None, f"Cannot load {steps_py}"
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)  # type: ignore[union-attr]
+    files = _find_steps_files(bundle)
+    assert files, f"Cannot find a step file in {bundle}"
+    for i, steps_py in enumerate(files):
+        module_name = f"_steps_{bundle.name}_{i}"
+        spec = importlib.util.spec_from_file_location(module_name, steps_py)
+        assert spec is not None and spec.loader is not None, f"Cannot load {steps_py}"
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)  # type: ignore[union-attr]
 
 
 # Every bundle in the corpus is gated. A bundle without a Python step fixture is a

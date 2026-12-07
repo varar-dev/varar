@@ -5,6 +5,11 @@
 //! than the module-scope accumulator TypeScript/Python use. There is therefore
 //! no `defineState`/`steps()` side-effecting global here.
 //!
+//! The builder only collects declarations; [`Steps::into_registry`] compiles
+//! them all at once. Custom parameter types are therefore one registry for the
+//! whole project: a type one step file declares with `s.param(…)` is usable by
+//! name in every other step file, whatever order they register in.
+//!
 //! The surface is deliberately small: [`Steps`] is generic in **your** context
 //! type, slots arrive as **your** Rust types, and a sensor returns one value per
 //! slot. The core's dynamic `Value` is an escape hatch, not the way you write
@@ -19,7 +24,7 @@ mod value_conv;
 pub use steps::{IntoSensor, IntoStimulus, Steps};
 pub use value_conv::{FromSlot, ToSlot};
 
-pub use varar_core::error::HandlerError;
+pub use varar_core::error::{HandlerError, RegistryError};
 pub use varar_core::registry::Registry;
 
 // `Value` is the core's wire model, not part of the authoring surface: slots

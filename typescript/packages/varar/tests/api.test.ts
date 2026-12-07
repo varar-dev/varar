@@ -1,6 +1,7 @@
 import { beforeEach, expect, expectTypeOf, test } from 'vitest'
-import { steps } from '../src/index.ts'
-import { _resetBuilder, buildRegistry, contextFactory } from '../src/registry.ts'
+import { type Param, steps } from '../src/index.ts'
+import { _resetBuilder, buildRegistry, contextFactory, stepFilesCalled } from '../src/registry.ts'
+import { declareAirport } from './fixtures/places.steps.ts'
 
 beforeEach(() => _resetBuilder())
 
@@ -119,6 +120,86 @@ test('custom parameter types declared with .param() are inferred (Tier 2)', () =
   const r = buildRegistry()
   expect(r.steps).toHaveLength(2)
   expect([...r.parameterTypes.parameterTypes].some((p) => p.name === 'airport')).toBe(true)
+})
+
+test('a parameter type declared once with param() is typed in a file that takes it', () => {
+  // TYPE-LEVEL assertions (fire via tsconfig.tests.json under `pnpm typecheck`).
+  // The definition comes from another step file, as it does in a project.
+  const airport = declareAirport()
+  expectTypeOf(airport).toEqualTypeOf<Param<'airport', { code: string }>>()
+
+  const { stimulus, sensor } = steps(() => ({ from: '' }))
+    .param(airport)
+    .param('date', /.+/, (s) => new Date(s))
+  stimulus('fly from {airport} on {date}', (state, from, when) => {
+    expectTypeOf(state).toEqualTypeOf<{ from: string }>()
+    expectTypeOf(from).toEqualTypeOf<{ code: string }>()
+    expectTypeOf(when).toEqualTypeOf<Date>()
+  })
+  sensor('at {airport} after {int} hours', (_state, at, hours) => {
+    expectTypeOf(at).toEqualTypeOf<{ code: string }>()
+    expectTypeOf(hours).toEqualTypeOf<number>()
+    return [at, hours]
+  })
+  // Taking the definition does not declare it a second time.
+  const r = buildRegistry()
+  expect(r.steps).toHaveLength(2)
+  const names = [...r.parameterTypes.parameterTypes].map((p) => p.name)
+  expect(names.filter((n) => n === 'airport')).toHaveLength(1)
+})
+
+test('a param() type resolves by name in a file that never takes the definition', () => {
+  declareAirport()
+  const { stimulus } = steps(() => ({ from: '' }))
+  stimulus('fly from {airport}', (_state, from: { code: string }) => ({ from: from.code }))
+  expect(buildRegistry().steps).toHaveLength(1)
+})
+
+test('a param() type may be declared after the steps that use it', () => {
+  const { stimulus } = steps(() => ({ from: '' }))
+  stimulus('fly from {airport}', (_state, from: { code: string }) => ({ from: from.code }))
+  declareAirport()
+  expect(buildRegistry().steps).toHaveLength(1)
+})
+
+test('a definition re-registers on a builder that was reset since param() made it', () => {
+  const airport = declareAirport()
+  _resetBuilder()
+  const { stimulus } = steps(() => ({ from: '' })).param(airport)
+  stimulus('fly from {airport}', (_state, from) => ({ from: from.code }))
+  expect(buildRegistry().steps).toHaveLength(1)
+})
+
+test('declaring one name twice fails, whichever form declares it', () => {
+  declareAirport()
+  steps().param('airport', /[A-Z]{3}/)
+  // Names the type and both declarations.
+  expect(() => buildRegistry()).toThrow(
+    /duplicate parameter type \{airport\} at .*fixtures\/places\.steps\.ts:\d+ and .*api\.test\.ts:\d+/,
+  )
+})
+
+test('declaring a custom type under a built-in name fails', () => {
+  steps().param('int', /\d+/)
+  expect(() => buildRegistry()).toThrow(
+    /parameter type \{int\} at .*api\.test\.ts:\d+ redeclares a built-in/,
+  )
+  _resetBuilder()
+  steps().param('emph', /\w+/)
+  expect(() => buildRegistry()).toThrow(/parameter type \{emph\} .* redeclares a built-in/)
+})
+
+test('a step naming a type nobody declares fails, naming the type, the step and where', () => {
+  const { stimulus } = steps()
+  stimulus('I fly to {airport}', () => {})
+  expect(() => buildRegistry()).toThrow(
+    /Undefined parameter type \{airport\} in step "I fly to \{airport\}" at .*api\.test\.ts:\d+/,
+  )
+})
+
+test('param() callers count as step files for the outside-globs check', () => {
+  declareAirport()
+  expect(stepFilesCalled().some((f) => f.endsWith('fixtures/places.steps.ts'))).toBe(true)
 })
 
 test('stimulus/sensor register with their kind', () => {

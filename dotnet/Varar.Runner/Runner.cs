@@ -39,7 +39,12 @@ public static class Runner
     public static Exception? RunExample(ExecutionPlan plan, Func<string, Value> createContext, int index) =>
         Execute.RunExample(plan, plan.Examples[index], createContext, []);
 
-    /// <summary>Build a registry by folding every <c>static void Register(Steps)</c> in the assembly.</summary>
+    /// <summary>
+    /// Build a registry by folding every <c>static void Register(Steps)</c> in the assembly. The
+    /// classes register in order of full type name (which fixes the order of the registry's steps),
+    /// but nothing is compiled until all of them have, so a parameter type declared in any class is
+    /// usable in every other — the order does not decide what resolves.
+    /// </summary>
     public static Registry LoadSteps(Assembly assembly)
     {
         var registrars = assembly.GetTypes()
@@ -47,7 +52,7 @@ public static class Runner
             .Where(m => m is not null && m.ReturnType == typeof(void))
             .OrderBy(m => m!.DeclaringType!.FullName, StringComparer.Ordinal);
 
-        var steps = Steps.From(Registry.Create());
+        var steps = new Steps();
         foreach (var m in registrars)
         {
             m!.Invoke(null, [steps]);

@@ -48,7 +48,7 @@ final class Steps<C> {
   /// is its inverse — value → the document's notation — used only to display
   /// the actual side of a mismatch.
   void param(String name, Pattern regexp, [Function? parse, Function? format]) =>
-      _params.add(_Param(name, regexp, parse, format));
+      _params.add(_Param(name, regexp, parse, format, _callerLocation()));
 
   // The core calls every handler as (state, args). The author wrote a plain
   // closure, so apply it to as many leading arguments as it declares. A method
@@ -82,11 +82,29 @@ final class _Entry {
 }
 
 final class _Param {
-  _Param(this.name, this.regexp, this.parse, this.format);
+  _Param(this.name, this.regexp, this.parse, this.format, this.location);
   final String name;
   final Pattern regexp;
   final Function? parse;
   final Function? format;
+
+  /// Where it was declared (file, line) — only so a duplicate-name or
+  /// built-in-name error can point at the declaration(s).
+  final (String, int) location;
+
+  // The author's plain closures, adapted to what the core calls.
+  ParameterTypeDefinition get definition {
+    final parse = this.parse;
+    final format = this.format;
+    return ParameterTypeDefinition(
+      name: name,
+      regexp: regexp is RegExp ? regexp : regexp.toString(),
+      parse: parse == null ? null : (groups) => _apply(parse, groups, 'parameter type "$name"'),
+      format: format == null ? null : (value) => '${Function.apply(format, [value])}',
+      sourceFile: location.$1,
+      sourceLine: location.$2,
+    );
+  }
 }
 
 /// A registry built from a project's step files, and the factory that hands
@@ -108,34 +126,26 @@ LoadedSteps loadSteps(Iterable<Steps<Object?>> all) {
     }
     byFile[s._file] = s;
   }
-  var registry = createRegistry();
-  // Parameter types first: a step may use one that another file defines.
-  for (final s in byFile.values) {
-    for (final p in s._params) {
-      final parse = p.parse;
-      final format = p.format;
-      registry = defineParameterType(
-        registry,
-        name: p.name,
-        regexp: p.regexp is RegExp ? p.regexp : p.regexp.toString(),
-        parse:
-            parse == null ? null : (groups) => _apply(parse, groups, 'parameter type "${p.name}"'),
-        format: format == null ? null : (value) => '${Function.apply(format, [value])}',
-      );
-    }
-  }
-  for (final s in byFile.values) {
-    for (final e in s._entries) {
-      registry = addStep(
-        registry,
-        expression: e.expression,
-        expressionSourceFile: s._file,
-        expressionSourceLine: e.line,
-        handler: s._adapt(e),
-        kind: e.kind,
-      );
-    }
-  }
+  // Only collect: the pure core's buildRegistry defines every parameter type
+  // before it compiles any step — a step may use one that another file
+  // defines — and refuses a name declared twice or taken by a built-in.
+  final registry = buildRegistry(
+    parameterTypes: [
+      for (final s in byFile.values)
+        for (final p in s._params) p.definition,
+    ],
+    steps: [
+      for (final s in byFile.values)
+        for (final e in s._entries)
+          StepDefinition(
+            expression: e.expression,
+            expressionSourceFile: s._file,
+            expressionSourceLine: e.line,
+            handler: s._adapt(e),
+            kind: e.kind,
+          ),
+    ],
+  );
   return LoadedSteps(registry, (file) => byFile[file]?._factory?.call());
 }
 

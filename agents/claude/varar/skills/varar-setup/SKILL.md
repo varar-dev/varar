@@ -140,7 +140,29 @@ Ask before installing anything.
   https://varar.dev/reference/editor-support/.
 
 **The agent itself.** In Claude Code with the Varar plugin, the language server
-and the `varar` MCP tools are already running. Any other coding agent (Codex,
+and the `varar` MCP tools are already running. Offer to share the plugin with
+everyone who works in the project, and to keep it current, by merging this into
+the project's `.claude/settings.json` (create it if needed, keep what is there):
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "varar": {
+      "source": { "source": "github", "repo": "varar-dev/varar" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": { "varar@varar": true }
+}
+```
+
+Tell the user what it does: a teammate who trusts the project gets the Varar
+marketplace registered, and new releases of the plugin arrive on their own.
+Each teammate still installs it once, with
+`claude plugin install varar@varar --scope project`. Put that command in the
+project's README or contributing guide.
+
+Any other coding agent (Codex,
 OpenCode, Cursor, Gemini CLI, Copilot, …) benefits from the same: offer to add
 the MCP server, `npx -y @varar/cli mcp`, to its configuration, and, where it
 supports language servers, `varar-lsp` for Markdown. The per-agent snippets are

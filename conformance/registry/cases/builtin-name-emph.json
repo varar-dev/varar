@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [
+    {
+      "name": "emph",
+      "regexp": "\\w+",
+      "sourceFile": "varar/text.steps",
+      "sourceLine": 6
+    }
+  ],
+  "steps": [],
+  "error": "parameter type {emph} at varar/text.steps:6 redeclares a built-in parameter type"
+}

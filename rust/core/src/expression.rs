@@ -124,6 +124,11 @@ impl ParameterTypeRegistry {
         });
     }
 
+    /// Whether a parameter type called `name` exists (built-in or custom).
+    pub fn contains(&self, name: &str) -> bool {
+        self.lookup(name).is_some()
+    }
+
     fn lookup(&self, name: &str) -> Option<&ParameterTypeDef> {
         self.types.iter().find(|t| t.name == name)
     }

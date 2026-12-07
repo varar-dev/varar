@@ -281,12 +281,20 @@ func fileStem(path string) string {
 // workspace carries the other oaths in the bundle, for one that exercises
 // reference blocks (ADR 0016); a single-document bundle passes EmptyWorkspace().
 func RunConformance(doc Doc, registry Registry, stateFactory func() any, workspace OathWorkspace) BundleArtifacts {
+	return RunConformancePerStepFile(doc, registry, func(string) any { return stateFactory() }, workspace)
+}
+
+// RunConformancePerStepFile is RunConformance for a bundle with several step
+// files, each owning its own state: createContext receives the source file of
+// the step file whose fresh state is wanted (a registration's
+// ExpressionSourceFile), exactly as ExecutePorts.CreateContext does.
+func RunConformancePerStepFile(doc Doc, registry Registry, createContext func(stepFile string) any, workspace OathWorkspace) BundleArtifacts {
 	execution := Plan(doc, registry, workspace)
 
 	observed := map[int][]StepObservation{}
 	ports := ExecutePorts{
 		Reporter:      func(Diagnostic) {},
-		CreateContext: func(string) any { return stateFactory() },
+		CreateContext: createContext,
 		Observer: func(o StepObservation) {
 			observed[o.ExampleIndex] = append(observed[o.ExampleIndex], o)
 		},

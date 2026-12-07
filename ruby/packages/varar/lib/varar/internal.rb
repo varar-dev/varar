@@ -36,9 +36,14 @@ module Varar
         nil
       end
 
-      # Accumulate one custom parameter type.
-      def add_custom_type(name, regexp, parse, format)
-        @custom_types << { name: name, regexp: regexp, parse: parse, format: format }
+      # Accumulate one custom parameter type. +source_file+/+source_line+ say
+      # where it was declared — only so a duplicate-name or built-in-name
+      # error can point at the declaration(s).
+      def add_custom_type(name, regexp, parse, format, source_file = nil, source_line = nil)
+        @custom_types << Core::ParameterTypeDefinition.new(
+          name: name, regexp: regexp, parse: parse, format: format,
+          source_file: source_file, source_line: source_line
+        )
         nil
       end
 
@@ -52,17 +57,18 @@ module Varar
       end
 
       # Build a Core::Registry: custom parameter types first (so expressions
-      # can reference them), then steps in registration order.
+      # can reference them), then steps in registration order — so a step may
+      # name a type declared after it, in its own file or in one loaded later.
+      # Parameter types live in ONE registry for the whole project.
+      #
+      # This only hands the collected declarations to the pure core's
+      # build_registry, which raises for author-wiring errors (worded as
+      # conformance/registry pins): a parameter type declared twice or under a
+      # built-in's name, a duplicate step expression, and a step naming a
+      # parameter type nobody declares.
       def build_registry
-        registry = Core::Registries.create_registry
-        @custom_types.each do |type|
-          registry = Core::Registries.define_parameter_type(
-            registry, name: type[:name], regexp: type[:regexp], parse: type[:parse], format: type[:format]
-          )
-        end
-        @steps.each do |step|
-          registry = Core::Registries.add_step(
-            registry,
+        steps = @steps.map do |step|
+          Core::StepDefinition.new(
             expression: step[:expression],
             expression_source_file: step[:source_file],
             expression_source_line: step[:source_line],
@@ -70,7 +76,7 @@ module Varar
             kind: step[:kind]
           )
         end
-        registry
+        Core::Registries.build_registry(parameter_types: @custom_types, steps: steps)
       end
 
       # Clear all accumulated state (between isolated runs / harness bundles).
@@ -85,13 +91,13 @@ module Varar
       # or the string as authored) — the cross-port convention.
       def custom_parameter_types
         @custom_types.map do |type|
-          regexp = type[:regexp]
+          regexp = type.regexp
           regexp = regexp.source if regexp.is_a?(Regexp)
           unless regexp.is_a?(String)
-            raise "parameter type #{type[:name].inspect}: regexp arrays are not supported " \
+            raise "parameter type #{type.name.inspect}: regexp arrays are not supported " \
                   'by the conformance projection yet'
           end
-          { 'name' => type[:name], 'regexp' => regexp }
+          { 'name' => type.name, 'regexp' => regexp }
         end
       end
     end
@@ -109,7 +115,8 @@ module Varar
       end
 
       def param(name, regexp, parse: nil, format: nil)
-        Internal.add_custom_type(name, regexp, parse, format)
+        site = caller_locations(1, 1).first
+        Internal.add_custom_type(name, regexp, parse, format, site.path, site.lineno)
       end
     end
   end

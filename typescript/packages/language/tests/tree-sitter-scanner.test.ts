@@ -26,6 +26,19 @@ describe('createTreeSitterScanner', () => {
     expect(paramTypes[0]?.regexp).toBe('[A-Z]{3}')
   })
 
+  test('discovers a top-level param() once, not where a builder takes the definition', async () => {
+    const scanner = await createTreeSitterScanner(createTestGrammarLoader())
+    const paramTypes = scanner.discoverParameterTypes(
+      'p.ts',
+      [
+        "export const airport = param('airport', /[A-Z]{3}/, (code) => code)",
+        'const { stimulus } = steps(() => ({})).param(airport)',
+        '',
+      ].join('\n'),
+    )
+    expect(paramTypes.map((p) => [p.name, p.regexp])).toEqual([['airport', '[A-Z]{3}']])
+  })
+
   test('reports positions in UTF-16 code units, matching a non-ASCII expression exactly', async () => {
     const scanner = await createTreeSitterScanner(createTestGrammarLoader())
     const source = "stimulus('café {int} 🎉', () => {})\n"

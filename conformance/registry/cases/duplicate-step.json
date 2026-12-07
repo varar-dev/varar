@@ -1,0 +1,25 @@
+{
+  "parameterTypes": [
+    {
+      "name": "airport",
+      "regexp": "[A-Z]{3}",
+      "sourceFile": "varar/places.steps",
+      "sourceLine": 3
+    }
+  ],
+  "steps": [
+    {
+      "kind": "stimulus",
+      "expression": "I fly to {airport}",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 7
+    },
+    {
+      "kind": "sensor",
+      "expression": "I fly to {airport}",
+      "sourceFile": "varar/places.steps",
+      "sourceLine": 12
+    }
+  ],
+  "error": "duplicate step definition for \"I fly to {airport}\" at varar/flights.steps:7 and varar/places.steps:12"
+}

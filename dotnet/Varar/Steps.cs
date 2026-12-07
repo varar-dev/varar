@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using Varar.Core;
 
@@ -26,23 +27,37 @@ namespace Varar;
 /// never pass them; the file's stem (e.g. <c>numerals.steps</c>) is the cross-port
 /// <c>stepFile</c>. A handler fails by throwing.
 /// </para>
+/// <para>
+/// Every step class in the project registers into the same builder, and nothing is compiled until
+/// all of them have: a builder only <i>collects</i> definitions. So a parameter type declared with
+/// <see cref="Param"/> in one class is usable by name (<c>{airport}</c>) in every other class,
+/// whatever order the classes register in. Declaring one name twice, registering one expression
+/// twice, or naming a type nobody declares fails when the registry is built.
+/// </para>
 /// </summary>
 public sealed class Steps
 {
-    private Registry _registry;
+    private ImmutableArray<ParameterTypeInput> _parameterTypes = [];
+    private ImmutableArray<StepInput> _steps = [];
+    private ImmutableDictionary<string, ContextFactory> _contextFactories =
+        ImmutableDictionary<string, ContextFactory>.Empty;
 
-    internal Steps(Registry registry) => _registry = registry;
+    /// <summary>An empty builder, to hand to every step class in turn. Runner/test plumbing.</summary>
+    internal Steps()
+    {
+    }
 
-    /// <summary>A builder that continues folding into an existing registry. Runner/test plumbing.</summary>
-    internal static Steps From(Registry registry) => new(registry);
-
-    /// <summary>The accumulated registry. Runner/test plumbing — authors never call this.</summary>
-    internal Registry ToRegistry() => _registry;
+    /// <summary>
+    /// The registry of everything collected so far, with each expression compiled against
+    /// <b>all</b> the collected parameter types — call it once every step class has registered.
+    /// Runner/test plumbing — authors never call this.
+    /// </summary>
+    internal Registry ToRegistry() => Registry.Build(_parameterTypes, _steps, _contextFactories);
 
     /// <summary>Declares this step file's initial-state factory (a fresh state per example).</summary>
     public Steps State(ContextFactory factory, [CallerFilePath] string file = "")
     {
-        _registry = _registry.WithContextFactory(file, factory);
+        _contextFactories = _contextFactories.SetItem(file, factory);
         return this;
     }
 
@@ -166,16 +181,27 @@ public sealed class Steps
             file,
             line);
 
-    /// <summary>Declares a custom parameter type (optionally with a value renderer for diffs).</summary>
-    public Steps Param(string name, string regexp, ParameterTransform? parse = null, ParameterFormat? format = null)
+    /// <summary>
+    /// Declares a custom parameter type (optionally with a value renderer for diffs). The type
+    /// belongs to the whole project, not to this step class: every step class can name it in its
+    /// expressions, including classes that register before this one. Declare each name once.
+    /// </summary>
+    public Steps Param(
+        string name,
+        string regexp,
+        ParameterTransform? parse = null,
+        ParameterFormat? format = null,
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
     {
-        _registry = Registry.DefineParameterType(_registry, new ParameterTypeInput(name, regexp, parse, format));
+        _parameterTypes = _parameterTypes.Add(
+            new ParameterTypeInput(name, regexp, parse, format, SourceFile: file, SourceLine: line));
         return this;
     }
 
     private Steps Add(StepKind kind, string expression, StepHandler handler, string file, int line)
     {
-        _registry = Registry.AddStep(_registry, new StepInput(expression, file, line, handler, kind));
+        _steps = _steps.Add(new StepInput(expression, file, line, handler, kind));
         return this;
     }
 

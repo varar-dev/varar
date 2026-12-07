@@ -79,9 +79,10 @@ class StepsScope<C : Any> internal constructor(internal val binder: Steps<StateB
     }
 
     /**
-     * Registers a custom cucumber-expression parameter type. Must appear BEFORE any step whose
-     * expression uses `{name}` — the underlying registrar compiles each expression eagerly against
-     * the types registered so far (same ordering rule as the Java author API).
+     * Declares a custom cucumber-expression parameter type. Parameter types live in one registry
+     * for the whole project: a type declared here is usable as `{name}` in every step file, and in
+     * this one before or after this call — expressions are compiled only once every step file has
+     * registered. Declaring the same name twice, in one file or two, is an error.
      *
      * [parse] turns the matched text into the value handlers receive; the optional [format] is its
      * inverse — value back to the document's notation — used only to render the actual side of a

@@ -5,7 +5,8 @@ import sys
 from re import Pattern
 from typing import Any, Callable, Optional
 
-from varar_core.registry import Registry, add_step, create_registry, define_parameter_type
+from varar_core.registry import ParameterTypeDefinition, Registry, StepDefinition
+from varar_core.registry import build_registry as _core_build_registry
 from varar_core.step_role import StepKind
 
 # ---------------------------------------------------------------------------
@@ -71,8 +72,18 @@ def steps(
         parse: Optional[Callable[..., Any]] = None,
         format: Optional[Callable[[Any], str]] = None,
     ) -> None:
+        # Where it was declared — only so a duplicate-name or built-in-name
+        # error can point at the declaration(s).
+        caller = sys._getframe(1)
         _custom_types.append(
-            {"name": name, "regexp": regexp, "parse": parse, "format": format}
+            {
+                "name": name,
+                "regexp": regexp,
+                "parse": parse,
+                "format": format,
+                "source_file": caller.f_code.co_filename,
+                "source_line": caller.f_lineno,
+            }
         )
 
     def _make_decorator(kind: StepKind) -> Callable[[str], Callable[[Callable], Callable]]:
@@ -116,26 +127,39 @@ def build_registry() -> Registry:
     """Build and return a ``Registry`` from the accumulated steps and custom types.
 
     Mirrors ``buildRegistry()`` in ``internal.ts``: custom parameter types are
-    registered first, then steps are compiled in registration order.
+    registered first, then steps are compiled in registration order — so a
+    step may name a type declared after it, in its own file or in one loaded
+    later. Parameter types live in ONE registry for the whole project.
+
+    This only hands the collected declarations to the pure core's
+    ``build_registry``, which raises ``ValueError`` for author-wiring errors
+    (worded as ``conformance/registry`` pins): a parameter type declared twice
+    or under a built-in's name, a duplicate step expression, and a step naming
+    a parameter type nobody declares.
     """
-    r = create_registry()
-    for t in _custom_types:
-        kwargs: dict[str, Any] = {"name": t["name"], "regexp": t["regexp"]}
-        if t.get("parse") is not None:
-            kwargs["parse"] = t["parse"]
-        if t.get("format") is not None:
-            kwargs["format"] = t["format"]
-        r = define_parameter_type(r, **kwargs)
-    for e in _steps:
-        r = add_step(
-            r,
-            expression=e["expression"],
-            expression_source_file=e["source_file"],
-            expression_source_line=e["source_line"],
-            handler=e["handler"],
-            kind=e["kind"],
-        )
-    return r
+    return _core_build_registry(
+        [
+            ParameterTypeDefinition(
+                name=t["name"],
+                regexp=t["regexp"],
+                parse=t.get("parse"),
+                format=t.get("format"),
+                source_file=t["source_file"],
+                source_line=t["source_line"],
+            )
+            for t in _custom_types
+        ],
+        [
+            StepDefinition(
+                expression=e["expression"],
+                expression_source_file=e["source_file"],
+                expression_source_line=e["source_line"],
+                handler=e["handler"],
+                kind=e["kind"],
+            )
+            for e in _steps
+        ],
+    )
 
 
 def _reset_builder() -> None:

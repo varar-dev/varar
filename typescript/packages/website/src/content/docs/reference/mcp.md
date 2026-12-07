@@ -33,3 +33,14 @@ previous call. Paths are relative to the project root; lines and columns are
 [`varar rename`](/reference/rename/#what-it-refuses), and change nothing. A
 refusal comes back as a tool result with `isError: true` and the reason, so
 the agent can act on it.
+
+## Version check
+
+When the server starts it asks the npm registry for the newest `@varar/cli`. If
+one is out, the first tool result after that carries a second text block that
+says so and how to update. It appears once per session, and a tool call never
+waits for it.
+
+The request is a plain `GET` for a public document and sends nothing about your
+project. It is skipped when `CI` is set. To turn it off, set
+`VARAR_NO_VERSION_CHECK=1` in the server's environment.

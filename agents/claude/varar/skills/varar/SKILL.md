@@ -130,6 +130,19 @@ running on its own. Keep the chain shallow: one level, two at most.
   touching production code. When it disagrees with the implementation, raise the
   disagreement; never edit the oath until it passes. An oath edited to match the
   code has stopped being a specification.
+- **A rule is a person's to decide.** When writing the oath raises a question
+  about what the system *should* do (an edge the request did not cover, two
+  plausible rules), ask. Do not pick one and write it down as if it had been
+  decided. If the user says the rule is someone else's, leave that example out
+  and report the open question with that person's name.
+- **Show the oath before building on it.** Once the oath says something new,
+  show the user what it now claims, in a few lines, before the implementation
+  grows on top of it. A wrong rule is cheapest to catch there. When the code
+  came first (a prototype, a spike), use the `varar-analyze` skill before it is
+  kept.
+- **Report what the oaths now claim.** When the work is done, lead the summary
+  with the rules that were added, changed or removed, ahead of the code. That
+  is the part a reviewer who did not write it can read in full.
 - **No Given/When/Then.** Steps are classified by what they do: a **stimulus**
   changes state (setup and action alike), a **sensor** observes it. The keywords
   were Gherkin scaffolding, and they read as noise.

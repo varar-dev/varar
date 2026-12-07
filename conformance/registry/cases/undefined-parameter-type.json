@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "kind": "stimulus",
+      "expression": "I fly to {airport}",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 7
+    }
+  ],
+  "error": "Undefined parameter type {airport} in step \"I fly to {airport}\" at varar/flights.steps:7: no step file declares it"
+}

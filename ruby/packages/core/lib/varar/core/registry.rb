@@ -20,6 +20,27 @@ module Varar
     # can't carry one). Port of registry.ts.
     Registry = Data.define(:steps, :parameter_types, :formats)
 
+    # A parameter type as a step file declared it: the type, plus where.
+    ParameterTypeDefinition = Data.define(:name, :regexp, :parse, :format, :source_file, :source_line) do
+      def initialize(name:, regexp:, parse: nil, format: nil, source_file: nil, source_line: nil)
+        super
+      end
+
+      # Where it was declared, as error messages print it.
+      def at
+        source_file.nil? ? '<unknown>' : "#{source_file}:#{source_line || 0}"
+      end
+    end
+
+    # A step as a step file declared it, before its expression is compiled.
+    StepDefinition = Data.define(
+      :expression, :expression_source_file, :expression_source_line, :handler, :kind
+    ) do
+      def initialize(expression:, expression_source_file:, expression_source_line:, handler:, kind: nil)
+        super
+      end
+    end
+
     module Registries
       module_function
 
@@ -61,7 +82,9 @@ module Varar
 
       # Compile +expression+ and append it. Returns a new Registry (the
       # ParameterTypeRegistry is shared by reference but never mutated here).
-      # Raises on duplicate expressions, mirroring the TS message.
+      # Raises on duplicate expressions, mirroring the TS message, and on an
+      # expression naming a parameter type nobody declared — naming the type,
+      # the step and where the step was defined.
       def add_step(registry, expression:, expression_source_file:, expression_source_line:, handler:, kind: nil)
         duplicate = registry.steps.find { |s| s.expression == expression }
         if duplicate
@@ -70,7 +93,7 @@ module Varar
                 "#{expression_source_file}:#{expression_source_line}"
         end
 
-        compiled = Cucumber::CucumberExpressions::CucumberExpression.new(expression, registry.parameter_types)
+        compiled = compile(expression, registry, "#{expression_source_file}:#{expression_source_line}")
         reg = StepRegistration.new(
           expression: expression,
           expression_source_file: expression_source_file,
@@ -81,6 +104,64 @@ module Varar
           scan: StepIndex.step_scan(expression, compiled)
         )
         registry.with(steps: registry.steps + [reg])
+      end
+
+      # Compile +expression+ against the registry's parameter types. +at+ is
+      # the step's "file:line", for the error when it names an undeclared type.
+      def compile(expression, registry, at)
+        Cucumber::CucumberExpressions::CucumberExpression.new(expression, registry.parameter_types)
+      rescue Cucumber::CucumberExpressions::UndefinedParameterTypeError => e
+        raise "Undefined parameter type {#{e.undefined_parameter_type_name}} in step \"#{expression}\" " \
+              "at #{at}: no step file declares it"
+      end
+
+      # Build a registry from everything a project's step files declared:
+      # +parameter_types+ (ParameterTypeDefinition) are defined FIRST, then
+      # every one of +steps+ (StepDefinition) is compiled against all of them,
+      # so a type is usable by any step whatever order the files loaded in —
+      # the cross-port contract conformance bundle 29 pins. add_step and
+      # define_parameter_type are the order-dependent folds this is made of.
+      #
+      # A project has one set of parameter types, so three declarations are
+      # errors here rather than surprises later (worded as conformance/registry
+      # pins): a name declared twice, a name that redeclares a built-in, and a
+      # step naming a type nobody declared. Parameter-type errors are reported
+      # before step errors.
+      def build_registry(parameter_types:, steps:)
+        registry = create_registry
+        declared = {}
+        parameter_types.each do |type|
+          check_declaration(type, declared[type.name], registry)
+          declared[type.name] = type
+          registry = define_parameter_type(
+            registry, name: type.name, regexp: type.regexp, parse: type.parse, format: type.format
+          )
+        end
+        steps.reduce(registry) do |acc, step|
+          add_step(
+            acc,
+            expression: step.expression,
+            expression_source_file: step.expression_source_file,
+            expression_source_line: step.expression_source_line,
+            handler: step.handler,
+            kind: step.kind
+          )
+        end
+      end
+
+      # A parameter type's name is declared once for the whole project
+      # (+earlier+ is the declaration that already took it, if any) and never
+      # redeclares a built-in. +registry+ holds every type defined so far, so a
+      # name it knows that nobody declared is a built-in: the expression
+      # library's own ({int}, {word}, …) or Varar's {emph}.
+      def check_declaration(type, earlier, registry)
+        if earlier
+          raise "duplicate parameter type {#{type.name}} at #{earlier.at} and #{type.at}: " \
+                'a parameter type is declared once for the whole project'
+        end
+        return unless registry.parameter_types.lookup_by_type_name(type.name)
+
+        raise "parameter type {#{type.name}} at #{type.at} redeclares a built-in parameter type"
       end
 
       # Register a custom parameter type with the shared ParameterTypeRegistry

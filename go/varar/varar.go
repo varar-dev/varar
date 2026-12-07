@@ -65,29 +65,71 @@ const (
 //	}
 //
 // Use varar.Value as C for dynamic, schemaless state.
+//
+// Parameter types live in ONE registry for the whole project: a type declared
+// with Param in any step file is usable by name in every other, whatever order
+// the files register in. The builder only collects registrations; expressions
+// are compiled once, when Registry (or Build) is called, against every
+// parameter type declared by then. So thread one builder through every step
+// file:
+//
+//	func BuildRegistry() core.Registry {
+//	    s := varar.NewSteps[Ctx]()
+//	    registerFlights(s) // uses {airport}
+//	    registerPlaces(s)  // declares {airport}
+//	    return s.Registry()
+//	}
 type Steps[C any] struct {
-	registry core.Registry
+	pending *registrations
+}
+
+// registrations is what a builder has collected so far — data only, nothing
+// compiled. It is shared (by pointer) between builders that Rebind made from
+// one another, so step files with different state types still register into
+// one project-wide registry.
+type registrations struct {
+	base           core.Registry
+	parameterTypes []core.ParameterTypeDefinition
+	steps          []core.StepDefinition
 }
 
 // NewSteps is a builder over a fresh registry.
 func NewSteps[C any]() *Steps[C] {
-	return &Steps[C]{registry: core.CreateRegistry()}
+	return FromRegistry[C](core.CreateRegistry())
 }
 
 // FromRegistry is a builder that continues folding into an existing registry.
+// That registry is already built: its steps keep the parameter types they were
+// compiled with, while its parameter types are visible to the steps added
+// here. To share one set of registrations between step files with different
+// state types, use Rebind instead.
 func FromRegistry[C any](registry core.Registry) *Steps[C] {
-	return &Steps[C]{registry: registry}
+	return &Steps[C]{pending: &registrations{base: registry}}
 }
 
-// addAt registers a step with an explicitly supplied source location, so the
+// Rebind is the same builder seen with another state type: both register into
+// the same project-wide registry, so a parameter type declared through either
+// is usable by steps registered through the other, in any order.
+//
+//	s := varar.NewSteps[Flights]()
+//	registerFlights(s)
+//	registerPlaces(varar.Rebind[Places](s))
+//	return s.Registry()
+func Rebind[C, D any](s *Steps[D]) *Steps[C] {
+	return &Steps[C]{pending: s.pending}
+}
+
+// addAt records a step with an explicitly supplied source location, so the
 // exported wrappers can pass their own caller rather than reporting this file.
 func (s *Steps[C]) addAt(expression string, handler HandlerFunc, kind core.StepKind, file string, line int) *Steps[C] {
 	k := kind
-	next, err := core.AddStep(s.registry, expression, file, line, core.NewHandler(handler), &k)
-	if err != nil {
-		panic(err)
-	}
-	s.registry = next
+	s.pending.steps = append(s.pending.steps, core.StepDefinition{
+		Expression: expression,
+		SourceFile: file,
+		SourceLine: line,
+		Handler:    core.NewHandler(handler),
+		Kind:       &k,
+	})
 	return s
 }
 
@@ -102,7 +144,8 @@ func (s *Steps[C]) addAt(expression string, handler HandlerFunc, kind core.StepK
 //
 // The raw form func(C, []Value) (any, error) is also accepted. The
 // signature is validated at registration; the source file and line are captured
-// from the call site.
+// from the call site. The expression is compiled later, when the registry is
+// built, so it may name a parameter type declared after this call.
 func (s *Steps[C]) Stimulus(expression string, handler any) *Steps[C] {
 	_, file, line, _ := runtime.Caller(1)
 	return s.addAt(expression, adapt[C](handler, core.Stimulus, expression), core.Stimulus, file, line)
@@ -120,7 +163,8 @@ func (s *Steps[C]) Stimulus(expression string, handler any) *Steps[C] {
 //
 // The raw form func(C, []Value) (any, error) is also accepted. The
 // signature is validated at registration; the source file and line are captured
-// from the call site.
+// from the call site. The expression is compiled later, when the registry is
+// built, so it may name a parameter type declared after this call.
 func (s *Steps[C]) Sensor(expression string, handler any) *Steps[C] {
 	_, file, line, _ := runtime.Caller(1)
 	return s.addAt(expression, adapt[C](handler, core.Sensor, expression), core.Sensor, file, line)
@@ -138,6 +182,11 @@ func (s *Steps[C]) Sensor(expression string, handler any) *Steps[C] {
 // func(T) (string, bool) rendering a T back in the document's notation, used
 // when a mismatch is reported. Both are validated at registration.
 //
+// A parameter type belongs to the whole project, not to the step file that
+// declares it: every step registered through this builder (or one Rebind made
+// from it) may name it, including steps registered before this call. Declaring
+// the same name twice is an error, reported when the registry is built.
+//
 // format is variadic so it can be omitted, matching every other port (Java has
 // 2/3/4-arg overloads, .NET and Kotlin use defaults). Passing an explicit nil
 // still works.
@@ -145,21 +194,34 @@ func (s *Steps[C]) Param(name, regexp string, parse any, format ...any) *Steps[C
 	if len(format) > 1 {
 		panic(fmt.Sprintf("Param(%q): expected at most one format function, got %d", name, len(format)))
 	}
+	_, file, line, _ := runtime.Caller(1)
 	coreParse, valueOf := adaptParse(name, parse)
-	var f any
-	if len(format) == 1 {
-		f = format[0]
+	definition := core.ParameterTypeDefinition{
+		Name: name, Regexp: regexp, Parse: coreParse, SourceFile: file, SourceLine: line,
 	}
-	if f == nil {
-		s.registry = core.DefineParameterType(s.registry, name, regexp, coreParse)
-		return s
+	if len(format) == 1 && format[0] != nil {
+		definition.Format = adaptFormat(name, format[0], valueOf)
 	}
-	s.registry = core.DefineParameterTypeWithFormat(
-		s.registry, name, regexp, coreParse, adaptFormat(name, f, valueOf))
+	s.pending.parameterTypes = append(s.pending.parameterTypes, definition)
 	return s
 }
 
-// Registry yields the accumulated registry.
+// Build compiles everything registered so far into a registry: every parameter
+// type first, then every step, so declaration order never matters. It reports
+// a parameter type declared twice, a duplicate step expression, or an
+// expression naming a parameter type nobody declared — each with the source
+// location of the registration at fault. The builder is left as it was, so
+// more can be registered and Build called again.
+func (s *Steps[C]) Build() (core.Registry, error) {
+	return core.BuildRegistry(s.pending.base, s.pending.parameterTypes, s.pending.steps)
+}
+
+// Registry is Build for the usual case, where a wiring error should stop the
+// run: it panics with that error.
 func (s *Steps[C]) Registry() core.Registry {
-	return s.registry
+	registry, err := s.Build()
+	if err != nil {
+		panic(err)
+	}
+	return registry
 }

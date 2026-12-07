@@ -42,38 +42,42 @@ import 'bundles/25-reference-param-mismatch/library.steps.dart' as b25;
 import 'bundles/26-partial-table-records/matching.steps.dart' as b26;
 import 'bundles/27-stimulus-returns-nothing/nothing.steps.dart' as b27;
 import 'bundles/28-stimulus-returns-non-state/number.steps.dart' as b28;
+import 'bundles/29-shared-parameter-type/flights.steps.dart' as b29flights;
+import 'bundles/29-shared-parameter-type/places.steps.dart' as b29places;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
-// top-level initializer, which must run when the bundle is asked for.
-final fixtures = <String, Steps<Object?> Function()>{
-  '01-roman-numerals': () => b01.fixture,
-  '02-context-isolation': () => b02.fixture,
-  '03-expected-failure': () => b03.fixture,
-  '04-tables-and-docstrings': () => b04.fixture,
-  '05-ambiguous-match': () => b05.fixture,
-  '06-doc-string-mismatch': () => b06.fixture,
-  '07-row-check-mismatch': () => b07.fixture,
-  '08-string-capture': () => b08.fixture,
-  '09-expected-message-mismatch': () => b09.fixture,
-  '10-error-fence-without-step': () => b10.fixture,
-  '11-emoji-offsets': () => b11.fixture,
-  '12-combining-marks': () => b12.fixture,
-  '13-custom-parameter-type': () => b13.fixture,
-  '14-stateless-steps': () => b14.fixture,
-  '15-custom-parameter-format': () => b15.fixture,
-  '16-stimulus-state-replacement': () => b16.fixture,
-  '17-unexpected-pass': () => b17.fixture,
-  '18-multi-table-example': () => b18.fixture,
-  '19-emphasis-parameter': () => b19.fixture,
-  '20-reference-splice': () => b20.fixture,
-  '21-reference-consumed': () => b21.fixture,
-  '22-reference-ambiguous-anchor': () => b22.fixture,
-  '23-reference-only-example': () => b23.fixture,
-  '24-matching-boundaries': () => b24.fixture,
-  '25-reference-param-mismatch': () => b25.fixture,
-  '26-partial-table-records': () => b26.fixture,
-  '27-stimulus-returns-nothing': () => b27.fixture,
-  '28-stimulus-returns-non-state': () => b28.fixture,
+// top-level initializer, which must run when the bundle is asked for. A bundle
+// lists its step files in name order, the order every port loads them in.
+final fixtures = <String, List<Steps<Object?>> Function()>{
+  '01-roman-numerals': () => [b01.fixture],
+  '02-context-isolation': () => [b02.fixture],
+  '03-expected-failure': () => [b03.fixture],
+  '04-tables-and-docstrings': () => [b04.fixture],
+  '05-ambiguous-match': () => [b05.fixture],
+  '06-doc-string-mismatch': () => [b06.fixture],
+  '07-row-check-mismatch': () => [b07.fixture],
+  '08-string-capture': () => [b08.fixture],
+  '09-expected-message-mismatch': () => [b09.fixture],
+  '10-error-fence-without-step': () => [b10.fixture],
+  '11-emoji-offsets': () => [b11.fixture],
+  '12-combining-marks': () => [b12.fixture],
+  '13-custom-parameter-type': () => [b13.fixture],
+  '14-stateless-steps': () => [b14.fixture],
+  '15-custom-parameter-format': () => [b15.fixture],
+  '16-stimulus-state-replacement': () => [b16.fixture],
+  '17-unexpected-pass': () => [b17.fixture],
+  '18-multi-table-example': () => [b18.fixture],
+  '19-emphasis-parameter': () => [b19.fixture],
+  '20-reference-splice': () => [b20.fixture],
+  '21-reference-consumed': () => [b21.fixture],
+  '22-reference-ambiguous-anchor': () => [b22.fixture],
+  '23-reference-only-example': () => [b23.fixture],
+  '24-matching-boundaries': () => [b24.fixture],
+  '25-reference-param-mismatch': () => [b25.fixture],
+  '26-partial-table-records': () => [b26.fixture],
+  '27-stimulus-returns-nothing': () => [b27.fixture],
+  '28-stimulus-returns-non-state': () => [b28.fixture],
+  '29-shared-parameter-type': () => [b29flights.fixture, b29places.fixture],
 };
 
 final bundlesDir = Directory('test/bundles');
@@ -115,7 +119,7 @@ void main() {
   for (final bundle in bundleNames()) {
     group(bundle, () {
       late LoadedSteps loaded;
-      setUp(() => loaded = loadSteps([fixtures[bundle]!()]));
+      setUp(() => loaded = loadSteps(fixtures[bundle]!()));
 
       test('registry.json', () {
         expectGolden(toRegistryArtifact(loaded.registry), golden(bundle, 'registry.json'));

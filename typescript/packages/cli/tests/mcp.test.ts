@@ -5,7 +5,8 @@ import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { openWorkspace } from '@varar/lsp/workspace'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { createMcpServer } from '../src/mcp.ts'
+import { VERSION } from '../src/index.ts'
+import { createMcpServer, updateNotice } from '../src/mcp.ts'
 
 let dir: string
 
@@ -158,7 +159,12 @@ test.each([
     const args = [bin, 'mcp', ...flag, ...(flag.length > 0 ? [dir] : [])]
     const child = spawn(process.execPath, args, {
       cwd: tmpdir(),
-      env: { ...process.env, CLAUDE_PROJECT_DIR: undefined, ...env(dir) },
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: undefined,
+        VARAR_NO_VERSION_CHECK: '1',
+        ...env(dir),
+      },
     })
     const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]()
     try {
@@ -192,4 +198,64 @@ test('diagnostics reports drift, and accept_drift records it as prose', async ()
   expect(await codes()).toContain('drift')
   await callTool('accept_drift', { path: 'a.md' })
   expect(await codes()).not.toContain('drift')
+})
+
+test('a newer release is announced once, beside the first tool result', async () => {
+  const s = createMcpServer(await openWorkspace(dir), dir, {
+    latestVersion: async () => '999.0.0',
+    plugin: 'claude',
+  })
+  const texts = async () => {
+    const response = await s.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'list_steps' },
+    })
+    const result = response?.result as { content: { text: string }[]; structuredContent: unknown }
+    expect(result.structuredContent).toHaveProperty('steps')
+    return result.content.map((c) => c.text)
+  }
+
+  const first = await texts()
+  expect(first).toHaveLength(2)
+  expect(first[1]).toContain(
+    `Varar 999.0.0 is released; these tools and the Varar skills are ${VERSION}`,
+  )
+  expect(first[1]).toContain('claude plugin update varar@varar')
+  expect(await texts()).toHaveLength(1)
+})
+
+test('no announcement when the check fails or finds nothing newer', async () => {
+  for (const latestVersion of [
+    async () => VERSION,
+    async () => undefined,
+    async () => Promise.reject(new Error('offline')),
+  ]) {
+    const s = createMcpServer(await openWorkspace(dir), dir, { latestVersion })
+    const response = await s.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: 'list_steps' },
+    })
+    expect(response?.result).toMatchObject({ content: [{ type: 'text' }] })
+    expect((response?.result as { content: unknown[] } | undefined)?.content).toHaveLength(1)
+  }
+})
+
+test.each([
+  ['0.9.1', '0.9.2', true],
+  ['0.9.1', '0.10.0', true],
+  ['0.9.1', '1.0.0', true],
+  ['0.9.1', '0.9.1', false],
+  ['0.10.0', '0.9.9', false],
+  ['0.9.1', '0.9.2-beta.1', false],
+  ['0.9.1', undefined, false],
+])('updateNotice from %s with %s released: %s', (current, latest, expected) => {
+  expect(updateNotice(current, latest, undefined) !== undefined).toBe(expected)
+})
+
+test('outside the Claude plugin, the notice says to raise the pinned version', () => {
+  expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/cli version')
 })

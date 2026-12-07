@@ -1,0 +1,25 @@
+{
+  "parameterTypes": [
+    {
+      "name": "airport",
+      "regexp": "[A-Z]{3}",
+      "sourceFile": "varar/places.steps",
+      "sourceLine": 3
+    },
+    {
+      "name": "airport",
+      "regexp": "[A-Z]{4}",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 4
+    }
+  ],
+  "steps": [
+    {
+      "kind": "stimulus",
+      "expression": "I fly to {airport}",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 7
+    }
+  ],
+  "error": "duplicate parameter type {airport} at varar/places.steps:3 and varar/flights.steps:4: a parameter type is declared once for the whole project"
+}

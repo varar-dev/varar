@@ -11,8 +11,7 @@ import java.util.regex.Pattern;
  * airports.steps.kt} (bundle {@code 13-custom-parameter-type}) — the first fixture
  * exercising {@link Steps#param}: a custom {@code {airport}} type
  * (IATA code, lowercased by the parse function). The lowercasing is asserted by the
- * sensor (the .md says "lhr"), so an identity parse fails this bundle. The
- * parameter type MUST be registered before the steps — expressions compile eagerly.
+ * sensor (the .md says "lhr"), so an identity parse fails this bundle.
  */
 public final class AirportsSteps implements StepDefinitions<AirportsSteps.Ctx> {
 

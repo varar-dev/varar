@@ -1,0 +1,43 @@
+{
+  "examples": [
+    {
+      "name": "Flying to Oslo",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Flying to Oslo",
+            "stepFile": "places.steps"
+          },
+          "exampleName": "Flying to Oslo",
+          "matchedExpression": "I check in at {airport}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I check in at LHR"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Flying to Oslo",
+            "stepFile": "flights.steps"
+          },
+          "exampleName": "Flying to Oslo",
+          "matchedExpression": "I fly to {airport}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I fly to OSL"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Flying to Oslo",
+            "stepFile": "flights.steps"
+          },
+          "exampleName": "Flying to Oslo",
+          "matchedExpression": "The destination code is {word}.",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "The destination code is osl."
+        }
+      ]
+    }
+  ]
+}

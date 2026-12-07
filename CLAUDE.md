@@ -17,10 +17,11 @@ This is a multi-language monorepo (ADR 0001). Top level:
   `make install-tools` to install them all).
 - `dart/` — the pub workspace for the Dart port (core, facade, config, runner,
   the `package:test` adapter; ADR 0018/0019). Publishing to pub.dev is parked.
-- `conformance/` — language-neutral corpora read by every port. Five of them,
+- `conformance/` — language-neutral corpora read by every port. Six of them,
   gating different things: `bundles/<n>/{example.md, *.steps.ts, golden/*.json}`
   (the pure core), `config/cases/` (the
-  `varar.config.json` reader), `adapter/` (the **smoke contract** — that a
+  `varar.config.json` reader), `registry/cases/` (building a registry from
+  declarations: what is an error, and its exact message), `adapter/` (the **smoke contract** — that a
   test-framework adapter is actually wired, not merely conformance-green; it
   runs each `examples/` project's real test command against a deliberately
   drifted baseline and requires it to go red), `run-results/expected.json` (the
