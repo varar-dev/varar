@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -31,6 +32,13 @@ export function createNodeGrammarLoader(): GrammarLoader {
       if (grammarDir) {
         return readFile(join(grammarDir, basename(specifier)))
       }
+      // The published package carries the wasm files in dist/grammars/
+      // (scripts/copy-grammars.mjs) and has no grammar packages to resolve:
+      // they are devDependencies, kept out of the install because they weigh
+      // ~265 MB.
+      const packaged = new URL(`grammars/${basename(specifier)}`, import.meta.url)
+      if (existsSync(packaged)) return readFile(packaged)
+      // Running from source in the workspace: resolve the devDependency.
       // Resolved dynamically at runtime, so knip can't trace this import —
       // hence the `ignoreDependencies: [...]` entry for this package in
       // knip.json.
