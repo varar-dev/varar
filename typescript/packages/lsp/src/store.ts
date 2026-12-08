@@ -27,6 +27,7 @@ import {
   type WorkspaceIndex,
 } from '@varar/language'
 import type { FileSystem } from './file-system.ts'
+import { stepFileGlobs } from './step-globs.ts'
 
 export type { FileSystem } from './file-system.ts'
 
@@ -156,6 +157,7 @@ function toOathPath(root: string, abs: string): string {
 
 export function createStore(deps: StoreDeps): Store {
   const { fs, config, grammarLoader } = deps
+  const stepGlobs = stepFileGlobs(config.steps)
   let current: WorkspaceIndex = {
     stepDefs: [],
     matches: [],
@@ -174,7 +176,7 @@ export function createStore(deps: StoreDeps): Store {
   const indexCache = createIndexCache()
   return {
     async reindex() {
-      const stepPaths = await fs.list({ include: config.steps, exclude: [] })
+      const stepPaths = await fs.list({ include: stepGlobs, exclude: [] })
       currentStepPaths = stepPaths
       // Derive the scanner's language set from what's actually on disk, so a
       // TS-only workspace never pays to load python/java/kotlin grammars —
@@ -222,7 +224,7 @@ export function createStore(deps: StoreDeps): Store {
     index: () => current,
     snippetTemplate: (language) =>
       Object.hasOwn(config.snippets, language) ? config.snippets[language] : undefined,
-    stepGlobs: () => config.steps,
+    stepGlobs: () => stepGlobs,
     stepPaths: () => currentStepPaths,
     // Delegates to the filesystem port so unsaved editor buffers (which the
     // disk-backed index can't see) are still recognised as oath docs.
