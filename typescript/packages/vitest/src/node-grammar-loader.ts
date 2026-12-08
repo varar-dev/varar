@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { GrammarLoader } from '@varar/language'
 
@@ -15,6 +17,12 @@ export function createNodeGrammarLoader(): GrammarLoader {
     async load(languageId) {
       const specifier = GRAMMAR_FILES[languageId]
       if (!specifier) throw new Error(`No grammar wasm known for language "${languageId}"`)
+      // Published: the build copied the wasm into dist/grammars/
+      // (scripts/copy-grammars.mjs); tree-sitter-typescript itself is a
+      // devDependency, not installed for users.
+      const packaged = new URL(`grammars/${basename(specifier)}`, import.meta.url)
+      if (existsSync(packaged)) return readFile(packaged)
+      // From source in the workspace: resolve the devDependency.
       // Resolved dynamically at runtime, so knip can't trace this import —
       // hence the `ignoreDependencies: [...]` entry for this package in
       // knip.json.
