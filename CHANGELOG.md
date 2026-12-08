@@ -9,6 +9,14 @@ This file is generated from conventional commit messages by
 [git-cliff](https://git-cliff.org) — do not edit it by hand. It is written at
 release time by `make prepare`; preview the next release with `make changelog`.
 
+## [0.10.1] - 2026-12-08
+
+### TypeScript (npm)
+
+- Fixed: **lsp:** The editor, `varar rename` and the MCP tools find Java and Kotlin step definitions listed by class name or package wildcard
+- Fixed: **lsp:** @varar/lsp and @varar/cli install in seconds instead of a minute, so the agent plugin's MCP server starts before Claude Code's connect timeout
+- Fixed: **vitest:** @varar/vitest no longer installs the 38 MB tree-sitter-typescript package, only the two grammar files it reads
+
 ## [0.10.0] - 2026-12-07
 
 ### TypeScript (npm)

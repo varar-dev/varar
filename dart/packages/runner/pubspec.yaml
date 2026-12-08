@@ -1,6 +1,6 @@
 name: varar_runner
 description: The imperative shell shared by Varar's Dart test adapters - oath discovery, the varar.lock baseline store and run results.
-version: 0.10.0
+version: 0.10.1
 repository: https://github.com/varar-dev/varar
 homepage: https://varar.dev
 environment:
@@ -8,8 +8,8 @@ environment:
 resolution: workspace
 dependencies:
   path: ^1.9.0
-  varar: 0.10.0
-  varar_config: 0.10.0
-  varar_core: 0.10.0
+  varar: 0.10.1
+  varar_config: 0.10.1
+  varar_core: 0.10.1
 dev_dependencies:
   test: ^1.25.0

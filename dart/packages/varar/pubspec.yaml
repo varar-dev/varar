@@ -1,12 +1,12 @@
 name: varar
 description: Write Markdown oaths and the Dart steps that keep them true - the author API of Varar.
-version: 0.10.0
+version: 0.10.1
 repository: https://github.com/varar-dev/varar
 homepage: https://varar.dev
 environment:
   sdk: ^3.7.0
 resolution: workspace
 dependencies:
-  varar_core: 0.10.0
+  varar_core: 0.10.1
 dev_dependencies:
   test: ^1.25.0
