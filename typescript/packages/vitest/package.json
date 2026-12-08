@@ -23,7 +23,7 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-grammars.mjs",
     "test": "vitest run"
   },
   "dependencies": {
@@ -31,7 +31,9 @@
     "@varar/config": "workspace:*",
     "@varar/core": "workspace:*",
     "@varar/language": "workspace:*",
-    "@varar/runner": "workspace:*",
+    "@varar/runner": "workspace:*"
+  },
+  "devDependencies": {
     "tree-sitter-typescript": "^0.23.2"
   },
   "peerDependencies": {
