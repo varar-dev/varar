@@ -328,9 +328,6 @@ importers:
 
   packages/lsp:
     dependencies:
-      '@tree-sitter-grammars/tree-sitter-kotlin':
-        specifier: ^1.1.0
-        version: 1.1.0
       '@varar/config':
         specifier: workspace:*
         version: link:../config
@@ -340,6 +337,16 @@ importers:
       '@varar/language':
         specifier: workspace:*
         version: link:../language
+      vscode-languageserver:
+        specifier: ^11.0.2
+        version: 11.0.2
+      vscode-languageserver-textdocument:
+        specifier: ^1.0.16
+        version: 1.0.16
+    devDependencies:
+      '@tree-sitter-grammars/tree-sitter-kotlin':
+        specifier: ^1.1.0
+        version: 1.1.0
       tree-sitter-c-sharp:
         specifier: ^0.24.0
         version: 0.24.0
@@ -364,12 +371,6 @@ importers:
       tree-sitter-typescript:
         specifier: ^0.23.2
         version: 0.23.2
-      vscode-languageserver:
-        specifier: ^11.0.2
-        version: 11.0.2
-      vscode-languageserver-textdocument:
-        specifier: ^1.0.16
-        version: 1.0.16
 
   packages/runner:
     dependencies:

@@ -26,14 +26,18 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/copy-grammars.mjs",
     "test": "vitest run"
   },
   "dependencies": {
-    "@tree-sitter-grammars/tree-sitter-kotlin": "^1.1.0",
     "@varar/config": "workspace:*",
     "@varar/core": "workspace:*",
     "@varar/language": "workspace:*",
+    "vscode-languageserver": "^11.0.2",
+    "vscode-languageserver-textdocument": "^1.0.16"
+  },
+  "devDependencies": {
+    "@tree-sitter-grammars/tree-sitter-kotlin": "^1.1.0",
     "tree-sitter-c-sharp": "^0.24.0",
     "tree-sitter-dart-orchard": "^0.7.1",
     "tree-sitter-go": "^0.25.0",
@@ -41,9 +45,7 @@
     "tree-sitter-python": "^0.25.0",
     "tree-sitter-ruby": "^0.23.1",
     "tree-sitter-rust": "^0.24.0",
-    "tree-sitter-typescript": "^0.23.2",
-    "vscode-languageserver": "^11.0.2",
-    "vscode-languageserver-textdocument": "^1.0.16"
+    "tree-sitter-typescript": "^0.23.2"
   },
   "publishConfig": {
     "exports": {
