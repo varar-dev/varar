@@ -62,6 +62,13 @@ globs, because that is how the JVM loads them. An entry may also be a package
 wildcard: `varar.*` includes every step class directly in the `varar` package
 (star-import semantics — it does not recurse into sub-packages).
 
+The editor and the `varar` CLI's tools read source rather than classes, so they
+look for these entries where Maven and Gradle put sources: `varar.*` is every
+`.java` and `.kt` file in `varar/` under `src/<source set>/java` or
+`src/<source set>/kotlin`, in the project or in a module one directory down.
+A class name finds the file named after it, so a Kotlin step file is found by
+its class name only when the two agree. Use a package wildcard otherwise.
+
 ## `snippets`
 
 An object mapping a language id (e.g. `typescript`) to a step-definition
