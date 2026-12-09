@@ -12,6 +12,8 @@
   "types": "./src/index.ts",
   "files": [
     "dist",
+    "src",
+    "!**/*.test.*",
     "README.md"
   ],
   "scripts": {

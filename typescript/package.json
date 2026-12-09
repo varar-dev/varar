@@ -19,7 +19,8 @@
     "knip": "knip",
     "jscpd": "jscpd packages",
     "install:vscode": "pnpm -r --filter @varar/lsp --filter varar build && node scripts/install-vscode.mjs",
-    "check": "pnpm lint:fix && pnpm typecheck && pnpm test:coverage && pnpm knip && pnpm jscpd"
+    "check:pack": "node scripts/check-pack-sourcemaps.mjs",
+    "check": "pnpm lint:fix && pnpm typecheck && pnpm test:coverage && pnpm knip && pnpm jscpd && pnpm check:pack"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
