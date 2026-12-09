@@ -603,7 +603,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 			for i, c := range collision.candidates {
 				candidates[i] = Candidate{Expression: c.expression, SourceFile: c.stepDef.ExpressionSourceFile, SourceLine: c.stepDef.ExpressionSourceLine}
 			}
-			stepText := newSourceIndex(text).sliceAt(collision.matchStart, collision.matchEnd)
+			stepText := collapseSoftBreaks(newSourceIndex(text).sliceAt(collision.matchStart, collision.matchEnd))
 			*diagnostics = append(*diagnostics, ambiguousMatch(stepText, span, candidates))
 			hadAmbiguous = true
 		}
@@ -617,10 +617,10 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				}
 				paramTexts := make([]string, len(h.paramSpans))
 				for i, p := range h.paramSpans {
-					paramTexts[i] = textIdx.sliceAt(p.start, p.end)
+					paramTexts[i] = collapseSoftBreaks(textIdx.sliceAt(p.start, p.end))
 				}
 				blockSteps = append(blockSteps, PlannedStep{
-					Text:       textIdx.sliceAt(h.matchStart, h.matchEnd),
+					Text:       collapseSoftBreaks(textIdx.sliceAt(h.matchStart, h.matchEnd)),
 					MatchSpan:  liftSpan(sourceIdx, block, h.matchStart, h.matchEnd),
 					ParamSpans: paramSpans,
 					ParamTexts: paramTexts,
@@ -787,19 +787,18 @@ func planBlock(text string, ctx *planContext) ([]hit, []ambiguity) {
 	var allSteps []hit
 	var allAmbiguities []ambiguity
 	for _, sen := range splitSentences(text) {
-		off := sen.startOffset
 		raw := findHits(sen.text, ctx.registry, ctx.steps)
 		adjusted := make([]hit, len(raw))
 		for i, h := range raw {
 			spans := make([]paramSpan, len(h.paramSpans))
 			for j, p := range h.paramSpans {
-				spans[j] = paramSpan{start: p.start + off, end: p.end + off}
+				spans[j] = paramSpan{start: blockOffset(sen, p.start), end: blockOffset(sen, p.end)}
 			}
 			adjusted[i] = hit{
 				expression: h.expression,
 				stepDef:    h.stepDef,
-				matchStart: h.matchStart + off,
-				matchEnd:   h.matchEnd + off,
+				matchStart: blockOffset(sen, h.matchStart),
+				matchEnd:   blockOffset(sen, h.matchEnd),
 				args:       h.args,
 				paramSpans: spans,
 				formats:    h.formats,

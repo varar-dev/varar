@@ -1,8 +1,17 @@
 """sentences.py — port of typescript/packages/core/src/sentences.ts.
 
-Splits a block of plain text into sentences on . ! ? and \\n, skipping
-terminators inside backtick spans and double-quoted strings and treating
-common abbreviations as non-breaking.
+Splits a block of plain text into sentences on . ! ? and hard line breaks,
+skipping terminators inside backtick spans and double-quoted strings and
+treating common abbreviations as non-breaking.
+
+A soft line break (a plain newline inside a paragraph, which Markdown renders
+as a space) is not a boundary: the line break and the spaces around it read as
+one space in ``Sentence.text``, so a step expression can span a wrapped line.
+Only a hard line break ends a sentence: a line ending in a backslash or in two
+or more spaces (CommonMark's hard line break), or followed by a blank line.
+Because collapsing a line break changes the text's length,
+``Sentence.offsets`` maps a position in ``text`` back to the block text: use
+:func:`block_offset`.
 
 All start_offset / end_offset values are UTF-16 code-unit offsets into the
 original *text* string, matching JavaScript's string-index convention (the
@@ -18,6 +27,17 @@ from varar_core.span import utf16_len
 _ABBREVIATIONS: frozenset[str] = frozenset(["e.g.", "i.e.", "etc.", "cf.", "vs."])
 _TERMINATOR = re.compile(r"[\n.!?]")
 _QUOTE = re.compile(r'[`"]')
+# A soft line break and the spaces or tabs around it: one space in a sentence.
+_SOFT_BREAK = re.compile(r"[ \t]*\n[ \t]*")
+
+
+@dataclass(frozen=True, slots=True)
+class SentenceOffset:
+    """Where a stretch of a sentence's text starts in the block text (both
+    UTF-16 offsets)."""
+
+    text_offset: int
+    block_offset: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,6 +45,47 @@ class Sentence:
     text: str
     start_offset: int  # UTF-16 offset into the source block text
     end_offset: int    # UTF-16 offset into the source block text
+    # Where each stretch of ``text`` starts in the block text, in order. The
+    # first entry is always (0, start_offset); every soft line break adds one
+    # after the space it became.
+    offsets: tuple[SentenceOffset, ...]
+
+
+def block_offset(sentence: Sentence, text_offset: int) -> int:
+    """Where *text_offset* (a UTF-16 position in ``sentence.text``) is in the
+    block text."""
+    at = (
+        sentence.offsets[0]
+        if sentence.offsets
+        else SentenceOffset(text_offset=0, block_offset=sentence.start_offset)
+    )
+    for o in sentence.offsets:
+        if o.text_offset > text_offset:
+            break
+        at = o
+    return at.block_offset + (text_offset - at.text_offset)
+
+
+def collapse_soft_breaks(text: str) -> str:
+    """The text of a block-text range as a sentence reads it: soft line
+    breaks, and the spaces around them, as one space."""
+    return _SOFT_BREAK.sub(" ", text)
+
+
+def _is_hard_break(text: str, i: int) -> bool:
+    """A newline that ends a sentence: after a backslash, after two or more
+    spaces, or before a blank line (or the end of the text)."""
+    if text[i] != "\n":
+        return False
+    if i >= 1 and text[i - 1] == "\\":
+        return True
+    if i >= 2 and text[i - 1] == " " and text[i - 2] == " ":
+        return True
+    n = len(text)
+    j = i + 1
+    while j < n and text[j] in (" ", "\t"):
+        j += 1
+    return j >= n or text[j] == "\n"
 
 
 def _build_cp_to_u16(text: str) -> list[int]:
@@ -81,7 +142,32 @@ def _push_segment(
     trimmed_end_cp = end_cp - trail
     start_u16 = trimmed_start_cp if cp_to_u16 is None else cp_to_u16[trimmed_start_cp]
     end_u16 = trimmed_end_cp if cp_to_u16 is None else cp_to_u16[trimmed_end_cp]
-    out.append(Sentence(text=stripped, start_offset=start_u16, end_offset=end_u16))
+    offsets = [SentenceOffset(text_offset=0, block_offset=start_u16)]
+    pieces: list[str] = []
+    text_u16 = 0
+    last = 0
+    for m in _SOFT_BREAK.finditer(stripped):
+        piece = stripped[last : m.start()]
+        pieces.append(piece)
+        pieces.append(" ")
+        text_u16 += utf16_len(piece) + 1
+        last = m.end()
+        end_cp = trimmed_start_cp + last
+        offsets.append(
+            SentenceOffset(
+                text_offset=text_u16,
+                block_offset=end_cp if cp_to_u16 is None else cp_to_u16[end_cp],
+            )
+        )
+    pieces.append(stripped[last:])
+    out.append(
+        Sentence(
+            text="".join(pieces),
+            start_offset=start_u16,
+            end_offset=end_u16,
+            offsets=tuple(offsets),
+        )
+    )
 
 
 def split_sentences(text: str) -> tuple[Sentence, ...]:
@@ -89,8 +175,9 @@ def split_sentences(text: str) -> tuple[Sentence, ...]:
 
     Faithful port of splitSentences in sentences.ts:
     * Backtick spans and double-quoted strings are no-split zones.
-    * Splits on . ! ? \\n (unless inside a no-split zone or an abbreviation).
-    * Whitespace after a terminator is consumed before the next segment starts.
+    * Splits on . ! ? and hard line breaks (unless inside a no-split zone or
+      an abbreviation); a soft line break stays inside the sentence.
+    * Whitespace after a boundary is consumed before the next segment starts.
 
     Jumps from one terminator to the next with a regexp search rather than
     visiting every character: the rules are the same, but planning a large
@@ -113,13 +200,20 @@ def split_sentences(text: str) -> tuple[Sentence, ...]:
             zone += 1
         if zone < len(zones) and zones[zone][0] <= i:
             continue
-        if text[i] == "." and _is_inside_number_or_abbrev(text, i):
+        if text[i] == "\n":
+            if not _is_hard_break(text, i):
+                continue
+            # A hard break's backslash is markup, not sentence text.
+            end = i - 1 if i >= 1 and text[i - 1] == "\\" else i
+        elif text[i] == "." and _is_inside_number_or_abbrev(text, i):
             continue
-        end = i + 1
+        else:
+            # A terminator belongs to its sentence.
+            end = i + 1
+            i = end
         _push_segment(out, text, segment_start, end, cp_to_u16)
-        # Skip following whitespace (spaces + newlines).
-        i = end
-        while i < n and text[i] in (" ", "\n"):
+        # Skip following whitespace (spaces, tabs, newlines).
+        while i < n and text[i] in (" ", "\t", "\n"):
             i += 1
         segment_start = i
 

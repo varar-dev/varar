@@ -1,0 +1,233 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "Anne's second agent joins with the agent link as \"Coach Lee\", and the coach is \"Coach Lee\"",
+      "name": "A step that wraps across lines",
+      "scopeStack": [
+        "Soft line breaks",
+        "A step that wraps across lines"
+      ],
+      "span": {
+        "endCol": 75,
+        "endLine": 10,
+        "endOffset": 382,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 288
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Lee\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 44,
+            "endLine": 10,
+            "endOffset": 351,
+            "startCol": 15,
+            "startLine": 9,
+            "startOffset": 302
+          },
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "paramSpans": [
+            {
+              "endCol": 44,
+              "endLine": 10,
+              "endOffset": 351,
+              "startCol": 33,
+              "startLine": 10,
+              "startOffset": 340
+            }
+          ],
+          "text": "agent joins with the agent link as \"Coach Lee\""
+        },
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Lee\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 74,
+            "endLine": 10,
+            "endOffset": 381,
+            "startCol": 50,
+            "startLine": 10,
+            "startOffset": 357
+          },
+          "matchedExpression": "the coach is {string}",
+          "paramSpans": [
+            {
+              "endCol": 74,
+              "endLine": 10,
+              "endOffset": 381,
+              "startCol": 63,
+              "startLine": 10,
+              "startOffset": 370
+            }
+          ],
+          "text": "the coach is \"Coach Lee\""
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Anne's agent joins with the agent link as \"Coach Kim\", and the coach is \"Coach Kim\"",
+      "name": "A parameter that wraps",
+      "scopeStack": [
+        "Soft line breaks",
+        "A parameter that wraps"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 15,
+        "endOffset": 495,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 411
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Kim\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 5,
+            "endLine": 15,
+            "endOffset": 464,
+            "startCol": 8,
+            "startLine": 14,
+            "startOffset": 418
+          },
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "paramSpans": [
+            {
+              "endCol": 5,
+              "endLine": 15,
+              "endOffset": 464,
+              "startCol": 43,
+              "startLine": 14,
+              "startOffset": 453
+            }
+          ],
+          "text": "agent joins with the agent link as \"Coach Kim\""
+        },
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Kim\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 35,
+            "endLine": 15,
+            "endOffset": 494,
+            "startCol": 11,
+            "startLine": 15,
+            "startOffset": 470
+          },
+          "matchedExpression": "the coach is {string}",
+          "paramSpans": [
+            {
+              "endCol": 35,
+              "endLine": 15,
+              "endOffset": 494,
+              "startCol": 24,
+              "startLine": 15,
+              "startOffset": 483
+            }
+          ],
+          "text": "the coach is \"Coach Kim\""
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Anne's agent joins with the agent link as \"Coach Lee\", and the coach is \"Coach Lee\"",
+      "name": "A wrapped blockquote",
+      "scopeStack": [
+        "Soft line breaks",
+        "A wrapped blockquote"
+      ],
+      "span": {
+        "endCol": 59,
+        "endLine": 20,
+        "endOffset": 610,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 522
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Lee\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 28,
+            "endLine": 20,
+            "endOffset": 579,
+            "startCol": 10,
+            "startLine": 19,
+            "startOffset": 531
+          },
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "paramSpans": [
+            {
+              "endCol": 28,
+              "endLine": 20,
+              "endOffset": 579,
+              "startCol": 17,
+              "startLine": 20,
+              "startOffset": 568
+            }
+          ],
+          "text": "agent joins with the agent link as \"Coach Lee\""
+        },
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Coach Lee\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 58,
+            "endLine": 20,
+            "endOffset": 609,
+            "startCol": 34,
+            "startLine": 20,
+            "startOffset": 585
+          },
+          "matchedExpression": "the coach is {string}",
+          "paramSpans": [
+            {
+              "endCol": 58,
+              "endLine": 20,
+              "endOffset": 609,
+              "startCol": 47,
+              "startLine": 20,
+              "startOffset": 598
+            }
+          ],
+          "text": "the coach is \"Coach Lee\""
+        }
+      ],
+      "tags": []
+    }
+  ]
+}

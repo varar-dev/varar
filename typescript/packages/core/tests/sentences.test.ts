@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { splitSentences } from '../src/sentences.ts'
+import { blockOffset, splitSentences } from '../src/sentences.ts'
 
 test('splits a paragraph on periods, question marks, exclamation marks', () => {
   const text = 'First sentence. Second one? Third one!'
@@ -11,8 +11,8 @@ test('keeps offsets relative to the input text', () => {
   const text = 'Alpha. Beta.'
   const result = splitSentences(text)
   expect(result).toEqual([
-    { text: 'Alpha.', startOffset: 0, endOffset: 6 },
-    { text: 'Beta.', startOffset: 7, endOffset: 12 },
+    { text: 'Alpha.', startOffset: 0, endOffset: 6, offsets: [{ textOffset: 0, blockOffset: 0 }] },
+    { text: 'Beta.', startOffset: 7, endOffset: 12, offsets: [{ textOffset: 0, blockOffset: 7 }] },
   ])
 })
 
@@ -53,15 +53,44 @@ test('does not split on terminators inside a double-quoted string', () => {
   expect(result.map((s) => s.text)).toEqual(['Alpha "with . and ? inside" beta.', 'Gamma.'])
 })
 
-test('splits on a single newline (Gherkin-style line-per-step)', () => {
-  const text = 'Given I greet "world"\nThen the greeting is "Hello, world!"'
+test('a soft line break is a space, not a boundary', () => {
+  const text = "Anne's second agent\njoins with the agent link."
   const result = splitSentences(text)
-  // Each line is now its own sentence. The `!` inside the quoted string on
-  // line 2 stays a no-split zone.
+  expect(result.map((s) => s.text)).toEqual(["Anne's second agent joins with the agent link."])
+})
+
+test('the spaces around a soft line break collapse with it', () => {
+  const text = 'A list item that\n   wraps here'
+  const result = splitSentences(text)
+  expect(result.map((s) => s.text)).toEqual(['A list item that wraps here'])
+})
+
+test('maps sentence offsets past a soft line break back to the block text', () => {
+  const text = 'Alpha beta\n  gamma.'
+  const [sentence] = splitSentences(text)
+  if (!sentence) throw new Error('no sentence')
+  expect(sentence.text).toBe('Alpha beta gamma.')
+  const gamma = sentence.text.indexOf('gamma')
+  expect(text.slice(blockOffset(sentence, gamma), blockOffset(sentence, gamma + 5))).toBe('gamma')
+  // The space a line break became maps to where the line break starts.
+  expect(blockOffset(sentence, sentence.text.indexOf(' gamma'))).toBe(text.indexOf('\n'))
+  expect(sentence.endOffset).toBe(text.length)
+})
+
+test('a line ending in two spaces is a hard break, and a boundary', () => {
+  const text = 'Given I greet "world"  \nThen the greeting is "Hello, world!"'
+  const result = splitSentences(text)
   expect(result.map((s) => s.text)).toEqual([
     'Given I greet "world"',
     'Then the greeting is "Hello, world!"',
   ])
+})
+
+test('a line ending in a backslash is a hard break; the backslash is not text', () => {
+  const text = 'First line\\\nSecond line'
+  const result = splitSentences(text)
+  expect(result.map((s) => s.text)).toEqual(['First line', 'Second line'])
+  expect(result[1]?.startOffset).toBe(text.indexOf('Second'))
 })
 
 test('splits between terminators outside quoted strings, ignoring those inside', () => {

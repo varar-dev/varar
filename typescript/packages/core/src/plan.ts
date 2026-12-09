@@ -23,7 +23,7 @@ import {
   slugify as slugOf,
 } from './reference.ts'
 import type { ParameterFormat, Registry, StepRegistration } from './registry.ts'
-import { splitSentences } from './sentences.ts'
+import { blockOffset, collapseSoftBreaks, splitSentences } from './sentences.ts'
 import { type LineIndex, lineIndex, type Span, spanAt } from './span.ts'
 import { createStepIndex, type StepIndex } from './step-index.ts'
 
@@ -570,7 +570,7 @@ function planCandidate(
       const span = liftSpan(lines, block, collision.matchStart, collision.matchEnd)
       diagnostics.push(
         ambiguousMatch({
-          text: block.text.slice(collision.matchStart, collision.matchEnd),
+          text: collapseSoftBreaks(block.text.slice(collision.matchStart, collision.matchEnd)),
           span,
           candidates: collision.candidates.map((c) => ({
             expression: c.expression,
@@ -583,10 +583,10 @@ function planCandidate(
     }
     if (!hadAmbiguous && result.steps.length > 0) {
       const blockSteps: PlannedStep[] = result.steps.map((hit) => ({
-        text: block.text.slice(hit.matchStart, hit.matchEnd),
+        text: collapseSoftBreaks(block.text.slice(hit.matchStart, hit.matchEnd)),
         matchSpan: liftSpan(lines, block, hit.matchStart, hit.matchEnd),
         paramSpans: hit.paramSpans.map((p) => liftSpan(lines, block, p.start, p.end)),
-        paramTexts: hit.paramSpans.map((p) => block.text.slice(p.start, p.end)),
+        paramTexts: hit.paramSpans.map((p) => collapseSoftBreaks(block.text.slice(p.start, p.end))),
         paramInnerSpans: hit.paramInnerSpans.map((p) => liftSpan(lines, block, p.start, p.end)),
         stepDef: hit.stepDef,
         args: hit.args,
@@ -768,15 +768,15 @@ function planBlock(text: string, ctx: PlanContext): BlockPlan {
     const hits = findHits(sentence.text, ctx.registry, ctx.stepIndex)
     const adjusted = hits.map((h) => ({
       ...h,
-      matchStart: h.matchStart + sentence.startOffset,
-      matchEnd: h.matchEnd + sentence.startOffset,
+      matchStart: blockOffset(sentence, h.matchStart),
+      matchEnd: blockOffset(sentence, h.matchEnd),
       paramSpans: h.paramSpans.map((p) => ({
-        start: p.start + sentence.startOffset,
-        end: p.end + sentence.startOffset,
+        start: blockOffset(sentence, p.start),
+        end: blockOffset(sentence, p.end),
       })),
       paramInnerSpans: h.paramInnerSpans.map((p) => ({
-        start: p.start + sentence.startOffset,
-        end: p.end + sentence.startOffset,
+        start: blockOffset(sentence, p.start),
+        end: blockOffset(sentence, p.end),
       })),
     }))
     const resolved = resolveHits(adjusted)

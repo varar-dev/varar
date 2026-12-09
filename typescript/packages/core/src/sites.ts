@@ -2,7 +2,7 @@ import type { Block, Doc } from './ast.ts'
 import { findHits } from './matcher.ts'
 import { liftSpan } from './plan.ts'
 import type { Registry, StepRegistration } from './registry.ts'
-import { type Sentence, splitSentences } from './sentences.ts'
+import { blockOffset, type Sentence, splitSentences } from './sentences.ts'
 import { lineIndex, type Span } from './span.ts'
 
 // One sentence of a document's text blocks, with a way to turn an offset range
@@ -25,7 +25,7 @@ export function docSentences(doc: Doc): ReadonlyArray<DocSentence> {
         out.push({
           sentence,
           spanOf: (start, end) =>
-            liftSpan(lines, block, sentence.startOffset + start, sentence.startOffset + end),
+            liftSpan(lines, block, blockOffset(sentence, start), blockOffset(sentence, end)),
         })
       }
     }

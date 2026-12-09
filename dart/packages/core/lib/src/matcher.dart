@@ -25,12 +25,14 @@ final class Hit {
 
   String get expression => stepDef.expression;
 
-  Hit shifted(int by) => Hit(
+  /// This hit with every offset moved through [at] (e.g. from sentence text
+  /// to block text).
+  Hit mapped(int Function(int) at) => Hit(
     stepDef: stepDef,
-    matchStart: matchStart + by,
-    matchEnd: matchEnd + by,
+    matchStart: at(matchStart),
+    matchEnd: at(matchEnd),
     args: args,
-    paramSpans: [for (final (s, e) in paramSpans) (s + by, e + by)],
+    paramSpans: [for (final (s, e) in paramSpans) (at(s), at(e))],
     formats: formats,
   );
 }

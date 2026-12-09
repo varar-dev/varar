@@ -1,8 +1,8 @@
 //! Port of `SentencesTest.java` / `sentences.test.ts`. The `resultListIsImmutable`
 //! case is dropped (Rust `Vec` is owned/immutable).
 
-use varar_core::offsets::utf16_len;
-use varar_core::sentences::{Sentence, split_sentences};
+use varar_core::offsets::{utf16_index, utf16_len, utf16_slice};
+use varar_core::sentences::{Sentence, block_offset, split_sentences};
 
 fn texts(sentences: &[Sentence]) -> Vec<String> {
     sentences.iter().map(|s| s.text.clone()).collect()
@@ -57,8 +57,38 @@ fn does_not_split_on_terminators_inside_a_double_quoted_string() {
 }
 
 #[test]
-fn splits_on_a_single_newline_gherkin_style_line_per_step() {
-    let result = split_sentences("Given I greet \"world\"\nThen the greeting is \"Hello, world!\"");
+fn a_soft_line_break_is_a_space_not_a_boundary() {
+    let result = split_sentences("Anne's second agent\njoins with the agent link.");
+    assert_eq!(vec!["Anne's second agent joins with the agent link."], texts(&result));
+}
+
+#[test]
+fn the_spaces_around_a_soft_line_break_collapse_with_it() {
+    let result = split_sentences("A list item that\n   wraps here");
+    assert_eq!(vec!["A list item that wraps here"], texts(&result));
+}
+
+#[test]
+fn maps_sentence_offsets_past_a_soft_line_break_back_to_the_block_text() {
+    let text = "Alpha beta\n  gamma.";
+    let result = split_sentences(text);
+    let sentence = &result[0];
+    assert_eq!("Alpha beta gamma.", sentence.text);
+    let gamma = utf16_index(&sentence.text, sentence.text.find("gamma").unwrap());
+    assert_eq!(
+        "gamma",
+        utf16_slice(text, block_offset(sentence, gamma), block_offset(sentence, gamma + 5))
+    );
+    // The space a line break became maps to where the line break starts.
+    let space = utf16_index(&sentence.text, sentence.text.find(" gamma").unwrap());
+    assert_eq!(text.find('\n').unwrap(), block_offset(sentence, space));
+    assert_eq!(utf16_len(text), sentence.end_offset);
+}
+
+#[test]
+fn a_line_ending_in_two_spaces_is_a_hard_break_and_a_boundary() {
+    let result =
+        split_sentences("Given I greet \"world\"  \nThen the greeting is \"Hello, world!\"");
     assert_eq!(
         vec![
             "Given I greet \"world\"",
@@ -66,6 +96,14 @@ fn splits_on_a_single_newline_gherkin_style_line_per_step() {
         ],
         texts(&result)
     );
+}
+
+#[test]
+fn a_line_ending_in_a_backslash_is_a_hard_break_the_backslash_is_not_text() {
+    let text = "First line\\\nSecond line";
+    let result = split_sentences(text);
+    assert_eq!(vec!["First line", "Second line"], texts(&result));
+    assert_eq!(text.find("Second").unwrap(), result[1].start_offset);
 }
 
 #[test]
