@@ -9,7 +9,7 @@
 
   <ItemGroup>
     <!-- xUnit v3 on the VSTest runner: the mtp-off variant keeps `dotnet test` on VSTest. -->
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit.v3.mtp-off" Version="4.0.4" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
     <!-- XPlat Code Coverage collector for `make coverage` (dotnet test → Cobertura). -->
