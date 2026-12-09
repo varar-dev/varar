@@ -13,7 +13,7 @@
 #   Node    typescript-vitest/.node-version             (setup-node, nvm/fnm)
 #   pnpm    "packageManager" in typescript-vitest/package.json  (corepack)
 java temurin-25.0.5+100000002.0.LTS
-golang 1.27.4
+golang 1.27.5
 dotnet 10.0.302
-dart 3.14.2
+dart 3.14.3
 flutter 3.50.2-stable
