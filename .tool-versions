@@ -24,7 +24,7 @@ adr-tools 3.0.0
 dotnet 11.0.100 10.0.302
 java temurin-25.0.5+100000002.0.LTS temurin-21.0.5+11.0.LTS
 nodejs 26.15.0
-pnpm 12.26.0
+pnpm 12.28.0
 ruby 4.0.10 3.2.2
 golang 1.27.5
 dart 3.14.3
