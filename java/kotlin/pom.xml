@@ -110,7 +110,7 @@
             <artifactId>dokka-maven-plugin</artifactId>
             <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-07-02:
                  <latest>/<release> both 2.2.0 (2.2.0-Beta excluded). -->
-            <version>2.3.0</version>
+            <version>2.3.1</version>
             <executions>
               <execution>
                 <id>attach-javadoc-jar</id>
