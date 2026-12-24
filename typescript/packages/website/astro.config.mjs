@@ -18,8 +18,8 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 // can never drift from the header dropdown.
 const nonDefaultLangs = languages.map((l) => l.id).filter((id) => id !== 'ts')
 
-// Re-apply stored choices before first paint (the defaults — TypeScript, Jord
-// palette, STIX prose, JetBrains code — are attribute-less; only a non-default
+// Re-apply stored choices before first paint (the defaults — TypeScript, Varar
+// palette, Atkinson prose, JetBrains code — are attribute-less; only a non-default
 // choice needs marking). The palette/font selects are dev-only design tools
 // (see src/components/ThemeSelect.astro), so production restores only the
 // language and always renders the default appearance.
@@ -27,7 +27,7 @@ const restoreLang = `var l=localStorage.getItem('var-lang');if(${nonDefaultLangs
   .map((id) => `l==='${id}'`)
   .join('||')})d.lang=l;`
 const restoreAppearance =
-  "var p=localStorage.getItem('var-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='atkinson')d.fontProse='atkinson';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
+  "var p=localStorage.getItem('var-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='stix')d.fontProse='stix';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
 
 /** @returns {import('astro').AstroIntegration} */
 const restorePrefs = () => ({
@@ -74,6 +74,27 @@ export default defineConfig({
             'Python, Java, Kotlin, Ruby, Rust, .NET, Go, Dart) via test-framework adapters.',
         }),
       ],
+      // Code blocks are black in both themes, so one syntax theme serves both.
+      expressiveCode: {
+        themes: ['github-dark-high-contrast'],
+        useStarlightUiThemeColors: false,
+        styleOverrides: {
+          borderRadius: '0',
+          borderWidth: '0px',
+          codeBackground: 'var(--varar-code-bg)',
+          frames: {
+            shadowColor: 'transparent',
+            editorTabBarBackground: 'var(--varar-code-bg)',
+            editorActiveTabBackground: 'var(--varar-code-bg)',
+            editorActiveTabIndicatorTopColor: 'var(--varar-yellow)',
+            editorActiveTabIndicatorBottomColor: 'transparent',
+            editorTabBarBorderBottomColor: '#4a5052',
+            terminalBackground: 'var(--varar-code-bg)',
+            terminalTitlebarBackground: 'var(--varar-code-bg)',
+            terminalTitlebarBorderBottomColor: '#4a5052',
+          },
+        },
+      },
       customCss: [
         './src/styles/tailwind.css',
         './src/styles/custom.css',

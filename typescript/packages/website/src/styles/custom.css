@@ -1,46 +1,12 @@
-/* STIX Two Text (prose) — static weights; Starlight uses 400 for body and
-   600/700 for emphasis and UI accents. Self-hosted via @fontsource: served
-   from our own origin, so no third-party DNS/TLS round-trip or render-blocking
-   external stylesheet — faster and steadier than the Google Fonts CDN. */
-@import '@fontsource/stix-two-text/400.css';
-@import '@fontsource/stix-two-text/400-italic.css';
-@import '@fontsource/stix-two-text/600.css';
-@import '@fontsource/stix-two-text/700.css';
+/* Fonts and colours shared with the front page. */
+@import './brand.css';
 
-/* JetBrains Mono (code) — used by Markdown code (`` `code` `` and fenced
-   blocks, via --sl-font-mono) and the CodeMirror editor. 400-italic covers the
-   editor's italicised comments. */
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/400-italic.css';
-@import '@fontsource/jetbrains-mono/600.css';
-@import '@fontsource/jetbrains-mono/700.css';
-
-/* Atkinson Hyperlegible — the alternative prose/code fonts offered by the
-   header font selectors (data-font-prose / data-font-code on <html>). A
-   font-face is only fetched when it's actually the selected family, so
-   default (STIX + JetBrains) visitors download none of these. The classic
-   Atkinson Hyperlegible sans ships 400/700 only; Atkinson Hyperlegible Mono
-   carries 600 for the editor's semibold UI. */
-@import '@fontsource/atkinson-hyperlegible/400.css';
-@import '@fontsource/atkinson-hyperlegible/400-italic.css';
-@import '@fontsource/atkinson-hyperlegible/700.css';
+/* Atkinson Hyperlegible Mono — the alternative code font offered by the dev-only
+   header selector (data-font-code on <html>). Fetched only when selected. */
 @import '@fontsource/atkinson-hyperlegible-mono/400.css';
 @import '@fontsource/atkinson-hyperlegible-mono/400-italic.css';
 @import '@fontsource/atkinson-hyperlegible-mono/600.css';
 @import '@fontsource/atkinson-hyperlegible-mono/700.css';
-
-/*
- * "Varar Stave", our own display font — self-hosted below. The source is in
- * font/ at the repo root; font/build.py writes this copy. All headings and
- * the site title use it; body text stays on --sl-font.
- */
-@font-face {
-  font-family: 'Varar Stave';
-  src: url('/fonts/VararStave-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
 
 h1,
 h2,
@@ -49,7 +15,12 @@ h4,
 h5,
 h6,
 .site-title {
-  font-family: 'Varar Stave', var(--sl-font);
+  font-family: var(--varar-font-display);
+}
+
+/* Small labels, not headings to the eye: too small for the display font. */
+.right-sidebar h2 {
+  font-family: var(--sl-font);
 }
 
 /*
@@ -69,157 +40,273 @@ h6,
 }
 
 /*
- * Varar earthy palette, mapped onto Starlight's own theming variables. Dark is the default `:root`
- * (Starlight's convention); light overrides live under
- * `:root[data-theme='light']`. accent-low is a derived subtle wash in
- * both themes (no direct earthy-doc equivalent) — the only two values
- * here not taken verbatim from the design doc; revisit visually if the
- * wash reads wrong.
+ * Docs palette, mapped onto Starlight's own theming variables: white page with
+ * black text in light mode, charcoal in dark. Red and yellow come from the front
+ * page (brand.css) and each has a fixed job:
  *
- * Starlight's own gray-N convention (verified against
- * node_modules/@astrojs/starlight/style/props.css) runs gray-1 = the
- * color furthest from the background (--sl-color-text is literally
- * `var(--sl-color-gray-2)`) ascending to gray-6/7 = closest to the
- * background (nav/sidebar/inline-code tints). Order the earthy values
- * to match that, not the reverse.
+ *   red     header, links (light), warnings, failures
+ *   yellow  current page, tips, links (dark), sentences Varar tests
+ *   black   code blocks
+ *
+ * Dark is the default `:root` (Starlight's convention); light overrides live
+ * under `:root[data-theme='light']`. Starlight's gray-N runs from gray-1, the
+ * furthest from the background, to gray-7, the closest.
  */
 
 :root {
-  --sl-font: 'STIX Two Text', Georgia, serif;
-  --sl-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --sl-font: var(--varar-font-text);
+  --sl-font-mono: var(--varar-font-mono);
 
-  /* One background everywhere. Starlight paints the header/nav and sidebar
-     with their own tints (gray-6 here) — a visible two-tone step against the
-     page. In dark mode the page colour wins: pull nav and sidebar down to it. */
+  /* One background everywhere: no tinted sidebar. */
   --sl-color-bg-nav: var(--sl-color-bg);
   --sl-color-bg-sidebar: var(--sl-color-bg);
 
-  --sl-color-black: #110d09;
-  --sl-color-gray-1: #efe7d7;
-  --sl-color-gray-2: #b7a892;
-  --sl-color-gray-3: #94866f;
-  --sl-color-gray-4: #6a523b;
-  --sl-color-gray-5: #3a2e22;
-  --sl-color-gray-6: #221a12;
-  --sl-color-gray-7: #17120d;
-  --sl-color-white: #efe7d7;
+  --sl-color-black: #17191a;
+  --sl-color-gray-1: #f2f4f4;
+  --sl-color-gray-2: #e6e9e9;
+  --sl-color-gray-3: #b9c0c2;
+  --sl-color-gray-4: #8b9193;
+  --sl-color-gray-5: #4a5052;
+  --sl-color-gray-6: #282c2e;
+  --sl-color-gray-7: #1f2223;
+  --sl-color-white: #ffffff;
 
-  --sl-color-accent-low: #3a2418;
-  --sl-color-accent: #cc6b3c;
-  --sl-color-accent-high: #d9a441;
+  --sl-color-accent-low: #3a3114;
+  --sl-color-accent: var(--varar-yellow);
+  --sl-color-accent-high: var(--varar-yellow);
+  --sl-color-text-accent: var(--varar-yellow);
+  --sl-color-text-invert: var(--varar-black);
+
+  /* A red that still reads as a thin line on charcoal. */
+  --varar-rule: #e5382d;
+  --varar-code-bg: #0c0d0e;
 
   /*
-   * Legacy names, ported verbatim from packages/website/src/styles/global.css
-   * (.dark -> Starlight's default :root) for the live Editor component —
-   * Editor.astro's Tailwind classes and the CodeMirror theme files
-   * (cm-var-theme.ts, var-token-theme.ts) reference these directly, not
-   * --sl-color-*. Same underlying earthy values, different names.
+   * Names used by the live Editor component: Editor.astro's Tailwind classes
+   * and the CodeMirror theme files (cm-var-theme.ts, var-token-theme.ts)
+   * reference these directly, not --sl-color-*.
    */
-  --surface: #17120d;
-  --raised: #221a12;
-  --sunken: #110d09;
-  --ink: #efe7d7;
-  --subtle: #b7a892;
-  --muted: #94866f;
-  --accent: #cc6b3c;
-  --accent-contrast: #17120d;
-  --strong: #cc6b3c;
-  --strong-hover: #d9743f;
-  --highlight: #d9a441;
-  --line: #6a523b;
-  --line-subtle: #3a2e22;
+  --surface: #1f2223;
+  --raised: #282c2e;
+  --sunken: #0c0d0e;
+  --ink: #ffffff;
+  --subtle: #e6e9e9;
+  --muted: #b9c0c2;
+  --accent: var(--varar-yellow);
+  --accent-contrast: var(--varar-black);
+  --strong: var(--varar-yellow);
+  --strong-hover: #ffffff;
+  --highlight: var(--varar-yellow);
+  --line: #6d7476;
+  --line-subtle: #4a5052;
   --yellow: var(--highlight);
   --radius-5: 0;
 
   /* Editor (CodeMirror) surface + run-result tokens. */
-  --ed-bg: #221a12;
-  --ed-text: #efe7d7;
-  --ed-gutter: #7c6e58;
-  --ed-selection: #3a2e22;
-  --ed-pass-bg: rgba(0, 158, 115, 0.24);
-  --ed-fail-bg: rgba(213, 84, 0, 0.26);
+  --ed-bg: #0c0d0e;
+  --ed-text: #ffffff;
+  --ed-gutter: #8b9193;
+  --ed-selection: #3d4446;
+  --ed-pass-bg: rgba(0, 158, 115, 0.26);
+  --ed-fail-bg: rgba(229, 56, 45, 0.3);
   --ed-pass-mark: #2fb88e;
-  --ed-fail-mark: #f2772b;
-  --ed-step-bg: #6fa89b;
-  --ed-step-text: #17120d;
-  --ed-chip-bg: #8a6b4a;
-  --ed-chip-text: #17120d;
-  --ed-flash: rgba(111, 168, 155, 0.45);
+  --ed-fail-mark: #ff6a5c;
+  --ed-step-bg: #f9c623;
+  --ed-step-text: #17191a;
+  --ed-chip-bg: #f9c623;
+  --ed-chip-text: #17191a;
+  --ed-flash: rgba(249, 198, 35, 0.4);
 
   /* Editor syntax highlighting. */
-  --syn-keyword: #e08a57;
-  --syn-string: #9cbe82;
-  --syn-comment: #7c6e58;
-  --syn-function: #d4a24c;
-  --syn-number: #d38b4e;
-  --syn-heading: #efe7d7;
-  --syn-meta: #94866f;
+  --syn-keyword: #ff9d8f;
+  --syn-string: #a8d59a;
+  --syn-comment: #9aa1a3;
+  --syn-function: #f9c623;
+  --syn-number: #ffb86b;
+  --syn-heading: #ffffff;
+  --syn-meta: #b9c0c2;
 }
 
 :root[data-theme='light'] {
-  /* Fonts are theme-independent — set once in :root and switched by the header
-     selectors below (data-font-prose / data-font-code), never per light/dark. */
+  --sl-color-bg: #ffffff;
 
-  /* Same story as :root — the header/nav uses gray-7 in light mode; give the
-     page the identical light cream. */
-  --sl-color-bg: #fbf8f0;
+  --sl-color-black: #ffffff;
+  --sl-color-gray-1: #17191a;
+  --sl-color-gray-2: #17191a;
+  --sl-color-gray-3: #4f5658;
+  --sl-color-gray-4: #6d7476;
+  --sl-color-gray-5: #c9cccd;
+  --sl-color-gray-6: #efefed;
+  --sl-color-gray-7: #f7f7f5;
+  --sl-color-white: #17191a;
 
-  --sl-color-black: #f4f0e6;
-  --sl-color-gray-1: #2a2017;
-  --sl-color-gray-2: #6b5d4c;
-  --sl-color-gray-3: #8a7b66;
-  --sl-color-gray-4: #c8bba3;
-  --sl-color-gray-5: #dcd3c0;
-  --sl-color-gray-6: #ece5d5;
-  --sl-color-gray-7: #fbf8f0;
-  --sl-color-white: #2a2017;
+  --sl-color-accent-low: #fdeeb8;
+  --sl-color-accent: #b31f17;
+  --sl-color-accent-high: #8f140d;
+  --sl-color-text-accent: #b31f17;
+  --sl-color-text-invert: #ffffff;
 
-  --sl-color-accent-low: #efd9c9;
-  --sl-color-accent: #b0552f;
-  --sl-color-accent-high: #c8924a;
+  --varar-rule: var(--varar-red);
+  --varar-code-bg: var(--varar-black);
 
-  /* Legacy names — see the :root block above for why these exist. */
-  --surface: #f4f0e6;
-  --raised: #fbf8f0;
-  --sunken: #ece5d5;
-  --ink: #2a2017;
-  --subtle: #6b5d4c;
-  --muted: #8a7b66;
-  --accent: #b0552f;
-  --accent-contrast: #fbf8f0;
-  --strong: #3b2e20;
-  --strong-hover: #2a2017;
-  --highlight: #c8924a;
-  --line: #c8bba3;
-  --line-subtle: #dcd3c0;
-  --yellow: var(--highlight);
-  --radius-5: 0;
+  --surface: #f7f7f5;
+  --raised: #ffffff;
+  --sunken: #efefed;
+  --ink: #17191a;
+  --subtle: #33383a;
+  --muted: #4f5658;
+  --accent: #b31f17;
+  --accent-contrast: #ffffff;
+  --strong: #17191a;
+  --strong-hover: #b31f17;
+  --highlight: var(--varar-yellow);
+  --line: #17191a;
+  --line-subtle: #c9cccd;
 
-  /* Editor (CodeMirror) surface + run-result tokens. */
-  --ed-bg: #fbf8f0;
-  --ed-text: #2a2017;
-  --ed-gutter: #8a7b66;
-  --ed-selection: #e4dac4;
+  --ed-bg: #ffffff;
+  --ed-text: #17191a;
+  --ed-gutter: #6d7476;
+  --ed-selection: #d9dcdd;
   --ed-pass-bg: rgba(0, 158, 115, 0.15);
-  --ed-fail-bg: rgba(213, 84, 0, 0.15);
-  --ed-pass-mark: #009e73;
-  --ed-fail-mark: #d55e00;
-  --ed-step-bg: #5e9488;
-  --ed-step-text: #fbf8f0;
-  --ed-chip-bg: #3b2e20;
-  --ed-chip-text: #f4f0e6;
-  --ed-flash: rgba(94, 148, 136, 0.4);
+  --ed-fail-bg: rgba(196, 35, 26, 0.14);
+  --ed-pass-mark: #007a59;
+  --ed-fail-mark: #c4231a;
+  --ed-step-bg: #f9c623;
+  --ed-step-text: #17191a;
+  --ed-chip-bg: #17191a;
+  --ed-chip-text: #ffffff;
+  --ed-flash: rgba(249, 198, 35, 0.5);
 
-  /* Editor syntax highlighting. */
-  --syn-keyword: #9a3e1b;
-  --syn-string: #5e7a4e;
-  --syn-comment: #a08c72;
-  --syn-function: #7a5c2e;
-  --syn-number: #8a5a2b;
-  --syn-heading: #3b2e20;
-  --syn-meta: #8a7b66;
+  --syn-keyword: #b31f17;
+  --syn-string: #2f6b3a;
+  --syn-comment: #6d7476;
+  --syn-function: #7a5200;
+  --syn-number: #8a4b00;
+  --syn-heading: #17191a;
+  --syn-meta: #4f5658;
 }
 
+.pagination-links a {
+  border: 2px solid var(--sl-color-gray-4);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/*
+ * Header: the front page's red in both themes, with a row of carved teeth.
+ * Everything in it is white. Colours are set on the controls, not as variables
+ * on the header, because the search dialog lives inside it and must keep the
+ * page's colours.
+ */
+header.header {
+  border-bottom: 0;
+  background: var(--varar-red);
+}
+.header .site-title,
+.header .social-icons a,
+.header starlight-theme-select label,
+.header varar-lang-select label,
+.header select {
+  color: #fff;
+}
+.header select {
+  background: var(--varar-red);
+}
+.header .site-title {
+  font-size: 1.75rem;
+}
+.header .site-title:hover,
+.header .social-icons a:hover {
+  color: var(--varar-yellow);
+}
+.header .social-icons::after {
+  border-color: rgb(255 255 255 / 0.5);
+}
+.header button[data-open-modal] {
+  border-color: #fff;
+  border-radius: 0;
+  background: transparent;
+  color: #fff;
+}
+.header button[data-open-modal]:hover {
+  border-color: var(--varar-yellow);
+  color: var(--varar-yellow);
+}
+.header button[data-open-modal] kbd {
+  background: transparent;
+}
+.header :is(a, button[data-open-modal], select):focus-visible {
+  outline: 3px solid var(--varar-yellow);
+  outline-offset: 2px;
+}
+/* Below this width the "On this page" bar sits directly under the header. */
+@media (min-width: 72rem) {
+  header.header::after {
+    content: '';
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 22px;
+    background:
+      conic-gradient(from -20deg at 50% 100%, var(--varar-red) 40deg, transparent 0) 50% 0 / 16px
+      22px repeat-x;
+    pointer-events: none;
+  }
+  .sidebar-content,
+  .right-sidebar-panel {
+    margin-top: 1.25rem;
+  }
+}
+
+/* No boxes around the columns; white space separates them. */
+.sidebar-pane,
+.right-sidebar {
+  border-inline: 0;
+}
+.content-panel + .content-panel {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* Sidebar: yellow marks the page you are on. */
+.sidebar-content a[aria-current='page'],
+.sidebar-content a[aria-current='page']:hover {
+  border-radius: 0;
+  background: var(--varar-yellow);
+  color: var(--varar-black);
+}
+
+/* Callouts: yellow for tips and notes, red for what can catch you out. */
+.starlight-aside {
+  --aside-ink: var(--varar-black);
+  border: 2px solid var(--varar-yellow);
+  background: var(--varar-yellow);
+  color: var(--aside-ink);
+}
+.starlight-aside :is(.starlight-aside__title, a, strong) {
+  color: var(--aside-ink);
+}
+/* A solid yellow block glares on charcoal: outline it instead. */
+:root[data-theme='dark'] .starlight-aside {
+  --aside-ink: var(--sl-color-gray-2);
+  background: transparent;
+}
+:root[data-theme='dark'] .starlight-aside :is(.starlight-aside__title, a) {
+  color: var(--varar-yellow);
+}
+:root[data-theme] .starlight-aside:is(.starlight-aside--caution, .starlight-aside--danger) {
+  --aside-ink: #fff;
+  border-color: var(--varar-red);
+  background: var(--varar-red);
+}
+:root[data-theme]
+  .starlight-aside:is(.starlight-aside--caution, .starlight-aside--danger)
+  :is(.starlight-aside__title, a) {
+  color: #fff;
+}
+
+.sl-markdown-content thead :is(th, td) {
+  border-bottom: 3px solid var(--varar-rule);
+}
 /*
  * Layout — reclaim horizontal space for the main content on documentation
  * pages (those with the left nav + right ToC; the splash home page, which has
@@ -260,19 +347,15 @@ h6,
 }
 
 /*
- * Header font selectors (dev-only). The prose font (--sl-font) and code font
- * (--sl-font-mono) default to STIX Two Text / JetBrains Mono in :root above;
- * the dev-only header selects (src/components/ThemeSelect.astro) set
- * data-font-prose / data-font-code on <html> to switch either one to Atkinson
- * Hyperlegible — production always ships the defaults. These selectors are
- * [0,2,0] — matching :root[data-theme='light'] — so fonts stay out of the
- * light/dark blocks to avoid a specificity tie. Headings keep Varar Stave regardless
- * (see the h1–h6 rule above). An inline head script (the var-restore-prefs
- * integration in astro.config.mjs) re-applies the stored choice before first
- * paint in dev.
+ * Header font selectors (dev-only). The dev-only header selects
+ * (src/components/ThemeSelect.astro) set data-font-prose / data-font-code on
+ * <html> to switch the prose or code font; production always ships the defaults
+ * in :root above. Headings keep Varar Stave regardless. An inline head script
+ * (the var-restore-prefs integration in astro.config.mjs) re-applies the stored
+ * choice before first paint in dev.
  */
-:root[data-font-prose='atkinson'] {
-  --sl-font: 'Atkinson Hyperlegible', system-ui, sans-serif;
+:root[data-font-prose='stix'] {
+  --sl-font: var(--varar-font-document);
 }
 :root[data-font-code='atkinson'] {
   --sl-font-mono:
