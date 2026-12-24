@@ -31,8 +31,8 @@
 
 /*
  * "Varar Stave", our own display font — self-hosted below. The source is in
- * font/ at the repo root; font/build.py writes this copy. All headings use it;
- * body text stays on --sl-font.
+ * font/ at the repo root; font/build.py writes this copy. All headings and
+ * the site title use it; body text stays on --sl-font.
  */
 @font-face {
   font-family: 'Varar Stave';
@@ -47,7 +47,8 @@ h2,
 h3,
 h4,
 h5,
-h6 {
+h6,
+.site-title {
   font-family: 'Varar Stave', var(--sl-font);
 }
 

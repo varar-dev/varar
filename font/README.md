@@ -4,7 +4,7 @@ A display font for Varar headings and branding. One weight (Bold), all caps.
 The strokes flare like chisel cuts and the bowls are pointed, after the way
 runes were carved. The letters themselves are Latin.
 
-The website sets all its headings in it. `build.py` also writes the copy the site
+The website sets its headings and site title in it. `build.py` also writes the copy the site
 serves, `typescript/packages/website/public/fonts/VararStave-Bold.woff2`.
 
 | File | What it is |
