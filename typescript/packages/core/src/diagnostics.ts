@@ -21,6 +21,7 @@ export type DiagnosticCode =
   | 'near-miss'
   | 'tag-attaches-to-nothing'
   | 'tag-merges-into-example'
+  | 'oath-without-examples'
 
 export type Candidate = {
   readonly expression: string
@@ -32,6 +33,21 @@ export type AmbiguousInput = {
   readonly text: string
   readonly span: Span
   readonly candidates: ReadonlyArray<Candidate>
+}
+
+// An oath that plans no example (#220). A file the `docs` globs match is
+// declared an oath, so one in which nothing runs is a mistake: an oath written
+// ahead of its steps, or a document that is not an oath at all. Not reported
+// when a reference runs the oath's paragraphs elsewhere, or when another error
+// already explains why nothing was planned.
+export function oathWithoutExamples(input: { readonly span: Span }): Diagnostic {
+  return {
+    severity: 'error',
+    code: 'oath-without-examples',
+    message:
+      'This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.',
+    span: input.span,
+  }
 }
 
 // A tag comment (ADR 0020) whose next block is not a heading or a paragraph

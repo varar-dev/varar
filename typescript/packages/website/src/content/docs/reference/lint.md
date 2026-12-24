@@ -28,6 +28,7 @@ framework's own runner.
 | `ambiguous-match` | error | Two or more step definitions match one sentence. Varar refuses to guess, so the example cannot run. |
 | `error-fence-without-step` | error | An [expected-to-fail](/reference/examples/#expected-to-fail-examples) `error` fence sits on an example with no step to produce that failure. |
 | `reference-not-found`, `reference-empty`, `reference-cycle`, `ambiguous-anchor` | error | A [reference block](/reference/examples/#reference-blocks) that resolves to no oath, to no steps, back to itself, or to an anchor two headings share. The same errors fail a run; lint reports them without running anything. |
+| `oath-without-examples` | error | An oath in which no sentence matches a step, so nothing in it runs. See [An oath must hold an example](/reference/examples/#an-oath-must-hold-an-example). |
 | `orphan-step` | warning | A step definition no sentence in any oath matches — dead code, usually the far half of a rename. |
 | `near-miss` | warning | A sentence that would match a step if its first letter weren't capitalised. [Matching is case-sensitive](/reference/examples/#how-a-sentence-matches), so it is prose — usually by accident. The message gives the fix: the expression with the capitalised word added as an alternation, such as `The/the visitor checks out the basket`. |
 
@@ -39,9 +40,10 @@ same expression — fails the command with that error rather than a diagnostic.
 
 **A sentence that matches no step definition.** That is prose, and prose is the
 point: an oath is a document that happens to be executable, so most of its
-sentences are documentation and Varar stays quiet about them. The one exception
-is a `near-miss`: a sentence that misses a step only by its capital first
-letter. There is no
+sentences are documentation and Varar stays quiet about them. There are two
+exceptions. A `near-miss` is a sentence that misses a step only by its capital
+first letter. And an oath in which *no* sentence matches is reported once, as
+`oath-without-examples`, for the oath and not for any sentence. There is no
 "undefined step" list here, and its absence is deliberate — see
 [Varar for Cucumber users](/explanation/varar-for-cucumber-users/).
 

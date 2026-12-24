@@ -22,6 +22,7 @@ DiagnosticCode = Literal[
     "ambiguous-anchor",
     "tag-attaches-to-nothing",
     "tag-merges-into-example",
+    "oath-without-examples",
 ]
 
 
@@ -60,6 +61,25 @@ def tag_attaches_to_nothing(span: Span) -> Diagnostic:
         message=(
             "This tag comment tags nothing: put it directly above a heading, "
             "or above a paragraph that is an example."
+        ),
+        span=span,
+    )
+
+
+def oath_without_examples(span: Span) -> Diagnostic:
+    """Mirror oathWithoutExamples() from diagnostics.ts.
+
+    An oath that plans no example (#220). A file the `docs` globs match is
+    declared an oath, so one in which nothing runs is a mistake. Not reported
+    when a reference runs the oath's paragraphs elsewhere, or when another
+    error already explains why nothing was planned.
+    """
+    return Diagnostic(
+        severity="error",
+        code="oath-without-examples",
+        message=(
+            "This oath has no example: no sentence in it matches a step. Write the "
+            "steps, or leave the file out of the `docs` globs in varar.config.json."
         ),
         span=span,
     )

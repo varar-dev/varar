@@ -5,7 +5,7 @@ mod common;
 
 use common::vmap;
 use varar_core::cell_diff::RowCheck;
-use varar_core::diagnostics::DiagnosticCode;
+use varar_core::diagnostics::{DiagnosticCode, Severity};
 use varar_core::handler::Handler;
 use varar_core::offsets::utf16_slice;
 use varar_core::parse::parse;
@@ -13,6 +13,10 @@ use varar_core::plan::plan;
 use varar_core::registry::{Registry, add_step, create_registry};
 use varar_core::step_kind::StepKind;
 use varar_core::value::Value;
+
+fn codes(diagnostics: &[varar_core::diagnostics::Diagnostic]) -> Vec<DiagnosticCode> {
+    diagnostics.iter().map(|d| d.code).collect()
+}
 
 fn reg() -> Registry {
     let r = create_registry();
@@ -168,7 +172,8 @@ fn plan_skips_an_example_heading_whose_body_has_no_matches_and_no_keyword_led_se
     let source = "# Just docs\n\nSome prose with no matches and no keywords.";
     let result = plan(&parse("d.md", source), &reg(), &empty_workspace());
     assert_eq!(0, result.examples.len());
-    assert_eq!(0, result.diagnostics.len());
+    // Nothing about the sentence — only that the oath as a whole runs nothing.
+    assert_eq!(vec![DiagnosticCode::OathWithoutExamples], codes(&result.diagnostics));
 }
 
 #[test]
@@ -248,7 +253,8 @@ fn a_keyword_led_sentence_with_no_match_does_not_produce_a_diagnostic() {
         &r,
         &empty_workspace(),
     );
-    assert_eq!(0, result.diagnostics.len());
+    // Nothing about the sentence — only that the oath as a whole runs nothing.
+    assert_eq!(vec![DiagnosticCode::OathWithoutExamples], codes(&result.diagnostics));
 }
 
 #[test]
@@ -256,7 +262,8 @@ fn an_unmatched_sentence_without_a_keyword_is_also_silently_treated_as_prose() {
     let r = create_registry();
     let result =
         plan(&parse("p.md", "# Prose\n\nI have 5 cukes in my belly."), &r, &empty_workspace());
-    assert_eq!(0, result.diagnostics.len());
+    // Nothing about the sentence — only that the oath as a whole runs nothing.
+    assert_eq!(vec![DiagnosticCode::OathWithoutExamples], codes(&result.diagnostics));
 }
 
 const YAHTZEE: &str = "# Yahtzee\n\neach row lists the dice, the category and the score:\n\n| dice          | category   | score |\n| ------------- | ---------- | ----- |\n| 3, 3, 3, 4, 4 | full house | 17    |\n| 3, 3, 3, 3, 3 | Yahtzee    | 50    |";
@@ -610,4 +617,33 @@ fn a_paragraph_of_the_examples_own_extends_the_span_past_the_reference_block() {
     assert_eq!("I borrow a book", ex.key);
     assert_eq!("Late fees", ex.name);
     assert_eq!(vec!["Late fees".to_string()], ex.scope_stack);
+}
+
+#[test]
+fn an_oath_that_plans_no_example_is_reported_once_at_its_first_heading() {
+    let doc = parse("p.md", "Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.");
+    let result = plan(&doc, &create_registry(), &empty_workspace());
+    assert_eq!(1, result.diagnostics.len());
+    let d = &result.diagnostics[0];
+    assert_eq!(DiagnosticCode::OathWithoutExamples, d.code);
+    assert_eq!(Severity::Error, d.severity);
+    assert_eq!("oath-without-examples", d.code.as_str());
+    assert_eq!(
+        "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.",
+        d.message
+    );
+    assert_eq!((3, 1, 3), (d.span.start_line, d.span.start_col, d.span.end_line));
+}
+
+#[test]
+fn an_oath_with_no_heading_is_reported_at_its_first_paragraph_an_empty_one_at_its_start() {
+    let at = |source: &str| -> Vec<(DiagnosticCode, usize, usize)> {
+        plan(&parse("p.md", source), &create_registry(), &empty_workspace())
+            .diagnostics
+            .iter()
+            .map(|d| (d.code, d.span.start_line, d.span.end_offset))
+            .collect()
+    };
+    assert_eq!(vec![(DiagnosticCode::OathWithoutExamples, 2, 12)], at("\nJust prose."));
+    assert_eq!(vec![(DiagnosticCode::OathWithoutExamples, 1, 0)], at(""));
 }

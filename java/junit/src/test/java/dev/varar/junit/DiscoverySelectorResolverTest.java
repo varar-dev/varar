@@ -70,7 +70,12 @@ class DiscoverySelectorResolverTest {
         assertEquals("oath", lastSegment.getType());
         assertEquals("discoveryfixture/included.md", lastSegment.getValue());
 
-        assertTrue(oathDescriptor.getChildren().isEmpty(), "Task 9 creates containers only, no example leaves yet");
+        // included.md is prose only: no example leaf, just the diagnostic that says so (#220).
+        assertEquals(
+                List.of("varar:diagnostic:oath-without-examples"),
+                oathDescriptor.getChildren().stream()
+                        .map(TestDescriptor::getDisplayName)
+                        .toList());
     }
 
     @Test

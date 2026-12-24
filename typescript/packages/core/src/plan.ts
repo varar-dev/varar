@@ -5,6 +5,7 @@ import {
   ambiguousMatch,
   type Diagnostic,
   errorFenceWithoutStep,
+  oathWithoutExamples,
   referenceCycle,
   referenceEmpty,
   referenceNotFound,
@@ -223,12 +224,38 @@ export function plan(
   // A table or fence that doesn't attach to a step is just Markdown content,
   // not a mistake — it produces no diagnostic.
 
+  // An oath in which nothing runs (#220), unless a reference runs its
+  // paragraphs elsewhere or an error above already says why.
+  if (
+    examples.length === 0 &&
+    !doc.examples.some(consumed) &&
+    !diagnostics.some((d) => d.severity === 'error')
+  ) {
+    diagnostics.push(oathWithoutExamples({ span: anchorSpan(doc) }))
+  }
+
   return {
     doc,
     examples: nameExamples(examples),
     diagnostics,
     consumed: doc.examples.filter(consumed).map((ex) => ex.span),
   }
+}
+
+// Where a diagnostic about the whole oath points: its first heading, else its
+// first paragraph, else the start of the file.
+function anchorSpan(doc: Doc): Span {
+  return (
+    doc.headings[0]?.span ??
+    doc.examples[0]?.span ?? {
+      startOffset: 0,
+      endOffset: 0,
+      startLine: 1,
+      startCol: 1,
+      endLine: 1,
+      endCol: 1,
+    }
+  )
 }
 
 // ADR 0017 §1. Name every example of one oath, in document order. A

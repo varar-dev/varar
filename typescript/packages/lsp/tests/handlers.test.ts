@@ -890,7 +890,8 @@ test('diagnosticsFor does NOT emit anything for a keyword-led but unmatched sent
     const store = await makeStore(dir)
     const h = buildHandlers(store)
     const diags = h.diagnosticsFor(`file://${join(dir, 'b.md')}`)
-    expect(diags).toEqual([])
+    // Nothing about the sentence — only that the oath as a whole runs nothing.
+    expect(diags.map((d) => d.code)).toEqual(['oath-without-examples'])
   } finally {
     cleanup()
   }

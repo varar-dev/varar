@@ -227,6 +227,14 @@ module Varar
         end
       end
 
+      it 'fails an oath in which nothing matches a step as varar:diagnostic:oath-without-examples (#220)' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "# Notes\n\nJust prose.\n")
+          expect(result.keys).to eq(['test_varar:diagnostic:oath-without-examples_1'])
+          expect(result.values.first).to start_with('d.md:1:1: This oath has no example')
+        end
+      end
+
       it 'defines no diagnostic test for an oath without diagnostics' do
         Dir.mktmpdir do |tmp|
           result = outcomes(tmp, "the answer is 42.\n")

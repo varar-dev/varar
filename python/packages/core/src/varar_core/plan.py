@@ -23,6 +23,7 @@ from varar_core.diagnostics import (
     reference_cycle,
     reference_empty,
     reference_not_found,
+    oath_without_examples,
     tag_attaches_to_nothing,
     tag_merges_into_example,
 )
@@ -630,12 +631,31 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
     # A table or fence that doesn't attach to a step is just Markdown content,
     # not a mistake — it produces no diagnostic.
 
+    # An oath in which nothing runs (#220), unless a reference runs its
+    # paragraphs elsewhere or an error above already says why.
+    if (
+        not examples
+        and not any(consumed(ex) for ex in doc.examples)
+        and not any(d.severity == "error" for d in diagnostics)
+    ):
+        diagnostics.append(oath_without_examples(_anchor_span(doc)))
+
     return ExecutionPlan(
         doc=doc,
         examples=_name_examples(tuple(examples)),
         diagnostics=tuple(diagnostics),
         consumed=tuple(ex.span for ex in doc.examples if consumed(ex)),
     )
+
+
+def _anchor_span(doc: Doc) -> Span:
+    """Where a diagnostic about the whole oath points: its first heading, else
+    its first paragraph, else the start of the file."""
+    if doc.headings:
+        return doc.headings[0].span
+    if doc.examples:
+        return doc.examples[0].span
+    return Span(start_offset=0, end_offset=0, start_line=1, start_col=1, end_line=1, end_col=1)
 
 
 def _resolve_reference(

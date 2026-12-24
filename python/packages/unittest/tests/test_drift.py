@@ -57,11 +57,12 @@ def test_a_paragraph_that_stopped_matching_drifts_and_fails(harness):
 
 def test_var_update_accepts_drift(harness, monkeypatch):
     monkeypatch.setenv("VARAR_UPDATE", "1")
-    _project(harness, "features/vault.md", "The vault is sealed.\n")
-    _write_lock(harness, "features/vault.md\tThe vault is sealed")
+    # One live example stays, so accepting the drift leaves a passing oath.
+    _project(harness, "features/vault.md", "I add 2\n\n---\n\nThe vault is sealed.\n")
+    _write_lock(harness, "features/vault.md\tI add 2", "features/vault.md\tThe vault is sealed")
     result, _ = harness.generate_and_run()
     assert result.wasSuccessful()
-    assert _lock(harness).oaths["features/vault.md"].paragraphs == ()
+    assert _lock(harness).oaths["features/vault.md"].paragraphs == ("I add 2",)
 
 
 # ADR 0017: the first writing run replaces a version 2 varar.lock.json.

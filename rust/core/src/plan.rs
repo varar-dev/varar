@@ -6,9 +6,9 @@
 use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table, TagTarget};
 use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
-    Candidate, Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step,
-    reference_cycle, reference_empty, reference_not_found, tag_attaches_to_nothing,
-    tag_merges_into_example,
+    Candidate, Diagnostic, Severity, ambiguous_anchor, ambiguous_match, error_fence_without_step,
+    oath_without_examples, reference_cycle, reference_empty, reference_not_found,
+    tag_attaches_to_nothing, tag_merges_into_example,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
@@ -228,6 +228,16 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
     // A table or fence that doesn't attach to a step is just Markdown content,
     // not a mistake — it produces no diagnostic.
 
+    // An oath that plans nothing runs nothing, and would pass by default
+    // (#220). Not when a reference runs its paragraphs elsewhere, nor when an
+    // error already explains why nothing was planned.
+    if examples.is_empty()
+        && !doc.examples.iter().any(&consumed)
+        && !diagnostics.iter().any(|d| d.severity == Severity::Error)
+    {
+        diagnostics.push(oath_without_examples(anchor_span(doc)));
+    }
+
     ExecutionPlan {
         doc: doc.clone(),
         examples: name_examples(examples),
@@ -239,6 +249,23 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
             .map(|ex| ex.span)
             .collect(),
     }
+}
+
+/// Where a diagnostic about the whole oath points: its first heading, else its
+/// first paragraph, else the start of the file.
+fn anchor_span(doc: &Doc) -> Span {
+    doc.headings
+        .first()
+        .map(|h| h.span)
+        .or_else(|| doc.examples.first().map(|ex| ex.span))
+        .unwrap_or(Span {
+            start_offset: 0,
+            end_offset: 0,
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 1,
+        })
 }
 
 /// ADR 0017 §1. Names every example of one oath, in document order. A

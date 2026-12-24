@@ -9,7 +9,11 @@ import 'package:varar_runner/varar_runner.dart';
 import 'package:varar_test/varar_test.dart';
 
 final withdraw = steps()..stimulus('I withdraw {int}', () {});
-final nothing = steps();
+final deposit = steps()..stimulus('I deposit {int}', () {});
+final teller =
+    steps()
+      ..stimulus('I withdraw {int}', () {})
+      ..stimulus('I deposit {int}', () {});
 final ambiguous =
     steps()
       ..stimulus('I have {int} cukes', () {})
@@ -62,11 +66,14 @@ void main() {
   });
 
   test('a paragraph that stops matching fails, and keeps its baseline', () {
-    write('varar/bank.md', 'I withdraw 40.\n');
-    collect(withdraw);
+    // A second example keeps matching: an oath left with none is a different
+    // error (oath-without-examples), not drift.
+    write('varar/bank.md', 'I withdraw 40.\n\n---\n\nI deposit 10.\n');
+    collect(teller);
     final before = lock();
-    final finding = collect(nothing).single;
-    expect(finding.name, 'varar:drift:1');
+    final cases = collect(deposit);
+    expect([for (final c in cases) c.name], ['I deposit 10', 'varar:drift:1']);
+    final finding = cases.last;
     expect(finding.run, isNull);
     expect(finding.message, contains('varar/bank.md:1'));
     expect(finding.message, contains('(drift): "I withdraw 40"'));
@@ -74,10 +81,11 @@ void main() {
   });
 
   test('update accepts drift and re-records the baseline', () {
-    write('varar/bank.md', 'I withdraw 40.\n');
-    collect(withdraw);
-    expect(collect(nothing, update: true), isEmpty);
-    expect(lock(), '$lockHeader\nvarar/bank.md\n');
+    // As above: the oath keeps one live example, so only the drift is at stake.
+    write('varar/bank.md', 'I withdraw 40.\n\n---\n\nI deposit 10.\n');
+    collect(teller);
+    expect([for (final c in collect(deposit, update: true)) c.name], ['I deposit 10']);
+    expect(lock(), '$lockHeader\nvarar/bank.md\tI deposit 10\n');
   });
 
   test('a stale lock entry is reported without update and pruned with it', () {
@@ -110,6 +118,14 @@ void main() {
     final finding = collect(ambiguous).single;
     expect(finding.name, 'varar:diagnostic:ambiguous-match');
     expect(finding.message, startsWith('varar/cukes.md:1:1: Ambiguous step: "I have 5 cukes"'));
+  });
+
+  test('an oath in which no sentence matches a step is a failing case', () {
+    write('varar/notes.md', '# Notes\n\nNothing here matches a step.\n');
+    final finding = collect(withdraw).single;
+    expect(finding.name, 'varar:diagnostic:oath-without-examples');
+    expect(finding.run, isNull);
+    expect(finding.message, startsWith('varar/notes.md:1:1: This oath has no example'));
   });
 
   test('a section another oath references runs there, not on its own', () {

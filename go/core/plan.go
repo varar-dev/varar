@@ -213,12 +213,39 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 	// A table or fence that doesn't attach to a step is just Markdown content,
 	// not a mistake — it produces no diagnostic.
 
+	// An oath that plans nothing is an error (#220) — unless a reference runs
+	// its paragraphs elsewhere, or another error already explains why.
+	if len(examples) == 0 && len(consumedSpans) == 0 && !hasError(diagnostics) {
+		diagnostics = append(diagnostics, oathWithoutExamples(anchorSpan(doc)))
+	}
+
 	return ExecutionPlan{
 		Doc:         doc,
 		Examples:    nameExamples(examples),
 		Diagnostics: diagnostics,
 		Consumed:    consumedSpans,
 	}
+}
+
+func hasError(diagnostics []Diagnostic) bool {
+	for _, d := range diagnostics {
+		if d.Severity == SeverityError {
+			return true
+		}
+	}
+	return false
+}
+
+// anchorSpan is where a diagnostic about the whole oath points: its first
+// heading, else its first paragraph, else the start of the file.
+func anchorSpan(doc Doc) Span {
+	if len(doc.Headings) > 0 {
+		return doc.Headings[0].Span
+	}
+	if len(doc.Examples) > 0 {
+		return doc.Examples[0].Span
+	}
+	return Span{StartOffset: 0, EndOffset: 0, StartLine: 1, StartCol: 1, EndLine: 1, EndCol: 1}
 }
 
 // nameExamples names every example of one oath, in document order (ADR 0017

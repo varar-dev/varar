@@ -191,8 +191,22 @@ module Varar
         end
         flush.call
 
+        consumed_spans = doc.examples.select { |ex| consumed.call(ex) }.map(&:span)
+        # An oath in which nothing runs (#220) — unless a reference runs its
+        # paragraphs elsewhere, or another error already says why.
+        if examples.empty? && consumed_spans.empty? && diagnostics.none? { |d| d.severity == 'error' }
+          diagnostics << Diagnostics.oath_without_examples(anchor_span(doc))
+        end
+
         ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics,
-                          consumed: doc.examples.select { |ex| consumed.call(ex) }.map(&:span))
+                          consumed: consumed_spans)
+      end
+
+      # Where a diagnostic about the whole oath points: its first heading, else
+      # its first paragraph, else the start of the file.
+      def anchor_span(doc)
+        doc.headings.first&.span || doc.examples.first&.span ||
+          Span.new(start_offset: 0, end_offset: 0, start_line: 1, start_col: 1, end_line: 1, end_col: 1)
       end
 
       # ADR 0017 §1. Name every example of one oath, in document order. A

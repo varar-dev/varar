@@ -125,7 +125,10 @@ class PlanTest {
         Ast.Doc doc = Parse.parse("d.md", source);
         Plan.ExecutionPlan result = Plan.plan(doc, reg(), Reference.emptyWorkspace());
         assertEquals(0, result.examples().size());
-        assertEquals(0, result.diagnostics().size());
+        // Nothing is reported about the sentence; the only diagnostic is that the oath has no example.
+        assertEquals(
+                List.of(Diagnostics.DiagnosticCode.OATH_WITHOUT_EXAMPLES),
+                result.diagnostics().stream().map(Diagnostics.Diagnostic::code).toList());
     }
 
     @Test
@@ -224,7 +227,10 @@ class PlanTest {
         Registry r = Registry.createRegistry();
         Ast.Doc doc = Parse.parse("m.md", "# Empty\n\nGiven I have 5 cukes in my belly.");
         Plan.ExecutionPlan result = Plan.plan(doc, r, Reference.emptyWorkspace());
-        assertEquals(0, result.diagnostics().size());
+        // Nothing is reported about the sentence; the only diagnostic is that the oath has no example.
+        assertEquals(
+                List.of(Diagnostics.DiagnosticCode.OATH_WITHOUT_EXAMPLES),
+                result.diagnostics().stream().map(Diagnostics.Diagnostic::code).toList());
     }
 
     @Test
@@ -232,7 +238,10 @@ class PlanTest {
         Registry r = Registry.createRegistry();
         Ast.Doc doc = Parse.parse("p.md", "# Prose\n\nI have 5 cukes in my belly.");
         Plan.ExecutionPlan result = Plan.plan(doc, r, Reference.emptyWorkspace());
-        assertEquals(0, result.diagnostics().size());
+        // Nothing is reported about the sentence; the only diagnostic is that the oath has no example.
+        assertEquals(
+                List.of(Diagnostics.DiagnosticCode.OATH_WITHOUT_EXAMPLES),
+                result.diagnostics().stream().map(Diagnostics.Diagnostic::code).toList());
     }
 
     @Test
@@ -551,5 +560,34 @@ class PlanTest {
         assertEquals(2, ex.steps().size());
         assertEquals(1, ex.steps().get(0).dataTable().rows().size());
         assertEquals(1, ex.steps().get(1).dataTable().rows().size());
+    }
+
+    @Test
+    void anOathThatPlansNoExampleIsReportedOnceAtItsFirstHeading() {
+        Ast.Doc doc = Parse.parse("p.md", "Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.");
+        List<Diagnostics.Diagnostic> diagnostics = Plan.plan(doc, Registry.createRegistry(), Reference.emptyWorkspace())
+                .diagnostics();
+        assertEquals(1, diagnostics.size());
+        Diagnostics.Diagnostic diagnostic = diagnostics.get(0);
+        assertEquals(Diagnostics.DiagnosticCode.OATH_WITHOUT_EXAMPLES, diagnostic.code());
+        assertEquals(Diagnostics.Severity.ERROR, diagnostic.severity());
+        assertEquals(3, diagnostic.span().startLine());
+        assertEquals(1, diagnostic.span().startCol());
+        assertEquals(3, diagnostic.span().endLine());
+    }
+
+    @Test
+    void anOathWithNoHeadingIsReportedAtItsFirstParagraphAnEmptyOneAtItsStart() {
+        assertEquals(List.of(List.of("OATH_WITHOUT_EXAMPLES", 2, 12)), oathDiagnosticsAt("\nJust prose."));
+        assertEquals(List.of(List.of("OATH_WITHOUT_EXAMPLES", 1, 0)), oathDiagnosticsAt(""));
+    }
+
+    private static List<List<Object>> oathDiagnosticsAt(String source) {
+        return Plan.plan(Parse.parse("p.md", source), Registry.createRegistry(), Reference.emptyWorkspace())
+                .diagnostics()
+                .stream()
+                .map(d -> List.<Object>of(
+                        d.code().name(), d.span().startLine(), d.span().endOffset()))
+                .toList();
     }
 }

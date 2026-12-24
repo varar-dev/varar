@@ -47,7 +47,9 @@ public final class Diagnostics {
         /** A tag comment (ADR 0020) that tags nothing. */
         TAG_ATTACHES_TO_NOTHING,
         /** A tag comment above a paragraph that merges into the example before it (ADR 0020). */
-        TAG_MERGES_INTO_EXAMPLE
+        TAG_MERGES_INTO_EXAMPLE,
+        /** An oath that plans no example (#220). */
+        OATH_WITHOUT_EXAMPLES
     }
 
     /**
@@ -136,6 +138,21 @@ public final class Diagnostics {
                         + " headings with the anchor \"#" + slug + "\" (lines "
                         + headingLines.stream().map(String::valueOf).collect(Collectors.joining(", "))
                         + ").\nRename the headings so each has an anchor of its own.");
+    }
+
+    /**
+     * An oath that plans no example (#220). A file the {@code docs} globs match is declared an
+     * oath, so one in which nothing runs is a mistake: an oath written ahead of its steps, or a
+     * document that is not an oath at all. Not reported when a reference runs the oath's paragraphs
+     * elsewhere, or when another error already explains why nothing was planned.
+     */
+    public static Diagnostic oathWithoutExamples(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.OATH_WITHOUT_EXAMPLES,
+                Severity.ERROR,
+                span,
+                "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out "
+                        + "of the `docs` globs in varar.config.json.");
     }
 
     /**

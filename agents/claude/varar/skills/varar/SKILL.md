@@ -96,6 +96,12 @@ that matches no step**.
   the half that still passes asserts less than the document claims. That is
   why drift exists (below).
 
+**An oath must hold at least one example.** A file the `docs` globs match in
+which no sentence matches a step fails with `oath-without-examples`, in every
+test run. Write its steps; or, if it is documentation and no oath, exclude it
+in `varar.config.json`. An oath whose paragraphs are only run through
+references is exempt.
+
 **An HTML comment is none of these.** It is not prose and not a delimiter:
 two step paragraphs with only a comment between them are one example.
 

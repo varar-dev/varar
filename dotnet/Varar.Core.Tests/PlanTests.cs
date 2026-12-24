@@ -174,4 +174,30 @@ public class PlanTests
         Assert.Single(ex.Steps[0].DataTable!.Rows);
         Assert.Single(ex.Steps[1].DataTable!.Rows);
     }
+
+    [Fact]
+    public void AnOathThatPlansNoExampleIsReportedOnceAtItsFirstHeading()
+    {
+        // #220
+        var plan = PlanFor("Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.", Registry.Create());
+        var diagnostic = Assert.Single(plan.Diagnostics);
+        Assert.Equal(DiagnosticCode.OathWithoutExamples, diagnostic.Code);
+        Assert.Equal("oath-without-examples", diagnostic.Code.ToWire());
+        Assert.Equal(Severity.Error, diagnostic.Severity);
+        Assert.Equal(
+            "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.",
+            diagnostic.Message);
+        Assert.Equal((3, 1, 3), (diagnostic.Span.StartLine, diagnostic.Span.StartCol, diagnostic.Span.EndLine));
+    }
+
+    [Fact]
+    public void AnOathWithNoHeadingIsReportedAtItsFirstParagraphAnEmptyOneAtItsStart()
+    {
+        static (DiagnosticCode, int, int)[] At(string source) =>
+            [.. PlanFor(source, Registry.Create()).Diagnostics.Select(d => (d.Code, d.Span.StartLine, d.Span.EndOffset))];
+
+        Assert.Equal([(DiagnosticCode.OathWithoutExamples, 2, 12)], At("\nJust prose."));
+        Assert.Equal([(DiagnosticCode.OathWithoutExamples, 1, 0)], At(string.Empty));
+        Assert.Equal(new Span(0, 0, 1, 1, 1, 1), PlanFor(string.Empty, Registry.Create()).Diagnostics[0].Span);
+    }
 }
