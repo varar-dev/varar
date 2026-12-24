@@ -100,15 +100,13 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
-      # Fails when the PR never got a preview, which is fine.
-      - uses: cloudflare/wrangler-action@v4
-        continue-on-error: true
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: typescript/packages/website
-          wranglerVersion: "4"
-          packageManager: npm
-          command: preview delete --name pr-${{ github.event.pull_request.number }} --skip-confirmation
+      # No checkout: inside the pnpm workspace npm refuses to install wrangler.
+      # Failures are not ignored, or previews would pile up unnoticed.
+      - name: Delete the preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR: ${{ github.event.pull_request.number }}
+        run: >-
+          npx --yes wrangler@4 preview delete
+          --worker-name varar-website --name "pr-$PR" --skip-confirmation
