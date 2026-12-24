@@ -30,15 +30,14 @@
 @import '@fontsource/atkinson-hyperlegible-mono/700.css';
 
 /*
- * "Norse" by Joël Carrouché (https://www.fontspace.com/norse-font-f21080),
- * freeware, free for personal and commercial use, embedding in web pages
- * permitted — self-hosted below. All headings use it; body text stays on
- * --sl-font.
+ * "Varar Stave", our own display font — self-hosted below. The source is in
+ * font/ at the repo root; font/build.py writes this copy. All headings use it;
+ * body text stays on --sl-font.
  */
 @font-face {
-  font-family: 'Norse';
-  src: url('/fonts/norse.woff2') format('woff2');
-  font-weight: normal;
+  font-family: 'Varar Stave';
+  src: url('/fonts/VararStave-Bold.woff2') format('woff2');
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
@@ -49,7 +48,7 @@ h3,
 h4,
 h5,
 h6 {
-  font-family: 'Norse', var(--sl-font);
+  font-family: 'Varar Stave', var(--sl-font);
 }
 
 /*
@@ -266,7 +265,7 @@ h6 {
  * data-font-prose / data-font-code on <html> to switch either one to Atkinson
  * Hyperlegible — production always ships the defaults. These selectors are
  * [0,2,0] — matching :root[data-theme='light'] — so fonts stay out of the
- * light/dark blocks to avoid a specificity tie. Headings keep Norse regardless
+ * light/dark blocks to avoid a specificity tie. Headings keep Varar Stave regardless
  * (see the h1–h6 rule above). An inline head script (the var-restore-prefs
  * integration in astro.config.mjs) re-applies the stored choice before first
  * paint in dev.

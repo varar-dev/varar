@@ -5,6 +5,7 @@ Lowercase maps to the capitals. Main knobs: WAIST and FLARE. See README.md.
 """
 from math import hypot
 from pathlib import Path
+from shutil import copyfile
 
 from shapely.geometry import LineString, Polygon, box
 from shapely.geometry.polygon import orient
@@ -298,3 +299,6 @@ def build(out=str(Path(__file__).parent / 'VararStave-Bold')):
 
 if __name__ == '__main__':
     build()
+    here = Path(__file__).resolve().parent
+    site = here.parent / 'typescript/packages/website/public/fonts'
+    copyfile(here / 'VararStave-Bold.woff2', site / 'VararStave-Bold.woff2')
