@@ -1,5 +1,4 @@
-// Draws the knitted bands: `node scripts/knit-bands.mjs` writes the two SVGs in
-// src/assets. Each is one repeat of the pattern in a single colour, used as a
+// Draws the knitted bands: `pnpm knit` writes the two SVGs in src/assets. Each is one repeat of the pattern in a single colour, used as a
 // CSS mask, so the page decides the colour.
 //
 // The charts read like knitting charts: # is a stitch in the pattern colour. The
