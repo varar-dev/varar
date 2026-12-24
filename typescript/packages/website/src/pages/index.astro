@@ -116,7 +116,7 @@ const table = `# Roman numbers
     </header>
 
     <main>
-      <div class="teeth black" aria-hidden="true"></div>
+      <div class="knit black" aria-hidden="true"></div>
       <section class="why">
         <p>
           Agents read before they write. When your docs and your code disagree, they have to guess
@@ -166,7 +166,7 @@ const table = `# Roman numbers
         </article>
       </section>
 
-      <div class="teeth yellow" aria-hidden="true"></div>
+      <div class="knit yellow" aria-hidden="true"></div>
       <section class="agents">
         <div>
           <h2>Bring your own agent</h2>
@@ -291,17 +291,17 @@ const table = `# Roman numbers
     color: #fff;
   }
 
-  /* Rows of carved teeth, from the foot of the Vár statue. */
-  .teeth {
-    height: 44px;
-    background: conic-gradient(from 160deg at 50% 0, var(--tooth) 40deg, transparent 0) 50% 0 / 32px
-      44px repeat-x;
+  /* A knitted band in the colour of the section below (scripts/knit-bands.mjs). */
+  .knit {
+    height: 94px;
+    margin-bottom: -1px; /* no hairline of red between the stitches and the section */
+    mask: url('../assets/knit-rose.svg') 50% 100% / auto 94px repeat-x;
   }
-  .teeth.black {
-    --tooth: var(--varar-black);
+  .knit.black {
+    background: var(--varar-black);
   }
-  .teeth.yellow {
-    --tooth: var(--varar-yellow);
+  .knit.yellow {
+    background: var(--varar-yellow);
   }
 
   .hero {

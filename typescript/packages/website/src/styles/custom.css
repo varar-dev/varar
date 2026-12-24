@@ -193,10 +193,10 @@ h6,
 }
 
 /*
- * Header: the front page's red in both themes, with a row of carved teeth.
- * Everything in it is white. Colours are set on the controls, not as variables
- * on the header, because the search dialog lives inside it and must keep the
- * page's colours.
+ * Header: the front page's red in both themes, with a knitted edge
+ * (scripts/knit-bands.mjs). Everything in it is white. Colours are set on the
+ * controls, not as variables on the header, because the search dialog lives
+ * inside it and must keep the page's colours.
  */
 header.header {
   border-bottom: 0;
@@ -244,11 +244,10 @@ header.header {
   header.header::after {
     content: '';
     position: absolute;
-    inset: 100% 0 auto;
+    inset: calc(100% + 4px) 0 auto;
     height: 22px;
-    background:
-      conic-gradient(from -20deg at 50% 100%, var(--varar-red) 40deg, transparent 0) 50% 0 / 16px
-      22px repeat-x;
+    background: var(--varar-red);
+    mask: url('../assets/knit-edge.svg') 0 0 / auto 22px repeat-x;
     pointer-events: none;
   }
   .sidebar-content,
