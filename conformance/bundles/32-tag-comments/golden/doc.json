@@ -658,17 +658,295 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1372,
+              "sourceOffset": 1382,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 29,
+            "endLine": 71,
+            "endOffset": 1410,
+            "startCol": 1,
+            "startLine": 71,
+            "startOffset": 1382
+          },
+          "text": "Nothing here matches a step."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "An example in a subsection is enough for its tagged section",
+        "The tagged section holds only prose of its own"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 71,
+        "endOffset": 1410,
+        "startCol": 1,
+        "startLine": 71,
+        "startOffset": 1382
+      },
+      "tags": [
+        "library",
+        "parent"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1451,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 27,
+            "endLine": 75,
+            "endOffset": 1477,
+            "startCol": 1,
+            "startLine": 75,
+            "startOffset": 1451
+          },
+          "text": "I add 13. The total is 13."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "An example in a subsection is enough for its tagged section",
+        "The tagged section holds only prose of its own",
+        "Its subsection holds the example"
+      ],
+      "span": {
+        "endCol": 27,
+        "endLine": 75,
+        "endOffset": 1477,
+        "startCol": 1,
+        "startLine": 75,
+        "startOffset": 1451
+      },
+      "tags": [
+        "library",
+        "parent"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1563,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 10,
+            "endLine": 82,
+            "endOffset": 1572,
+            "startCol": 1,
+            "startLine": 82,
+            "startOffset": 1563
+          },
+          "text": "I add 14."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section that is referenced still counts",
+        "Lent setup"
+      ],
+      "span": {
+        "endCol": 10,
+        "endLine": 82,
+        "endOffset": 1572,
+        "startCol": 1,
+        "startLine": 82,
+        "startOffset": 1563
+      },
+      "tags": [
+        "lent",
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1607,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 26,
+            "endLine": 86,
+            "endOffset": 1632,
+            "startCol": 1,
+            "startLine": 86,
+            "startOffset": 1607
+          },
+          "text": "[Lent setup](#lent-setup)"
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section that is referenced still counts",
+        "The example that borrows it"
+      ],
+      "span": {
+        "endCol": 26,
+        "endLine": 86,
+        "endOffset": 1632,
+        "startCol": 1,
+        "startLine": 86,
+        "startOffset": 1607
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1634,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 88,
+            "endOffset": 1650,
+            "startCol": 1,
+            "startLine": 88,
+            "startOffset": 1634
+          },
+          "text": "The total is 14."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section that is referenced still counts",
+        "The example that borrows it"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 88,
+        "endOffset": 1650,
+        "startCol": 1,
+        "startLine": 88,
+        "startOffset": 1634
+      },
+      "tags": [
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1721,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 62,
+            "endLine": 93,
+            "endOffset": 1782,
+            "startCol": 1,
+            "startLine": 93,
+            "startOffset": 1721
+          },
+          "text": "This section is all prose: no paragraph in it matches a step."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section with no example tags nothing"
+      ],
+      "span": {
+        "endCol": 62,
+        "endLine": 93,
+        "endOffset": 1782,
+        "startCol": 1,
+        "startLine": 93,
+        "startOffset": 1721
+      },
+      "tags": [
+        "declared",
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1826,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 13,
+            "endLine": 97,
+            "endOffset": 1838,
+            "startCol": 1,
+            "startLine": 97,
+            "startOffset": 1826
+          },
+          "text": "Still prose."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section with no example tags nothing",
+        "Its subsection has no example either"
+      ],
+      "span": {
+        "endCol": 13,
+        "endLine": 97,
+        "endOffset": 1838,
+        "startCol": 1,
+        "startLine": 97,
+        "startOffset": 1826
+      },
+      "tags": [
+        "declared",
+        "library"
+      ]
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1963,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 45,
-            "endLine": 77,
-            "endOffset": 1416,
+            "endLine": 110,
+            "endOffset": 2007,
             "startCol": 1,
-            "startLine": 77,
-            "startOffset": 1372
+            "startLine": 110,
+            "startOffset": 1963
           },
           "text": "This paragraph is prose: it matches no step."
         }
@@ -680,11 +958,11 @@
       ],
       "span": {
         "endCol": 45,
-        "endLine": 77,
-        "endOffset": 1416,
+        "endLine": 110,
+        "endOffset": 2007,
         "startCol": 1,
-        "startLine": 77,
-        "startOffset": 1372
+        "startLine": 110,
+        "startOffset": 1963
       },
       "tags": [
         "before-prose",
@@ -801,12 +1079,116 @@
       "kind": "heading",
       "level": 2,
       "span": {
-        "endCol": 25,
+        "endCol": 63,
         "endLine": 66,
-        "endOffset": 1273,
+        "endOffset": 1311,
         "startCol": 1,
         "startLine": 66,
         "startOffset": 1249
+      },
+      "text": "An example in a subsection is enough for its tagged section"
+    },
+    {
+      "kind": "heading",
+      "level": 3,
+      "span": {
+        "endCol": 51,
+        "endLine": 69,
+        "endOffset": 1380,
+        "startCol": 1,
+        "startLine": 69,
+        "startOffset": 1330
+      },
+      "text": "The tagged section holds only prose of its own"
+    },
+    {
+      "kind": "heading",
+      "level": 4,
+      "span": {
+        "endCol": 38,
+        "endLine": 73,
+        "endOffset": 1449,
+        "startCol": 1,
+        "startLine": 73,
+        "startOffset": 1412
+      },
+      "text": "Its subsection holds the example"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 52,
+        "endLine": 77,
+        "endOffset": 1530,
+        "startCol": 1,
+        "startLine": 77,
+        "startOffset": 1479
+      },
+      "text": "A tagged section that is referenced still counts"
+    },
+    {
+      "kind": "heading",
+      "level": 3,
+      "span": {
+        "endCol": 15,
+        "endLine": 80,
+        "endOffset": 1561,
+        "startCol": 1,
+        "startLine": 80,
+        "startOffset": 1547
+      },
+      "text": "Lent setup"
+    },
+    {
+      "kind": "heading",
+      "level": 3,
+      "span": {
+        "endCol": 32,
+        "endLine": 84,
+        "endOffset": 1605,
+        "startCol": 1,
+        "startLine": 84,
+        "startOffset": 1574
+      },
+      "text": "The example that borrows it"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 49,
+        "endLine": 91,
+        "endOffset": 1719,
+        "startCol": 1,
+        "startLine": 91,
+        "startOffset": 1671
+      },
+      "text": "A tagged section with no example tags nothing"
+    },
+    {
+      "kind": "heading",
+      "level": 3,
+      "span": {
+        "endCol": 41,
+        "endLine": 95,
+        "endOffset": 1824,
+        "startCol": 1,
+        "startLine": 95,
+        "startOffset": 1784
+      },
+      "text": "Its subsection has no example either"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 25,
+        "endLine": 99,
+        "endOffset": 1864,
+        "startCol": 1,
+        "startLine": 99,
+        "startOffset": 1840
       },
       "text": "Tags that tag nothing"
     }
@@ -817,11 +1199,11 @@
         "cellSpans": [
           {
             "endCol": 4,
-            "endLine": 69,
-            "endOffset": 1303,
+            "endLine": 102,
+            "endOffset": 1894,
             "startCol": 3,
-            "startLine": 69,
-            "startOffset": 1302
+            "startLine": 102,
+            "startOffset": 1893
           }
         ],
         "cells": [
@@ -829,11 +1211,11 @@
         ],
         "span": {
           "endCol": 6,
-          "endLine": 69,
-          "endOffset": 1305,
+          "endLine": 102,
+          "endOffset": 1896,
           "startCol": 1,
-          "startLine": 69,
-          "startOffset": 1300
+          "startLine": 102,
+          "startOffset": 1891
         }
       },
       "kind": "table",
@@ -842,11 +1224,11 @@
           "cellSpans": [
             {
               "endCol": 4,
-              "endLine": 71,
-              "endOffset": 1315,
+              "endLine": 104,
+              "endOffset": 1906,
               "startCol": 3,
-              "startLine": 71,
-              "startOffset": 1314
+              "startLine": 104,
+              "startOffset": 1905
             }
           ],
           "cells": [
@@ -854,21 +1236,21 @@
           ],
           "span": {
             "endCol": 6,
-            "endLine": 71,
-            "endOffset": 1317,
+            "endLine": 104,
+            "endOffset": 1908,
             "startCol": 1,
-            "startLine": 71,
-            "startOffset": 1312
+            "startLine": 104,
+            "startOffset": 1903
           }
         }
       ],
       "span": {
         "endCol": 6,
-        "endLine": 71,
-        "endOffset": 1317,
+        "endLine": 104,
+        "endOffset": 1908,
         "startCol": 1,
-        "startLine": 69,
-        "startOffset": 1300
+        "startLine": 102,
+        "startOffset": 1891
       }
     }
   ],
@@ -981,12 +1363,54 @@
     },
     {
       "span": {
-        "endCol": 25,
+        "endCol": 17,
         "endLine": 68,
-        "endOffset": 1299,
+        "endOffset": 1329,
         "startCol": 1,
         "startLine": 68,
-        "startOffset": 1275
+        "startOffset": 1313
+      },
+      "tags": [
+        "parent"
+      ],
+      "target": "section"
+    },
+    {
+      "span": {
+        "endCol": 15,
+        "endLine": 79,
+        "endOffset": 1546,
+        "startCol": 1,
+        "startLine": 79,
+        "startOffset": 1532
+      },
+      "tags": [
+        "lent"
+      ],
+      "target": "section"
+    },
+    {
+      "span": {
+        "endCol": 19,
+        "endLine": 90,
+        "endOffset": 1670,
+        "startCol": 1,
+        "startLine": 90,
+        "startOffset": 1652
+      },
+      "tags": [
+        "declared"
+      ],
+      "target": "section"
+    },
+    {
+      "span": {
+        "endCol": 25,
+        "endLine": 101,
+        "endOffset": 1890,
+        "startCol": 1,
+        "startLine": 101,
+        "startOffset": 1866
       },
       "tags": [
         "before-a-table"
@@ -996,11 +1420,11 @@
     {
       "span": {
         "endCol": 25,
-        "endLine": 73,
-        "endOffset": 1343,
+        "endLine": 106,
+        "endOffset": 1934,
         "startCol": 1,
-        "startLine": 73,
-        "startOffset": 1319
+        "startLine": 106,
+        "startOffset": 1910
       },
       "tags": [
         "before-a-break"
@@ -1008,14 +1432,14 @@
       "target": "nothing"
     },
     {
-      "example": 14,
+      "example": 21,
       "span": {
         "endCol": 23,
-        "endLine": 76,
-        "endOffset": 1371,
+        "endLine": 109,
+        "endOffset": 1962,
         "startCol": 1,
-        "startLine": 76,
-        "startOffset": 1349
+        "startLine": 109,
+        "startOffset": 1940
       },
       "tags": [
         "before-prose"
@@ -1025,11 +1449,11 @@
     {
       "span": {
         "endCol": 21,
-        "endLine": 79,
-        "endOffset": 1438,
+        "endLine": 112,
+        "endOffset": 2029,
         "startCol": 1,
-        "startLine": 79,
-        "startOffset": 1418
+        "startLine": 112,
+        "startOffset": 2009
       },
       "tags": [
         "at-the-end"

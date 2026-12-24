@@ -251,6 +251,22 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
   }
   flush();
 
+  // A tag comment above a heading tags a section; one that covers no example
+  // tags nothing (#220). A section a reference consumes runs where it is
+  // referenced, so its candidates still count as covered.
+  final starts = [
+    for (final ex in examples) ex.span.startOffset,
+    for (final ex in doc.examples)
+      if (consumed(ex)) ex.span.startOffset,
+  ];
+  for (final c in doc.tagComments) {
+    if (c.target != TagTarget.section) continue;
+    final (from, to) = _sectionRange(doc, c.span.endOffset);
+    if (!starts.any((offset) => from <= offset && (to == null || offset < to))) {
+      diagnostics.add(tagCoversNoExample(span: c.span));
+    }
+  }
+
   return ExecutionPlan(
     doc: doc,
     examples: _nameExamples(examples),
@@ -260,6 +276,21 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
         if (consumed(ex)) ex.span,
     ],
   );
+}
+
+// The offsets a section spans: from the first heading at or after [offset] to
+// the next heading of the same or a higher level, or (null) the end of the
+// document.
+(int, int?) _sectionRange(Doc doc, int offset) {
+  for (var i = 0; i < doc.headings.length; i++) {
+    final heading = doc.headings[i];
+    if (heading.span.startOffset < offset) continue;
+    for (final later in doc.headings.skip(i + 1)) {
+      if (later.level <= heading.level) return (heading.span.startOffset, later.span.startOffset);
+    }
+    return (heading.span.startOffset, null);
+  }
+  return (offset, offset);
 }
 
 // ADR 0017 §1. Name every example of one oath, in document order. A

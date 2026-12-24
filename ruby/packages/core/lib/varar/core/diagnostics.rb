@@ -32,6 +32,18 @@ module Varar
       # comment is not a delimiter, so the two paragraphs are one example. The
       # tags still apply to that whole example; the author most likely forgot a
       # `---`.
+      # A tag comment above a heading whose section, subsections included,
+      # holds no example. It tags nothing just as one above prose does, and gets
+      # the same code (#220).
+      def tag_covers_no_example(span)
+        Diagnostic.new(
+          severity: 'error',
+          code: 'tag-attaches-to-nothing',
+          message: 'This tag comment tags nothing: there is no example in what it covers.',
+          span: span
+        )
+      end
+
       def tag_merges_into_example(span)
         Diagnostic.new(
           severity: 'warning',

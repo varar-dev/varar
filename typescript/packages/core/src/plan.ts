@@ -9,6 +9,7 @@ import {
   referenceEmpty,
   referenceNotFound,
   tagAttachesToNothing,
+  tagCoversNoExample,
   tagMergesIntoExample,
 } from './diagnostics.ts'
 import { findHits, type Hit, resolveHits } from './matcher.ts'
@@ -220,6 +221,21 @@ export function plan(
   }
   flush()
 
+  // A tag comment above a heading tags a section; one that covers no example
+  // tags nothing (#220). A section a reference consumes runs where it is
+  // referenced, so its candidates still count as covered.
+  const starts = [
+    ...examples.map((ex) => ex.span.startOffset),
+    ...doc.examples.filter(consumed).map((ex) => ex.span.startOffset),
+  ]
+  for (const c of doc.tagComments) {
+    if (c.target !== 'section') continue
+    const [from, to] = sectionRange(doc, c.span.endOffset)
+    if (!starts.some((offset) => from <= offset && offset < to)) {
+      diagnostics.push(tagCoversNoExample({ span: c.span }))
+    }
+  }
+
   // A table or fence that doesn't attach to a step is just Markdown content,
   // not a mistake — it produces no diagnostic.
 
@@ -229,6 +245,16 @@ export function plan(
     diagnostics,
     consumed: doc.examples.filter(consumed).map((ex) => ex.span),
   }
+}
+
+// The offsets a section spans: from the first heading at or after `offset` to
+// the next heading of the same or a higher level, or the end of the document.
+function sectionRange(doc: Doc, offset: number): readonly [number, number] {
+  const at = doc.headings.findIndex((h) => h.span.startOffset >= offset)
+  const heading = doc.headings[at]
+  if (!heading) return [offset, offset]
+  const next = doc.headings.slice(at + 1).find((h) => h.level <= heading.level)
+  return [heading.span.startOffset, next ? next.span.startOffset : Infinity]
 }
 
 // ADR 0017 §1. Name every example of one oath, in document order. A

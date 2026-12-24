@@ -24,6 +24,7 @@ from varar_core.diagnostics import (
     reference_empty,
     reference_not_found,
     tag_attaches_to_nothing,
+    tag_covers_no_example,
     tag_merges_into_example,
 )
 from varar_core.matcher import Hit, find_hits, resolve_hits
@@ -627,6 +628,19 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
             open_ex = _start_merged(unit)
     flush()
 
+    # A tag comment above a heading tags a section; one that covers no example
+    # tags nothing (#220). A section a reference consumes runs where it is
+    # referenced, so its candidates still count as covered.
+    starts = [ex.span.start_offset for ex in examples] + [
+        ex.span.start_offset for ex in doc.examples if consumed(ex)
+    ]
+    for c in doc.tag_comments:
+        if c.target != "section":
+            continue
+        start, end = _section_range(doc, c.span.end_offset)
+        if not any(start <= offset and (end is None or offset < end) for offset in starts):
+            diagnostics.append(tag_covers_no_example(c.span))
+
     # A table or fence that doesn't attach to a step is just Markdown content,
     # not a mistake — it produces no diagnostic.
 
@@ -636,6 +650,20 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
         diagnostics=tuple(diagnostics),
         consumed=tuple(ex.span for ex in doc.examples if consumed(ex)),
     )
+
+
+def _section_range(doc: Doc, offset: int) -> tuple[int, int | None]:
+    """The offsets a section spans: from the first heading at or after `offset`
+    to the next heading of the same or a higher level, or (None) the end of the
+    document."""
+    for i, heading in enumerate(doc.headings):
+        if heading.span.start_offset < offset:
+            continue
+        for later in doc.headings[i + 1 :]:
+            if later.level <= heading.level:
+                return heading.span.start_offset, later.span.start_offset
+        return heading.span.start_offset, None
+    return offset, offset
 
 
 def _resolve_reference(

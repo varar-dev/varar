@@ -165,4 +165,17 @@ public final class Diagnostics {
                 "This tag comment is above a paragraph that continues the example before it, so it tags that whole "
                         + "example. Add a `---` or a heading above the comment to start a new example.");
     }
+
+    /**
+     * A tag comment above a heading whose section, subsections included, holds no example. It tags
+     * nothing just as one above prose does, and gets the same code: the section was declared to
+     * hold examples and none of its paragraphs runs (#220).
+     */
+    public static Diagnostic tagCoversNoExample(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.TAG_ATTACHES_TO_NOTHING,
+                Severity.ERROR,
+                span,
+                "This tag comment tags nothing: there is no example in what it covers.");
+    }
 }

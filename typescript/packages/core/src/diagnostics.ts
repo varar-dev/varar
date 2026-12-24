@@ -47,6 +47,19 @@ export function tagAttachesToNothing(input: { readonly span: Span }): Diagnostic
   }
 }
 
+// A tag comment above a heading (ADR 0020) whose section, subsections included,
+// holds no example. It tags nothing just as one above prose does, and gets the
+// same code: the section was declared to hold examples and none of its
+// paragraphs runs (#220).
+export function tagCoversNoExample(input: { readonly span: Span }): Diagnostic {
+  return {
+    severity: 'error',
+    code: 'tag-attaches-to-nothing',
+    message: 'This tag comment tags nothing: there is no example in what it covers.',
+    span: input.span,
+  }
+}
+
 // A tag comment above a paragraph that joins the example already open — a
 // comment is not a delimiter, so the two paragraphs are one example. The tags
 // still apply to that whole example; the author most likely forgot a `---`.

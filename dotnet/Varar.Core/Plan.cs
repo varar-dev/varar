@@ -215,6 +215,26 @@ public static class Plan
 
         Flush();
 
+        // A tag comment above a heading tags a section; one that covers no example tags nothing
+        // (#220). A section a reference consumes runs where it is referenced, so its candidates
+        // still count as covered.
+        var starts = examples.Select(ex => ex.Span.StartOffset)
+            .Concat(doc.Examples.Where(Consumed).Select(ex => ex.Span.StartOffset))
+            .ToList();
+        foreach (var c in doc.TagComments)
+        {
+            if (c.Target != "section")
+            {
+                continue;
+            }
+
+            var (from, to) = SectionRange(doc, c.Span.EndOffset);
+            if (!starts.Any(offset => from <= offset && offset < to))
+            {
+                diagnostics.Add(Diagnostics.TagCoversNoExample(c.Span));
+            }
+        }
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
         return new ExecutionPlan(
@@ -222,6 +242,25 @@ public static class Plan
             NameExamples(examples.ToImmutable()),
             diagnostics.ToImmutable(),
             [.. doc.Examples.Where(Consumed).Select(ex => ex.Span)]);
+    }
+
+    // The offsets a section spans: from the first heading at or after `offset` to the next heading
+    // of the same or a higher level, or the end of the document.
+    private static (int From, int To) SectionRange(Doc doc, int offset)
+    {
+        for (var i = 0; i < doc.Headings.Length; i++)
+        {
+            var heading = doc.Headings[i];
+            if (heading.Span.StartOffset < offset)
+            {
+                continue;
+            }
+
+            var later = doc.Headings.Skip(i + 1).FirstOrDefault(h => h.Level <= heading.Level);
+            return (heading.Span.StartOffset, later?.Span.StartOffset ?? int.MaxValue);
+        }
+
+        return (offset, offset);
     }
 
     // ADR 0017 §1. Name every example of one oath, in document order. A header-bound row keeps its
