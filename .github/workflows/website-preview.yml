@@ -55,6 +55,20 @@ jobs:
 
       - run: pnpm --filter @varar/website... build
 
+      # Production's robots.txt invites every crawler; an unmerged draft should
+      # not. Cloudflare already sends `X-Robots-Tag: noindex` on workers.dev, but
+      # a search engine has to fetch a page to see it, so those two stay allowed.
+      - name: Keep crawlers off the preview
+        run: |
+          cat > packages/website/dist/robots.txt <<'EOF'
+          User-agent: Googlebot
+          User-agent: Bingbot
+          Allow: /
+
+          User-agent: *
+          Disallow: /
+          EOF
+
       - id: preview
         uses: cloudflare/wrangler-action@v4
         with:
