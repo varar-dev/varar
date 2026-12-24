@@ -1,0 +1,114 @@
+name: Website preview
+
+# Every PR that can change the website gets its own copy at a workers.dev URL,
+# posted as a comment, and loses it when the PR closes. Production is untouched:
+# varar.dev only deploys from main (deploy-website in typescript.yml).
+#
+# PRs from forks are skipped. They get no secrets, and must not: the build runs
+# the PR's own code.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    # The website bundles the TypeScript packages and the example projects.
+    paths:
+      - 'typescript/**'
+      - 'examples/**'
+      - 'doc/examples/**'
+      - 'languages.json'
+      - '.github/workflows/website-preview.yml'
+
+# Closing a PR also cancels a build in flight, so it can't recreate the preview.
+concurrency:
+  group: website-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: >-
+      github.event.action != 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: typescript/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+          cache: pnpm
+          cache-dependency-path: typescript/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm --filter @varar/website... build
+
+      # Production's robots.txt invites every crawler; an unmerged draft should
+      # not. Cloudflare already sends `X-Robots-Tag: noindex` on workers.dev, but
+      # a search engine has to fetch a page to see it, so those two stay allowed.
+      - name: Keep crawlers off the preview
+        run: |
+          cat > packages/website/dist/robots.txt <<'EOF'
+          User-agent: Googlebot
+          User-agent: Bingbot
+          Allow: /
+
+          User-agent: *
+          Disallow: /
+          EOF
+
+      - id: preview
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: typescript/packages/website
+          wranglerVersion: "4"
+          packageManager: pnpm
+          command: preview --name pr-${{ github.event.pull_request.number }}
+
+      # The URL stays the same across pushes; the one comment is edited in place.
+      - name: Comment the preview URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          URL: ${{ steps.preview.outputs.preview-url }}
+        run: |
+          if [[ -z "$URL" ]]; then
+            echo "::warning::Cloudflare returned no preview URL. Is preview_urls enabled on the varar-website Worker?"
+            exit 0
+          fi
+          gh pr comment "$PR" --edit-last --create-if-none \
+            --body "Website preview: $URL (built from $SHA)"
+
+  cleanup:
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fails when the PR never got a preview, which is fine.
+      - uses: cloudflare/wrangler-action@v4
+        continue-on-error: true
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: typescript/packages/website
+          wranglerVersion: "4"
+          packageManager: npm
+          command: preview delete --name pr-${{ github.event.pull_request.number }} --skip-confirmation
