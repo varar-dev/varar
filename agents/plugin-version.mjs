@@ -20,7 +20,7 @@ const PLUGIN = 'agents/claude/varar'
 const PINS = [
   [`${PLUGIN}/.claude-plugin/plugin.json`, /"version": "([^"]*)"/],
   [`${PLUGIN}/.lsp.json`, /@varar\/lsp@([^"]*)"/],
-  [`${PLUGIN}/.mcp.json`, /@varar\/cli@([^"]*)"/],
+  [`${PLUGIN}/.mcp.json`, /@varar\/lsp@([^"]*)"/],
   ['.claude-plugin/marketplace.json', /"ref": "v([^"]*)"/],
 ]
 
@@ -38,7 +38,7 @@ function stamp(version) {
 
 function check() {
   const problems = []
-  const expected = JSON.parse(read('typescript/packages/cli/package.json')).version
+  const expected = JSON.parse(read('typescript/packages/lsp/package.json')).version
   for (const [file, pattern] of PINS) {
     const found = pattern.exec(read(file))?.[1]
     if (found !== expected) {

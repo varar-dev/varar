@@ -19,7 +19,8 @@
   "main": "./src/server.ts",
   "types": "./src/server.ts",
   "bin": {
-    "varar-lsp": "./dist/bin.js"
+    "varar-lsp": "./dist/bin.js",
+    "varar-mcp": "./dist/mcp-bin.js"
   },
   "files": [
     "dist",

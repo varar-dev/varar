@@ -8,10 +8,6 @@
     "packages/core": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },
-    "packages/cli": {
-      "project": ["src/**/*.ts", "tests/**/*.ts"],
-      "ignoreDependencies": ["@varar/varar"]
-    },
     "packages/runner": {
       "project": ["src/**/*.ts", "tests/**/*.ts"]
     },

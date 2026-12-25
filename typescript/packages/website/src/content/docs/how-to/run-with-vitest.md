@@ -3,8 +3,8 @@ title: Run oaths through vitest
 description: Wire the Varar plugin into vitest so your Markdown oaths run inside your existing test suite.
 ---
 
-This guide shows you how to run Varar oaths as part of a vitest suite instead of
-(or alongside) the `varar` CLI — one runner, one watch mode, one CI job.
+This guide shows you how to run Varar oaths as part of a vitest suite — one
+runner, one watch mode, one CI job.
 
 It assumes Varar is already set up in your repo. If not, start with
 [Get started on your computer](/tutorials/get-started/).
@@ -50,7 +50,7 @@ from it — you don't repeat the globs in the vitest config:
 ```
 
 A file is an oath iff it matches the `docs.include` globs (minus `docs.exclude`).
-The same config is consulted by the `varar` CLI and the language server, so all
+The same config is consulted by the language server and the MCP server, so all
 three always agree.
 
 The plugin does this by **replacing** vitest's `test.include` and `test.exclude`

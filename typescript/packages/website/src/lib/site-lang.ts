@@ -69,7 +69,7 @@ export type Language = {
    * `src/varar/deep-thought.steps.ts`.
    */
   readonly stepsPath: string
-  /** Whether the port ships a `var` CLI (TS/Python/Ruby) or is copy-paste (JVM). */
+  /** Whether the port ships a `varar` CLI (Python, Ruby) or is set up by hand. */
   readonly hasCli: boolean
   /** The toolchain this port needs, shown before step 1 of the get-started tutorial. */
   readonly prerequisite: Prerequisite

@@ -5,7 +5,7 @@ description: Every key of the Varar config file — what it means, what it defau
 
 One `varar.config.json` sits at the root of your project. It is the single
 source of truth for **what is an oath** and **where the step definitions are**,
-and the same file is read identically by the `varar` CLI, the language server,
+and the same file is read identically by the language server, the MCP server,
 and the test-framework adapters — so all of them always agree.
 
 The file is the same in every language port. Unknown keys are an error rather
@@ -62,7 +62,7 @@ globs, because that is how the JVM loads them. An entry may also be a package
 wildcard: `varar.*` includes every step class directly in the `varar` package
 (star-import semantics — it does not recurse into sub-packages).
 
-The editor and the `varar` CLI's tools read source rather than classes, so they
+The editor and the MCP server read source rather than classes, so they
 look for these entries where Maven and Gradle put sources: `varar.*` is every
 `.java` and `.kt` file in `varar/` under `src/<source set>/java` or
 `src/<source set>/kotlin`, in the project or in a module one directory down.
@@ -132,9 +132,8 @@ example:
 
 - in an editor, the **Add this example to group "…"** code action on an
   example;
-- in a shell, `varar group add <group> <oath>[:<line>]` (with no line, the
-  whole oath; `--json` for tools);
-- for a coding agent, the [`add_to_group`](/reference/mcp/) MCP tool.
+- for a coding agent, the [`add_to_group`](/reference/mcp/) MCP tool (with no
+  line, the whole oath).
 
 ### `"select": "tag"`
 

@@ -6,7 +6,7 @@
     "ext": ".ts",
     "stepsGlob": "src/varar/**/*.steps.ts",
     "stepsPath": "src/varar/deep-thought.steps.ts",
-    "hasCli": true,
+    "hasCli": false,
     "runners": ["vitest"],
     "prerequisite": {
       "toolchain": "Node.js 22.18 or newer",
@@ -14,12 +14,9 @@
     },
     "install": {
       "lang": "bash",
-      "code": "pnpm add -D @varar/varar @varar/cli"
+      "code": "pnpm add -D @varar/varar @varar/vitest vitest"
     },
-    "scaffold": {
-      "lang": "bash",
-      "code": "pnpm exec varar init"
-    },
+    "scaffold": null,
     "run": {
       "lang": "bash",
       "code": "pnpm vitest run"

@@ -2,7 +2,7 @@
 // published package carries the few MB of wasm the server actually loads
 // instead of depending on the grammar packages themselves. Those ship C
 // sources and native prebuilds for six platforms — ~265 MB installed — which
-// made a cold `npx @varar/cli mcp` outlast an agent's 30 s connect timeout
+// made a cold start of the MCP server under `npx` outlast an agent's 30 s connect timeout
 // and leave a half-written npx cache behind. The grammar packages are
 // devDependencies; this list is every one of them.
 import { copyFile, mkdir, readdir } from 'node:fs/promises'

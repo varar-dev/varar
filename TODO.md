@@ -59,22 +59,13 @@
 - [ ] `@varar/deno` adapter.
 - [ ] CI matrix: node + bun + deno.
 
-## CLI
+## Other
 
-- [ ] `varar lint` should load step files (via `buildWorkspaceIndex`) so it can
-      detect `ambiguous-match` end-to-end, not just `orphan-attachment`.
-- [ ] `varar lint` async `glob` crashes on symlinks (Node 22 bug). Run.ts already
-      switched to `globSync`; lint.ts and the LSP store still use the buggy
-      `node:fs/promises.glob`. Hoist together with the findFiles cleanup.
   - [ ] CellMismatchError: arg 1: expected "Hello, world!" but was Hello, worlsd!
     - [ ] Quotes
     - [ ] arg 1
 - [ ] Cucumber-js compatible API (just change imports).
   - [ ] CLI codemod for migrating from Cucumber.
-- [ ] `@varar/cli` build is broken (TS6 can't resolve `node:fs` without
-      `@types/node`). Cucumber's `test:varar` invokes
-      `node ../cli/src/bin.ts run` (Node runs the TS source natively) as a
-      workaround — once the build is fixed, switch back to the `varar` bin.
 
 ## Code quality
 

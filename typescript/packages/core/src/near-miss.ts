@@ -29,8 +29,8 @@ export type NearMissFix = {
 // Every near miss in a document: each sentence of each text block whose first
 // letter (past any leading markup) is uppercase, where lower-casing that one
 // letter makes a step match starting there that did not match there before.
-// Pure. Only authoring tools report these (`varar lint`, the language server):
-// the matcher itself never relaxes case.
+// Pure. Only authoring tools report these (the language server, the MCP
+// server): the matcher itself never relaxes case.
 export function findNearMisses(doc: Doc, registry: Registry): ReadonlyArray<NearMiss> {
   const out: NearMiss[] = []
   for (const { sentence, spanOf } of docSentences(doc)) {

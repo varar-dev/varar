@@ -9,8 +9,9 @@
  * `languages.json` manifest (`stepsPath`) so they never drift from what the
  * port ships. Ports without a CLI show the files to create by hand:
  * `varar.config.json` (the JVM ports list step classes by package wildcard,
- * plus a one-line JUnit suite; Dart adds the one test file that lists its step
- * files), with a link to the runnable sample project to copy the rest from.
+ * plus a one-line JUnit suite; TypeScript adds its `vitest.config.ts`; Dart
+ * adds the one test file that lists its step files), with a link to the
+ * runnable sample project to copy the rest from.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
 import { LANGUAGES, type SiteLang } from '../lib/site-lang'
@@ -33,7 +34,6 @@ const scaffoldOutput = (stepsPath: string, extra?: string): string =>
   ].join('\n')
 
 const EXTRA_OUTPUT: Partial<Record<SiteLang, string>> = {
-  ts: 'updated package.json (added "type": "module")',
   ruby: 'created spec/varar_spec.rb',
 }
 
@@ -105,6 +105,22 @@ const HARNESS_NOTE: Partial<Record<SiteLang, { file: string; runner: string }>> 
   go: { file: 'varar_test.go', runner: 'go test' },
 }
 
+// What plugs Varar into vitest: the plugin turns each oath into a test per
+// example, the reporter records run results and the drift baseline.
+const VITEST_CONFIG = {
+  title: 'vitest.config.ts',
+  code: `import vararPlugin from '@varar/vitest'
+import { VararResultsReporter } from '@varar/vitest/reporter'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [vararPlugin()],
+  test: {
+    reporters: ['default', new VararResultsReporter()],
+  },
+})`,
+}
+
 // Dart has no import for side effects, so its harness lists every step file's
 // `steps` value by name — too project-specific to copy from the sample, so the
 // tutorial shows the one that fits the oath it is about to write.
@@ -168,6 +184,29 @@ void main() => runVarar([deepThought]);`,
                   ? ' sample projects are complete, runnable copies'
                   : ' sample project is a complete, runnable copy'}{' '}
                 you can start from.
+              </p>
+            </>
+          ) : lang.id === 'ts' ? (
+            <>
+              <p>
+                Configuration is two small files you create by hand.{' '}
+                <code>varar.config.json</code> decides which Markdown files are oaths and which
+                files bind their steps:
+              </p>
+              <Code code={configFor(lang.stepsGlob)} lang="json" title="varar.config.json" />
+              <p>
+                <code>vitest.config.ts</code> adds the Varar plugin and reporter. If you already
+                have one, add the two imports, the plugin and the reporter to it:
+              </p>
+              <Code code={VITEST_CONFIG.code} lang="ts" title={VITEST_CONFIG.title} />
+              <p>
+                Step files are ES modules, so <code>package.json</code> must say{' '}
+                <code>"type": "module"</code>. Add <code>varar.lock merge=union</code> to{' '}
+                <code>.gitattributes</code> and <code>.varar/</code> to <code>.gitignore</code>.
+              </p>
+              <p>
+                To compare with a project that runs, see the{' '}
+                <a href={`${EXAMPLES_REPO}/typescript-vitest`}>typescript-vitest sample</a>.
               </p>
             </>
           ) : lang.id === 'dart' && manual ? (

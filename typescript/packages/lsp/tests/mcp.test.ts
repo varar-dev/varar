@@ -3,10 +3,10 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { openWorkspace } from '@varar/lsp/workspace'
 import { afterEach, beforeEach, expect, test } from 'vitest'
-import { VERSION } from '../src/index.ts'
-import { createMcpServer, updateNotice } from '../src/mcp.ts'
+import { createMcpServer, rootFromArgv, updateNotice } from '../src/mcp.ts'
+import { VERSION } from '../src/version.ts'
+import { openWorkspace } from '../src/workspace.ts'
 
 let dir: string
 
@@ -160,10 +160,10 @@ test.each([
   ['CLAUDE_PROJECT_DIR', [] as string[], (d: string) => ({ CLAUDE_PROJECT_DIR: d })],
   ['--root', ['--root'], () => ({})],
 ])(
-  'varar mcp speaks newline-delimited JSON-RPC over stdio (project from %s)',
+  'varar-mcp speaks newline-delimited JSON-RPC over stdio (project from %s)',
   async (_, flag, env) => {
-    const bin = resolve(import.meta.dirname, '../src/bin.ts')
-    const args = [bin, 'mcp', ...flag, ...(flag.length > 0 ? [dir] : [])]
+    const bin = resolve(import.meta.dirname, '../src/mcp-bin.ts')
+    const args = [bin, ...flag, ...(flag.length > 0 ? [dir] : [])]
     const child = spawn(process.execPath, args, {
       cwd: tmpdir(),
       env: {
@@ -264,7 +264,7 @@ test.each([
 })
 
 test('outside the Claude plugin, the notice says to raise the pinned version', () => {
-  expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/cli version')
+  expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/lsp version')
 })
 
 test("add_to_group writes the example's line to the group's selection file", async () => {
@@ -280,4 +280,27 @@ test("add_to_group writes the example's line to the group's selection file", asy
   })
   expect(readFileSync(join(dir, 'smoke.txt'), 'utf8')).toBe('a.md\tGiven I greet "world"\n')
   expect((await callTool('add_to_group', { group: 'nope', path: 'a.md' })).isError).toBe(true)
+})
+
+test.each([
+  [['--root', '/p'], '/p'],
+  [['--root=/p'], '/p'],
+  [[], undefined],
+  [['--root'], undefined],
+  [['--root', '--other'], undefined],
+])('rootFromArgv(%j) is %s', (argv, expected) => {
+  expect(rootFromArgv(argv)).toBe(expected)
+})
+
+test('the server reports the version of @varar/lsp', async () => {
+  const manifest = JSON.parse(
+    readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'),
+  ) as { version: string }
+  const response = await (await server()).handle({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18' },
+  })
+  expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
 })

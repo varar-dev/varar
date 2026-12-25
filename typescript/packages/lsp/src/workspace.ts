@@ -8,8 +8,8 @@ import type { Range } from './protocol.ts'
 import { type AddToGroupResult, createStore } from './store.ts'
 import { uriToPath } from './uri.ts'
 
-// The language server's engine without the protocol: what `varar rename` and
-// `varar mcp` drive from a shell or an agent. Same store, same handlers, so a
+// The language server's engine without the protocol: what the MCP server
+// (`varar-mcp`) drives for a coding agent. Same store, same handlers, so a
 // rename here and an F2 in an editor cannot disagree.
 
 export type StepSummary = {

@@ -17,7 +17,6 @@
   "include": [
     "packages/config/tests",
     "packages/core/tests",
-    "packages/cli/tests",
     "packages/language/tests",
     "packages/lsp/tests",
     "packages/varar/tests",

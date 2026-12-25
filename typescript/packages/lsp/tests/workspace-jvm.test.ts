@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { openWorkspace } from '../src/workspace.ts'
 
 // On the JVM ports config.steps holds class names and package wildcards, not
-// file globs. The workspace (the engine behind the editor, `varar rename` and
-// `varar mcp`) must still find the step source files.
+// file globs. The workspace (the engine behind the editor and
+// `varar-mcp`) must still find the step source files.
 
 let dir: string
 

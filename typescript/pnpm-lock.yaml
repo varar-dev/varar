@@ -252,25 +252,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/cli:
-    dependencies:
-      '@varar/config':
-        specifier: workspace:*
-        version: link:../config
-      '@varar/core':
-        specifier: workspace:*
-        version: link:../core
-      '@varar/lsp':
-        specifier: workspace:*
-        version: link:../lsp
-      '@varar/runner':
-        specifier: workspace:*
-        version: link:../runner
-    devDependencies:
-      '@varar/varar':
-        specifier: workspace:*
-        version: link:../varar
-
   packages/config:
     dependencies:
       '@varar/core':

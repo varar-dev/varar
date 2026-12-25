@@ -35,15 +35,15 @@ test-framework adapter to a project you can already build and test.
 
    Varar is configured by one file, `varar.config.json` — the single source of
    truth for which Markdown files are oaths and which files bind their steps.
-   Ports with a `varar` CLI scaffold it (and a working example) in one command;
+   The Python and Ruby ports scaffold it (and a working example) in one command;
    on the others you create it by hand.
 
    <LangConfigure />
 
 3. A first oath
 
-   The example oath is plain Markdown with one concrete example — `varar init`
-   already wrote it for you; if your port has no CLI, create it now, in the
+   The example oath is plain Markdown with one concrete example. If
+   `varar init` wrote it for you, read along; otherwise create it now, in the
    `varar/` directory your config's `docs` globs match:
 
    ```markdown title="varar/deep-thought.md"
@@ -60,7 +60,8 @@ test-framework adapter to a project you can already build and test.
    prose. One sentence makes a checkable claim; Varar matches that phrase, and
    everything around it is just documentation for the reader.
 
-   The steps file binds that sentence to code. A **sensor** reads the software and
+   The steps file binds that sentence to code. Create it too, unless
+   `varar init` did. A **sensor** reads the software and
    returns what it actually produced, for Varar to compare against the number in the
    Markdown:
 
@@ -269,4 +270,5 @@ test-framework adapter to a project you can already build and test.
 - [Your first oath from scratch](/tutorials/first-oath/) — write your own oath
   in a blank Markdown file and bind its steps.
 - Already have a vitest suite?
-  [Run oaths through vitest](/how-to/run-with-vitest/) instead of the CLI.
+  [Run oaths through vitest](/how-to/run-with-vitest/) shows how to keep its
+  unit tests beside the oaths.
