@@ -122,6 +122,19 @@ const TOOLS = [
       required: ['group', 'path'],
     },
   },
+  {
+    name: 'add_to_lock',
+    description:
+      'Record a paragraph in varar.lock as an example before any step matches it. Drift then fails the run, and shows in diagnostics, until a step does. Use it on each paragraph of an oath written ahead of its implementation that is meant to run, so none can stay prose unnoticed. Refuses a paragraph that already is an example.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'The oath, relative path.' },
+        line: { type: 'number', description: 'A line (1-based) inside the paragraph.' },
+      },
+      required: ['path', 'line'],
+    },
+  },
 ] as const
 
 export type McpServer = {
@@ -243,6 +256,12 @@ export function createMcpServer(
           resolve(cwd, String(args.path)),
           line,
         )
+        if (!result.ok) throw new ToolError(result.error)
+        return { file: rel(result.file), line: result.line, changed: result.changed }
+      }
+      case 'add_to_lock': {
+        if (typeof args.line !== 'number') throw new ToolError('add_to_lock needs a line.')
+        const result = await workspace.addToLock(resolve(cwd, String(args.path)), args.line)
         if (!result.ok) throw new ToolError(result.error)
         return { file: rel(result.file), line: result.line, changed: result.changed }
       }

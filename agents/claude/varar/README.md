@@ -30,8 +30,9 @@ Then ask Claude to set Varar up, or run `/varar:varar-setup`.
 - **The Varar language server** for Markdown, so Claude sees drift, ambiguous
   matches and near misses right after it edits an oath.
 - **The `varar` MCP tools:** `init`, `list_steps`, `diagnostics`, `plan_rename`,
-  `rename_step` and `accept_drift`, so Claude reuses steps and renames one
-  without silently losing a sentence.
+  `rename_step`, `accept_drift`, `add_to_group` and `add_to_lock`, so Claude
+  reuses steps, renames one without silently losing a sentence, and holds an
+  oath written ahead of its code to running.
 
 ## Staying up to date
 
