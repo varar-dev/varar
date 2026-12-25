@@ -52,6 +52,7 @@ import (
 	b31 "github.com/varar-dev/varar/go/conformance/b31"
 	b32 "github.com/varar-dev/varar/go/conformance/b32"
 	b33 "github.com/varar-dev/varar/go/conformance/b33"
+	b34 "github.com/varar-dev/varar/go/conformance/b34"
 )
 
 type fixture struct {
@@ -97,6 +98,7 @@ var fixtures = map[string]fixture{
 	"31-state-release":              {register: registerB31, states: varar.States(stateB31)},
 	"32-tag-comments":               {register: b32.Register, state: oneState(b32.State)},
 	"33-oath-without-examples":      {register: b33.Register, state: oneState(b33.State)},
+	"34-tagged-empty-oath":          {register: b34.Register, state: oneState(b34.State)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file

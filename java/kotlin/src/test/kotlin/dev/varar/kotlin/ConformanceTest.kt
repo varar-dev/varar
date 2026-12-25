@@ -40,6 +40,7 @@ import dev.varar.kotlin.conformance.bundle31.gardenSteps
 import dev.varar.kotlin.conformance.bundle31.houseSteps
 import dev.varar.kotlin.conformance.bundle32.steps as bundle32Steps
 import dev.varar.kotlin.conformance.bundle33.steps as bundle33Steps
+import dev.varar.kotlin.conformance.bundle34.steps as bundle34Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -205,6 +206,7 @@ class ConformanceTest {
                 "30-float-parameter" -> listOf(bundle30Steps)
                 "32-tag-comments" -> listOf(bundle32Steps)
                 "33-oath-without-examples" -> listOf(bundle33Steps)
+                "34-tagged-empty-oath" -> listOf(bundle34Steps)
                 else ->
                     throw IllegalStateException(
                         "No Kotlin step fixture registered for bundle $bundleName"
