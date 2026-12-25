@@ -28,3 +28,6 @@ htmlcov/
 coverage.lcov
 
 release/dist/
+
+# The init smoke contract scaffolds into a copy of each sample project
+examples/.init-*/

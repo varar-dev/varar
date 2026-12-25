@@ -6,12 +6,16 @@ on:
     paths:
       - 'rust/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/rust.yml'
   pull_request:
     paths:
       - 'rust/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/rust.yml'
   workflow_dispatch:
@@ -41,3 +45,10 @@ jobs:
       # real test command against a deliberately drifted baseline and requires it to go
       # red. See conformance/adapter/README.md.
       - run: conformance/adapter/smoke.sh examples/rust-cargotest
+      # The init smoke contract runs the planner from its TypeScript source.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+      # What `init` writes must be a project that runs: conformance/init/README.md.
+      - name: init smoke contract
+        run: conformance/init/smoke.sh examples/rust-cargotest

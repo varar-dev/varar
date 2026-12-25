@@ -1,0 +1,8 @@
+target: python-pytest (pytest in pyproject.toml)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped tests/varar/deep_thought.steps.py (already exists)
+skipped .gitignore (already has .varar/)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped pyproject.toml (testpaths already covers varar/)
+run: uv run pytest

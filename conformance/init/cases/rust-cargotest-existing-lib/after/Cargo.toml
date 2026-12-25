@@ -1,0 +1,13 @@
+[package]
+name = "price-list"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+varar = "1.2.3"
+varar-cargotest = "1.2.3"
+
+[[test]]
+name = "varar"
+path = "tests/varar.rs"
+harness = false

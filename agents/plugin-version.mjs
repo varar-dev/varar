@@ -51,11 +51,6 @@ function check() {
       problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: no row for example project ${entry.name}`)
     }
   }
-  for (const lang of JSON.parse(read('languages.json'))) {
-    if (lang.scaffold && !setup.includes(lang.scaffold.code)) {
-      problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: missing ${lang.label}'s scaffold command "${lang.scaffold.code}"`)
-    }
-  }
   problems.push(...portableSkillProblems())
   if (problems.length > 0) {
     for (const p of problems) console.error(p)

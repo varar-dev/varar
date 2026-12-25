@@ -1,0 +1,9 @@
+{
+  "name": "shop",
+  "type": "module",
+  "devDependencies": {
+    "@varar/varar": "^1.2.3",
+    "@varar/vitest": "^1.2.3",
+    "vitest": "^5.1.0"
+  }
+}

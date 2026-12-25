@@ -3,6 +3,8 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type {
   GenerateSnippetResult,
+  InitRequest,
+  InitResult,
   Range as LspRange,
   PlanParamFate,
   PlanRenameResult,
@@ -83,6 +85,59 @@ export function activate(context: ExtensionContext): void {
   const started = client.start()
   registerGenerateStepDefinition(context, client, started)
   registerGenerateCodeAction(context)
+  registerInit(context, client, started)
+}
+
+// "Varar: Set Up This Project". The server plans and writes the setup; this
+// side only asks which target when the project's files do not decide it, and
+// shows what was done and what to run next.
+function registerInit(
+  context: ExtensionContext,
+  lspClient: LanguageClient,
+  started: Promise<void>,
+): void {
+  const output = window.createOutputChannel('Varar setup')
+  const run = async (request: InitRequest): Promise<void> => {
+    const result = await lspClient.sendRequest<InitResult | null>('var/init', request)
+    if (result === null) {
+      void window.showErrorMessage('Varar cannot set a project up from here.')
+      return
+    }
+    if (!result.ok) {
+      // More than one setup fits, or none: the person chooses. Offer the ones
+      // the project looks like first, then every target.
+      if (request.target !== undefined) {
+        void window.showErrorMessage(`Varar: ${result.error}`)
+        return
+      }
+      const likely = result.candidates.map((c) => ({ label: c.target, description: c.reason }))
+      const rest = result.targets
+        .filter((target) => !result.candidates.some((c) => c.target === target))
+        .map((target) => ({ label: target, description: '' }))
+      const picked = await window.showQuickPick([...likely, ...rest], {
+        placeHolder: 'Which language and test framework does this project use?',
+      })
+      if (picked) await run({ target: picked.label })
+      return
+    }
+    output.clear()
+    output.appendLine(`Varar is set up for ${result.target}.`)
+    output.appendLine('')
+    output.append(result.report)
+    output.show(true)
+    const manual =
+      result.manual.length > 0 ? ` ${result.manual.length} edit(s) are left for you.` : ''
+    void window.showInformationMessage(
+      `Varar is set up for ${result.target}.${manual} See the "Varar setup" output for what to run next.`,
+    )
+  }
+  context.subscriptions.push(
+    output,
+    commands.registerCommand('varar.init', async () => {
+      await started
+      await run({})
+    }),
+  )
 }
 
 function toVscodeRange(r: LspRange): Range {

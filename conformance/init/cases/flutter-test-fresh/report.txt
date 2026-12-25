@@ -1,0 +1,8 @@
+target: flutter-test (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.dart
+created .gitattributes
+created test/varar_test.dart
+run: flutter pub add "dev:varar@^1.2.3" "dev:varar_test@^1.2.3"
+run: flutter test
