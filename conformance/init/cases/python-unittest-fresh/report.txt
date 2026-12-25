@@ -1,0 +1,8 @@
+target: python-unittest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created tests/varar/deep_thought.steps.py
+created .gitattributes
+created test_varar.py
+run: uv add --dev "varar-unittest>=1.2.3"
+run: uv run python -m unittest

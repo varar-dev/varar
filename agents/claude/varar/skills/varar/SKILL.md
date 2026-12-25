@@ -29,8 +29,9 @@ If the `varar` MCP tools are available, use them:
 
 | Need | MCP tool |
 | --- | --- |
+| Set Varar up in a project that has no `varar.config.json` | `init` |
 | Which steps exist, and how often each is used | `list_steps` |
-| What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` |
+| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, steps no sentence uses) | `diagnostics` |
 | Preview a rename | `plan_rename` |
 | Rename a step and every sentence it matches | `rename_step` |
 | Accept deliberate drift for one oath | `accept_drift` |

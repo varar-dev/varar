@@ -6,9 +6,6 @@ requires-python = ">=3.11"
 license = "MIT"
 dependencies = ["varar==0.10.1", "varar-config==0.10.1"]
 
-[project.scripts]
-varar = "varar_runner.cli:main"
-
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

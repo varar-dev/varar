@@ -105,3 +105,7 @@ export type GenerateSnippetResult = {
 export type RenderTextResult =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly error: string }
+
+// `var/init`: set Varar up in the workspace folder. The request and its
+// answer are the MCP `init` tool's (init/run.ts).
+export type { InitRequest, InitResult } from './init/run.ts'

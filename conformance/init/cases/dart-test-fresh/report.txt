@@ -1,0 +1,8 @@
+target: dart-test (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.dart
+created .gitattributes
+created test/varar_test.dart
+run: dart pub add dev:test "dev:varar@^1.2.3" "dev:varar_test@^1.2.3"
+run: dart test

@@ -1,0 +1,8 @@
+target: csharp-vstest (Shop.Tests.csproj)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped steps/deep-thought.steps.cs (already exists)
+skipped .gitignore (already has .varar/)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped Shop.Tests.csproj (already references Varar.TestAdapter)
+run: dotnet test

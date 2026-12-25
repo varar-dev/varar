@@ -170,6 +170,44 @@ describe('createStore over a FileSystem', () => {
     })
   })
 
+  it('warns, in the step file, about a step no sentence matches', async () => {
+    const fs = fakeFs({
+      '/s.steps.ts': `stimulus('I open the vault', () => {})\nsensor('the vault is empty', () => {})\n`,
+      '/vault.md': 'I open the vault.\n',
+    })
+    const store = createStore({ fs, config, grammarLoader })
+    await store.reindex()
+    const orphans = store.index().diagnostics.filter((d) => d.code === 'orphan-step')
+    expect(orphans).toEqual([
+      {
+        oathPath: '/s.steps.ts',
+        code: 'orphan-step',
+        severity: 'warning',
+        message: 'No sentence in any oath matches this step: "the vault is empty".',
+        range: { start: { line: 2, character: 8 }, end: { line: 2, character: 28 } },
+      },
+    ])
+    expect(buildHandlers(store).diagnosticsFor('file:///s.steps.ts')).toHaveLength(1)
+
+    await fs.write('/vault.md', 'I open the vault.\n\nThen the vault is empty.\n')
+    await store.reindex()
+    expect(store.index().diagnostics.filter((d) => d.code === 'orphan-step')).toEqual([])
+  })
+
+  // An ambiguous sentence leaves all its candidates unmatched. Calling each of
+  // them dead would bury the one real problem.
+  it('reports no orphan step while the workspace has an error', async () => {
+    const fs = fakeFs({
+      '/s.steps.ts': `stimulus('I have {int} cukes', () => {})\nstimulus('I have 5 cukes', () => {})\n`,
+      '/cukes.md': 'I have 5 cukes.\n',
+    })
+    const store = createStore({ fs, config, grammarLoader })
+    await store.reindex()
+    const codes = store.index().diagnostics.map((d) => d.code)
+    expect(codes).toContain('ambiguous-match')
+    expect(codes).not.toContain('orphan-step')
+  })
+
   it('no drift warning when the baseline example still matches', async () => {
     const fs = fakeFs({
       '/s.steps.ts': `stimulus('I open the vault', () => {})\n`,

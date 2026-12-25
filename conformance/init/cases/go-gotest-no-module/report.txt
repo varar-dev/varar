@@ -1,0 +1,7 @@
+target: go-gotest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created .gitattributes
+left go.mod alone (there is no go.mod, so init cannot write the Go files). Add this yourself:
+    go mod init <module path>   # then run init again
+run: go test -count=1 ./...

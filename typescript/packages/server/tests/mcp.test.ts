@@ -59,12 +59,13 @@ test('a notification gets no response', async () => {
   expect(await s.handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined()
 })
 
-test('tools/list names the seven tools', async () => {
+test('tools/list names the tools', async () => {
   const response = await (await server()).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
   const tools = (response?.result as { tools: { name: string }[] } | undefined)?.tools.map(
     (t) => t.name,
   )
   expect(tools).toEqual([
+    'init',
     'list_steps',
     'diagnostics',
     'plan_rename',
@@ -426,4 +427,57 @@ test('the server reports the version of @varar/server', async () => {
     params: { protocolVersion: '2025-06-18' },
   })
   expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
+})
+
+test('init sets up a project that has no config, and the other tools then see it', async () => {
+  rmSync(join(dir, 'varar.config.json'))
+  rmSync(join(dir, 'a.steps.ts'))
+  rmSync(join(dir, 'a.md'))
+  writeFileSync(join(dir, 'package.json'), '{ "devDependencies": { "vitest": "^5.0.0" } }\n')
+  const mcp = createMcpServer(await openWorkspace(dir), dir, { reopen: () => openWorkspace(dir) })
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const response = await mcp.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    })
+    return response?.result as { structuredContent?: unknown; isError?: boolean; content: unknown }
+  }
+
+  const before = await call('list_steps')
+  expect(before.isError).toBe(true)
+  expect(JSON.stringify(before.content)).toContain('call the init tool')
+
+  const dry = (await call('init', { dry_run: true })).structuredContent as { written: string[] }
+  expect(dry.written).toContain('varar.config.json')
+  expect(() => readFileSync(join(dir, 'varar.config.json'), 'utf8')).toThrow()
+
+  const result = (await call('init')).structuredContent as {
+    target: string
+    reason: string
+    written: string[]
+    commands: string[]
+  }
+  expect(result.target).toBe('typescript-vitest')
+  expect(result.reason).toBe('vitest in package.json')
+  expect(result.written).toContain('src/varar/deep-thought.steps.ts')
+  expect(result.commands.at(-1)).toBe('npx vitest run')
+
+  // The workspace was opened before the config existed: it must see it now.
+  const steps = (await call('list_steps')).structuredContent as { steps: { expression: string }[] }
+  expect(steps.steps.map((s) => s.expression)).toEqual([
+    'life, the universe and everything is {int}',
+  ])
+})
+
+test('init names the targets when the project fits none, and refuses an unknown one', async () => {
+  rmSync(join(dir, 'varar.config.json'))
+  rmSync(join(dir, 'a.steps.ts'))
+  const none = await callTool('init')
+  expect(none.isError).toBe(true)
+  expect(JSON.stringify(none.content)).toContain('Targets: typescript-vitest,')
+  const unknown = await callTool('init', { target: 'cobol-junit' })
+  expect(unknown.isError).toBe(true)
+  expect(JSON.stringify(unknown.content)).toContain('unknown target')
 })

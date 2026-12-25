@@ -1,0 +1,7 @@
+target: rust-cargotest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created .gitattributes
+left Cargo.toml alone (it has no [package], so init cannot wire the oaths into cargo test). Add this yourself:
+    cargo init --lib   # then run init again
+run: cargo test
