@@ -13,7 +13,8 @@ final class Diagnostic {
 
   /// One of `ambiguous-match`, `error-fence-without-step`, `drift`,
   /// `reference-not-found`, `reference-empty`, `reference-cycle`,
-  /// `ambiguous-anchor`, `tag-attaches-to-nothing`, `tag-merges-into-example`.
+  /// `ambiguous-anchor`, `tag-attaches-to-nothing`, `tag-merges-into-example`,
+  /// `oath-without-examples`.
   final String code;
   final String message;
   final Span span;
@@ -41,6 +42,19 @@ Diagnostic ambiguousMatch({
     span: span,
   );
 }
+
+/// An oath that plans no example (#220). A file the `docs` globs match is
+/// declared an oath, so one in which nothing runs is a mistake: an oath written
+/// ahead of its steps, or a document that is not an oath at all. Not reported
+/// when a reference runs the oath's paragraphs elsewhere, or when another error
+/// already explains why nothing was planned.
+Diagnostic oathWithoutExamples({required Span span}) => Diagnostic(
+  severity: Severity.error,
+  code: 'oath-without-examples',
+  message:
+      'This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.',
+  span: span,
+);
 
 /// A tag comment (ADR 0020) whose next block is not a heading or a paragraph
 /// that belongs to an example: it tags nothing. An error, because a selection

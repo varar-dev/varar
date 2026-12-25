@@ -235,6 +235,15 @@ public static class Plan
             }
         }
 
+        // An oath in which nothing runs (#220): reported last, and only when no reference runs its
+        // paragraphs elsewhere and no other error already explains why nothing was planned.
+        if (examples.Count == 0
+            && !doc.Examples.Any(Consumed)
+            && !diagnostics.Any(d => d.Severity == Severity.Error))
+        {
+            diagnostics.Add(Varar.Core.Diagnostics.OathWithoutExamples(AnchorSpan(doc)));
+        }
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
         return new ExecutionPlan(
@@ -262,6 +271,13 @@ public static class Plan
 
         return (offset, offset);
     }
+
+    // Where a diagnostic about the whole oath points: its first heading, else its first paragraph,
+    // else the start of the file.
+    private static Span AnchorSpan(Doc doc) =>
+        !doc.Headings.IsDefaultOrEmpty ? doc.Headings[0].Span
+        : !doc.Examples.IsDefaultOrEmpty ? doc.Examples[0].Span
+        : new Span(0, 0, 1, 1, 1, 1);
 
     // ADR 0017 §1. Name every example of one oath, in document order. A header-bound row keeps its
     // cell name. Any other example is named by its innermost heading when it is the only example

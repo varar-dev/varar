@@ -29,6 +29,8 @@ pub enum DiagnosticCode {
     /// merges into the example already open.
     TagAttachesToNothing,
     TagMergesIntoExample,
+    /// An oath that plans no example at all (#220).
+    OathWithoutExamples,
 }
 
 /// One diagnostic: its code, severity, the human-readable message (worded as
@@ -55,6 +57,7 @@ impl DiagnosticCode {
             DiagnosticCode::AmbiguousAnchor => "ambiguous-anchor",
             DiagnosticCode::TagAttachesToNothing => "tag-attaches-to-nothing",
             DiagnosticCode::TagMergesIntoExample => "tag-merges-into-example",
+            DiagnosticCode::OathWithoutExamples => "oath-without-examples",
         }
     }
 }
@@ -74,6 +77,20 @@ fn error(code: DiagnosticCode, message: String, span: Span) -> Diagnostic {
         message,
         span,
     }
+}
+
+/// An oath that plans no example at all: nothing in it runs, so it would pass
+/// by default and prove nothing (#220). Either a specification written
+/// ahead of its steps, or a document that is not an oath at all. Not reported
+/// when a reference runs the oath's paragraphs elsewhere, or when another error
+/// already explains why nothing was planned.
+pub fn oath_without_examples(span: Span) -> Diagnostic {
+    error(
+        DiagnosticCode::OathWithoutExamples,
+        "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json."
+            .to_string(),
+        span,
+    )
 }
 
 /// A tag comment (ADR 0020) whose next block is not a heading or a paragraph

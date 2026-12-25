@@ -263,6 +263,14 @@ public final class Plan {
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
+        // An oath in which nothing runs (#220), unless a reference runs its paragraphs elsewhere
+        // or an error above already says why.
+        if (examples.isEmpty()
+                && consumedSpans.isEmpty()
+                && diagnostics.stream().noneMatch(d -> d.severity() == Diagnostics.Severity.ERROR)) {
+            diagnostics.add(Diagnostics.oathWithoutExamples(anchorSpan(doc)));
+        }
+
         return new ExecutionPlan(doc, nameExamples(examples), diagnostics, consumedSpans);
     }
 
@@ -283,6 +291,16 @@ public final class Plan {
             return new int[] {heading.span().startOffset(), Integer.MAX_VALUE};
         }
         return new int[] {offset, offset};
+    }
+
+    /**
+     * Where a diagnostic about the whole oath points: its first heading, else its first paragraph,
+     * else the start of the file.
+     */
+    private static Span anchorSpan(Ast.Doc doc) {
+        if (!doc.headings().isEmpty()) return doc.headings().get(0).span();
+        if (!doc.examples().isEmpty()) return doc.examples().get(0).span();
+        return new Span(0, 0, 1, 1, 1, 1);
     }
 
     /**

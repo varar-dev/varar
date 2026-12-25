@@ -267,6 +267,14 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
     }
   }
 
+  // An oath in which nothing runs (#220), unless a reference runs its
+  // paragraphs elsewhere or an error above already says why.
+  if (examples.isEmpty &&
+      !doc.examples.any(consumed) &&
+      !diagnostics.any((d) => d.severity == Severity.error)) {
+    diagnostics.add(oathWithoutExamples(span: _anchorSpan(doc)));
+  }
+
   return ExecutionPlan(
     doc: doc,
     examples: _nameExamples(examples),
@@ -292,6 +300,13 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
   }
   return (offset, offset);
 }
+
+// Where a diagnostic about the whole oath points: its first heading, else its
+// first paragraph, else the start of the file.
+Span _anchorSpan(Doc doc) =>
+    doc.headings.firstOrNull?.span ??
+    doc.examples.firstOrNull?.span ??
+    const Span(startOffset: 0, endOffset: 0, startLine: 1, startCol: 1, endLine: 1, endCol: 1);
 
 // ADR 0017 §1. Name every example of one oath, in document order. A
 // header-bound row keeps its cell name. Any other example is named by its

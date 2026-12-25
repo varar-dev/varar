@@ -47,12 +47,13 @@ def test_first_run_records_the_baseline_and_passes(pytester):
 
 def test_a_paragraph_that_stopped_matching_drifts_and_fails(pytester):
     _project(pytester)
-    # Prose now; the baseline says it was an example.
-    (pytester.path / "features/vault.md").write_text("The vault is sealed.\n", encoding="utf-8")
-    _write_lock(pytester, "features/vault.md\tThe vault is sealed")
+    # Prose now; the baseline says it was an example. The oath keeps one live
+    # example, so drift is the only thing wrong with it.
+    (pytester.path / "features/vault.md").write_text("I add 2\n\n---\n\nThe vault is sealed.\n", encoding="utf-8")
+    _write_lock(pytester, "features/vault.md\tI add 2", "features/vault.md\tThe vault is sealed")
     before = (pytester.path / "varar.lock").read_text(encoding="utf-8")
     result = pytester.runpytest("-v")
-    result.assert_outcomes(failed=1)
+    result.assert_outcomes(passed=1, failed=1)
     result.stdout.fnmatch_lines(["*varar:drift*"])
     # Unacknowledged drift leaves the baseline untouched.
     assert (pytester.path / "varar.lock").read_text(encoding="utf-8") == before
@@ -60,30 +61,33 @@ def test_a_paragraph_that_stopped_matching_drifts_and_fails(pytester):
 
 def test_var_update_accepts_drift(pytester):
     _project(pytester)
-    (pytester.path / "features/vault.md").write_text("The vault is sealed.\n", encoding="utf-8")
-    _write_lock(pytester, "features/vault.md\tThe vault is sealed")
+    (pytester.path / "features/vault.md").write_text("I add 2\n\n---\n\nThe vault is sealed.\n", encoding="utf-8")
+    _write_lock(pytester, "features/vault.md\tI add 2", "features/vault.md\tThe vault is sealed")
     result = pytester.runpytest("--varar-update")
-    result.assert_outcomes()
-    assert _lock(pytester).oaths["features/vault.md"].paragraphs == ()
+    result.assert_outcomes(passed=1)
+    assert _lock(pytester).oaths["features/vault.md"].paragraphs == ("I add 2",)
 
 
 # ADR 0017: a version 2 varar.lock.json still gates while it is the only lock,
 # and the first writing run replaces it with varar.lock.
 def test_a_legacy_lock_json_still_gates_drift(pytester):
     _project(pytester)
-    (pytester.path / "features/vault.md").write_text("The vault is sealed.\n", encoding="utf-8")
+    (pytester.path / "features/vault.md").write_text("I add 2\n\n---\n\nThe vault is sealed.\n", encoding="utf-8")
     legacy = {
         "version": 2,
         "oaths": {
             "features/vault.md": {
                 "sourceHash": "fnv1a:0",
-                "examples": [{"name": "The vault is sealed", "line": 1}],
+                "examples": [
+                    {"name": "I add 2", "line": 1},
+                    {"name": "The vault is sealed", "line": 5},
+                ],
             }
         },
     }
     (pytester.path / "varar.lock.json").write_text(json.dumps(legacy), encoding="utf-8")
     result = pytester.runpytest("-v")
-    result.assert_outcomes(failed=1)
+    result.assert_outcomes(passed=1, failed=1)
     result.stdout.fnmatch_lines(["*varar:drift*"])
 
 

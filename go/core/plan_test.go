@@ -236,3 +236,40 @@ func TestReferenceOnlyExampleSpansTheReferenceBlock(t *testing.T) {
 		t.Errorf("name got %q", ex.Name)
 	}
 }
+
+// #220: an oath that plans no example is reported once, at its first heading.
+func TestAnOathThatPlansNoExampleIsReportedOnceAtItsFirstHeading(t *testing.T) {
+	doc := Parse("p.md", "Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.")
+	diagnostics := Plan(doc, CreateRegistry(), EmptyWorkspace()).Diagnostics
+	if len(diagnostics) != 1 {
+		t.Fatalf("expected 1 diagnostic, got %+v", diagnostics)
+	}
+	d := diagnostics[0]
+	if d.Code != CodeOathWithoutExamples || d.Severity != SeverityError {
+		t.Errorf("got code %v severity %v", d.Code, d.Severity)
+	}
+	if d.Span.StartLine != 3 || d.Span.StartCol != 1 || d.Span.EndLine != 3 {
+		t.Errorf("span got %+v", d.Span)
+	}
+}
+
+func TestAnOathWithNoHeadingIsReportedAtItsFirstParagraphAnEmptyOneAtItsStart(t *testing.T) {
+	type at struct {
+		code      DiagnosticCode
+		startLine int
+		endOffset int
+	}
+	where := func(source string) []at {
+		out := []at{}
+		for _, d := range Plan(Parse("p.md", source), CreateRegistry(), EmptyWorkspace()).Diagnostics {
+			out = append(out, at{d.Code, d.Span.StartLine, d.Span.EndOffset})
+		}
+		return out
+	}
+	if got, want := where("\nJust prose."), []at{{CodeOathWithoutExamples, 2, 12}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got, want := where(""), []at{{CodeOathWithoutExamples, 1, 0}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

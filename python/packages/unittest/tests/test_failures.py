@@ -95,9 +95,12 @@ def test_step_exception_is_an_error_not_a_failure(harness):
     assert "oath.md" in message
 
 
-def test_prose_paragraph_with_no_matching_steps_is_silently_ignored(harness):
+def test_an_oath_of_prose_alone_fails_as_an_oath_without_examples(harness):
     harness.write("varar.config.json", VAR_CONFIG)
     harness.write("steps/oath.steps.py", EMPTY_STEPS)
     harness.write("features/oath.md", PROSE_ONLY_OATH)
-    result, _output = harness.generate_and_run()
-    assert result.testsRun == 0
+    result, output = harness.generate_and_run()
+    # Nothing for the paragraph; one failing test for the oath (#220).
+    assert result.testsRun == 1
+    assert len(result.failures) == 1
+    assert "This oath has no example" in output + result.failures[0][1]

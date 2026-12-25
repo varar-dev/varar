@@ -19,6 +19,7 @@ Two tools report the result, from the same engine:
 | Code | Severity | What it means |
 | --- | --- | --- |
 | `ambiguous-match` | error | Two or more step definitions match one sentence. Varar refuses to guess, so the example cannot run. |
+| `oath-without-examples` | error | An oath in which no sentence matches a step, so nothing in it runs. See [An oath must hold an example](/reference/examples/#an-oath-must-hold-an-example). |
 | `error-fence-without-step` | error | An [expected-to-fail](/reference/examples/#expected-to-fail-examples) `error` fence sits on an example with no step to produce that failure. |
 | `reference-not-found`, `reference-empty`, `reference-cycle`, `ambiguous-anchor` | error | A [reference block](/reference/examples/#reference-blocks) that resolves to no oath, to no steps, back to itself, or to an anchor two headings share. |
 | `tag-attaches-to-nothing` | error | A tag comment that tags nothing: it is not directly above a heading or an example, or it is above a heading whose section, subsections included, holds no example. |
@@ -37,9 +38,11 @@ point: an oath is a document that happens to be executable, so most of its
 sentences are documentation. There is no "undefined step" list, on purpose. See
 [Varar for Cucumber users](/explanation/varar-for-cucumber-users/).
 
-Two things come close, and both are in the table above. A `near-miss` is a
+Three things come close, and all are in the table above. A `near-miss` is a
 sentence that misses a step only by its capital first letter. `drift` is a
-sentence that used to be an example and stopped matching.
+sentence that used to be an example and stopped matching. And an oath in which
+*no* sentence matches is reported once, as `oath-without-examples`, for the
+oath and not for any sentence.
 
 ## What a diagnostic holds
 

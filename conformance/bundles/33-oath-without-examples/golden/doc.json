@@ -1,0 +1,210 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 28,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 27,
+            "endLine": 5,
+            "endOffset": 204,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 28
+          },
+          "text": "A file the `docs` globs match is an oath, and an oath is meant to run. Every\nsentence in this one is explanation: none matches a step, so it holds no\nexample and tests nothing."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An oath without examples"
+      ],
+      "span": {
+        "endCol": 27,
+        "endLine": 5,
+        "endOffset": 204,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 28
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 229,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 58,
+            "endLine": 9,
+            "endOffset": 286,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 229
+          },
+          "text": "Headings, lists and tables do not make an example either."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An oath without examples",
+        "A section of prose"
+      ],
+      "span": {
+        "endCol": 58,
+        "endLine": 9,
+        "endOffset": 286,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 229
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 11,
+            "endOffset": 289,
+            "startCol": 1,
+            "startLine": 11,
+            "startOffset": 288
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 290,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 35,
+            "endLine": 11,
+            "endOffset": 322,
+            "startCol": 1,
+            "startLine": 11,
+            "startOffset": 288
+          },
+          "text": "a list item that matches nothing"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 4,
+                "endLine": 13,
+                "endOffset": 327,
+                "startCol": 3,
+                "startLine": 13,
+                "startOffset": 326
+              }
+            ],
+            "cells": [
+              "a"
+            ],
+            "span": {
+              "endCol": 6,
+              "endLine": 13,
+              "endOffset": 329,
+              "startCol": 1,
+              "startLine": 13,
+              "startOffset": 324
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 4,
+                  "endLine": 15,
+                  "endOffset": 339,
+                  "startCol": 3,
+                  "startLine": 15,
+                  "startOffset": 338
+                }
+              ],
+              "cells": [
+                "1"
+              ],
+              "span": {
+                "endCol": 6,
+                "endLine": 15,
+                "endOffset": 341,
+                "startCol": 1,
+                "startLine": 15,
+                "startOffset": 336
+              }
+            }
+          ],
+          "span": {
+            "endCol": 6,
+            "endLine": 15,
+            "endOffset": 341,
+            "startCol": 1,
+            "startLine": 13,
+            "startOffset": 324
+          }
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "An oath without examples",
+        "A section of prose"
+      ],
+      "span": {
+        "endCol": 6,
+        "endLine": 15,
+        "endOffset": 341,
+        "startCol": 1,
+        "startLine": 11,
+        "startOffset": 288
+      },
+      "tags": []
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 27,
+        "endLine": 1,
+        "endOffset": 26,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "An oath without examples"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 22,
+        "endLine": 7,
+        "endOffset": 227,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 206
+      },
+      "text": "A section of prose"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md",
+  "tagComments": []
+}

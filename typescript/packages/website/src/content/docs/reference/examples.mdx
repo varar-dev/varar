@@ -540,6 +540,26 @@ The distinction is deliberate:
 - A paragraph that **stops** matching is **drift** — surfaced, and held until you
   explicitly accept it.
 
+### An oath must hold an example
+
+Prose is free inside an oath, but an oath made of nothing else is a mistake. A
+file the [`docs` globs](/reference/configuration/) match is declared an oath,
+so one in which no sentence matches a step fails, with
+`oath-without-examples`, in the editor and in every test run. It is reported
+once, at the oath's first heading, and says nothing about any one sentence.
+
+It usually means one of two things. The oath was written before its steps:
+write them. Or the file is documentation that the globs caught by accident:
+leave it out with `exclude`.
+
+Two oaths with no example of their own are not reported. One whose paragraphs
+a [reference](#reference-blocks) runs elsewhere is in use. One that already
+has an error, such as an ambiguous match, has that error to explain it.
+
+Accepting drift does not exempt an oath. If its last example turns into prose
+and you accept that, the oath has no example left and fails for this reason
+instead.
+
 One asymmetry is worth knowing. A section that a
 [reference](#reference-blocks) consumes — from another oath, or from elsewhere
 in the same one — plans no example where it is written, so its paragraphs are

@@ -4,6 +4,7 @@ Only the subset needed by the planner is ported here:
   Severity, DiagnosticCode, Diagnostic, Candidate, AmbiguousInput,
   ambiguous_match(), error_fence_without_step().
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ DiagnosticCode = Literal[
     "ambiguous-anchor",
     "tag-attaches-to-nothing",
     "tag-merges-into-example",
+    "oath-without-examples",
 ]
 
 
@@ -81,6 +83,25 @@ def tag_covers_no_example(span: Span) -> Diagnostic:
     )
 
 
+def oath_without_examples(span: Span) -> Diagnostic:
+    """Mirror oathWithoutExamples() from diagnostics.ts.
+
+    An oath that plans no example (#220). A file the `docs` globs match is
+    declared an oath, so one in which nothing runs is a mistake. Not reported
+    when a reference runs the oath's paragraphs elsewhere, or when another
+    error already explains why nothing was planned.
+    """
+    return Diagnostic(
+        severity="error",
+        code="oath-without-examples",
+        message=(
+            "This oath has no example: no sentence in it matches a step. Write the "
+            "steps, or leave the file out of the `docs` globs in varar.config.json."
+        ),
+        span=span,
+    )
+
+
 def tag_merges_into_example(span: Span) -> Diagnostic:
     """Mirror tagMergesIntoExample() from diagnostics.ts.
 
@@ -103,8 +124,7 @@ def tag_merges_into_example(span: Span) -> Diagnostic:
 def ambiguous_match(input: AmbiguousInput) -> Diagnostic:
     """Mirror ambiguousMatch() from diagnostics.ts."""
     lines = "\n".join(
-        f"  '{c.expression}'    at {c.source_file}:{c.source_line}"
-        for c in input.candidates
+        f"  '{c.expression}'    at {c.source_file}:{c.source_line}" for c in input.candidates
     )
     return Diagnostic(
         severity="error",

@@ -50,6 +50,8 @@ public static class ConformanceFixtures
             ["31-state-release"] = InOrder(Corpus.B31.GardenSteps.Register, Corpus.B31.HouseSteps.Register),
             ["30-float-parameter"] = Corpus.B30.HalvesSteps.Register,
             ["32-tag-comments"] = Corpus.B32.TotalSteps.Register,
+            ["33-oath-without-examples"] = Corpus.B33.TotalSteps.Register,
+            ["34-tagged-empty-oath"] = Corpus.B34.TotalSteps.Register,
         };
 
     /// <summary>
@@ -170,6 +172,8 @@ public static class ConformanceFixtures
                 ("places.steps", Corpus.B29.PlacesSteps.State)),
             ["30-float-parameter"] = One(Corpus.B30.HalvesSteps.State),
             ["32-tag-comments"] = One(Corpus.B32.TotalSteps.State),
+            ["33-oath-without-examples"] = One(Corpus.B33.TotalSteps.State),
+            ["34-tagged-empty-oath"] = One(Corpus.B34.TotalSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>

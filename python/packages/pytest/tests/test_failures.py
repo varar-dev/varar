@@ -115,13 +115,14 @@ def test_cell_mismatch_repr_failure_shows_line_and_diff(pytester):
     assert any("line" in line for line in result.stdout.lines)
 
 
-def test_prose_paragraph_with_no_matching_steps_is_silently_ignored(pytester):
-    """A paragraph whose sentences match no step definition must NOT be collected
-    as a test item — it is plain prose and is silently dropped by the planner."""
+def test_an_oath_of_prose_alone_fails_as_an_oath_without_examples(pytester):
+    """A paragraph whose sentences match no step definition is not collected as a
+    test item — but an oath in which nothing runs at all is reported once (#220)."""
     _write_fixture(pytester, PROSE_ONLY_OATH, EMPTY_STEPS)
     result = pytester.runpytest("-v")
-    # No items collected, no failures.
-    result.assert_outcomes(passed=0, failed=0)
+    # Nothing for the paragraph; one failing item for the oath.
+    result.assert_outcomes(passed=0, failed=1)
+    result.stdout.fnmatch_lines(["*varar:diagnostic:oath-without-examples*"])
 
 
 def test_prose_paragraph_does_not_pollute_real_examples(pytester):
