@@ -1,0 +1,8 @@
+target: python-pytest (pytest.ini)
+created varar.config.json
+created varar/deep-thought.md
+created tests/varar/deep_thought.steps.py
+created .gitattributes
+updated pytest.ini (added varar to testpaths)
+run: poetry add --group dev "pytest-varar>=1.2.3"
+run: poetry run pytest

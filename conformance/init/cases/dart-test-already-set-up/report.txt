@@ -1,0 +1,7 @@
+target: dart-test (pubspec.yaml)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped test/varar/deep_thought.steps.dart (already exists)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped test/varar_test.dart (already runs the first steps)
+run: dart test

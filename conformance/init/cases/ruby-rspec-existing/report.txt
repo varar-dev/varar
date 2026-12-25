@@ -1,0 +1,9 @@
+target: ruby-rspec (.rspec)
+created varar.config.json
+created varar/deep-thought.md
+created spec/varar/deep_thought.steps.rb
+updated .gitignore (added .varar/)
+created .gitattributes
+created spec/varar_spec.rb
+run: bundle add varar-rspec --version "~> 1.2.3"
+run: bundle exec rspec
