@@ -33,9 +33,19 @@ type LspHandlers = NonNullable<ReturnType<typeof buildHandlers>>
 export function registerHandlers(
   connection: Connection,
   makeDeps: (rootUri?: string) => Promise<StoreDeps>,
-  opts?: { onDidChangeDocument?: (uri: string, text: string) => void | Promise<void> },
+  opts?: {
+    onDidChangeDocument?: (uri: string, text: string) => void | Promise<void>
+    // Publish `orphan-step`, the one diagnostic that lands in a step file.
+    // Default true. A host that publishes its own diagnostics for step files
+    // turns it off: a URI has one set of diagnostics, and the last to publish
+    // would replace the other's.
+    orphanSteps?: boolean
+  },
 ): void {
   let store: Store | null = null
+  let published: ReadonlySet<string> = new Set()
+  const shown = (d: { readonly code?: string | undefined }): boolean =>
+    opts?.orphanSteps !== false || d.code !== 'orphan-step'
   let handlers: ReturnType<typeof buildHandlers> | null = null
   let runResults: ReturnType<typeof createRunResultsStore> | null = null
   // Track in-memory document content so completion + future cursor-aware
@@ -173,14 +183,17 @@ export function registerHandlers(
 
   function toParseDiagnostics(uri: string): LspDiagnostic[] {
     if (!handlers) return []
-    return handlers.diagnosticsFor(uri).map((d) => ({
-      severity: d.severity === 'error' ? 1 : 2,
-      source: 'var',
-      message: d.message,
-      range: toLspRange(d.range),
-      code: d.code,
-      ...(d.data ? { data: { ...d.data, range: toLspRange(d.data.range) } } : {}),
-    }))
+    return handlers
+      .diagnosticsFor(uri)
+      .filter(shown)
+      .map((d) => ({
+        severity: d.severity === 'error' ? 1 : 2,
+        source: 'var',
+        message: d.message,
+        range: toLspRange(d.range),
+        code: d.code,
+        ...(d.data ? { data: { ...d.data, range: toLspRange(d.data.range) } } : {}),
+      }))
   }
 
   async function publishFor(uri: string): Promise<void> {
@@ -210,9 +223,13 @@ export function registerHandlers(
   function publishAll(): void {
     if (!store) return
     const uris = new Set<string>()
-    for (const d of store.index().diagnostics) uris.add(`file://${d.oathPath}`)
+    for (const d of store.index().diagnostics.filter(shown)) uris.add(`file://${d.oathPath}`)
     if (runResults) for (const u of runResults.oathUris()) uris.add(u)
-    for (const u of uris) void publishFor(u)
+    // A file that had diagnostics and now has none must be told so, or its
+    // last ones stay on screen: an orphan step's warning, once a sentence in
+    // some oath starts to match it.
+    for (const u of new Set([...uris, ...published])) void publishFor(u)
+    published = uris
   }
 
   function afterReindex(): void {

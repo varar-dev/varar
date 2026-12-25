@@ -59,7 +59,8 @@ self.onmessage = (e: MessageEvent<{ seed: Record<string, string> }>) => {
       config,
       grammarLoader: createBrowserGrammarLoader(),
     }),
-    { onDidChangeDocument },
+    // This worker publishes TypeScript's diagnostics for the step tabs itself.
+    { onDidChangeDocument, orphanSteps: false },
   )
   connection.listen()
 }
