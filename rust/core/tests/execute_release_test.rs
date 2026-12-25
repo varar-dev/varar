@@ -14,7 +14,6 @@ use varar_core::reference::empty_workspace;
 use varar_core::registry::{Registry, add_step, create_registry};
 use varar_core::release::{RunContext, drop_state, fail_release};
 use varar_core::step_kind::StepKind;
-use varar_core::value::Value;
 
 /// One release call: the step file, the state it was given (as a string, or
 /// `None` when its factory panicked), and the failure it saw.
@@ -273,38 +272,55 @@ fn without_a_release_port_each_state_is_dropped_last_created_first_seeing_the_fa
 }
 
 #[test]
-fn a_state_a_stimulus_replaced_is_dropped_then_and_a_panic_there_is_a_release_error() {
+fn a_state_a_stimulus_replaced_is_dropped_when_the_example_ends_seeing_the_failure() {
     let log: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
-    let step_log = log.clone();
-    let r = stimulus(
-        &create_registry(),
-        "replace",
-        "a.rs",
+    let resource = |name, log: &Rc<RefCell<Vec<String>>>, run: &RunContext| {
+        Rc::new(Resource {
+            name,
+            log: log.clone(),
+            jammed: name == "first",
+            run: Some(run.clone()),
+        }) as Rc<dyn Any>
+    };
+    // Each replacement is a new resource, sharing nothing with the one before.
+    let runs: Rc<RefCell<Vec<RunContext>>> = Rc::new(RefCell::new(Vec::new()));
+    let replace = |name: &'static str| {
+        let (log, runs) = (log.clone(), runs.clone());
         Handler::new(move |_, _| {
-            step_log.borrow_mut().push("replace".to_string());
-            Ok(StepOutput::State(Rc::new(Value::Null)))
-        }),
-    );
-    let p = plan(&parse("x.md", "# X\n\nreplace.\n"), &r, &empty_workspace());
-    let factory_log = log.clone();
+            log.borrow_mut().push(format!("replace with {name}"));
+            Ok(StepOutput::State(resource(name, &log, &runs.borrow()[0])))
+        })
+    };
+    let r = stimulus(&create_registry(), "second", "a.rs", replace("second"));
+    let r = stimulus(&r, "third", "a.rs", replace("third"));
+    let r = stimulus(&r, "fail", "a.rs", failing("boom"));
+    let p = plan(&parse("x.md", "# X\n\nsecond. third. fail.\n"), &r, &empty_workspace());
+    let (factory_log, factory_runs) = (log.clone(), runs.clone());
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
         group: None,
-        create_context: Some(Box::new(move |_: &str, _: &RunContext| {
-            Rc::new(Resource {
-                name: "old",
-                log: factory_log.clone(),
-                jammed: true,
-                run: None,
-            }) as Rc<dyn Any>
+        create_context: Some(Box::new(move |_: &str, run: &RunContext| {
+            factory_runs.borrow_mut().push(run.clone());
+            resource("first", &factory_log, run)
         })),
         release_context: None,
         observer: None,
     };
     let failure = collect_examples(&p, &ports)[0].run().unwrap_err();
-    assert_eq!(*log.borrow(), vec!["replace", "drop old"]);
-    assert!(failure.is_release_only());
-    assert_eq!(failure.release_failures, vec![HandlerError::new("old jammed")]);
+    // Nothing is dropped while the example runs; then the last state, and the
+    // replaced ones newest first — each seeing what failed the example.
+    assert_eq!(
+        *log.borrow(),
+        vec![
+            "replace with second",
+            "replace with third",
+            "drop third, seeing: boom",
+            "drop second, seeing: boom",
+            "drop first, seeing: boom",
+        ]
+    );
+    assert_eq!(failure.error.message(), "boom");
+    assert_eq!(failure.release_failures, vec![HandlerError::new("first jammed")]);
 }
 
 #[test]
