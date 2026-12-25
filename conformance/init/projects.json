@@ -1,0 +1,236 @@
+{
+  "$comment": [
+    "What the init smoke contract removes from each sample project to get the project",
+    "as it was BEFORE Varar: the config, the oaths, the steps, the test-framework glue,",
+    "and the baseline. smoke.sh copies examples/<target> beside itself, deletes `strip`,",
+    "overlays conformance/init/bare/<target>/ when there is one (a config for init to",
+    "edit, say), runs init, and then the project's real test command.",
+    "",
+    "The dependency on Varar stays in the manifest: the samples resolve it from this",
+    "repository, which no published version can stand in for. Adding the dependency",
+    "to a manifest that lacks it is pinned by the cases in conformance/init/cases/.",
+    "",
+    "The target is the sample project's directory name; its test command is the one",
+    "in conformance/adapter/projects.json.",
+    "",
+    "`same` lists the files init creates that must be byte-identical to the sample",
+    "project's: the first steps file always, and the glue where it is the same. The",
+    "sample is what CI proves to work, so a template that drifts from it is caught."
+  ],
+  "probe": {
+    "lock": "varar/deep-thought.md\tThe answer to the great question of life, the universe and everything is 42",
+    "drift": "varar/deep-thought.md\tIt was a tough assignment"
+  },
+  "projects": [
+    {
+      "target": "typescript-vitest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/varar",
+        "vitest.config.ts",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/varar/deep-thought.steps.ts"
+      ]
+    },
+    {
+      "target": "ruby-rspec",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "spec/varar",
+        "spec/varar_spec.rb",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "spec/varar/deep_thought.steps.rb",
+        "spec/varar_spec.rb"
+      ]
+    },
+    {
+      "target": "ruby-minitest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "test/varar",
+        "test/varar_test.rb",
+        "Rakefile",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "test/varar/deep_thought.steps.rb",
+        "test/varar_test.rb",
+        "Rakefile"
+      ]
+    },
+    {
+      "target": "python-pytest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "tests/varar",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "tests/varar/deep_thought.steps.py"
+      ]
+    },
+    {
+      "target": "python-unittest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "tests/varar",
+        "test_varar.py",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "tests/varar/deep_thought.steps.py",
+        "test_varar.py"
+      ]
+    },
+    {
+      "target": "rust-cargotest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/varar",
+        "tests/varar.rs",
+        "tests/unit.rs",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/varar/deep_thought.steps.rs",
+        "tests/varar.rs"
+      ]
+    },
+    {
+      "target": "go-gotest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "deep_thought.steps.go",
+        "hello_varar.steps.go",
+        "library.steps.go",
+        "roman_numerals.steps.go",
+        "tables_and_docstrings.steps.go",
+        "yahtzee.steps.go",
+        "steps.go",
+        "ctx.go",
+        "varar_test.go",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "deep_thought.steps.go",
+        "varar_test.go"
+      ]
+    },
+    {
+      "target": "csharp-vstest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "steps",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "steps/deep-thought.steps.cs"
+      ]
+    },
+    {
+      "target": "dart-test",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "test",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "test/varar/deep_thought.steps.dart"
+      ]
+    },
+    {
+      "target": "flutter-test",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "test",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "test/varar/deep_thought.steps.dart"
+      ]
+    },
+    {
+      "target": "java-junit-maven",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/test/java/varar",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/test/java/varar/DeepThoughtSteps.java",
+        "src/test/java/varar/RunVararTest.java"
+      ]
+    },
+    {
+      "target": "java-junit-gradle",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/test/java/varar",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/test/java/varar/DeepThoughtSteps.java",
+        "src/test/java/varar/RunVararTest.java"
+      ]
+    },
+    {
+      "target": "kotlin-junit",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/test/kotlin/varar",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/test/kotlin/varar/deep-thought.steps.kt",
+        "src/test/kotlin/varar/RunVararTest.kt"
+      ]
+    },
+    {
+      "target": "kotlin-kotest",
+      "strip": [
+        "varar.config.json",
+        "varar",
+        "src/test/kotlin/varar",
+        "varar.lock",
+        ".varar"
+      ],
+      "same": [
+        "src/test/kotlin/varar/deep-thought.steps.kt",
+        "src/test/kotlin/varar/ExamplesSpec.kt"
+      ]
+    }
+  ],
+  "without": {
+    "typescript-vitest-levels": "the same setup as typescript-vitest; it shows one set of oaths run at two levels"
+  }
+}

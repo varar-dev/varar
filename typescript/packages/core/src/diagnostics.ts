@@ -90,7 +90,7 @@ export function ambiguousMatch(input: AmbiguousInput): Diagnostic {
 
 // A paragraph the baseline recorded as an example no longer matches any step:
 // drift. Rides the shared Diagnostic rail so every surface reports it the same
-// way — a non-zero CLI exit, a failing vitest/pytest test, an LSP squiggle.
+// way — a failing vitest/pytest test, an LSP squiggle.
 // `span` points at the drifted paragraph. Cleared by accepting (update mode).
 export function driftDetected(input: { readonly name: string; readonly span: Span }): Diagnostic {
   return {

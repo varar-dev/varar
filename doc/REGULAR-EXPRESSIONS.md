@@ -63,9 +63,9 @@ for one match** — which is precisely the shape of a regexp step definition.
 | Consumer | What it uses | Feature |
 |---|---|---|
 | `language/src/snippet.ts` | `CucumberExpressionGenerator` | "Generate step definition" from selected prose; also **rename from the `.md` side**, which derives the new expression by running the generator on the edited sentence |
-| `lsp/src/handlers.ts` completions | `expressionSegments` | snippet placeholders (`${1:0}`) and `filterText` (the literal words) |
-| `lsp/src/handlers.ts` rename (F2) | `diffExpressions`, `renderExpression` | cascade: rewrite every matched `.md` site from the new expression with captured values spliced back |
-| `lsp/src/handlers.ts` `buildHandlerSync` | `registry.parameterTypes.parameterTypes` (library type) | pick the host type text for each handler param |
+| `server/src/handlers.ts` completions | `expressionSegments` | snippet placeholders (`${1:0}`) and `filterText` (the literal words) |
+| `server/src/handlers.ts` rename (F2) | `diffExpressions`, `renderExpression` | cascade: rewrite every matched `.md` site from the new expression with captured values spliced back |
+| `server/src/handlers.ts` `buildHandlerSync` | `registry.parameterTypes.parameterTypes` (library type) | pick the host type text for each handler param |
 | `language/src/index-workspace.ts` | `defineParameterType` / `addStep` with an empty handler | build the static registry from tree-sitter output |
 | `language/src/tree-sitter-dialects/*` | — | `STEP_DEFINITION_QUERY` captures **only a `(string)` first argument**; `PARAMETER_TYPE_QUERY` already captures a regexp literal per language and each dialect has `resolveRegexp` |
 | `varar/src/internal.ts` | — (own port of the `{name}` grammar) | type-level `ParameterNames<E>` infers handler arg types from a string-literal expression |

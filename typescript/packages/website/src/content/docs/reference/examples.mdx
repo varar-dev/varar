@@ -116,7 +116,7 @@ prose, and prose is a delimiter, so the example it belonged to
 [splits in two](#where-an-example-begins-and-ends). The surviving half can still
 pass while asserting less. So the authoring tools look for exactly this: a
 sentence that would match a step if its first letter weren't capitalised is a
-`near-miss` warning in [`varar lint`](/reference/lint/) and in the
+[`near-miss` warning](/reference/diagnostics/) in the
 [editor](/reference/editor-support/), which offers to add the alternation for
 you.
 
@@ -259,8 +259,8 @@ Four authoring mistakes fail the run rather than degrading to prose:
 | `ambiguous-anchor` | The anchor names two or more headings in the target file (`## Setup` twice — GitHub would call the second `#setup-1`). Reported with the headings' line numbers; give each heading an anchor of its own. Nothing is spliced in until it is. |
 
 All four sit on the reference block, in the oath that made it, so they surface
-in the [editor](/reference/editor-support/) and in [`varar lint`](/reference/lint/)
-exactly where the fix goes.
+in the [editor](/reference/editor-support/) and in the MCP
+[`diagnostics`](/reference/diagnostics/) tool exactly where the fix goes.
 
 A dangling reference is deliberately *not* [drift](#drift-detection): drift is
 "this used to match and now reads as prose", which needs an acknowledgment
@@ -575,6 +575,30 @@ has two consequences:
   a section and it becomes an ordinary example again with no baseline history,
   so it is treated as new, not restored.
 
+### Recording a paragraph before its step exists
+
+A paragraph that never matched is prose, so an oath written ahead of its
+implementation fails nothing while its steps are missing. To hold a paragraph
+to its promise, record it in the baseline with the
+[`add_to_lock`](/reference/mcp/#tools) MCP tool. It takes the oath's path and a
+line inside the paragraph:
+
+```json
+{ "path": "varar/banking.md", "line": 12 }
+```
+
+This writes the line for the paragraph at line 12 to `varar.lock`, as if it had
+been an example. From then on it is drift: the run fails, and the editor
+underlines the paragraph, until a step matches it. Each call records one
+paragraph. A paragraph that already is an example is refused, since a run
+records it anyway. So is a paragraph in a section that another example
+references, since it runs there.
+
+If `varar.lock` has no entry for the oath yet, the tool records the oath's
+current examples too, so the next run does not report them as new.
+
+To take the promise back, accept the drift as you would any other.
+
 ### The baseline file
 
 `varar.lock` is written and updated by your test runner, in the directory it
@@ -589,7 +613,7 @@ line. Let git merge it by keeping both sides' lines:
 varar.lock merge=union
 ```
 
-`varar init` adds this line for you. A line kept from the losing side is
+A line kept from the losing side is
 harmless: a recorded paragraph that is no longer in the oath counts as removed,
 not drifted, and the next run drops it. The one exception is deliberate: if one
 branch turned an example into prose and the other branch still lists it, the

@@ -252,25 +252,6 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
-  packages/cli:
-    dependencies:
-      '@varar/config':
-        specifier: workspace:*
-        version: link:../config
-      '@varar/core':
-        specifier: workspace:*
-        version: link:../core
-      '@varar/lsp':
-        specifier: workspace:*
-        version: link:../lsp
-      '@varar/runner':
-        specifier: workspace:*
-        version: link:../runner
-    devDependencies:
-      '@varar/varar':
-        specifier: workspace:*
-        version: link:../varar
-
   packages/config:
     dependencies:
       '@varar/core':
@@ -326,7 +307,19 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/lsp:
+  packages/runner:
+    dependencies:
+      '@varar/config':
+        specifier: workspace:*
+        version: link:../config
+      '@varar/core':
+        specifier: workspace:*
+        version: link:../core
+      '@varar/varar':
+        specifier: workspace:*
+        version: link:../varar
+
+  packages/server:
     dependencies:
       '@varar/config':
         specifier: workspace:*
@@ -372,18 +365,6 @@ importers:
         specifier: ^0.23.2
         version: 0.23.2
 
-  packages/runner:
-    dependencies:
-      '@varar/config':
-        specifier: workspace:*
-        version: link:../config
-      '@varar/core':
-        specifier: workspace:*
-        version: link:../core
-      '@varar/varar':
-        specifier: workspace:*
-        version: link:../varar
-
   packages/varar:
     dependencies:
       '@varar/core':
@@ -424,9 +405,9 @@ importers:
 
   packages/vscode:
     dependencies:
-      '@varar/lsp':
+      '@varar/server':
         specifier: workspace:*
-        version: link:../lsp
+        version: link:../server
       vscode-languageclient:
         specifier: ^12.0.0
         version: 12.0.0
@@ -506,9 +487,9 @@ importers:
       '@varar/language':
         specifier: workspace:^
         version: link:../language
-      '@varar/lsp':
+      '@varar/server':
         specifier: workspace:^
-        version: link:../lsp
+        version: link:../server
       '@varar/varar':
         specifier: workspace:^
         version: link:../varar

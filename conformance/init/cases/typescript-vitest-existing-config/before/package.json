@@ -1,0 +1,7 @@
+{
+  "name": "shop",
+  "type": "module",
+  "devDependencies": {
+    "vitest": "^5.1.0"
+  }
+}

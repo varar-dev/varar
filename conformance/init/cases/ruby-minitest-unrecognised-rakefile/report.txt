@@ -1,0 +1,11 @@
+target: ruby-minitest (the minitest gem)
+created varar.config.json
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.rb
+created .gitattributes
+created test/varar_test.rb
+left Rakefile alone (its test task is not a shape init can edit safely). Add this yourself:
+    # in the Rake::TestTask that `rake test` runs, add the bridge to its files:
+      t.test_files = FileList['test/**/*_test.rb', 'test/varar_test.rb']
+run: bundle add varar-minitest --version "~> 1.2.3"
+run: bundle exec rake test

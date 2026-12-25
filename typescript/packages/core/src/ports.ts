@@ -14,8 +14,8 @@ export interface Reporter {
 
 // Persistence port for the drift baseline (`varar.lock`, ADR 0017). The core
 // owns the format (parseLockFile / stringifyLockFile) and reads/writes raw text
-// through this port, so adapters stay dumb I/O: a filesystem store on Node (CLI,
-// vitest), an in-memory store in the browser. `read` returns the lock's
+// through this port, so adapters stay dumb I/O: a filesystem store on Node
+// (vitest), an in-memory store in the browser. `read` returns the lock's
 // contents, or null when there is no baseline yet. A filesystem store reads
 // `varar.lock`, falling back to a version 2 `varar.lock.json` while that is all
 // there is (parseLockFile reads both), and `write` writes `varar.lock` and

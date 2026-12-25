@@ -17,14 +17,17 @@ This is a multi-language monorepo (ADR 0001). Top level:
   `make install-tools` to install them all).
 - `dart/` — the pub workspace for the Dart port (core, facade, config, runner,
   the `package:test` adapter; ADR 0018/0019). Publishing to pub.dev is parked.
-- `conformance/` — language-neutral corpora read by every port. Six of them,
+- `conformance/` — language-neutral corpora read by every port. Seven of them,
   gating different things: `bundles/<n>/{example.md, *.steps.ts, golden/*.json}`
   (the pure core), `config/cases/` (the
   `varar.config.json` reader), `registry/cases/` (building a registry from
   declarations: what is an error, and its exact message), `adapter/` (the **smoke contract** — that a
   test-framework adapter is actually wired, not merely conformance-green; it
   runs each `examples/` project's real test command against a deliberately
-  drifted baseline and requires it to go red), `run-results/expected.json` (the
+  drifted baseline and requires it to go red), `init/` (what `init` writes for each test framework, and — its own smoke
+  contract — that a project it sets up really runs; one planner in
+  `typescript/packages/server/src/init/`, a target per `examples/` project),
+  `run-results/expected.json` (the
   **wire format** of `.varar/<oath>.json` — ADR 0014), and `parity.json` (which core **capabilities** must
   exist in which ports, enforced by `release/check-parity.sh` / `make parity`).
   A port can pass the goldens and still test nothing, which is what `adapter/`
@@ -45,8 +48,8 @@ This is a multi-language monorepo (ADR 0001). Top level:
   release tag, so it is never ahead of npm; `release/stamp.sh` moves the tag
   and every npm version it pins, and `make agents` fails when one lags. Test a
   change with `claude --plugin-dir agents/claude/varar` — but the pinned npm
-  versions predate unreleased CLI features, so point a scratch copy's
-  `.mcp.json`/`.lsp.json` at `typescript/packages/{cli,lsp}/src/bin.ts` (with a
+  versions predate unreleased features, so point a scratch copy's
+  `.mcp.json`/`.lsp.json` at `typescript/packages/server/src/{mcp-bin,bin}.ts` (with a
   Node that strips types) to try those. The same skills install into other
   agents with `npx skills add varar-dev/varar` (found through the root
   `skills.sh.json`), so they keep to the Agent Skills spec — no Claude-only
@@ -79,7 +82,7 @@ Decide the quadrant before writing and don't mix them in one page.
 
 - **Immutable types.** All data types are `readonly` — no mutable fields, no in-place mutation. Use `ReadonlyArray<T>` and `ReadonlyMap<K, V>`. Updates produce a new value.
 - **Pure functions everywhere they're possible.** Parsing, matching, planning, snippet generation, diagnostics: all pure. Given the same input, return the same output, with no side effects.
-- **Functional core, imperative shell.** The core (`@varar/varar`) is pure functions over immutable data. The shell — file I/O, module loading, test-runner integration, CLI prompts, terminal output — lives in the adapter packages (`@varar/vitest`, `@varar/runner`, `@varar/cli`) and is the *only* place side effects are allowed.
+- **Functional core, imperative shell.** The core (`@varar/varar`) is pure functions over immutable data. The shell — file I/O, module loading, test-runner integration, the language and MCP servers, terminal output — lives in the adapter packages (`@varar/vitest`, `@varar/runner`, `@varar/server`) and is the *only* place side effects are allowed.
 - **Hexagonal architecture.** The core defines ports (interfaces it depends on); adapters implement them. The core never imports from `node:fs`, `vitest`, `bun:test`, etc. — those are wired in at the edges.
 
 Concretely:
