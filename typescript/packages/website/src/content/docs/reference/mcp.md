@@ -28,7 +28,7 @@ previous call. Paths are relative to the project root; lines and columns are
 | --- | --- | --- |
 | `init` | `target`?, `dry_run`? | Sets Varar up in the project. See [Setting a project up](#setting-a-project-up). |
 | `list_steps` | — | Every step definition: `expression`, `kind` (`stimulus` or `sensor`), `file`, `line`, and `uses`, the number of sentences it matches. |
-| `diagnostics` | `path` (optional) | What the editor would underline: every [diagnostic code](/reference/diagnostics/), such as `drift`, `ambiguous-match`, broken references and `near-miss`. Each has `path`, `line`, `col`, `severity`, `code` and `message`. |
+| `diagnostics` | `path` (optional) | What the editor would underline: every [diagnostic code](/reference/diagnostics/), such as `drift`, `ambiguous-match`, broken references, `near-miss` and `orphan-step`. With `path`, only those in that file, which can be a step file. Each has `path`, `line`, `col`, `severity`, `code` and `message`. |
 | `plan_rename` | `from`, `to` | The edits a rename would make: the expression, and every sentence it matches. Writes nothing. |
 | `rename_step` | `from`, `to` | Makes those edits, and lists the files written. |
 | `accept_drift` | `path` | Records the oath's paragraphs that stopped being examples as prose in `varar.lock`. For deliberate drift only. |
