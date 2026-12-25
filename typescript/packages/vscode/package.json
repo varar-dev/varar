@@ -34,6 +34,11 @@
         "command": "varar.generateStepDefinition",
         "title": "BDD: Generate Step Definition from Selection",
         "category": "BDD"
+      },
+      {
+        "command": "varar.init",
+        "title": "Set Up This Project",
+        "category": "Varar"
       }
     ],
     "menus": {

@@ -1,0 +1,7 @@
+[project]
+name = "guide"
+version = "0.1.0"
+dependencies = []
+
+[dependency-groups]
+dev = ["varar-unittest>=1.0.0"]

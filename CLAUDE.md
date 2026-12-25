@@ -17,14 +17,17 @@ This is a multi-language monorepo (ADR 0001). Top level:
   `make install-tools` to install them all).
 - `dart/` — the pub workspace for the Dart port (core, facade, config, runner,
   the `package:test` adapter; ADR 0018/0019). Publishing to pub.dev is parked.
-- `conformance/` — language-neutral corpora read by every port. Six of them,
+- `conformance/` — language-neutral corpora read by every port. Seven of them,
   gating different things: `bundles/<n>/{example.md, *.steps.ts, golden/*.json}`
   (the pure core), `config/cases/` (the
   `varar.config.json` reader), `registry/cases/` (building a registry from
   declarations: what is an error, and its exact message), `adapter/` (the **smoke contract** — that a
   test-framework adapter is actually wired, not merely conformance-green; it
   runs each `examples/` project's real test command against a deliberately
-  drifted baseline and requires it to go red), `run-results/expected.json` (the
+  drifted baseline and requires it to go red), `init/` (what `init` writes for each test framework, and — its own smoke
+  contract — that a project it sets up really runs; one planner in
+  `typescript/packages/server/src/init/`, a target per `examples/` project),
+  `run-results/expected.json` (the
   **wire format** of `.varar/<oath>.json` — ADR 0014), and `parity.json` (which core **capabilities** must
   exist in which ports, enforced by `release/check-parity.sh` / `make parity`).
   A port can pass the goldens and still test nothing, which is what `adapter/`

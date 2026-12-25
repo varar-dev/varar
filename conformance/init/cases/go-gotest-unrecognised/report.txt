@@ -1,0 +1,35 @@
+target: go-gotest (go.mod)
+created varar.config.json
+created varar/deep-thought.md
+created deep_thought.steps.go
+created .gitattributes
+left ctx.go alone (it exists and declares no Ctx). Add this yourself:
+    package prices
+
+    // Ctx is this project's step state: a plain struct every handler takes and
+    // returns. A stimulus returns the whole next Ctx rather than mutating.
+    type Ctx struct{}
+left steps.go alone (not a shape init can edit safely). Add this yourself:
+    // inside BuildRegistry():
+    	registerDeepThought(s)
+left varar_test.go alone (it exists and does not run the oaths). Add this yourself:
+    package prices_test
+
+    import (
+    	"testing"
+
+    	prices "example.com/acme/prices"
+    	"github.com/varar-dev/varar/go/gotest"
+    )
+
+    // TestVarar runs every Markdown oath matched by varar.config.json as a Go
+    // subtest — one per example — through the gotest adapter.
+    //
+    //	go test                                  # one subtest per example, all green
+    //	go test -v                               # lists every example
+    //	go test -run 'TestVarar/yahtzee'         # run a single oath
+    //	VARAR_UPDATE=1 go test                     # accept drift
+    func TestVarar(t *testing.T) {
+    	gotest.Run(t, ".", prices.BuildRegistry, prices.Context)
+    }
+run: go test -count=1 ./...

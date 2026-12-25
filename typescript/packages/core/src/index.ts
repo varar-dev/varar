@@ -100,7 +100,7 @@ export { findNearMisses } from './near-miss.ts'
 export { compareParams } from './param-diff.ts'
 export { parse } from './parse.ts'
 export type { ExecutionPlan, PlannedExample, PlannedStep } from './plan.ts'
-export { plan } from './plan.ts'
+export { deriveExampleKey, plan } from './plan.ts'
 export type { BaselineStore, Reporter, TestSink } from './ports.ts'
 export {
   buildWorkspace,

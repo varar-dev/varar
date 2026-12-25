@@ -1,4 +1,4 @@
-"""Drift gate through the pytest plugin (mirrors the TS @varar/cli drift tests)."""
+"""Drift gate through the pytest plugin (mirrors the TypeScript vitest adapter's drift tests)."""
 import json
 
 from varar_core.drift import LOCK_HEADER, LockFile, parse_lock_file

@@ -35,16 +35,17 @@ test-framework adapter to a project you can already build and test.
 
    Varar is configured by one file, `varar.config.json` — the single source of
    truth for which Markdown files are oaths and which files bind their steps.
-   The Python and Ruby ports scaffold it (and a working example) in one command;
-   on the others you create it by hand.
+   Your editor or coding agent can write it for you, with a first oath and
+   the test-framework wiring: run **Varar: Set Up This Project** in VS Code, or
+   have the agent call the [`init` tool](/reference/mcp/#setting-a-project-up).
+   To do it by hand, follow the steps below.
 
    <LangConfigure />
 
 3. A first oath
 
-   The example oath is plain Markdown with one concrete example. If
-   `varar init` wrote it for you, read along; otherwise create it now, in the
-   `varar/` directory your config's `docs` globs match:
+   The example oath is plain Markdown with one concrete example. Create it in
+   the `varar/` directory your config's `docs` globs match:
 
    ```markdown title="varar/deep-thought.md"
    # Deep Thought
@@ -60,8 +61,7 @@ test-framework adapter to a project you can already build and test.
    prose. One sentence makes a checkable claim; Varar matches that phrase, and
    everything around it is just documentation for the reader.
 
-   The steps file binds that sentence to code. Create it too, unless
-   `varar init` did. A **sensor** reads the software and
+   The steps file binds that sentence to code. A **sensor** reads the software and
    returns what it actually produced, for Varar to compare against the number in the
    Markdown:
 

@@ -1,0 +1,8 @@
+target: kotlin-junit (JUnit in build.gradle.kts)
+created varar.config.json
+created varar/deep-thought.md
+created src/test/kotlin/varar/deep-thought.steps.kt
+created .gitattributes
+created src/test/kotlin/varar/RunVararTest.kt
+updated build.gradle.kts (added dev.varar:kotlin, dev.varar:junit, junit-bom, junit-platform-suite, junit-platform-launcher, the oaths as test inputs)
+run: gradle test

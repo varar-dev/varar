@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { LOCK_HEADER } from '@varar/core'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer, rootFromArgv, updateNotice } from '../src/mcp.ts'
 import { VERSION } from '../src/version.ts'
@@ -58,12 +59,13 @@ test('a notification gets no response', async () => {
   expect(await s.handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined()
 })
 
-test('tools/list names the seven tools', async () => {
+test('tools/list names the tools', async () => {
   const response = await (await server()).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
   const tools = (response?.result as { tools: { name: string }[] } | undefined)?.tools.map(
     (t) => t.name,
   )
   expect(tools).toEqual([
+    'init',
     'list_steps',
     'diagnostics',
     'list_prose',
@@ -71,6 +73,7 @@ test('tools/list names the seven tools', async () => {
     'rename_step',
     'accept_drift',
     'add_to_group',
+    'add_to_lock',
   ])
 })
 
@@ -283,6 +286,127 @@ test("add_to_group writes the example's line to the group's selection file", asy
   expect((await callTool('add_to_group', { group: 'nope', path: 'a.md' })).isError).toBe(true)
 })
 
+// An oath written ahead of its code: one example, then a paragraph no step
+// matches yet (lines 7 and 8).
+function writeAhead() {
+  writeFileSync(
+    join(dir, 'a.md'),
+    '# A\n\nGiven I greet "world"\n\n## Later\n\nThe moon answers.\nIt is polite\n',
+  )
+}
+
+const lockFile = () => readFileSync(join(dir, 'varar.lock'), 'utf8')
+
+async function refusal(args: Record<string, unknown>) {
+  const result = await callTool('add_to_lock', args)
+  expect(result.isError).toBe(true)
+  return (result.content as { text: string }[]).map((c) => c.text).join('')
+}
+
+test('add_to_lock records a prose paragraph, creating varar.lock with the live examples too', async () => {
+  writeAhead()
+  const result = await callTool('add_to_lock', { path: 'a.md', line: 8 })
+  expect(result.structuredContent).toEqual({
+    file: 'varar.lock',
+    line: 'a.md\tThe moon answers. It is polite',
+    changed: true,
+  })
+  expect(lockFile()).toBe(
+    `${LOCK_HEADER}\na.md\tGiven I greet "world"\na.md\tThe moon answers. It is polite\n`,
+  )
+})
+
+test('a paragraph add_to_lock recorded is drift until a step matches it', async () => {
+  writeAhead()
+  // One server throughout: it re-reads the project before each call.
+  const s = await server()
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const response = await s.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    })
+    return response?.result as { structuredContent?: unknown }
+  }
+  const drift = async () => {
+    const { diagnostics } = (await call('diagnostics')).structuredContent as {
+      diagnostics: ReadonlyArray<{ code: string; line: number }>
+    }
+    return diagnostics.filter((d) => d.code === 'drift').map((d) => d.line)
+  }
+  await call('add_to_lock', { path: 'a.md', line: 7 })
+  expect(await drift()).toEqual([7])
+  writeFileSync(
+    join(dir, 'a.steps.ts'),
+    `stimulus('I greet {string}', () => {})\nsensor('The moon answers', () => {})\n`,
+  )
+  expect(await drift()).toEqual([])
+})
+
+test('add_to_lock appends to the entry varar.lock already has for the oath', async () => {
+  writeAhead()
+  // The lock is older than the oath: it does not record the live example, and
+  // add_to_lock does not seed an entry that exists.
+  writeFileSync(join(dir, 'varar.lock'), `${LOCK_HEADER}\na.md\tAn older paragraph\n`)
+  await callTool('add_to_lock', { path: 'a.md', line: 7 })
+  expect(lockFile()).toBe(
+    `${LOCK_HEADER}\na.md\tAn older paragraph\na.md\tThe moon answers. It is polite\n`,
+  )
+})
+
+test('add_to_lock keeps what varar.lock records for other oaths', async () => {
+  writeAhead()
+  writeFileSync(join(dir, 'varar.lock'), `${LOCK_HEADER}\nb.md\tSomething else\n`)
+  await callTool('add_to_lock', { path: 'a.md', line: 7 })
+  expect(lockFile()).toBe(
+    `${LOCK_HEADER}\na.md\tGiven I greet "world"\na.md\tThe moon answers. It is polite\nb.md\tSomething else\n`,
+  )
+})
+
+test('add_to_lock twice changes nothing', async () => {
+  writeAhead()
+  await callTool('add_to_lock', { path: 'a.md', line: 7 })
+  const before = lockFile()
+  const result = await callTool('add_to_lock', { path: 'a.md', line: 7 })
+  expect(result.structuredContent).toEqual({
+    file: 'varar.lock',
+    line: 'a.md\tThe moon answers. It is polite',
+    changed: false,
+  })
+  expect(lockFile()).toBe(before)
+})
+
+test('add_to_lock refuses a paragraph that already is an example', async () => {
+  writeAhead()
+  expect(await refusal({ path: 'a.md', line: 3 })).toBe(
+    'a.md:3 already is an example: a run records it in varar.lock.',
+  )
+  expect(existsSync(join(dir, 'varar.lock'))).toBe(false)
+})
+
+test('add_to_lock refuses a paragraph in a section another example references', async () => {
+  writeFileSync(
+    join(dir, 'a.md'),
+    '# A\n\n[Later](#later)\n\nGiven I greet "world"\n\n## Later\n\nThe moon answers.\n',
+  )
+  expect(await refusal({ path: 'a.md', line: 9 })).toBe(
+    'a.md:9 is in a section another example references: it runs there.',
+  )
+  expect(existsSync(join(dir, 'varar.lock'))).toBe(false)
+})
+
+test('add_to_lock refuses a line outside every paragraph, a file that is no oath, and no line', async () => {
+  writeAhead()
+  expect(await refusal({ path: 'a.md', line: 1 })).toBe('a.md:1 is not in a paragraph.')
+  expect(await refusal({ path: 'nope.txt', line: 1 })).toBe(
+    "nope.txt is not an oath: the docs globs don't match it.",
+  )
+  // A whole oath cannot be recorded.
+  expect(await refusal({ path: 'a.md' })).toBe('add_to_lock needs a line.')
+  expect(existsSync(join(dir, 'varar.lock'))).toBe(false)
+})
+
 test.each([
   [['--root', '/p'], '/p'],
   [['--root=/p'], '/p'],
@@ -382,4 +506,57 @@ test('list_prose does not call a paragraph prose when a reference runs it elsewh
       },
     ],
   })
+})
+
+test('init sets up a project that has no config, and the other tools then see it', async () => {
+  rmSync(join(dir, 'varar.config.json'))
+  rmSync(join(dir, 'a.steps.ts'))
+  rmSync(join(dir, 'a.md'))
+  writeFileSync(join(dir, 'package.json'), '{ "devDependencies": { "vitest": "^5.0.0" } }\n')
+  const mcp = createMcpServer(await openWorkspace(dir), dir, { reopen: () => openWorkspace(dir) })
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const response = await mcp.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    })
+    return response?.result as { structuredContent?: unknown; isError?: boolean; content: unknown }
+  }
+
+  const before = await call('list_steps')
+  expect(before.isError).toBe(true)
+  expect(JSON.stringify(before.content)).toContain('call the init tool')
+
+  const dry = (await call('init', { dry_run: true })).structuredContent as { written: string[] }
+  expect(dry.written).toContain('varar.config.json')
+  expect(() => readFileSync(join(dir, 'varar.config.json'), 'utf8')).toThrow()
+
+  const result = (await call('init')).structuredContent as {
+    target: string
+    reason: string
+    written: string[]
+    commands: string[]
+  }
+  expect(result.target).toBe('typescript-vitest')
+  expect(result.reason).toBe('vitest in package.json')
+  expect(result.written).toContain('src/varar/deep-thought.steps.ts')
+  expect(result.commands.at(-1)).toBe('npx vitest run')
+
+  // The workspace was opened before the config existed: it must see it now.
+  const steps = (await call('list_steps')).structuredContent as { steps: { expression: string }[] }
+  expect(steps.steps.map((s) => s.expression)).toEqual([
+    'life, the universe and everything is {int}',
+  ])
+})
+
+test('init names the targets when the project fits none, and refuses an unknown one', async () => {
+  rmSync(join(dir, 'varar.config.json'))
+  rmSync(join(dir, 'a.steps.ts'))
+  const none = await callTool('init')
+  expect(none.isError).toBe(true)
+  expect(JSON.stringify(none.content)).toContain('Targets: typescript-vitest,')
+  const unknown = await callTool('init', { target: 'cobol-junit' })
+  expect(unknown.isError).toBe(true)
+  expect(JSON.stringify(unknown.content)).toContain('unknown target')
 })

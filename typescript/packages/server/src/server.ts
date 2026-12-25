@@ -14,6 +14,7 @@ import {
 } from 'vscode-languageserver'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { buildHandlers, type DiagnosticFix, toLspRange } from './handlers.ts'
+import type { InitRequest, InitResult } from './init/run.ts'
 import { createRunResultsStore, type LspDiagnostic, runLspDiagnostics } from './run-results.ts'
 import { SEMANTIC_LEGEND, semanticTokenData } from './semantic-tokens.ts'
 import { createStore, type Store, type StoreDeps } from './store.ts'
@@ -33,9 +34,25 @@ type LspHandlers = NonNullable<ReturnType<typeof buildHandlers>>
 export function registerHandlers(
   connection: Connection,
   makeDeps: (rootUri?: string) => Promise<StoreDeps>,
-  opts?: { onDidChangeDocument?: (uri: string, text: string) => void | Promise<void> },
-): void {
+  opts?: {
+    onDidChangeDocument?: (uri: string, text: string) => void | Promise<void>
+    // Diagnostics the host has for a file, from a checker of its own (the
+    // website's worker type-checks step tabs, where no TypeScript language
+    // server exists). A URI has one set of diagnostics per connection and a
+    // publish replaces it, so there is one publisher: this server, which
+    // sends the host's with its own. The host calls the returned
+    // `republish(uri)` when its answer for a file changes.
+    moreDiagnostics?: (uri: string) => ReadonlyArray<Diagnostic>
+    // Set Varar up in the workspace folder. A port: this module runs in a
+    // browser too, where there is no project directory to write to.
+    init?: (rootUri: string | undefined, request: InitRequest) => InitResult
+  },
+): { readonly republish: (uri: string) => void } {
   let store: Store | null = null
+  let rootUri: string | undefined
+  // Every URI diagnostics were ever sent for. Each is sent again after a
+  // reindex, so a file that had some and now has none is told so.
+  const published = new Set<string>()
   let handlers: ReturnType<typeof buildHandlers> | null = null
   let runResults: ReturnType<typeof createRunResultsStore> | null = null
   // Track in-memory document content so completion + future cursor-aware
@@ -45,6 +62,7 @@ export function registerHandlers(
 
   connection.onInitialize(async (params) => {
     const root = params.workspaceFolders?.[0]?.uri
+    rootUri = root
     store = createStore(await makeDeps(root))
     handlers = buildHandlers(store)
     await store.reindex()
@@ -204,7 +222,12 @@ export function registerHandlers(
         run = relevant.flatMap((r) => runLspDiagnostics(r.results, text, r.forDocument))
       }
     }
-    void connection.sendDiagnostics({ uri, diagnostics: [...parse, ...run] as Diagnostic[] })
+    const more = opts?.moreDiagnostics?.(uri) ?? []
+    published.add(uri)
+    void connection.sendDiagnostics({
+      uri,
+      diagnostics: [...parse, ...run, ...more] as Diagnostic[],
+    })
   }
 
   function publishAll(): void {
@@ -212,7 +235,10 @@ export function registerHandlers(
     const uris = new Set<string>()
     for (const d of store.index().diagnostics) uris.add(`file://${d.oathPath}`)
     if (runResults) for (const u of runResults.oathUris()) uris.add(u)
-    for (const u of uris) void publishFor(u)
+    // A file that had diagnostics and now has none must be told so, or its
+    // last ones stay on screen: an orphan step's warning, once a sentence in
+    // some oath starts to match it.
+    for (const u of new Set([...uris, ...published])) void publishFor(u)
   }
 
   function afterReindex(): void {
@@ -362,6 +388,20 @@ export function registerHandlers(
     },
   )
 
+  // Set Varar up in the workspace folder. The config is read when the store is
+  // made, so once init has written one the store is made again.
+  connection.onRequest<InitResult | null, void>('var/init', async (request: InitRequest) => {
+    if (!opts?.init) return null
+    const result = opts.init(rootUri, request)
+    if (result.ok && request.dryRun !== true && result.written.length > 0) {
+      store = createStore(await makeDeps(rootUri))
+      handlers = buildHandlers(store)
+      await store.reindex()
+      afterReindex()
+    }
+    return result
+  })
+
   connection.onRequest('var/stepGlobs', () => {
     if (!handlers) return []
     return handlers.stepGlobs()
@@ -464,4 +504,13 @@ export function registerHandlers(
       },
     }))
   })
+
+  return {
+    // Remembered even before the workspace is indexed, so the first index
+    // publishes it.
+    republish(uri) {
+      published.add(uri)
+      void publishFor(uri)
+    },
+  }
 }
