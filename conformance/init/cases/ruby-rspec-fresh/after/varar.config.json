@@ -1,0 +1,4 @@
+{
+  "docs": { "include": ["varar/**/*.md"], "exclude": [] },
+  "steps": ["spec/varar/**/*.steps.rb"]
+}

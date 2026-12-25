@@ -10,7 +10,7 @@ be executable — reads and edits like real code: matched steps are highlighted,
 you can jump from a sentence to the function that runs it, and the editor tells
 you when a paragraph has stopped being an example. It comes in two pieces:
 
-- **`@varar/lsp`** — a standalone [Language Server
+- **`@varar/server`** — a standalone [Language Server
   Protocol](https://microsoft.github.io/language-server-protocol/) server. It
   holds all the intelligence: parsing, step matching, diagnostics, snippet
   generation, and rename planning. Because it speaks LSP, any editor with an LSP
@@ -128,6 +128,19 @@ the expression, so `'the visitor checks out the basket'` becomes
 `'The/the visitor checks out the basket'`. Every sentence that already matched
 still does.
 
+### Set Up This Project
+
+In a project that does not use Varar yet, run **Varar: Set Up This Project**
+from the Command Palette. It writes `varar.config.json`, a first oath with its
+step definition, and what your test framework needs to run them. When the
+project's files do not say which language and test framework it uses, you pick
+one from a list. The *Varar setup* output panel then shows each file that was
+written, anything left for you to add by hand, and the commands to run next.
+
+It never overwrites a file. It is the same setup as the MCP server's
+[`init` tool](/reference/mcp/#setting-a-project-up), which lists the languages
+and test frameworks it knows.
+
 ### Generate Step Definition from selection
 
 Select a sentence in an oath and run **BDD: Generate Step Definition from
@@ -154,7 +167,7 @@ run as examples. Choose **Rename anyway**, or cancel and pick different words.
 
 ## Using the language server in other editors
 
-`@varar/lsp` is a plain LSP server with a `varar-lsp` executable. Any editor
+`@varar/server` is a plain LSP server with a `varar-lsp` executable. Any editor
 that can launch a language server for Markdown and your step-definition files can
 consume it directly and get the same highlighting, navigation, diagnostics, and
 rename features described above — the VS Code extension is just the reference
@@ -175,7 +188,7 @@ A rename that **removes a parameter** goes ahead, and drops that value from ever
 sentence.
 
 The server needs Node.js, and `npx` fetches it on first use:
-`npx -y -p @varar/lsp varar-lsp --stdio`. Attach it to Markdown beside any
+`npx -y -p @varar/server varar-lsp --stdio`. Attach it to Markdown beside any
 Markdown server you already run. Attaching it to your step-definition files as
 well adds go-to-definition and rename from the step side.
 
@@ -183,7 +196,7 @@ well adds go-to-definition and rename from the step side.
 
 ```lua
 vim.lsp.config['varar'] = {
-  cmd = { 'npx', '-y', '-p', '@varar/lsp', 'varar-lsp', '--stdio' },
+  cmd = { 'npx', '-y', '-p', '@varar/server', 'varar-lsp', '--stdio' },
   filetypes = { 'markdown' },
   root_markers = { 'varar.config.json', '.git' },
 }
@@ -196,7 +209,7 @@ Markdown server):
 ```toml
 [language-server.varar]
 command = "npx"
-args = ["-y", "-p", "@varar/lsp", "varar-lsp", "--stdio"]
+args = ["-y", "-p", "@varar/server", "varar-lsp", "--stdio"]
 
 [[language]]
 name = "markdown"

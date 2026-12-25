@@ -249,7 +249,7 @@ export function newExampleNotice(oathPath: string, example: NewExample): string 
 }
 
 // Project drifts onto the shared Diagnostic rail — the single way every surface
-// (CLI exit, vitest/pytest test, LSP squiggle, browser editor) reports drift.
+// (vitest/pytest test, LSP squiggle, browser editor) reports drift.
 export function driftDiagnostics(drifts: ReadonlyArray<Drift>): ReadonlyArray<Diagnostic> {
   return drifts.map((d) => driftDetected({ name: d.name, span: d.span }))
 }

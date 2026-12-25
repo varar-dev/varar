@@ -66,6 +66,7 @@ agents:
 typescript:
 	cd typescript && pnpm install && pnpm build && pnpm check && pnpm --filter @varar/website... build
 	conformance/adapter/smoke.sh examples/typescript-vitest
+	conformance/init/smoke.sh examples/typescript-vitest
 	conformance/adapter/smoke.sh examples/typescript-vitest-levels
 	# The same oaths again, through the HTTP driver (the default run above is the direct one).
 	cd examples/typescript-vitest-levels && pnpm test:http
@@ -80,6 +81,7 @@ python:
 	cd examples/python-pytest && uv run pytest
 	cd examples/python-unittest && uv run python -m unittest
 	conformance/adapter/smoke.sh examples/python-pytest examples/python-unittest
+	conformance/init/smoke.sh examples/python-pytest examples/python-unittest
 
 # spotless:apply first, so a local run prettifies instead of failing the bound
 # spotless:check (CI runs plain `mvn install`, where drift fails the build).
@@ -97,6 +99,7 @@ java:
 	cd examples/kotlin-junit && ./gradlew --console=plain test
 	cd examples/kotlin-kotest && ./gradlew --console=plain test
 	conformance/adapter/smoke.sh examples/java-junit-maven examples/java-junit-gradle examples/kotlin-junit examples/kotlin-kotest
+	conformance/init/smoke.sh examples/java-junit-maven examples/java-junit-gradle examples/kotlin-junit examples/kotlin-kotest
 
 ruby:
 	cd ruby && bundle install && bundle exec rake
@@ -106,6 +109,7 @@ ruby:
 	cd examples/ruby-rspec && bundle install && bundle exec rspec
 	cd examples/ruby-minitest && bundle install && bundle exec rake test
 	conformance/adapter/smoke.sh examples/ruby-rspec examples/ruby-minitest
+	conformance/init/smoke.sh examples/ruby-rspec examples/ruby-minitest
 
 # Rust port: pure cargo (varar-core), then the standalone sample project (which
 # depends on varar-core by path and runs the oaths via `cargo test`).
@@ -113,6 +117,7 @@ rust:
 	cd rust && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 	cd examples/rust-cargotest && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test
 	conformance/adapter/smoke.sh examples/rust-cargotest
+	conformance/init/smoke.sh examples/rust-cargotest
 
 # .NET port: the dotnet/ solution (net10.0), formatted with dotnet format,
 # built and tested (four conformance artifacts x every bundle + config corpus +
@@ -121,6 +126,7 @@ dotnet:
 	cd dotnet && dotnet format --verify-no-changes && dotnet test
 	cd examples/csharp-vstest && dotnet format --verify-no-changes && dotnet test
 	conformance/adapter/smoke.sh examples/csharp-vstest
+	conformance/init/smoke.sh examples/csharp-vstest
 
 # Go port: the go/ module (gofmt + vet + config corpus + drift + runner + the
 # go test adapter), then the conformance harness — a SEPARATE nested module
@@ -133,6 +139,7 @@ go:
 	cd go/conformance && test -z "$$(gofmt -l .)" && go vet ./... && go test ./...
 	cd examples/go-gotest && test -z "$$(gofmt -l .)" && go vet ./... && go test ./...
 	conformance/adapter/smoke.sh examples/go-gotest
+	conformance/init/smoke.sh examples/go-gotest
 
 # Dart port: the dart/ pub workspace — format (no diff), analyze, then each
 # package's tests (the doc stage + drift + hash in core; registry/plan/trace in
@@ -152,8 +159,10 @@ dart:
 	set -e; for p in $(DART_PACKAGES); do (cd dart/packages/$$p && dart test); done
 	cd examples/dart-test && dart pub get && dart format --output=none --set-exit-if-changed . && dart analyze --fatal-infos && dart test
 	conformance/adapter/smoke.sh examples/dart-test
+	conformance/init/smoke.sh examples/dart-test
 	cd examples/flutter-test && flutter pub get && dart format --output=none --set-exit-if-changed . && flutter analyze --fatal-infos && flutter test
 	conformance/adapter/smoke.sh examples/flutter-test
+	conformance/init/smoke.sh examples/flutter-test
 
 # Coverage reports: typescript/coverage/index.html, python/htmlcov/index.html,
 # java/<module>/target/site/jacoco/index.html (jacoco runs on every verify),

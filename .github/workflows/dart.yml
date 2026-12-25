@@ -6,12 +6,16 @@ on:
     paths:
       - 'dart/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/dart.yml'
   pull_request:
     paths:
       - 'dart/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/dart.yml'
   workflow_dispatch:
@@ -77,6 +81,13 @@ jobs:
       # red. See conformance/adapter/README.md.
       - name: adapter smoke contract
         run: conformance/adapter/smoke.sh examples/dart-test
+      # The init smoke contract runs the planner from its TypeScript source.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+      # What `init` writes must be a project that runs: conformance/init/README.md.
+      - name: init smoke contract
+        run: conformance/init/smoke.sh examples/dart-test
 
   # The same adapter under `flutter test`, the other common Dart runner: the
   # Flutter sample runs the shared oaths as widget tests (`declare:
@@ -108,3 +119,10 @@ jobs:
 
       - name: adapter smoke contract
         run: conformance/adapter/smoke.sh examples/flutter-test
+      # The init smoke contract runs the planner from its TypeScript source.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+      # What `init` writes must be a project that runs: conformance/init/README.md.
+      - name: init smoke contract
+        run: conformance/init/smoke.sh examples/flutter-test

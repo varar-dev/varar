@@ -25,17 +25,24 @@ never change the mechanics: those are how the tool works.
 
 ## Tools: use them, don't hand-edit
 
-If the `varar` MCP tools are available, use them. Otherwise the same engine is
-on the command line (`npx @varar/cli …`, Node.js required, any project language):
+If the `varar` MCP tools are available, use them:
 
-| Need | MCP tool | CLI |
-| --- | --- | --- |
-| Which steps exist, and how often each is used | `list_steps` | — |
-| What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` | `varar lint` (TypeScript projects) |
-| Preview a rename | `plan_rename` | `varar rename --dry-run '<old>' '<new>'` |
-| Rename a step and every sentence it matches | `rename_step` | `varar rename '<old>' '<new>'` |
-| Accept deliberate drift for one oath | `accept_drift` | the runner's update flag (below) |
-| Add an example to a `file` group | `add_to_group` | `varar group add <group> <oath>:<line>` |
+| Need | MCP tool |
+| --- | --- |
+| Set Varar up in a project that has no `varar.config.json` | `init` |
+| Which steps exist, and how often each is used | `list_steps` |
+| What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` |
+| Preview a rename | `plan_rename` |
+| Rename a step and every sentence it matches | `rename_step` |
+| Accept deliberate drift for one oath | `accept_drift` |
+| Add an example to a `file` group | `add_to_group` |
+
+If they are not, offer to add the MCP server to the agent's configuration:
+`npx -y -p @varar/server varar-mcp` (Node.js required, any project language).
+There is no command-line equivalent. Without the tools, run the project's
+tests to see drift, accept deliberate drift with the runner's update flag
+(below), and after changing an expression by hand, search every oath for the
+old wording.
 
 - **Check `list_steps` before writing a step.** Reuse an existing one rather
   than adding a near-duplicate that splits the vocabulary.
