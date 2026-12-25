@@ -34,6 +34,7 @@ If the `varar` MCP tools are available, use them:
 | Preview a rename | `plan_rename` |
 | Rename a step and every sentence it matches | `rename_step` |
 | Accept deliberate drift for one oath | `accept_drift` |
+| Hold a paragraph to running before its step exists | `add_to_lock` |
 | Add an example to a `file` group | `add_to_group` |
 
 If they are not, offer to add the MCP server to the agent's configuration:
@@ -246,6 +247,10 @@ https://varar.dev/reference/sensors/
 stops matching, the run fails with `drift` instead of letting a test decay into
 documentation.
 
+- **Written ahead** (an oath whose steps don't exist yet): for each paragraph
+  that is meant to run, call `add_to_lock`. It is drift from then on, so the
+  run fails until a step matches it and no paragraph stays prose unnoticed.
+  Leave paragraphs of explanation alone.
 - **Accidental** (a step renamed, a sentence capitalised): fix the sentence. Don't
   accept the drift.
 - **Deliberate** (setup moved into a referenced section, a claim removed on

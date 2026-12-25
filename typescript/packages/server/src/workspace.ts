@@ -5,7 +5,7 @@ import { buildHandlers } from './handlers.ts'
 import { createNodeFileSystem } from './node-file-system.ts'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
 import type { Range } from './protocol.ts'
-import { type AddToGroupResult, createStore } from './store.ts'
+import { type AddToGroupResult, type AddToLockResult, createStore } from './store.ts'
 import { uriToPath } from './uri.ts'
 
 // The language server's engine without the protocol: what the MCP server
@@ -45,7 +45,7 @@ export type WorkspaceDiagnostic = {
   readonly message: string
 }
 
-export type { AddToGroupResult } from './store.ts'
+export type { AddToGroupResult, AddToLockResult } from './store.ts'
 
 export type VararWorkspace = {
   // Re-read the workspace from disk. A long-lived caller (the MCP server)
@@ -67,6 +67,9 @@ export type VararWorkspace = {
   // Add the example at `line` (1-based) of an oath, or with no line the whole
   // oath, to a group's selection file (ADR 0020). `path` is absolute.
   addToGroup(group: string, path: string, line?: number): Promise<AddToGroupResult>
+  // Record the paragraph at `line` (1-based) of an oath in varar.lock before
+  // any step matches it, so drift reports it until one does. `path` is absolute.
+  addToLock(path: string, line: number): Promise<AddToLockResult>
 }
 
 export async function openWorkspace(root: string): Promise<VararWorkspace> {
@@ -93,6 +96,12 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
       }))
     },
     addToGroup: (group, path, line) => store.addToGroup(group, path, line),
+    async addToLock(path, line) {
+      const result = await store.addToLock(path, line)
+      // The new lock line is drift until a step matches the paragraph.
+      if (result.ok && result.changed) await store.reindex()
+      return result
+    },
     async acceptDrift(path) {
       await store.acceptDrift(path)
       await store.reindex()

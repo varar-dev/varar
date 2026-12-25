@@ -2,6 +2,7 @@ import type { Config } from '@varar/config'
 import {
   addToSelection,
   createRegistry,
+  deriveExampleKey,
   deriveOathBaseline,
   detectDrift,
   driftDetected,
@@ -9,9 +10,11 @@ import {
   LEGACY_LOCK_FILE_NAME,
   LOCK_FILE_NAME,
   type LockFile,
+  liveExamples,
   parse,
   parseLockFile,
   plan,
+  type Span,
   selectionLine,
   stringifyLockFile,
 } from '@varar/core'
@@ -57,6 +60,11 @@ export type AddToGroupResult =
     }
   | { readonly ok: false; readonly error: string }
 
+// What adding a paragraph to the lock did, or why it could not: `file` is
+// varar.lock, absolute; `line` the lock line that records the paragraph;
+// `changed` false when the lock already recorded it.
+export type AddToLockResult = AddToGroupResult
+
 export type Store = {
   reindex(): Promise<void>
   index(): WorkspaceIndex
@@ -81,6 +89,11 @@ export type Store = {
   // The line written is the one the selector reads: the example's key, from
   // the plan.
   addToGroup(group: string, absPath: string, line?: number): Promise<AddToGroupResult>
+  // Record the paragraph at `line` (1-based) of an oath in varar.lock as an
+  // example, before any step matches it (#220). Drift then reports it until a
+  // step does, so a paragraph written ahead of its implementation cannot stay
+  // prose unnoticed. Refuses a paragraph that already is an example.
+  addToLock(absPath: string, line: number): Promise<AddToLockResult>
   fs(): FileSystem
 }
 
@@ -293,6 +306,50 @@ export function createStore(deps: StoreDeps): Store {
       const next = addToSelection(text, oathPath, key)
       if (next !== text) await fs.write(file, next)
       return { ok: true, file, line: selectionLine(oathPath, key), changed: next !== text }
+    },
+    async addToLock(absPath, line) {
+      const { root } = deps
+      if (root === undefined)
+        return { ok: false, error: 'Adding to varar.lock needs a project on disk.' }
+      const planned = current.oaths.get(absPath)
+      const located = await locateLock(fs)
+      const lockRoot = located?.root ?? root.replace(/[/\\]+$/, '')
+      const oathPath = toOathPath(lockRoot, absPath)
+      if (planned === undefined)
+        return { ok: false, error: `${oathPath} is not an oath: the docs globs don't match it.` }
+      const { doc, plan: oathPlan } = planned
+      const candidate = doc.examples.find((c) => c.span.startLine <= line && line <= c.span.endLine)
+      if (candidate === undefined)
+        return { ok: false, error: `${oathPath}:${line} is not in a paragraph.` }
+      const within = (span: Span) =>
+        span.startOffset < candidate.span.endOffset && candidate.span.startOffset < span.endOffset
+      if (oathPlan.examples.some((ex) => within(ex.span)))
+        return {
+          ok: false,
+          error: `${oathPath}:${line} already is an example: a run records it in varar.lock.`,
+        }
+      if (oathPlan.consumed.some(within))
+        return {
+          ok: false,
+          error: `${oathPath}:${line} is in a section another example references: it runs there.`,
+        }
+      const key = deriveExampleKey(candidate.body)
+      const existing = located ? parseLockFile(await fs.read(located.abs).catch(() => '')) : null
+      // An oath the lock has not recorded yet gets its live examples too, so
+      // the next run does not announce every one of them as new.
+      const before = existing?.oaths[oathPath]?.paragraphs ?? liveExamples(doc, oathPlan)
+      const changed = !before.includes(key)
+      const file = located?.abs.endsWith(LOCK_FILE_NAME)
+        ? located.abs
+        : `${lockRoot}/${LOCK_FILE_NAME}`
+      if (changed) {
+        const next: LockFile = {
+          version: 3,
+          oaths: { ...(existing?.oaths ?? {}), [oathPath]: { paragraphs: [...before, key] } },
+        }
+        await fs.write(file, stringifyLockFile(next))
+      }
+      return { ok: true, file, line: selectionLine(oathPath, key), changed }
     },
     fs: () => fs,
   }
