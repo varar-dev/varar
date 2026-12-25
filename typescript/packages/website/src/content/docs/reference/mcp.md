@@ -28,6 +28,7 @@ previous call. Paths are relative to the project root; lines and columns are
 | --- | --- | --- |
 | `list_steps` | — | Every step definition: `expression`, `kind` (`stimulus` or `sensor`), `file`, `line`, and `uses`, the number of sentences it matches. |
 | `diagnostics` | `path` (optional) | What the editor would underline: every [diagnostic code](/reference/diagnostics/), such as `drift`, `ambiguous-match`, broken references and `near-miss`. Each has `path`, `line`, `col`, `severity`, `code` and `message`. |
+| `draft_step` | `text`, `path`?, `line`? | A step definition drafted for a sentence: `code` to paste into a step file, its `expression`, and the `language`, chosen as the editor's "define step" action chooses it. With `path` and `line`, the role is guessed from the steps around that line. Writes nothing. |
 | `plan_rename` | `from`, `to` | The edits a rename would make: the expression, and every sentence it matches. Writes nothing. |
 | `rename_step` | `from`, `to` | Makes those edits, and lists the files written. |
 | `accept_drift` | `path` | Records the oath's paragraphs that stopped being examples as prose in `varar.lock`. For deliberate drift only. |

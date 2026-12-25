@@ -29,8 +29,9 @@ Then ask Claude to set Varar up, or run `/varar:varar-setup`.
   `CLAUDE.md`, and the skill defers to it.
 - **The Varar language server** for Markdown, so Claude sees drift, ambiguous
   matches and near misses right after it edits an oath.
-- **The `varar` MCP tools:** `list_steps`, `diagnostics`, `plan_rename`,
-  `rename_step` and `accept_drift`, so Claude reuses steps and renames one
+- **The `varar` MCP tools:** `list_steps`, `diagnostics`, `draft_step`,
+  `plan_rename`, `rename_step`, `accept_drift` and `add_to_group`, so Claude
+  reuses steps, drafts a new one in your project's style, and renames one
   without silently losing a sentence.
 
 ## Staying up to date

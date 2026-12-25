@@ -31,6 +31,7 @@ If the `varar` MCP tools are available, use them:
 | --- | --- |
 | Which steps exist, and how often each is used | `list_steps` |
 | What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` |
+| A step definition drafted for a sentence | `draft_step` |
 | Preview a rename | `plan_rename` |
 | Rename a step and every sentence it matches | `rename_step` |
 | Accept deliberate drift for one oath | `accept_drift` |
@@ -45,6 +46,9 @@ old wording.
 
 - **Check `list_steps` before writing a step.** Reuse an existing one rather
   than adding a near-duplicate that splits the vocabulary.
+- **For a sentence with no step, start from `draft_step`.** It writes the
+  definition in the project's step language and template, with the sentence's
+  values as parameters. Paste it into a step file and fill in the body.
 - **Never hand-edit a step expression.** The definition and every sentence that
   matches it must change together, and a missed sentence turns into prose
   without failing anything. Rename refuses, changing nothing, when it can't

@@ -67,6 +67,23 @@ const TOOLS = [
     },
   },
   {
+    name: 'draft_step',
+    description:
+      "Draft a step definition for a sentence that matches no step yet: the code to paste into a step file, in the project's step language and house template, with the sentence's numbers and quoted strings turned into parameters. Writes nothing. Check list_steps first: an existing step may only need the sentence reworded. Pass the oath and line to have the role (stimulus or sensor) guessed from the steps around it.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: {
+          type: 'string',
+          description: 'The sentence, or the part of it the step should match.',
+        },
+        path: { type: 'string', description: 'The oath the sentence is in (relative path).' },
+        line: { type: 'number', description: 'The line (1-based) the sentence is on.' },
+      },
+      required: ['text'],
+    },
+  },
+  {
     name: 'plan_rename',
     description:
       'Preview renaming a step expression: the edit to the step definition and to every sentence it matches. Writes nothing. Refuses a rename that adds or retypes a parameter, or that would turn explanation into an example.',
@@ -199,6 +216,14 @@ export function createMcpServer(
           .filter((d) => only === undefined || d.path === only)
           .map((d) => ({ ...d, path: rel(d.path) }))
         return { diagnostics }
+      }
+      case 'draft_step': {
+        if (typeof args.text !== 'string' || args.text.trim() === '') {
+          throw new ToolError('draft_step needs the sentence as `text`.')
+        }
+        const path = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined
+        const line = typeof args.line === 'number' ? args.line : undefined
+        return workspace.draftStep(args.text, path, line)
       }
       case 'plan_rename':
       case 'rename_step': {

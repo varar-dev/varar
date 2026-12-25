@@ -58,7 +58,7 @@ test('a notification gets no response', async () => {
   expect(await s.handle({ jsonrpc: '2.0', method: 'notifications/initialized' })).toBeUndefined()
 })
 
-test('tools/list names the six tools', async () => {
+test('tools/list names the seven tools', async () => {
   const response = await (await server()).handle({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
   const tools = (response?.result as { tools: { name: string }[] } | undefined)?.tools.map(
     (t) => t.name,
@@ -66,6 +66,7 @@ test('tools/list names the six tools', async () => {
   expect(tools).toEqual([
     'list_steps',
     'diagnostics',
+    'draft_step',
     'plan_rename',
     'rename_step',
     'accept_drift',
@@ -303,4 +304,21 @@ test('the server reports the version of @varar/server', async () => {
     params: { protocolVersion: '2025-06-18' },
   })
   expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
+})
+
+test('draft_step drafts a step definition for a sentence, guessing its role from its neighbours', async () => {
+  writeFileSync(join(dir, 'a.md'), '# A\n\nGiven I greet "world"\n\nThe total is 42.\n')
+  const drafted = (await callTool('draft_step', { text: 'The total is 42', path: 'a.md', line: 5 }))
+    .structuredContent as { code: string; expression: string; language: string }
+  expect(drafted.expression).toBe('The total is {int}')
+  expect(drafted.language).toBe('typescript')
+  // After a stimulus and with nothing following, the sentence observes.
+  expect(drafted.code).toMatch(/^sensor\('The total is \{int\}'/m)
+  // Without a place in an oath there are no neighbours to go by.
+  const bare = (await callTool('draft_step', { text: 'I wave at "moon"' })).structuredContent as {
+    expression: string
+  }
+  expect(bare.expression).toBe('I wave at {string}')
+  expect((await callTool('draft_step', {})).isError).toBe(true)
+  expect(readFileSync(join(dir, 'a.steps.ts'), 'utf8')).not.toContain('The total is')
 })
