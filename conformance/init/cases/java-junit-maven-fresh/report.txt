@@ -1,0 +1,8 @@
+target: java-junit-maven (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created src/test/java/varar/DeepThoughtSteps.java
+created .gitattributes
+created src/test/java/varar/RunVararTest.java
+updated pom.xml (added dev.varar:junit, org.junit.platform:junit-platform-suite, maven-surefire-plugin)
+run: mvn test

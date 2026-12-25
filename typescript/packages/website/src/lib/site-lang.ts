@@ -6,9 +6,9 @@
 // follows it via the change event.
 //
 // The set of supported languages, their labels, icons, file extensions and
-// install/scaffold/run commands all come from the repo-root `languages.json`
-// — the single source of truth shared with the docs (install tabs), the
-// pre-paint restore script in astro.config.mjs, and the per-port scaffolders.
+// install/run commands all come from the repo-root `languages.json`
+// — the single source of truth shared with the docs (install tabs) and the
+// pre-paint restore script in astro.config.mjs.
 // Add a language there (and to the SiteLang union below) and every consumer
 // picks it up.
 
@@ -25,8 +25,10 @@ import websitePkg from '../../package.json'
 // `make release` publishes, with no separate variable to remember to bump.
 export const RELEASE_VERSION: string = websitePkg.version
 
-const fillVersion = (block: CommandBlock | null): CommandBlock | null =>
-  block && { ...block, code: block.code.replaceAll('{{version}}', RELEASE_VERSION) }
+const fillVersion = (block: CommandBlock): CommandBlock => ({
+  ...block,
+  code: block.code.replaceAll('{{version}}', RELEASE_VERSION),
+})
 
 export type SiteLang =
   | 'ts'
@@ -61,21 +63,16 @@ export type Language = {
   readonly icon: string
   /** Step-definition file extension, including the dot (e.g. `.rb`). */
   readonly ext: string
-  /** Glob a scaffolded project uses to discover this language's steps. */
+  /** Glob a project uses to discover this language's steps. */
   readonly stepsGlob: string
   /**
-   * Project-relative path of the steps file `varar init` scaffolds (or the
-   * conventional location on ports without a CLI), e.g.
-   * `src/varar/deep-thought.steps.ts`.
+   * Project-relative path of the first steps file, at the port's conventional
+   * location, e.g. `src/varar/deep-thought.steps.ts`.
    */
   readonly stepsPath: string
-  /** Whether the port ships a `varar` CLI (Python, Ruby) or is set up by hand. */
-  readonly hasCli: boolean
   /** The toolchain this port needs, shown before step 1 of the get-started tutorial. */
   readonly prerequisite: Prerequisite
   readonly install: CommandBlock
-  /** The scaffold command, or null for ports without a CLI. */
-  readonly scaffold: CommandBlock | null
   readonly run: CommandBlock
 }
 
@@ -85,9 +82,8 @@ export type Language = {
 export const LANGUAGES: ReadonlyArray<Language> = (languagesData as ReadonlyArray<Language>).map(
   (l) => ({
     ...l,
-    install: fillVersion(l.install) as CommandBlock,
-    scaffold: fillVersion(l.scaffold),
-    run: fillVersion(l.run) as CommandBlock,
+    install: fillVersion(l.install),
+    run: fillVersion(l.run),
   }),
 )
 

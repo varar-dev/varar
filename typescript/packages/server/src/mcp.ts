@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { runInit } from './init/run.ts'
 import { VERSION } from './version.ts'
 import { type FileEdit, openWorkspace, type VararWorkspace } from './workspace.ts'
 
@@ -34,7 +35,7 @@ const INSTRUCTIONS =
   'Varar runs Markdown oaths: a sentence that matches a step expression runs as a test, the rest is prose. ' +
   'Before adding a step, call list_steps and reuse one. Never hand-edit a step expression: rename_step ' +
   'rewrites the definition and every sentence it matches, where a missed sentence would silently become prose. ' +
-  'After editing oaths or steps, call diagnostics.'
+  'After editing oaths or steps, call diagnostics. In a project with no varar.config.json, init sets Varar up.'
 
 const RENAME_INPUT = {
   type: 'object',
@@ -49,6 +50,22 @@ const RENAME_INPUT = {
 } as const
 
 const TOOLS = [
+  {
+    name: 'init',
+    description:
+      "Set Varar up in this project: varar.config.json, a first oath in varar/ with its step definition, and what the test framework needs to run them. Never overwrites a file; one it cannot edit safely is left alone and the text to add is in the report. Then run the returned commands: they install what was added and run the tests. Without a target the project's own files decide; when they fit more than one, or none, the answer lists the targets to choose from: ask the user.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        target: {
+          type: 'string',
+          description:
+            'The language and test framework, e.g. typescript-vitest, python-pytest, java-junit-maven. Omit to detect it.',
+        },
+        dry_run: { type: 'boolean', description: 'Report what would be written; write nothing.' },
+      },
+    },
+  },
   {
     name: 'list_steps',
     description:
@@ -81,6 +98,17 @@ const TOOLS = [
         line: { type: 'number', description: 'The line (1-based) the sentence is on.' },
       },
       required: ['text'],
+    },
+  },
+  {
+    name: 'list_prose',
+    description:
+      'What each oath runs and what it only says, section by section: the number of examples, and every paragraph that matches no step, with its line and text. After writing an oath before its steps exist, read this and account for each paragraph: it is explanation, or it still needs a step. A section that is meant to hold an example and has none shows here with examples: 0.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Only this oath (relative path). Default: all.' },
+      },
     },
   },
   {
@@ -120,6 +148,19 @@ const TOOLS = [
         },
       },
       required: ['group', 'path'],
+    },
+  },
+  {
+    name: 'add_to_lock',
+    description:
+      'Record a paragraph in varar.lock as an example before any step matches it. Drift then fails the run, and shows in diagnostics, until a step does. Use it on each paragraph of an oath written ahead of its implementation that is meant to run, so none can stay prose unnoticed. Refuses a paragraph that already is an example.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'The oath, relative path.' },
+        line: { type: 'number', description: 'A line (1-based) inside the paragraph.' },
+      },
+      required: ['path', 'line'],
     },
   },
 ] as const
@@ -164,13 +205,19 @@ function isNewer(candidate: string, current: string): boolean {
 export type McpOptions = {
   readonly latestVersion?: LatestVersion
   readonly plugin?: string
+  // Open the workspace again. The config is read when a workspace opens, so
+  // one opened before varar.config.json existed must be reopened once it does.
+  readonly reopen?: () => Promise<VararWorkspace>
 }
 
 export function createMcpServer(
-  workspace: VararWorkspace,
+  opened: VararWorkspace,
   cwd: string,
   options: McpOptions = {},
 ): McpServer {
+  const configPath = join(cwd, 'varar.config.json')
+  let workspace = opened
+  let configured = existsSync(configPath)
   // Asked once, when the server starts, and never awaited: a tool call must
   // not wait on the network. The notice rides on the first result after the
   // answer is in, once, so it informs without nagging.
@@ -200,11 +247,14 @@ export function createMcpServer(
   async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
     // A plugin-installed server starts in every project, Varar or not. Empty
     // answers there would read as "no steps yet"; say what is actually missing.
-    if (!existsSync(join(cwd, 'varar.config.json'))) {
+    if (name === 'init') return init(args)
+    if (!existsSync(configPath)) {
       throw new ToolError(
-        `${cwd} has no varar.config.json, so Varar isn't set up here. To set it up, follow https://varar.dev/tutorials/get-started/ (in Claude Code: /varar:varar-setup).`,
+        `${cwd} has no varar.config.json, so Varar isn't set up here. To set it up, call the init tool (in Claude Code: /varar:varar-setup).`,
       )
     }
+    if (!configured && options.reopen) workspace = await options.reopen()
+    configured = true
     await workspace.refresh()
     switch (name) {
       case 'list_steps':
@@ -224,6 +274,17 @@ export function createMcpServer(
         const path = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined
         const line = typeof args.line === 'number' ? args.line : undefined
         return workspace.draftStep(args.text, path, line)
+      }
+      case 'list_prose': {
+        const only = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined
+        const oaths = [...workspace.prose()]
+          .filter(([path]) => only === undefined || path === only)
+          .map(([path, report]) => ({ path: rel(path), ...report }))
+          .sort((a, b) => a.path.localeCompare(b.path))
+        if (only !== undefined && oaths.length === 0) {
+          throw new ToolError(`${String(args.path)} is not an oath: the docs globs don't match it.`)
+        }
+        return { oaths }
       }
       case 'plan_rename':
       case 'rename_step': {
@@ -245,9 +306,31 @@ export function createMcpServer(
         if (!result.ok) throw new ToolError(result.error)
         return { file: rel(result.file), line: result.line, changed: result.changed }
       }
+      case 'add_to_lock': {
+        if (typeof args.line !== 'number') throw new ToolError('add_to_lock needs a line.')
+        const result = await workspace.addToLock(resolve(cwd, String(args.path)), args.line)
+        if (!result.ok) throw new ToolError(result.error)
+        return { file: rel(result.file), line: result.line, changed: result.changed }
+      }
       default:
         throw new ToolError(`Unknown tool "${name}".`)
     }
+  }
+
+  function init(args: Record<string, unknown>): unknown {
+    const result = runInit(cwd, VERSION, {
+      target: typeof args.target === 'string' ? args.target : undefined,
+      dryRun: args.dry_run === true,
+    })
+    if (result.ok) return result
+    const candidates = result.candidates.map((c) => `${c.target} (${c.reason})`)
+    throw new ToolError(
+      [
+        `init: ${result.error}.`,
+        ...(candidates.length > 0 ? [`It looks like: ${candidates.join(', ')}.`] : []),
+        `Targets: ${result.targets.join(', ')}.`,
+      ].join(' '),
+    )
   }
 
   return {
@@ -322,6 +405,7 @@ export function rootFromArgv(argv: ReadonlyArray<string>): string | undefined {
 export async function runMcp(cwd: string, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const checks = env.VARAR_NO_VERSION_CHECK === undefined && env.CI === undefined
   const server = createMcpServer(await openWorkspace(cwd), cwd, {
+    reopen: () => openWorkspace(cwd),
     ...(checks ? { latestVersion: npmLatest } : {}),
     ...(env.VARAR_AGENT_PLUGIN ? { plugin: env.VARAR_AGENT_PLUGIN } : {}),
   })

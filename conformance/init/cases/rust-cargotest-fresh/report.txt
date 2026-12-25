@@ -1,0 +1,11 @@
+target: rust-cargotest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created src/varar/deep_thought.steps.rs
+created .gitattributes
+created src/varar/mod.rs
+created src/lib.rs
+created tests/varar.rs
+updated Cargo.toml (added the varar test target)
+run: cargo add varar@1.2.3 varar-cargotest@1.2.3
+run: cargo test

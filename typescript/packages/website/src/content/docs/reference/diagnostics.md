@@ -1,6 +1,6 @@
 ---
 title: Diagnostics
-description: Every problem Varar reports on an oath without running it — the codes, their severity, and what each one means — in the editor and in the MCP `diagnostics` tool.
+description: Every problem Varar reports on an oath or a step without running it — the codes, their severity, and what each one means — in the editor and in the MCP `diagnostics` tool.
 ---
 
 Varar checks your oaths against their step definitions without running
@@ -24,6 +24,7 @@ Two tools report the result, from the same engine:
 | `tag-attaches-to-nothing` | error | A tag comment that is not directly above a heading or an example, so it tags nothing. |
 | `tag-merges-into-example` | warning | A tag comment above a paragraph that continues the example before it. It tags that whole example. Add a `---` or a heading above the comment to start a new one. |
 | `near-miss` | warning | A sentence that would match a step if its first letter weren't capitalised. [Matching is case-sensitive](/reference/examples/#how-a-sentence-matches), so it is prose, usually by accident. The message gives the fix: the expression with the capitalised word added as an alternation, such as `The/the visitor checks out the basket`. |
+| `orphan-step` | warning | A step definition that no sentence in any oath matches. It is dead code, often the half of a rename that was left behind. It is the one diagnostic reported in a step file, at the expression. It is held back while any error is reported, because an ambiguous sentence leaves all its candidate steps unmatched. |
 | `drift` | warning | A paragraph that `varar.lock` records as an example no longer matches any step. See [drift detection](/reference/examples/#drift-detection). A run fails on drift; here it is a warning. |
 
 The errors also fail a run. These tools report them earlier, without running
@@ -39,10 +40,6 @@ sentences are documentation. There is no "undefined step" list, on purpose. See
 Two things come close, and both are in the table above. A `near-miss` is a
 sentence that misses a step only by its capital first letter. `drift` is a
 sentence that used to be an example and stopped matching.
-
-**A step definition no sentence uses.** No diagnostic marks it. The MCP
-[`list_steps`](/reference/mcp/) tool gives each step's `uses`, and a step with
-`uses: 0` is one no oath matches.
 
 ## What a diagnostic holds
 

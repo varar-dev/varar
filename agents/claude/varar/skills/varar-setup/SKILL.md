@@ -60,20 +60,26 @@ glue it has (a JUnit suite class, a `spec/varar_spec.rb`, a `test_varar.py`, a
 `gh api repos/varar-dev/varar-examples/contents/<example-project>/<path>` or
 fetch `https://raw.githubusercontent.com/varar-dev/varar-examples/main/<example-project>/<path>`.
 
-Where the port has a `varar init` scaffold, install and run it, which writes
-the config, a first oath and its steps:
+**If the `varar` MCP tools are available, call `init`.** It writes the config,
+a first oath with its step definition, and the test-framework wiring, for the
+target you name (the example project's name, such as `python-pytest`). Leave
+the target out and it detects one; if it answers that more than one fits, ask
+the user. Call it with `dry_run: true` first and tell the user what it will
+write. It never overwrites a file. Then:
 
-| Language | Install | Scaffold | Run |
-| --- | --- | --- | --- |
-| Python | `uv add --dev pytest-varar` (or pip/poetry) | `uv run varar init` | `uv run pytest` |
-| Ruby | `bundle add varar-rspec` (Minitest: `varar-minitest`) | `bundle exec varar init` | `bundle exec rspec` / `bundle exec rake test` |
+- run the `commands` it returns, in order: they add the Varar dependency and
+  run the tests;
+- for each file under `manual`, make the edit the report spells out. Those are
+  files `init` would not change because their shape was not one it knows.
 
-The others have no scaffold. Add the dependency the example project uses, then
-create the files by hand:
+Without the MCP tools, do it by hand. Add the dependency the example project
+uses, then create the files:
 
 | Language | Install | Run |
 | --- | --- | --- |
 | TypeScript | `pnpm add -D @varar/varar @varar/vitest vitest` (or npm/yarn) | `pnpm vitest run` |
+| Python | `uv add --dev pytest-varar` (or pip/poetry) | `uv run pytest` |
+| Ruby | `bundle add varar-rspec` (Minitest: `varar-minitest`) | `bundle exec rspec` / `bundle exec rake test` |
 | Java | the `dev.varar:junit` test dependency in `pom.xml` / `build.gradle` | `mvn test` / `./gradlew test` |
 | Kotlin | the `dev.varar` test dependency (JUnit or Kotest) in `build.gradle.kts` | `./gradlew test` |
 | Rust | `cargo add varar-cargotest --dev` | `cargo test` |
@@ -119,12 +125,12 @@ language's conventional place (copy the `steps` glob from the example project):
 }
 ```
 
-Also add `varar.lock merge=union` to `.gitattributes` (`varar init` does this
-itself, where there is one), so two branches' drift baselines merge line by line.
+Also add `varar.lock merge=union` to `.gitattributes` (`init` does this
+itself), so two branches' drift baselines merge line by line.
 
 ## 3. A first oath, passing then failing
 
-If the scaffold didn't write one, create `varar/deep-thought.md`:
+If `init` didn't write one, create `varar/deep-thought.md`:
 
 ```markdown
 # Deep Thought

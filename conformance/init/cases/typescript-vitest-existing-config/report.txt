@@ -1,0 +1,10 @@
+target: typescript-vitest (vitest.config.ts)
+created varar.config.json
+created varar/deep-thought.md
+created src/varar/deep-thought.steps.ts
+updated .gitignore (added .varar/)
+created .gitattributes
+updated vitest.config.ts (added the Varar plugin and reporter)
+updated package.json (added @varar/varar@^1.2.3, @varar/vitest@^1.2.3)
+run: pnpm install
+run: pnpm vitest run

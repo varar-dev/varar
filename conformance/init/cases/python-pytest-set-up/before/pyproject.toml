@@ -1,0 +1,10 @@
+[project]
+name = "guide"
+version = "0.1.0"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest-varar>=1.0.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "varar"]

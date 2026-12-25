@@ -393,6 +393,19 @@ TestEngine (JUnit), a `pytest_collect_file` hook (pytest), a generated
 
   Step 2 is self-enforcing: `smoke.sh` fails if any directory under `examples/`
   is unregistered, so a forgotten port breaks the *first* port's smoke run.
+- **`init` knows the new adapter** (`conformance/init/README.md`). There is one
+  `init`, in `typescript/packages/server/src/init/`, with a target per sample
+  project. A new adapter adds:
+  1. `targets/<project>.ts`, registered in `TARGETS`: what a project of that
+     framework needs to run the first oath, never overwriting a file;
+  2. cases under `conformance/init/cases/` (`<project>-fresh`, and one per
+     edit the target makes to an existing file);
+  3. its entry in `conformance/init/projects.json`, and a call to
+     `conformance/init/smoke.sh examples/<project>` beside the adapter smoke
+     run in the port's `make` target and CI workflow.
+
+  This is self-enforcing too: `conformance/init/smoke.sh` fails for a project
+  in `conformance/adapter/projects.json` that has no target.
 - **Pruning the baseline**: `reconcileDrift` is per-oath and never visits a path
   that has gone, so the lock hoards entries for deleted or moved oaths forever
   ([#70][i70]). Port `pruneLock` (pure) and `pruneBaselines` (store-facing)
@@ -479,9 +492,9 @@ suite:
   `release/lint-commits.sh` consumer-scope regex + message and `cliff.toml`'s
   section map with the new scope.
 - **Repo-root `languages.json`** (the single source of truth for the display /
-  scaffold axis): add an entry with the language's `label`, seti `icon`, step
-  file `ext`, `stepsGlob`, `hasCli`, `runners` (its test frameworks, spelled as
-  the docs' runner tables write them), and install/scaffold/run command blocks.
+  setup axis): add an entry with the language's `label`, seti `icon`, step
+  file `ext`, `stepsGlob`, `runners` (its test frameworks, spelled as
+  the docs' runner tables write them), and install/run command blocks.
   The website (`site-lang.ts`), the pre-paint restore script in
   `astro.config.mjs`, and the get-started install tabs (`LangCommand.astro`) all
   derive from it. Add the id to the `SiteLang` union in `site-lang.ts` too.

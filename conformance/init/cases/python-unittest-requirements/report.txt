@@ -1,0 +1,10 @@
+target: python-unittest (unittest in tests/test_guide.py)
+created varar.config.json
+created varar/deep-thought.md
+created tests/varar/deep_thought.steps.py
+created .gitattributes
+created test_varar.py
+left requirements.txt alone (pip has no command that records a dependency). Add this yourself:
+    varar-unittest>=1.2.3
+run: pip install "varar-unittest>=1.2.3"
+run: python -m unittest

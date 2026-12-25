@@ -1,0 +1,11 @@
+target: ruby-minitest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.rb
+created .gitattributes
+created test/varar_test.rb
+created Rakefile
+run: bundle init
+run: bundle add varar-minitest --version "~> 1.2.3"
+run: bundle add rake
+run: bundle exec rake test

@@ -6,12 +6,16 @@ on:
     paths:
       - 'go/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/go.yml'
   pull_request:
     paths:
       - 'go/**'
       - 'conformance/**'
+      # The init planner, which the init smoke contract runs against this port's samples.
+      - 'typescript/packages/server/src/init/**'
       - 'examples/**'
       - '.github/workflows/go.yml'
   workflow_dispatch:
@@ -65,3 +69,10 @@ jobs:
       # red. See conformance/adapter/README.md.
       - name: adapter smoke contract
         run: conformance/adapter/smoke.sh examples/go-gotest
+      # The init smoke contract runs the planner from its TypeScript source.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: typescript/.node-version
+      # What `init` writes must be a project that runs: conformance/init/README.md.
+      - name: init smoke contract
+        run: conformance/init/smoke.sh examples/go-gotest
