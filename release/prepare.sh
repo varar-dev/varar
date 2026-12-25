@@ -68,7 +68,7 @@ git add CHANGELOG.md \
   ruby/packages ruby/Gemfile.lock \
   rust/Cargo.toml rust/Cargo.lock \
   dart/packages/*/pubspec.yaml \
-  agents/claude/varar .claude-plugin/marketplace.json
+  agents/claude .claude-plugin/marketplace.json
 
 # Everything stamp.sh touched must be in this commit. When the Rust port was
 # added to stamp.sh but not to the list above, the release commit went out with
