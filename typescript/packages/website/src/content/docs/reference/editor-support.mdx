@@ -10,7 +10,7 @@ be executable — reads and edits like real code: matched steps are highlighted,
 you can jump from a sentence to the function that runs it, and the editor tells
 you when a paragraph has stopped being an example. It comes in two pieces:
 
-- **`@varar/lsp`** — a standalone [Language Server
+- **`@varar/server`** — a standalone [Language Server
   Protocol](https://microsoft.github.io/language-server-protocol/) server. It
   holds all the intelligence: parsing, step matching, diagnostics, snippet
   generation, and rename planning. Because it speaks LSP, any editor with an LSP
@@ -154,7 +154,7 @@ run as examples. Choose **Rename anyway**, or cancel and pick different words.
 
 ## Using the language server in other editors
 
-`@varar/lsp` is a plain LSP server with a `varar-lsp` executable. Any editor
+`@varar/server` is a plain LSP server with a `varar-lsp` executable. Any editor
 that can launch a language server for Markdown and your step-definition files can
 consume it directly and get the same highlighting, navigation, diagnostics, and
 rename features described above — the VS Code extension is just the reference
@@ -175,7 +175,7 @@ A rename that **removes a parameter** goes ahead, and drops that value from ever
 sentence.
 
 The server needs Node.js, and `npx` fetches it on first use:
-`npx -y -p @varar/lsp varar-lsp --stdio`. Attach it to Markdown beside any
+`npx -y -p @varar/server varar-lsp --stdio`. Attach it to Markdown beside any
 Markdown server you already run. Attaching it to your step-definition files as
 well adds go-to-definition and rename from the step side.
 
@@ -183,7 +183,7 @@ well adds go-to-definition and rename from the step side.
 
 ```lua
 vim.lsp.config['varar'] = {
-  cmd = { 'npx', '-y', '-p', '@varar/lsp', 'varar-lsp', '--stdio' },
+  cmd = { 'npx', '-y', '-p', '@varar/server', 'varar-lsp', '--stdio' },
   filetypes = { 'markdown' },
   root_markers = { 'varar.config.json', '.git' },
 }
@@ -196,7 +196,7 @@ Markdown server):
 ```toml
 [language-server.varar]
 command = "npx"
-args = ["-y", "-p", "@varar/lsp", "varar-lsp", "--stdio"]
+args = ["-y", "-p", "@varar/server", "varar-lsp", "--stdio"]
 
 [[language]]
 name = "markdown"

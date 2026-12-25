@@ -159,7 +159,7 @@ Ask before installing anything.
   `code --install-extension varar.varar` or `cursor --install-extension
   varar.varar`. Cursor installs from Open VSX, where the extension is
   published as well.
-- **Other editors:** the language server is `npx -y -p @varar/lsp varar-lsp
+- **Other editors:** the language server is `npx -y -p @varar/server varar-lsp
   --stdio`, for Markdown files. Point the user at
   https://varar.dev/reference/editor-support/.
 
@@ -188,7 +188,7 @@ project's README or contributing guide.
 
 Any other coding agent (Codex,
 OpenCode, Cursor, Gemini CLI, Copilot, …) benefits from the same: offer to add
-the MCP server, `npx -y -p @varar/lsp varar-mcp`, to its configuration, and, where it
+the MCP server, `npx -y -p @varar/server varar-mcp`, to its configuration, and, where it
 supports language servers, `varar-lsp` for Markdown. The per-agent snippets are
 at https://varar.dev/how-to/connect-a-coding-agent/.
 

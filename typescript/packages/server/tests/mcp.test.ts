@@ -264,7 +264,7 @@ test.each([
 })
 
 test('outside the Claude plugin, the notice says to raise the pinned version', () => {
-  expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/lsp version')
+  expect(updateNotice('0.9.1', '0.9.2', undefined)).toContain('raise the @varar/server version')
 })
 
 test("add_to_group writes the example's line to the group's selection file", async () => {
@@ -292,7 +292,7 @@ test.each([
   expect(rootFromArgv(argv)).toBe(expected)
 })
 
-test('the server reports the version of @varar/lsp', async () => {
+test('the server reports the version of @varar/server', async () => {
   const manifest = JSON.parse(
     readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8'),
   ) as { version: string }

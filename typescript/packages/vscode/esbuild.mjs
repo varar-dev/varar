@@ -33,7 +33,7 @@ await build({
 await build({
   ...shared,
   format: 'esm',
-  entryPoints: ['../lsp/src/bin.ts'],
+  entryPoints: ['../server/src/bin.ts'],
   outfile: 'dist/server.mjs',
   banner: {
     js: [
@@ -49,12 +49,12 @@ await build({
 
 // The server's grammar loader falls back to reading these wasm files from
 // disk (VAR_GRAMMAR_DIR) because the cjs bundle above has no
-// `import.meta.resolve`. Resolve them via @varar/lsp's dependencies on the
+// `import.meta.resolve`. Resolve them via @varar/server's dependencies on the
 // grammar packages — not @varar/vscode's own node_modules, since it has no
 // direct dependency on them — and copy them flat next to the bundle
 // (basenames are unique across the grammar packages; this mirrors
 // node-grammar-loader.ts's GRAMMAR_FILES map, one entry per language).
-const requireFromLsp = createRequire(resolve('../lsp/package.json'))
+const requireFromLsp = createRequire(resolve('../server/package.json'))
 for (const specifier of [
   'tree-sitter-typescript/tree-sitter-typescript.wasm',
   'tree-sitter-typescript/tree-sitter-tsx.wasm',

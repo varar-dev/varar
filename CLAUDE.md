@@ -45,8 +45,8 @@ This is a multi-language monorepo (ADR 0001). Top level:
   release tag, so it is never ahead of npm; `release/stamp.sh` moves the tag
   and every npm version it pins, and `make agents` fails when one lags. Test a
   change with `claude --plugin-dir agents/claude/varar` — but the pinned npm
-  versions predate unreleased CLI features, so point a scratch copy's
-  `.mcp.json`/`.lsp.json` at `typescript/packages/{cli,lsp}/src/bin.ts` (with a
+  versions predate unreleased features, so point a scratch copy's
+  `.mcp.json`/`.lsp.json` at `typescript/packages/server/src/{mcp-bin,bin}.ts` (with a
   Node that strips types) to try those. The same skills install into other
   agents with `npx skills add varar-dev/varar` (found through the root
   `skills.sh.json`), so they keep to the Agent Skills spec — no Claude-only
@@ -79,7 +79,7 @@ Decide the quadrant before writing and don't mix them in one page.
 
 - **Immutable types.** All data types are `readonly` — no mutable fields, no in-place mutation. Use `ReadonlyArray<T>` and `ReadonlyMap<K, V>`. Updates produce a new value.
 - **Pure functions everywhere they're possible.** Parsing, matching, planning, snippet generation, diagnostics: all pure. Given the same input, return the same output, with no side effects.
-- **Functional core, imperative shell.** The core (`@varar/varar`) is pure functions over immutable data. The shell — file I/O, module loading, test-runner integration, CLI prompts, terminal output — lives in the adapter packages (`@varar/vitest`, `@varar/runner`, `@varar/cli`) and is the *only* place side effects are allowed.
+- **Functional core, imperative shell.** The core (`@varar/varar`) is pure functions over immutable data. The shell — file I/O, module loading, test-runner integration, the language and MCP servers, terminal output — lives in the adapter packages (`@varar/vitest`, `@varar/runner`, `@varar/server`) and is the *only* place side effects are allowed.
 - **Hexagonal architecture.** The core defines ports (interfaces it depends on); adapters implement them. The core never imports from `node:fs`, `vitest`, `bun:test`, etc. — those are wired in at the edges.
 
 Concretely:

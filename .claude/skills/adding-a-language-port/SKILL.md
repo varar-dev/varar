@@ -516,9 +516,9 @@ suite:
   against the real grammar's node shapes, then wire it into
   `tree-sitter-scanner.ts` (`SPECS` + `EXTENSIONS` + the `LanguageId` union in
   `tree-sitter-dialects/types.ts`), **both** grammar loaders
-  (`@varar/lsp/src/node-grammar-loader.ts`, `@varar/language/tests/test-grammar-loader.ts`),
+  (`@varar/server/src/node-grammar-loader.ts`, `@varar/language/tests/test-grammar-loader.ts`),
   and the VS Code bundler's copy list (`@varar/vscode/esbuild.mjs`); add the grammar
-  package to `@varar/language` (devDep) + `@varar/lsp` (dep) + both `knip.json`
+  package to `@varar/language` (devDep) + `@varar/server` (dep) + both `knip.json`
   `ignoreDependencies` blocks. Prove it with a matcher in
   `extraction-conformance.test.ts` (the dialect must yield the identical
   `(kind, expression)`/`(name, regexp)` sets as TypeScript on every bundle's
@@ -627,8 +627,8 @@ how many languages exist; a new port does not touch them:
   pytest plugin explicitly deferred this (fixtures resolve via
   `getfixturevalue`, no per-example finalizer). Treat as a nice-to-have, not
   a v1 requirement, unless the target framework makes it free.
-- A CLI (`@varar/cli`) — TS-only so far, not part of the core/runner/adapter
-  chain other ports need.
+- A CLI — the TypeScript port has none; it is not part of the
+  core/runner/adapter chain other ports need.
 
 ## Quick reference: files to read first
 

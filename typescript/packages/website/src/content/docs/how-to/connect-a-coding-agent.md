@@ -82,7 +82,7 @@ project:
 ```toml
 [mcp_servers.varar]
 command = "npx"
-args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
+args = ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
 ```
 
 **OpenCode** — `opencode.jsonc`, which starts servers in the workspace:
@@ -92,7 +92,7 @@ args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "varar": { "type": "local", "command": ["npx", "-y", "-p", "@varar/lsp", "varar-mcp"] }
+      "varar": { "type": "local", "command": ["npx", "-y", "-p", "@varar/server", "varar-mcp"] }
     }
   }
 }
@@ -106,7 +106,7 @@ args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
     "varar": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "${workspaceFolder}"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "${workspaceFolder}"]
     }
   }
 }
@@ -120,7 +120,7 @@ args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
     "varar": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "-p", "@varar/lsp", "varar-mcp"],
+      "args": ["-y", "-p", "@varar/server", "varar-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }
@@ -134,7 +134,7 @@ args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
   "mcpServers": {
     "varar": {
       "command": "npx",
-      "args": ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
     }
   }
 }
@@ -147,7 +147,7 @@ args = ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
   "mcpServers": {
     "varar": {
       "command": "npx",
-      "args": ["-y", "-p", "@varar/lsp", "varar-mcp", "--root", "/path/to/project"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
     }
   }
 }
@@ -166,7 +166,7 @@ use.
 {
   "lsp": {
     "varar": {
-      "command": ["npx", "-y", "-p", "@varar/lsp", "varar-lsp", "--stdio"],
+      "command": ["npx", "-y", "-p", "@varar/server", "varar-lsp", "--stdio"],
       "extensions": [".md"]
     }
   }

@@ -11,7 +11,7 @@ import { type FileEdit, openWorkspace, type VararWorkspace } from './workspace.t
 //
 // Hand-rolled rather than built on the MCP SDK: five tools need initialize,
 // tools/list and tools/call, and the SDK would bring its own dependency tree
-// to every `npx -p @varar/lsp varar-mcp`. Messages are newline-delimited JSON-RPC 2.0.
+// to every `npx -p @varar/server varar-mcp`. Messages are newline-delimited JSON-RPC 2.0.
 
 type Request = {
   readonly jsonrpc: '2.0'
@@ -127,7 +127,7 @@ export function updateNotice(
   const how =
     plugin === 'claude'
       ? 'To update, the user runs `claude plugin marketplace update varar && claude plugin update varar@varar` then /reload-plugins. Turning on auto-update for the varar marketplace (/plugin > Marketplaces) keeps it current.'
-      : 'To update, raise the @varar/lsp version in the MCP configuration that starts this server, and refresh the skills with `npx skills add varar-dev/varar`.'
+      : 'To update, raise the @varar/server version in the MCP configuration that starts this server, and refresh the skills with `npx skills add varar-dev/varar`.'
   return `Varar ${latest} is released; these tools and the Varar skills are ${current}. ${how} Tell the user once, then carry on.`
 }
 
@@ -272,10 +272,10 @@ export function createMcpServer(
 
 class ToolError extends Error {}
 
-// The newest @varar/lsp on npm. Sends nothing but the request for a public
+// The newest @varar/server on npm. Sends nothing but the request for a public
 // document; any failure (offline, a proxy, a slow registry) is "don't know".
 const npmLatest: LatestVersion = async () => {
-  const response = await fetch('https://registry.npmjs.org/@varar/lsp/latest', {
+  const response = await fetch('https://registry.npmjs.org/@varar/server/latest', {
     signal: AbortSignal.timeout(3000),
   })
   if (!response.ok) return undefined

@@ -1,4 +1,4 @@
-# @varar/lsp
+# @varar/server
 
 The authoring engine for Varar oaths, behind two executables:
 
@@ -10,8 +10,8 @@ The authoring engine for Varar oaths, behind two executables:
   rename a step, accept drift, add an example to a group.
 
 ```bash
-npx -y -p @varar/lsp varar-lsp --stdio
-npx -y -p @varar/lsp varar-mcp --root /path/to/project
+npx -y -p @varar/server varar-lsp --stdio
+npx -y -p @varar/server varar-mcp --root /path/to/project
 ```
 
 Both read step definitions statically, in every Varar language. See

@@ -33,7 +33,7 @@
         "tree-sitter-typescript"
       ]
     },
-    "packages/lsp": {
+    "packages/server": {
       "project": ["src/**/*.ts", "tests/**/*.ts"],
       "ignoreDependencies": [
         "@tree-sitter-grammars/tree-sitter-kotlin",

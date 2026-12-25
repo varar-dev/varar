@@ -37,7 +37,7 @@ If the `varar` MCP tools are available, use them:
 | Add an example to a `file` group | `add_to_group` |
 
 If they are not, offer to add the MCP server to the agent's configuration:
-`npx -y -p @varar/lsp varar-mcp` (Node.js required, any project language).
+`npx -y -p @varar/server varar-mcp` (Node.js required, any project language).
 There is no command-line equivalent. Without the tools, run the project's
 tests to see drift, accept deliberate drift with the runner's update flag
 (below), and after changing an expression by hand, search every oath for the

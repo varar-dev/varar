@@ -4,13 +4,13 @@ description: The Model Context Protocol server a coding agent uses to list steps
 ---
 
 `varar-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io)
-server for coding agents. It ships in the `@varar/lsp` package, beside the
+server for coding agents. It ships in the `@varar/server` package, beside the
 language server. It runs over stdio, from the project root, and gives an
 agent the same engine as the [language server](/reference/editor-support/): it
 reads step definitions statically, in every language, and runs no tests.
 
 ```bash
-npx -y -p @varar/lsp varar-mcp
+npx -y -p @varar/server varar-mcp
 ```
 
 Configure your agent to start that command in the project directory. Where the
@@ -40,7 +40,7 @@ the agent can act on it.
 
 ## Version check
 
-When the server starts it asks the npm registry for the newest `@varar/lsp`. If
+When the server starts it asks the npm registry for the newest `@varar/server`. If
 one is out, the first tool result after that carries a second text block that
 says so and how to update. It appears once per session, and a tool call never
 waits for it.

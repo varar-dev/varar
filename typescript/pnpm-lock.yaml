@@ -307,7 +307,19 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
-  packages/lsp:
+  packages/runner:
+    dependencies:
+      '@varar/config':
+        specifier: workspace:*
+        version: link:../config
+      '@varar/core':
+        specifier: workspace:*
+        version: link:../core
+      '@varar/varar':
+        specifier: workspace:*
+        version: link:../varar
+
+  packages/server:
     dependencies:
       '@varar/config':
         specifier: workspace:*
@@ -353,18 +365,6 @@ importers:
         specifier: ^0.23.2
         version: 0.23.2
 
-  packages/runner:
-    dependencies:
-      '@varar/config':
-        specifier: workspace:*
-        version: link:../config
-      '@varar/core':
-        specifier: workspace:*
-        version: link:../core
-      '@varar/varar':
-        specifier: workspace:*
-        version: link:../varar
-
   packages/varar:
     dependencies:
       '@varar/core':
@@ -405,9 +405,9 @@ importers:
 
   packages/vscode:
     dependencies:
-      '@varar/lsp':
+      '@varar/server':
         specifier: workspace:*
-        version: link:../lsp
+        version: link:../server
       vscode-languageclient:
         specifier: ^12.0.0
         version: 12.0.0
@@ -487,9 +487,9 @@ importers:
       '@varar/language':
         specifier: workspace:^
         version: link:../language
-      '@varar/lsp':
+      '@varar/server':
         specifier: workspace:^
-        version: link:../lsp
+        version: link:../server
       '@varar/varar':
         specifier: workspace:^
         version: link:../varar

@@ -9,7 +9,7 @@ import type {
   RenderTextResult,
   StepAtResult,
   StepGlob,
-} from '@varar/lsp/protocol'
+} from '@varar/server/protocol'
 import {
   CodeAction,
   type CodeActionContext,
@@ -41,11 +41,11 @@ let client: LanguageClient | undefined
 export function activate(context: ExtensionContext): void {
   // The symlink installer (T8) mirrors `packages/vscode/` into
   // ~/.vscode/extensions/. Resolve the symlink before walking `..` so we land
-  // at the real `packages/` directory. When the sibling @varar/lsp checkout
+  // at the real `packages/` directory. When the sibling @varar/server checkout
   // exists we are in dev: run the live LSP sources through tsx. Otherwise we
   // are a packaged .vsix: use the bundled server next to the extension.
   const extReal = realpathSync(context.extensionPath)
-  const devServer = resolve(extReal, '..', 'lsp', 'dist', 'bin.js')
+  const devServer = resolve(extReal, '..', 'server', 'dist', 'bin.js')
   let serverOptions: ServerOptions
   if (existsSync(devServer)) {
     // `@varar/varar`'s `exports.import` points at `src/index.ts` so we can run

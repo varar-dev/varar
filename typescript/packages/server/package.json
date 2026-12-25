@@ -1,5 +1,5 @@
 {
-  "name": "@varar/lsp",
+  "name": "@varar/server",
   "version": "0.10.1",
   "type": "module",
   "exports": {
@@ -72,6 +72,6 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/varar-dev/varar.git",
-    "directory": "typescript/packages/lsp"
+    "directory": "typescript/packages/server"
   }
 }
