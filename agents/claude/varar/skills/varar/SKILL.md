@@ -153,9 +153,10 @@ that example.
 ```
 
 A tag comment above a table, a fence, a `---`, prose or nothing is an error
-(`tag-attaches-to-nothing`). One above a paragraph that continues the example
-before it is a warning (`tag-merges-into-example`): put a `---` above the
-comment. Tags are not part of an example's key, so adding one is not drift.
+(`tag-attaches-to-nothing`). So is one above a heading whose section, with its
+subsections, has no example: a tagged section must hold at least one. One above
+a paragraph that continues the example before it is a warning
+(`tag-merges-into-example`): put a `---` above the comment. Tags are not part of an example's key, so adding one is not drift.
 Tag only to put examples in a group (below), never as a label for its own sake.
 
 ## Writing an oath

@@ -303,7 +303,9 @@ removing one is not drift.
 Two mistakes are reported:
 
 - **`tag-attaches-to-nothing`** (error): the comment sits above a table, a
-  fence, a `---`, prose, or the end of the file.
+  fence, a `---`, prose, or the end of the file. So does a comment above a
+  heading whose section holds no example, counting its subsections. A section
+  that another example references still counts, because it runs there.
 - **`tag-merges-into-example`** (warning): the tagged paragraph continues the
   example before it, because a comment does not separate examples. The tags
   then apply to that whole example. Put a `---` or a heading above the comment

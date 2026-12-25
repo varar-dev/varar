@@ -5,6 +5,7 @@ expressions against every text-bearing block in each example, attaching
 trailing tables / fenced code blocks, detecting header-bound tables, and
 collecting diagnostics.
 """
+
 from __future__ import annotations
 
 import re
@@ -25,6 +26,7 @@ from varar_core.diagnostics import (
     reference_not_found,
     oath_without_examples,
     tag_attaches_to_nothing,
+    tag_covers_no_example,
     tag_merges_into_example,
 )
 from varar_core.matcher import Hit, find_hits, resolve_hits
@@ -187,9 +189,7 @@ def _lift_segment_offset(
     return best.source_offset + (text_offset - best.text_offset)
 
 
-def _lift_span(
-    source_index: SourceIndex, block: Block, block_start: int, block_end: int
-) -> Span:
+def _lift_span(source_index: SourceIndex, block: Block, block_start: int, block_end: int) -> Span:
     """Mirror liftSpan from plan.ts.
 
     Maps a UTF-16 [block_start, block_end) offset range within the block's
@@ -294,10 +294,7 @@ def _detect_header_bound(
     ex: Example,
     steps_by_block: dict[int, list[PlannedStep]],
     source_index: SourceIndex,
-) -> (
-    tuple[Table, PlannedStep, tuple[Span, ...]]
-    | None
-):
+) -> tuple[Table, PlannedStep, tuple[Span, ...]] | None:
     """Mirror detectHeaderBound from plan.ts.
 
     Scans the example body for a table whose every header cell name appears
@@ -325,7 +322,9 @@ def _detect_header_bound(
         # (m.start() is a code-point index; _lift_span expects UTF-16 code units).
         utf16_offsets = [to_utf16_offset(above.text, o) for o in offsets]  # type: ignore[union-attr]
         header_spans = tuple(
-            _lift_span(source_index, above, utf16_offsets[i], utf16_offsets[i] + utf16_len(header_cells[i]))  # type: ignore[arg-type]
+            _lift_span(
+                source_index, above, utf16_offsets[i], utf16_offsets[i] + utf16_len(header_cells[i])
+            )  # type: ignore[arg-type]
             for i in range(len(header_cells))
         )
         return table, steps[-1], header_spans
@@ -482,9 +481,7 @@ def _start_merged(unit: _StepsUnit) -> _MergedExample:
     )
 
 
-def _merge_into(
-    open_ex: _MergedExample, unit: _StepsUnit, from_reference: bool = False
-) -> None:
+def _merge_into(open_ex: _MergedExample, unit: _StepsUnit, from_reference: bool = False) -> None:
     if open_ex.key_from_reference and not from_reference:
         open_ex.key = unit.key
         open_ex.scope_stack = unit.scope_stack
@@ -498,10 +495,7 @@ def _merge_into(
     # keep the first message we see.
     if unit.expected_outcome == "fail":
         open_ex.expected_outcome = "fail"
-        if (
-            open_ex.expected_error_message is None
-            and unit.expected_error_message is not None
-        ):
+        if open_ex.expected_error_message is None and unit.expected_error_message is not None:
             open_ex.expected_error_message = unit.expected_error_message
 
 
@@ -536,8 +530,7 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
         if section_key(doc.path, "") in workspace.referenced:
             return True
         return any(
-            section_key(doc.path, slugify(h)) in workspace.referenced
-            for h in ex.scope_stack
+            section_key(doc.path, slugify(h)) in workspace.referenced for h in ex.scope_stack
         )
 
     # Phase 1: plan each candidate paragraph independently into a "unit".
@@ -628,6 +621,19 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
             open_ex = _start_merged(unit)
     flush()
 
+    # A tag comment above a heading tags a section; one that covers no example
+    # tags nothing (#220). A section a reference consumes runs where it is
+    # referenced, so its candidates still count as covered.
+    starts = [ex.span.start_offset for ex in examples] + [
+        ex.span.start_offset for ex in doc.examples if consumed(ex)
+    ]
+    for c in doc.tag_comments:
+        if c.target != "section":
+            continue
+        start, end = _section_range(doc, c.span.end_offset)
+        if not any(start <= offset and (end is None or offset < end) for offset in starts):
+            diagnostics.append(tag_covers_no_example(c.span))
+
     # A table or fence that doesn't attach to a step is just Markdown content,
     # not a mistake — it produces no diagnostic.
 
@@ -646,6 +652,20 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
         diagnostics=tuple(diagnostics),
         consumed=tuple(ex.span for ex in doc.examples if consumed(ex)),
     )
+
+
+def _section_range(doc: Doc, offset: int) -> tuple[int, int | None]:
+    """The offsets a section spans: from the first heading at or after `offset`
+    to the next heading of the same or a higher level, or (None) the end of the
+    document."""
+    for i, heading in enumerate(doc.headings):
+        if heading.span.start_offset < offset:
+            continue
+        for later in doc.headings[i + 1 :]:
+            if later.level <= heading.level:
+                return heading.span.start_offset, later.span.start_offset
+        return heading.span.start_offset, None
+    return offset, offset
 
 
 def _anchor_span(doc: Doc) -> Span:
@@ -702,9 +722,7 @@ def _resolve_reference(
         planned = _plan_candidate(candidate, target, ctx, diagnostics)
         if isinstance(planned, _ReferenceUnit):
             out.extend(
-                _resolve_reference(
-                    planned, target, ctx, workspace, diagnostics, chain + (key,)
-                )
+                _resolve_reference(planned, target, ctx, workspace, diagnostics, chain + (key,))
             )
             continue
         # A header-bound table produces one example per row, which a spliced
@@ -780,8 +798,12 @@ def _plan_candidate(
                             # slice using cp indices — for span reporting
                             # we need the UTF-16 text; here we slice the
                             # Python str for the diagnostic message only.
-                            cp_index_for_utf16(block.text, collision.match_start)  # type: ignore[union-attr]
-                            : cp_index_for_utf16(block.text, collision.match_end)  # type: ignore[union-attr]
+                            cp_index_for_utf16(
+                                block.text, collision.match_start
+                            )  # type: ignore[union-attr]
+                             : cp_index_for_utf16(
+                                block.text, collision.match_end
+                            )  # type: ignore[union-attr]
                         ],
                         span=span,
                         candidates=tuple(
@@ -801,12 +823,9 @@ def _plan_candidate(
             block_steps: list[PlannedStep] = [
                 PlannedStep(
                     text=utf16_slice(block.text, hit.match_start, hit.match_end),  # type: ignore[union-attr]
-                    match_span=_lift_span(
-                        source_index, block, hit.match_start, hit.match_end
-                    ),
+                    match_span=_lift_span(source_index, block, hit.match_start, hit.match_end),
                     param_spans=tuple(
-                        _lift_span(source_index, block, p.start, p.end)
-                        for p in hit.param_spans
+                        _lift_span(source_index, block, p.start, p.end) for p in hit.param_spans
                     ),
                     param_texts=tuple(
                         utf16_slice(block.text, p.start, p.end)  # type: ignore[union-attr]
@@ -848,9 +867,7 @@ def _plan_candidate(
                     column=cell_name,
                     value=row.cells[i] if i < len(row.cells) else "",
                     span=(
-                        row.cell_spans[i]
-                        if i < len(row.cell_spans)
-                        else row.span  # type: ignore[arg-type]
+                        row.cell_spans[i] if i < len(row.cell_spans) else row.span  # type: ignore[arg-type]
                     ),
                 )
                 for i, cell_name in enumerate(table.header.cells)
@@ -918,9 +935,7 @@ def _plan_candidate(
         for s_idx, step in enumerate(block_steps):
             if s_idx == len(block_steps) - 1 and attach is not None:
                 data_table, doc_string = attach
-                final_steps.append(
-                    replace(step, data_table=data_table, doc_string=doc_string)
-                )
+                final_steps.append(replace(step, data_table=data_table, doc_string=doc_string))
             else:
                 final_steps.append(step)
 

@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -210,6 +211,33 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 	}
 	flush()
 
+	// A tag comment above a heading tags a section; one that covers no example
+	// tags nothing (#220). A section a reference consumes runs where it is
+	// referenced, so its candidates still count as covered.
+	starts := make([]int, 0, len(examples)+len(consumedSpans))
+	for _, ex := range examples {
+		starts = append(starts, ex.Span.StartOffset)
+	}
+	for _, span := range consumedSpans {
+		starts = append(starts, span.StartOffset)
+	}
+	for _, c := range doc.TagComments {
+		if c.Target != TagTargetSection {
+			continue
+		}
+		from, to := sectionRange(doc, c.Span.EndOffset)
+		covered := false
+		for _, offset := range starts {
+			if from <= offset && offset < to {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			diagnostics = append(diagnostics, tagCoversNoExample(c.Span))
+		}
+	}
+
 	// A table or fence that doesn't attach to a step is just Markdown content,
 	// not a mistake — it produces no diagnostic.
 
@@ -225,6 +253,24 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		Diagnostics: diagnostics,
 		Consumed:    consumedSpans,
 	}
+}
+
+// sectionRange is the offsets a section spans: from the first heading at or
+// after offset to the next heading of the same or a higher level, or the end of
+// the document.
+func sectionRange(doc Doc, offset int) (int, int) {
+	for i, heading := range doc.Headings {
+		if heading.Span.StartOffset < offset {
+			continue
+		}
+		for _, later := range doc.Headings[i+1:] {
+			if later.Level <= heading.Level {
+				return heading.Span.StartOffset, later.Span.StartOffset
+			}
+		}
+		return heading.Span.StartOffset, math.MaxInt
+	}
+	return offset, offset
 }
 
 func hasError(diagnostics []Diagnostic) bool {

@@ -113,6 +113,17 @@ public static class Diagnostics
         "whole example. Add a `---` or a heading above the comment to start a new example.",
         span);
 
+    /// <summary>
+    /// A tag comment above a heading whose section, subsections included, holds no example. It
+    /// tags nothing just as one above prose does, and gets the same code: the section was declared
+    /// to hold examples and none of its paragraphs runs (#220).
+    /// </summary>
+    public static Diagnostic TagCoversNoExample(Span span) => new(
+        Severity.Error,
+        DiagnosticCode.TagAttachesToNothing,
+        "This tag comment tags nothing: there is no example in what it covers.",
+        span);
+
     public static Diagnostic ErrorFenceWithoutStep(Span span) => new(
         Severity.Error,
         DiagnosticCode.ErrorFenceWithoutStep,

@@ -191,6 +191,20 @@ module Varar
         end
         flush.call
 
+        # A tag comment above a heading tags a section; one that covers no
+        # example tags nothing (#220). A section a reference consumes runs where
+        # it is referenced, so its candidates still count as covered.
+        starts = examples.map { |ex| ex.span.start_offset } +
+                 doc.examples.select { |ex| consumed.call(ex) }.map { |ex| ex.span.start_offset }
+        doc.tag_comments.each do |c|
+          next unless c.target == 'section'
+
+          from, to = section_range(doc, c.span.end_offset)
+          next if starts.any? { |offset| from <= offset && (to.nil? || offset < to) }
+
+          diagnostics << Diagnostics.tag_covers_no_example(c.span)
+        end
+
         consumed_spans = doc.examples.select { |ex| consumed.call(ex) }.map(&:span)
         # An oath in which nothing runs (#220) — unless a reference runs its
         # paragraphs elsewhere, or another error already says why.
@@ -207,6 +221,18 @@ module Varar
       def anchor_span(doc)
         doc.headings.first&.span || doc.examples.first&.span ||
           Span.new(start_offset: 0, end_offset: 0, start_line: 1, start_col: 1, end_line: 1, end_col: 1)
+      end
+
+      # The offsets a section spans: from the first heading at or after
+      # `offset` to the next heading of the same or a higher level, or (nil) the
+      # end of the document.
+      def section_range(doc, offset)
+        at = doc.headings.index { |h| h.span.start_offset >= offset }
+        return [offset, offset] if at.nil?
+
+        heading = doc.headings[at]
+        later = doc.headings[(at + 1)..].find { |h| h.level <= heading.level }
+        [heading.span.start_offset, later&.span&.start_offset]
       end
 
       # ADR 0017 §1. Name every example of one oath, in document order. A

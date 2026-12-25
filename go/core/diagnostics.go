@@ -142,6 +142,17 @@ func tagAttachesToNothing(span Span) Diagnostic {
 	}
 }
 
+// tagCoversNoExample: a tag comment above a heading whose section, subsections
+// included, holds no example. It tags nothing just as one above prose does, and
+// gets the same code: the section was declared to hold examples and none of its
+// paragraphs runs (#220).
+func tagCoversNoExample(span Span) Diagnostic {
+	return Diagnostic{
+		Code: CodeTagAttachesToNothing, Severity: SeverityError, Span: span,
+		Message: "This tag comment tags nothing: there is no example in what it covers.",
+	}
+}
+
 // oathWithoutExamples: an oath the planner found no example in — a spec written
 // ahead of its steps, or a document that is not an oath at all. Not reported
 // when a reference runs the oath's paragraphs elsewhere, or when another error
