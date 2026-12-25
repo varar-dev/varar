@@ -190,7 +190,7 @@ step-file registry, and puts `failure` on the run context before releasing.
 | --- | --- | --- |
 | Java, Kotlin | type | the state implements `AutoCloseable` |
 | C# | type | the state implements `IAsyncDisposable` or `IDisposable` |
-| Rust | type | the state (or a field) implements `Drop`; the executor drops the state when the example ends, so there is nothing to add but the guarantee |
+| Rust | type | what the state holds implements `Drop`; the executor drops the state when the example ends, so there is nothing to add but the guarantee |
 | TypeScript | value | `use(resource)` with `Symbol.asyncDispose` / `Symbol.dispose` |
 | Python | value | the factory is a generator or async generator that `yield`s the state, as a pytest fixture does; what follows the `yield` is the release |
 | Go | value | `use(closer)` with `io.Closer` |
@@ -268,3 +268,45 @@ release; each port writes it in its own mechanism. `parity.json` gains a `releas
    one of its own methods throws, misses every sensor mismatch.
 2. **A release error is reported in addition** to a failed example's own
    failure, never instead of it (section 4).
+
+## Implementation notes (2026-12-25, #200)
+
+Where a port's spelling departs from the TypeScript shape, and why it stays.
+
+- **Dart: the factory is a `Function?`.** Dart has neither overloads nor union
+  types, so no one static type accepts both `() => C` and `(RunContext) => C`.
+  `steps()` checks the parameters when it is called, which is when the step
+  file loads, not while an example runs. Handlers are plain `Function`s in
+  this port already.
+- **Rust: `fail_release`.** A second panic while a thread unwinds aborts the
+  process, so a state whose two fields both fail to drop cannot report the
+  second with `panic!`. `fail_release` panics when it can and records
+  otherwise. A plain `panic!` in `drop` remains a release error.
+- **Rust: no `C: Default`.** A state that owns a server has no default; the
+  factory must supply it.
+- **Rust: every state is dropped when the example ends,** including the ones
+  a stimulus replaced: per step file the last state first, then the replaced
+  ones, newest first. Dropping a replaced state at once (the first
+  implementation) released whatever only it held in the middle of the example,
+  before `failure` was set. With a custom `release_context` port, that port
+  receives the last state and the replaced ones are dropped after it.
+- **Rust: the resource sits behind an `Rc` in the state.** Each step receives
+  a clone of the state (`C: Clone`), and the clone is dropped when the step
+  returns. A `Drop` on the state type itself would therefore run after every
+  step; a `Drop` on something the state shares through `Rc` runs once.
+- **.NET: a state that releases derives from `Value`.** Every state in this
+  port is a `Value`; ADR 0021 adds nothing to that. A `Dispose` that releases
+  several things throws an `AggregateException`, and each inner exception is
+  one release failure — the same type section 4 names for reporting them.
+- **Java, Kotlin: suppressed exceptions are release failures,** at any depth.
+  A `close()` that uses try-with-resources reports its second error suppressed
+  on its first, so the exception thrown and everything suppressed on it,
+  recursively, are each reported.
+- **Python: release errors are found along `__context__`.** Nested `with`
+  blocks and `ExitStack` all exit when one raises, but only the last error
+  leaves the generator, each earlier one chained as its `__context__`. The
+  walk stops at `raise … from …` and at the example's own failure. Its cost:
+  release code that translates an error inside an `except` without `from`
+  reports both the original and the translation.
+- **Python: `failure` is set when the generator resumes.** That is section 3
+  as written: absent while the example runs, set before any release.
