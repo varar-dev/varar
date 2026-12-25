@@ -31,6 +31,7 @@ If the `varar` MCP tools are available, use them:
 | --- | --- |
 | Which steps exist, and how often each is used | `list_steps` |
 | What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` |
+| Which paragraphs run and which are only prose | `list_prose` |
 | Preview a rename | `plan_rename` |
 | Rename a step and every sentence it matches | `rename_step` |
 | Accept deliberate drift for one oath | `accept_drift` |
@@ -52,6 +53,10 @@ old wording.
   retypes a parameter (each sentence would need a value) and when it would turn
   explanation elsewhere into an example. Then edit by hand, deliberately, and
   check `diagnostics` afterwards.
+- **After implementing an oath that was written first, check `list_prose`.**
+  A paragraph that never matched a step is prose and fails nothing. Account for
+  every paragraph it lists: it is explanation, or it still needs a step. A
+  section meant to hold an example that shows `examples: 0` is not done.
 - **After editing oaths or steps, check diagnostics.** In Claude Code, the
   language server also reports them on `.md` files after each edit.
 
