@@ -1,0 +1,8 @@
+target: python-pytest (pytest in pyproject.toml)
+created varar.config.json
+created varar/deep-thought.md
+created tests/varar/deep_thought.steps.py
+created .gitattributes
+left pyproject.toml alone (pytest only collects under testpaths, and this one is not a shape init can edit safely). Add this yourself:
+    testpaths = [ …, "varar" ]
+run: uv run pytest

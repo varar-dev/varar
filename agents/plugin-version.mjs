@@ -19,8 +19,8 @@ const PLUGIN = 'agents/claude/varar'
 // Each place a version is written, as [file, pattern capturing the version].
 const PINS = [
   [`${PLUGIN}/.claude-plugin/plugin.json`, /"version": "([^"]*)"/],
-  [`${PLUGIN}/.lsp.json`, /@varar\/lsp@([^"]*)"/],
-  [`${PLUGIN}/.mcp.json`, /@varar\/cli@([^"]*)"/],
+  [`${PLUGIN}/.lsp.json`, /@varar\/server@([^"]*)"/],
+  [`${PLUGIN}/.mcp.json`, /@varar\/server@([^"]*)"/],
   ['.claude-plugin/marketplace.json', /"ref": "v([^"]*)"/],
 ]
 
@@ -38,7 +38,7 @@ function stamp(version) {
 
 function check() {
   const problems = []
-  const expected = JSON.parse(read('typescript/packages/cli/package.json')).version
+  const expected = JSON.parse(read('typescript/packages/server/package.json')).version
   for (const [file, pattern] of PINS) {
     const found = pattern.exec(read(file))?.[1]
     if (found !== expected) {
@@ -49,11 +49,6 @@ function check() {
   for (const entry of readdirSync(join(ROOT, 'examples'), { withFileTypes: true })) {
     if (entry.isDirectory() && !entry.name.startsWith('.') && !setup.includes(`\`${entry.name}\``)) {
       problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: no row for example project ${entry.name}`)
-    }
-  }
-  for (const lang of JSON.parse(read('languages.json'))) {
-    if (lang.scaffold && !setup.includes(lang.scaffold.code)) {
-      problems.push(`${PLUGIN}/skills/varar-setup/SKILL.md: missing ${lang.label}'s scaffold command "${lang.scaffold.code}"`)
     }
   }
   problems.push(...portableSkillProblems())

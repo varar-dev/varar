@@ -4,13 +4,12 @@
  * group with one tab per language, so the page only ever shows the setup for
  * the language chosen in the header dropdown.
  *
- * Ports with a `varar` CLI show `varar init` and what it scaffolds — the
- * command and the scaffolded steps-file path come from the shared
- * `languages.json` manifest (`stepsPath`) so they never drift from what the
- * port ships. Ports without a CLI show the files to create by hand:
- * `varar.config.json` (the JVM ports list step classes by package wildcard,
- * plus a one-line JUnit suite; Dart adds the one test file that lists its step
- * files), with a link to the runnable sample project to copy the rest from.
+ * Every tab shows the files to create by hand: `varar.config.json` (its steps
+ * glob comes from the shared `languages.json` manifest; the JVM ports list
+ * step classes by package wildcard) and whatever hands the oaths to the test
+ * framework — a vitest config, an RSpec bridge, a one-line JUnit suite, the
+ * Dart test file that lists its step files — or a link to the runnable sample
+ * project to copy it from.
  */
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
 import { LANGUAGES, type SiteLang } from '../lib/site-lang'
@@ -19,23 +18,6 @@ const EXAMPLES_REPO = 'https://github.com/varar-dev/varar-examples/tree/main'
 // A port whose registry publishing is parked is not synced to varar-examples
 // yet; its sample is only in the monorepo.
 const MONOREPO_EXAMPLES = 'https://github.com/varar-dev/varar/tree/main/examples'
-
-// What `varar init` scaffolds, mirrored from each port's CLI. The oath always
-// lands in `varar/` ("varar means oaths"); the steps file lands at the port's
-// conventional `stepsPath` from languages.json; some ports write one more
-// thing.
-const scaffoldOutput = (stepsPath: string, extra?: string): string =>
-  [
-    'created varar.config.json',
-    'created varar/deep-thought.md',
-    `created ${stepsPath}`,
-    ...(extra ? [extra] : []),
-  ].join('\n')
-
-const EXTRA_OUTPUT: Partial<Record<SiteLang, string>> = {
-  ts: 'updated package.json (added "type": "module")',
-  ruby: 'created spec/varar_spec.rb',
-}
 
 // The config every port converges on: oaths in `varar/`, steps found by the
 // port's `stepsGlob` — a file glob everywhere except the JVM, where it is the
@@ -70,10 +52,49 @@ import org.junit.platform.suite.api.Suite
   },
 }
 
-/** Manual-setup ports: where the runnable copy lives. */
+// What hands the oaths to the test framework, for the ports where that is one
+// short file shown inline. Mirrors the sample projects in `examples/`.
+const BRIDGE: Partial<Record<SiteLang, { title: string; lang: string; code: string }>> = {
+  ts: {
+    title: 'vitest.config.ts',
+    lang: 'ts',
+    code: `import vararPlugin from '@varar/vitest'
+import { VararResultsReporter } from '@varar/vitest/reporter'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [vararPlugin()],
+  test: {
+    reporters: ['default', new VararResultsReporter()],
+  },
+})`,
+  },
+  ruby: {
+    title: 'spec/varar_spec.rb',
+    lang: 'ruby',
+    code: `require 'varar/rspec'
+
+Varar::RSpec.generate(root: File.expand_path('..', __dir__))`,
+  },
+}
+
+// The ports whose whole setup fits in this tab: the config, plus the bridge
+// above where there is one.
+const HAND_WIRED: ReadonlySet<SiteLang> = new Set(['ts', 'python', 'ruby'])
+
+/** Where the runnable copy of each port's setup lives. */
 const MANUAL: Partial<
   Record<SiteLang, { samples: ReadonlyArray<{ label: string; slug: string }> }>
 > = {
+  ts: {
+    samples: [{ label: 'TypeScript', slug: 'typescript-vitest' }],
+  },
+  python: {
+    samples: [{ label: 'Python', slug: 'python-pytest' }],
+  },
+  ruby: {
+    samples: [{ label: 'Ruby', slug: 'ruby-rspec' }],
+  },
   java: {
     samples: [
       { label: 'Maven', slug: 'java-junit-maven' },
@@ -124,31 +145,55 @@ void main() => runVarar([deepThought]);`,
       const manual = MANUAL[lang.id]
       const suite = lang.id === 'java' || lang.id === 'kotlin' ? JVM_SUITE[lang.id] : undefined
       const harness = HARNESS_NOTE[lang.id]
+      const bridge = BRIDGE[lang.id]
+      const sample = manual && (
+        <p>
+          The{' '}
+          <a
+            href={`${lang.id === 'dart' ? MONOREPO_EXAMPLES : EXAMPLES_REPO}/${manual.samples[0].slug}`}
+          >
+            {manual.samples[0].label} sample project
+          </a>{' '}
+          is a complete, runnable copy you can start from.
+        </p>
+      )
       return (
         <TabItem label={lang.label}>
-          {lang.scaffold ? (
+          {HAND_WIRED.has(lang.id) ? (
             <>
-              <Code code={lang.scaffold.code} lang={lang.scaffold.lang} />
-              <p>One command writes the config and a working example oath:</p>
-              <Code code={scaffoldOutput(lang.stepsPath, EXTRA_OUTPUT[lang.id])} lang="txt" />
-              {lang.id === 'ruby' && (
-                <p>
-                  (With <code>varar-minitest</code> installed instead of <code>varar-rspec</code>,
-                  the bridge lands in <code>test/varar_test.rb</code> and the steps in{' '}
-                  <code>test/varar/</code>.)
-                </p>
-              )}
               <p>
-                <code>varar.config.json</code> decides which Markdown files are oaths and which
-                files bind their steps:
+                <code>varar.config.json</code> at the project root decides which Markdown files
+                are oaths and which files bind their steps:
               </p>
               <Code code={configFor(lang.stepsGlob)} lang="json" title="varar.config.json" />
+              {lang.id === 'ts' && (
+                <p>
+                  The vitest config adds the Varar plugin, which turns each oath into tests, and
+                  the reporter that records the results. Step files are ES modules, so{' '}
+                  <code>package.json</code> also needs <code>"type": "module"</code>:
+                </p>
+              )}
+              {lang.id === 'ruby' && <p>One spec file hands the oaths to RSpec:</p>}
+              {lang.id === 'python' && (
+                <p>
+                  Nothing else: installing <code>pytest-varar</code> is the whole integration, with
+                  no <code>conftest.py</code> and no test file.
+                </p>
+              )}
+              {bridge && <Code code={bridge.code} lang={bridge.lang} title={bridge.title} />}
+              {lang.id === 'ruby' && (
+                <p>
+                  (With <code>varar-minitest</code> instead of <code>varar-rspec</code>, the bridge
+                  is <code>test/varar_test.rb</code> and the steps live in <code>test/varar/</code>{' '}
+                  — see the <a href={`${EXAMPLES_REPO}/ruby-minitest`}>Minitest sample project</a>.)
+                </p>
+              )}
+              {sample}
             </>
           ) : suite && manual ? (
             <>
               <p>
-                The {lang.label} port has no <code>varar init</code> yet, so configuration is two
-                small files you create by hand. <code>varar.config.json</code> decides which
+                Configuration is two small files. <code>varar.config.json</code> decides which
                 Markdown files are oaths — and lists step classes by package wildcard instead of a
                 file glob: <code>varar.*</code> means every step class in the <code>varar</code>{' '}
                 package:
@@ -173,8 +218,7 @@ void main() => runVarar([deepThought]);`,
           ) : lang.id === 'dart' && manual ? (
             <>
               <p>
-                There is no <code>varar init</code> for {lang.label} yet. Create two small files by
-                hand, starting with the <code>varar.config.json</code> that says which Markdown
+                Create two small files, starting with the <code>varar.config.json</code> that says which Markdown
                 files are oaths and where their steps are:
               </p>
               <Code title="varar.config.json" lang="json" code={configFor(lang.stepsGlob)} />
@@ -184,20 +228,13 @@ void main() => runVarar([deepThought]);`,
                 the <code>deepThought</code> you define in the next step:
               </p>
               <Code code={DART_HARNESS.code} lang="dart" title={DART_HARNESS.title} />
-              <p>
-                The{' '}
-                <a href={`${MONOREPO_EXAMPLES}/${manual.samples[0].slug}`}>
-                  {manual.samples[0].label} sample project
-                </a>{' '}
-                is a complete, runnable copy you can start from.
-              </p>
+              {sample}
             </>
           ) : (
             manual && (
               <>
                 <p>
-                  The {lang.label} port has no <code>varar init</code> yet, so create{' '}
-                  <code>varar.config.json</code> at the project root by hand. It decides which
+                  Create <code>varar.config.json</code> at the project root. It decides which
                   Markdown files are oaths and which files bind their steps:
                 </p>
                 <Code code={configFor(lang.stepsGlob)} lang="json" title="varar.config.json" />

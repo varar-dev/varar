@@ -1,0 +1,7 @@
+target: python-pytest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created tests/varar/deep_thought.steps.py
+created .gitattributes
+run: uv add --dev "pytest-varar>=1.2.3"
+run: uv run pytest

@@ -1,0 +1,12 @@
+target: csharp-vstest (tests/Shop.Tests/Shop.Tests.csproj)
+created varar.config.json
+created varar/deep-thought.md
+created steps/deep-thought.steps.cs
+created .gitattributes
+left tests/Shop.Tests/Shop.Tests.csproj alone (it is not at the root, so it does not compile steps/). Add this yourself:
+    <ItemGroup>
+      <Compile Include="../../steps/**/*.cs" />
+    </ItemGroup>
+
+    dotnet add tests/Shop.Tests/Shop.Tests.csproj package Varar.TestAdapter --version 1.2.3
+run: dotnet test tests/Shop.Tests/Shop.Tests.csproj

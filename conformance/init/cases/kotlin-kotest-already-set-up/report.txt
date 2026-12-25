@@ -1,0 +1,8 @@
+target: kotlin-kotest (Kotest in build.gradle.kts)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped src/test/kotlin/varar/deep-thought.steps.kt (already exists)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped src/test/kotlin/varar/ExamplesSpec.kt (already exists)
+skipped build.gradle.kts (already has what a run needs)
+run: gradle test

@@ -34,6 +34,11 @@
         "command": "varar.generateStepDefinition",
         "title": "BDD: Generate Step Definition from Selection",
         "category": "BDD"
+      },
+      {
+        "command": "varar.init",
+        "title": "Set Up This Project",
+        "category": "Varar"
       }
     ],
     "menus": {
@@ -56,7 +61,7 @@
     "build": "tsc -p tsconfig.json && node esbuild.mjs"
   },
   "dependencies": {
-    "@varar/lsp": "workspace:*",
+    "@varar/server": "workspace:*",
     "vscode-languageclient": "^12.0.0"
   },
   "devDependencies": {

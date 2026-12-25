@@ -1,0 +1,11 @@
+target: dart-test (asked for)
+skipped varar.config.json (already exists)
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.dart
+skipped .gitattributes (already has varar.lock merge=union)
+left test/varar_test.dart alone (not a shape init can edit safely). Add this yourself:
+    import 'varar/deep_thought.steps.dart';
+
+    // in the list given to runVarar([ … ]):
+      deepThought,
+run: dart test

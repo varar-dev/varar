@@ -1,0 +1,9 @@
+[package]
+name = "example"
+version = "0.1.0"
+edition = "2024"
+
+[[test]]
+name = "varar"
+path = "tests/varar.rs"
+harness = false
