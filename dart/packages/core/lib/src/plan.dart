@@ -570,7 +570,7 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
     for (final collision in ambiguities) {
       diagnostics.add(
         ambiguousMatch(
-          text: block.text.substring(collision.matchStart, collision.matchEnd),
+          text: collapseSoftBreaks(block.text.substring(collision.matchStart, collision.matchEnd)),
           span: liftSpan(lines, block, collision.matchStart, collision.matchEnd),
           candidates: [
             for (final c in collision.candidates)
@@ -588,10 +588,12 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
       stepsByBlock[idx] = [
         for (final hit in hits)
           PlannedStep(
-            text: block.text.substring(hit.matchStart, hit.matchEnd),
+            text: collapseSoftBreaks(block.text.substring(hit.matchStart, hit.matchEnd)),
             matchSpan: liftSpan(lines, block, hit.matchStart, hit.matchEnd),
             paramSpans: [for (final (s, e) in hit.paramSpans) liftSpan(lines, block, s, e)],
-            paramTexts: [for (final (s, e) in hit.paramSpans) block.text.substring(s, e)],
+            paramTexts: [
+              for (final (s, e) in hit.paramSpans) collapseSoftBreaks(block.text.substring(s, e)),
+            ],
             stepDef: hit.stepDef,
             args: hit.args,
             formats: hit.formats,
@@ -753,7 +755,7 @@ int _wordOffset(String haystack, String word) {
   for (final sentence in splitSentences(text)) {
     final hits = [
       for (final h in findHits(sentence.text, ctx.registry, ctx.stepIndex))
-        h.shifted(sentence.startOffset),
+        h.mapped((x) => blockOffset(sentence, x)),
     ];
     final resolved = resolveHits(hits);
     if (resolved.isAmbiguous) {

@@ -1,0 +1,88 @@
+{
+  "examples": [
+    {
+      "name": "A step that wraps across lines",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A step that wraps across lines",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A step that wraps across lines",
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "agent joins with the agent link as \"Coach Lee\""
+        },
+        {
+          "contextKey": {
+            "exampleName": "A step that wraps across lines",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A step that wraps across lines",
+          "matchedExpression": "the coach is {string}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the coach is \"Coach Lee\""
+        }
+      ]
+    },
+    {
+      "name": "A parameter that wraps",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A parameter that wraps",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A parameter that wraps",
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "agent joins with the agent link as \"Coach Kim\""
+        },
+        {
+          "contextKey": {
+            "exampleName": "A parameter that wraps",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A parameter that wraps",
+          "matchedExpression": "the coach is {string}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the coach is \"Coach Kim\""
+        }
+      ]
+    },
+    {
+      "name": "A wrapped blockquote",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A wrapped blockquote",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A wrapped blockquote",
+          "matchedExpression": "agent joins with the agent link as {string}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "agent joins with the agent link as \"Coach Lee\""
+        },
+        {
+          "contextKey": {
+            "exampleName": "A wrapped blockquote",
+            "stepFile": "coach.steps"
+          },
+          "exampleName": "A wrapped blockquote",
+          "matchedExpression": "the coach is {string}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the coach is \"Coach Lee\""
+        }
+      ]
+    }
+  ]
+}

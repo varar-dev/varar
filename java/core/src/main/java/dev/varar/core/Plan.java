@@ -625,7 +625,9 @@ public final class Plan {
                             c.stepDef().expressionSourceLine()));
                 }
                 diagnostics.add(Diagnostics.ambiguousMatch(
-                        text.substring(collision.matchStart(), collision.matchEnd()), span, candidates));
+                        Sentences.collapseSoftBreaks(text.substring(collision.matchStart(), collision.matchEnd())),
+                        span,
+                        candidates));
                 hadAmbiguous = true;
             }
             if (!hadAmbiguous && !result.steps().isEmpty()) {
@@ -637,10 +639,10 @@ public final class Plan {
                     }
                     List<String> paramTexts = new ArrayList<>(hit.paramSpans().size());
                     for (Matcher.ParamSpan p : hit.paramSpans()) {
-                        paramTexts.add(text.substring(p.start(), p.end()));
+                        paramTexts.add(Sentences.collapseSoftBreaks(text.substring(p.start(), p.end())));
                     }
                     blockSteps.add(new PlannedStep(
-                            text.substring(hit.matchStart(), hit.matchEnd()),
+                            Sentences.collapseSoftBreaks(text.substring(hit.matchStart(), hit.matchEnd())),
                             liftSpan(lines, block, hit.matchStart(), hit.matchEnd()),
                             paramSpans,
                             hit.stepDef(),
@@ -804,13 +806,13 @@ public final class Plan {
                         new ArrayList<>(h.paramSpans().size());
                 for (Matcher.ParamSpan p : h.paramSpans()) {
                     paramSpans.add(new Matcher.ParamSpan(
-                            p.start() + sentence.startOffset(), p.end() + sentence.startOffset()));
+                            Sentences.blockOffset(sentence, p.start()), Sentences.blockOffset(sentence, p.end())));
                 }
                 adjusted.add(new Matcher.Hit(
                         h.expression(),
                         h.stepDef(),
-                        h.matchStart() + sentence.startOffset(),
-                        h.matchEnd() + sentence.startOffset(),
+                        Sentences.blockOffset(sentence, h.matchStart()),
+                        Sentences.blockOffset(sentence, h.matchEnd()),
                         h.args(),
                         paramSpans,
                         h.formats()));

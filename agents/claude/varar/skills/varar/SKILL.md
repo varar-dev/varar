@@ -95,7 +95,9 @@ behind it. Reword the prose.
 
 **Sentences split on `.`, `!`, `?` and hard line breaks**, except inside
 backticks or double quotes, in numbers (`3.14`), known abbreviations (`e.g.`)
-or before a lowercase letter.
+or before a lowercase letter. A plain line break inside a paragraph is a soft
+one: it reads as a space, so an expression may wrap across lines. A hard line
+break is a line ending in `\` or two spaces.
 
 ## Where an example begins and ends
 

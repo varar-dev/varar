@@ -393,7 +393,7 @@ module Varar
             cp_end = Offsets.cp_index_for_utf16(block.text, collision.match_end)
             diagnostics << Diagnostics.ambiguous_match(
               AmbiguousInput.new(
-                text: block.text[cp_start...cp_end],
+                text: Sentences.collapse_soft_breaks(block.text[cp_start...cp_end]),
                 span: span,
                 candidates: collision.candidates.map do |c|
                   Candidate.new(
@@ -411,10 +411,12 @@ module Varar
 
           steps_by_block[idx] = result.steps.map do |hit|
             PlannedStep.new(
-              text: Offsets.utf16_slice(block.text, hit.match_start, hit.match_end),
+              text: Sentences.collapse_soft_breaks(Offsets.utf16_slice(block.text, hit.match_start, hit.match_end)),
               match_span: lift_span(source_index, block, hit.match_start, hit.match_end),
               param_spans: hit.param_spans.map { |p| lift_span(source_index, block, p.start, p.end) },
-              param_texts: hit.param_spans.map { |p| Offsets.utf16_slice(block.text, p.start, p.end) },
+              param_texts: hit.param_spans.map do |p|
+                Sentences.collapse_soft_breaks(Offsets.utf16_slice(block.text, p.start, p.end))
+              end,
               step_def: hit.step_def,
               args: hit.args,
               formats: hit.formats
@@ -529,11 +531,12 @@ module Varar
             Hit.new(
               expression: h.expression,
               step_def: h.step_def,
-              match_start: h.match_start + sentence.start_offset,
-              match_end: h.match_end + sentence.start_offset,
+              match_start: Sentences.block_offset(sentence, h.match_start),
+              match_end: Sentences.block_offset(sentence, h.match_end),
               args: h.args,
               param_spans: h.param_spans.map do |p|
-                ParamSpan.new(start: p.start + sentence.start_offset, end: p.end + sentence.start_offset)
+                ParamSpan.new(start: Sentences.block_offset(sentence, p.start),
+                              end: Sentences.block_offset(sentence, p.end))
               end,
               formats: h.formats
             )
