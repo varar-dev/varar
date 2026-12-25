@@ -23,6 +23,15 @@ export type StepSummary = {
   readonly uses: number
 }
 
+export type StepDraft = {
+  // The step definition, ready to paste into a step file.
+  readonly code: string
+  // The expression it declares, with the sentence's values as parameters.
+  readonly expression: string
+  // The language it is written in, chosen from the configured step globs.
+  readonly language: string
+}
+
 export type FileEdit = {
   readonly path: string
   // 0-based LSP coordinates, end exclusive.
@@ -58,6 +67,11 @@ export type VararWorkspace = {
   // matches, broken references, near misses. Read from the step files
   // statically, so it works in every language, without running anything.
   diagnostics(): ReadonlyArray<WorkspaceDiagnostic>
+  // A step definition drafted from a sentence, in the project's step language
+  // and with its snippet template: the same text the editor's "define step"
+  // action inserts. Writes nothing. With `path` (absolute) and `line`
+  // (1-based), the role is guessed from the steps around that line.
+  draftStep(text: string, path?: string, line?: number): StepDraft
   // What each oath runs and what it only says, section by section, keyed by
   // absolute path: the paragraphs that match no step, and how many examples
   // sit beside them.
@@ -100,6 +114,14 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
         code: d.code,
         message: d.message,
       }))
+    },
+    draftStep(text, path, line) {
+      const located =
+        path !== undefined && line !== undefined
+          ? { uri: `file://${path}`, position: { line: line - 1, character: 0 } }
+          : {}
+      const { fullCode, expression, language } = handlers.generateSnippet({ text, ...located })
+      return { code: fullCode, expression, language }
     },
     prose() {
       const out = new Map<string, OathProse>()
