@@ -64,6 +64,17 @@ Diagnostic tagMergesIntoExample({required Span span}) => Diagnostic(
   span: span,
 );
 
+/// A tag comment above a heading whose section, subsections included, holds no
+/// example. It tags nothing just as one above prose does, and gets the same
+/// code: the section was declared to hold examples and none of its paragraphs
+/// runs (#220).
+Diagnostic tagCoversNoExample({required Span span}) => Diagnostic(
+  severity: Severity.error,
+  code: 'tag-attaches-to-nothing',
+  message: 'This tag comment tags nothing: there is no example in what it covers.',
+  span: span,
+);
+
 /// A paragraph the baseline recorded as an example no longer matches any step.
 Diagnostic driftDetected({required String name, required Span span}) => Diagnostic(
   severity: Severity.error,

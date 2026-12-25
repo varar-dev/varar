@@ -8,7 +8,7 @@ use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
     Candidate, Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step,
     reference_cycle, reference_empty, reference_not_found, tag_attaches_to_nothing,
-    tag_merges_into_example,
+    tag_covers_no_example, tag_merges_into_example,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
@@ -225,6 +225,29 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         examples.push(finish_merged(m, &index));
     }
 
+    // A tag comment above a heading tags a section; one that covers no example
+    // tags nothing (#220). A section a reference consumes runs where it is
+    // referenced, so its candidates still count as covered.
+    let starts: Vec<usize> = examples
+        .iter()
+        .map(|ex| ex.span.start_offset)
+        .chain(
+            doc.examples
+                .iter()
+                .filter(|ex| consumed(ex))
+                .map(|ex| ex.span.start_offset),
+        )
+        .collect();
+    for c in &doc.tag_comments {
+        if !matches!(c.target, TagTarget::Section) {
+            continue;
+        }
+        let (from, to) = section_range(doc, c.span.end_offset);
+        if !starts.iter().any(|&offset| from <= offset && offset < to) {
+            diagnostics.push(tag_covers_no_example(c.span));
+        }
+    }
+
     // A table or fence that doesn't attach to a step is just Markdown content,
     // not a mistake — it produces no diagnostic.
 
@@ -239,6 +262,24 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
             .map(|ex| ex.span)
             .collect(),
     }
+}
+
+/// The offsets a section spans: from the first heading at or after `offset` to
+/// the next heading of the same or a higher level, or the end of the document.
+fn section_range(doc: &Doc, offset: usize) -> (usize, usize) {
+    let Some(at) = doc
+        .headings
+        .iter()
+        .position(|h| h.span.start_offset >= offset)
+    else {
+        return (offset, offset);
+    };
+    let heading = &doc.headings[at];
+    let end = doc.headings[at + 1..]
+        .iter()
+        .find(|h| h.level <= heading.level)
+        .map_or(usize::MAX, |h| h.span.start_offset);
+    (heading.span.start_offset, end)
 }
 
 /// ADR 0017 §1. Names every example of one oath, in document order. A

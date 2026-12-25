@@ -247,10 +247,42 @@ public final class Plan {
         }
         if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
 
+        // A tag comment above a heading tags a section; one that covers no example tags nothing
+        // (#220). A section a reference consumes runs where it is referenced, so its candidates
+        // still count as covered.
+        List<Integer> starts = new ArrayList<>();
+        for (PlannedExample ex : examples) starts.add(ex.span().startOffset());
+        for (Span span : consumedSpans) starts.add(span.startOffset());
+        for (Ast.TagComment c : doc.tagComments()) {
+            if (c.target() != Ast.TagTarget.SECTION) continue;
+            int[] range = sectionRange(doc, c.span().endOffset());
+            boolean covered = starts.stream().anyMatch(offset -> range[0] <= offset && offset < range[1]);
+            if (!covered) diagnostics.add(Diagnostics.tagCoversNoExample(c.span()));
+        }
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
         return new ExecutionPlan(doc, nameExamples(examples), diagnostics, consumedSpans);
+    }
+
+    /**
+     * The offsets a section spans: from the first heading at or after {@code offset} to the next
+     * heading of the same or a higher level, or the end of the document.
+     */
+    private static int[] sectionRange(Ast.Doc doc, int offset) {
+        List<Ast.Heading> headings = doc.headings();
+        for (int i = 0; i < headings.size(); i++) {
+            Ast.Heading heading = headings.get(i);
+            if (heading.span().startOffset() < offset) continue;
+            for (Ast.Heading later : headings.subList(i + 1, headings.size())) {
+                if (later.level() <= heading.level()) {
+                    return new int[] {heading.span().startOffset(), later.span().startOffset()};
+                }
+            }
+            return new int[] {heading.span().startOffset(), Integer.MAX_VALUE};
+        }
+        return new int[] {offset, offset};
     }
 
     /**

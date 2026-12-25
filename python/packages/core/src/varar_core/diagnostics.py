@@ -65,6 +65,22 @@ def tag_attaches_to_nothing(span: Span) -> Diagnostic:
     )
 
 
+def tag_covers_no_example(span: Span) -> Diagnostic:
+    """Mirror tagCoversNoExample() from diagnostics.ts.
+
+    A tag comment above a heading whose section, subsections included, holds no
+    example. It tags nothing just as one above prose does, and gets the same
+    code: the section was declared to hold examples and none of its paragraphs
+    runs (#220).
+    """
+    return Diagnostic(
+        severity="error",
+        code="tag-attaches-to-nothing",
+        message="This tag comment tags nothing: there is no example in what it covers.",
+        span=span,
+    )
+
+
 def tag_merges_into_example(span: Span) -> Diagnostic:
     """Mirror tagMergesIntoExample() from diagnostics.ts.
 

@@ -313,6 +313,62 @@
           "stepText": "The total is 12"
         }
       ]
+    },
+    {
+      "name": "Its subsection holds the example",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Its subsection holds the example",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Its subsection holds the example",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 13"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Its subsection holds the example",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Its subsection holds the example",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 13"
+        }
+      ]
+    },
+    {
+      "name": "The example that borrows it",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "The example that borrows it",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "The example that borrows it",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 14"
+        },
+        {
+          "contextKey": {
+            "exampleName": "The example that borrows it",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "The example that borrows it",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 14"
+        }
+      ]
     }
   ]
 }

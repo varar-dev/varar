@@ -5,11 +5,11 @@
       "severity": "error",
       "span": {
         "endCol": 25,
-        "endLine": 68,
-        "endOffset": 1299,
+        "endLine": 101,
+        "endOffset": 1890,
         "startCol": 1,
-        "startLine": 68,
-        "startOffset": 1275
+        "startLine": 101,
+        "startOffset": 1866
       }
     },
     {
@@ -17,11 +17,11 @@
       "severity": "error",
       "span": {
         "endCol": 25,
-        "endLine": 73,
-        "endOffset": 1343,
+        "endLine": 106,
+        "endOffset": 1934,
         "startCol": 1,
-        "startLine": 73,
-        "startOffset": 1319
+        "startLine": 106,
+        "startOffset": 1910
       }
     },
     {
@@ -29,11 +29,11 @@
       "severity": "error",
       "span": {
         "endCol": 21,
-        "endLine": 79,
-        "endOffset": 1438,
+        "endLine": 112,
+        "endOffset": 2029,
         "startCol": 1,
-        "startLine": 79,
-        "startOffset": 1418
+        "startLine": 112,
+        "startOffset": 2009
       }
     },
     {
@@ -53,11 +53,23 @@
       "severity": "error",
       "span": {
         "endCol": 23,
-        "endLine": 76,
-        "endOffset": 1371,
+        "endLine": 109,
+        "endOffset": 1962,
         "startCol": 1,
-        "startLine": 76,
-        "startOffset": 1349
+        "startLine": 109,
+        "startOffset": 1940
+      }
+    },
+    {
+      "code": "tag-attaches-to-nothing",
+      "severity": "error",
+      "span": {
+        "endCol": 19,
+        "endLine": 90,
+        "endOffset": 1670,
+        "startCol": 1,
+        "startLine": 90,
+        "startOffset": 1652
       }
     }
   ],
@@ -927,6 +939,166 @@
       ],
       "tags": [
         "here",
+        "library"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 13. The total is 13",
+      "name": "Its subsection holds the example",
+      "scopeStack": [
+        "Tag comments",
+        "An example in a subsection is enough for its tagged section",
+        "The tagged section holds only prose of its own",
+        "Its subsection holds the example"
+      ],
+      "span": {
+        "endCol": 27,
+        "endLine": 75,
+        "endOffset": 1477,
+        "startCol": 1,
+        "startLine": 75,
+        "startOffset": 1451
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "13"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 9,
+            "endLine": 75,
+            "endOffset": 1459,
+            "startCol": 1,
+            "startLine": 75,
+            "startOffset": 1451
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 9,
+              "endLine": 75,
+              "endOffset": 1459,
+              "startCol": 7,
+              "startLine": 75,
+              "startOffset": 1457
+            }
+          ],
+          "text": "I add 13"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "13"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 26,
+            "endLine": 75,
+            "endOffset": 1476,
+            "startCol": 11,
+            "startLine": 75,
+            "startOffset": 1461
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 26,
+              "endLine": 75,
+              "endOffset": 1476,
+              "startCol": 24,
+              "startLine": 75,
+              "startOffset": 1474
+            }
+          ],
+          "text": "The total is 13"
+        }
+      ],
+      "tags": [
+        "library",
+        "parent"
+      ]
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The total is 14",
+      "name": "The example that borrows it",
+      "scopeStack": [
+        "Tag comments",
+        "A tagged section that is referenced still counts",
+        "The example that borrows it"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 88,
+        "endOffset": 1650,
+        "startCol": 1,
+        "startLine": 86,
+        "startOffset": 1607
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "14"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 9,
+            "endLine": 82,
+            "endOffset": 1571,
+            "startCol": 1,
+            "startLine": 82,
+            "startOffset": 1563
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 9,
+              "endLine": 82,
+              "endOffset": 1571,
+              "startCol": 7,
+              "startLine": 82,
+              "startOffset": 1569
+            }
+          ],
+          "text": "I add 14"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "14"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 16,
+            "endLine": 88,
+            "endOffset": 1649,
+            "startCol": 1,
+            "startLine": 88,
+            "startOffset": 1634
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 16,
+              "endLine": 88,
+              "endOffset": 1649,
+              "startCol": 14,
+              "startLine": 88,
+              "startOffset": 1647
+            }
+          ],
+          "text": "The total is 14"
+        }
+      ],
+      "tags": [
         "library"
       ]
     }

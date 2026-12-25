@@ -329,6 +329,12 @@ A concept no corpus pins drifts, so this lands with:
   `docs`.
 - Tag diagnostics: `tag-attaches-to-nothing` is an error (a selection would
   quietly shrink), `tag-merges-into-example` a warning (the tags still apply).
+- *Added for #220:* a tag comment above a heading whose section, subsections
+  included, holds no example is `tag-attaches-to-nothing` too. A tagged section
+  is thereby a declaration that it holds an example, which fails from the first
+  run rather than only once drift has a baseline. Candidates a reference
+  consumes count as covered: they run where they are referenced. A tag above
+  the first heading of an oath with no example is not reported yet.
 - Adapters that plan the whole project at once (Go, Ruby, Rust, Dart) fail the
   whole run on a selection file line that selects nothing; those that plan
   per oath (vitest, pytest, unittest, JUnit, Kotest, vstest) fail that oath
