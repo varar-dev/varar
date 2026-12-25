@@ -4,6 +4,7 @@ import { TextDocument } from 'vscode-languageserver-textdocument'
 import { buildHandlers } from './handlers.ts'
 import { createNodeFileSystem } from './node-file-system.ts'
 import { createNodeGrammarLoader } from './node-grammar-loader.ts'
+import { type OathProse, proseReport } from './prose.ts'
 import type { Range } from './protocol.ts'
 import { type AddToGroupResult, type AddToLockResult, createStore } from './store.ts'
 import { uriToPath } from './uri.ts'
@@ -45,6 +46,7 @@ export type WorkspaceDiagnostic = {
   readonly message: string
 }
 
+export type { OathProse, ProseParagraph, SectionProse } from './prose.ts'
 export type { AddToGroupResult, AddToLockResult } from './store.ts'
 
 export type VararWorkspace = {
@@ -56,6 +58,10 @@ export type VararWorkspace = {
   // matches, broken references, near misses. Read from the step files
   // statically, so it works in every language, without running anything.
   diagnostics(): ReadonlyArray<WorkspaceDiagnostic>
+  // What each oath runs and what it only says, section by section, keyed by
+  // absolute path: the paragraphs that match no step, and how many examples
+  // sit beside them.
+  prose(): ReadonlyMap<string, OathProse>
   // Accept drift for one oath: its paragraphs that stopped being examples
   // are recorded as prose in varar.lock.
   acceptDrift(path: string): Promise<void>
@@ -94,6 +100,11 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
         code: d.code,
         message: d.message,
       }))
+    },
+    prose() {
+      const out = new Map<string, OathProse>()
+      for (const [path, { doc, plan }] of store.index().oaths) out.set(path, proseReport(doc, plan))
+      return out
     },
     addToGroup: (group, path, line) => store.addToGroup(group, path, line),
     async addToLock(path, line) {

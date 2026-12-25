@@ -84,6 +84,17 @@ const TOOLS = [
     },
   },
   {
+    name: 'list_prose',
+    description:
+      'What each oath runs and what it only says, section by section: the number of examples, and every paragraph that matches no step, with its line and text. After writing an oath before its steps exist, read this and account for each paragraph: it is explanation, or it still needs a step. A section that is meant to hold an example and has none shows here with examples: 0.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'Only this oath (relative path). Default: all.' },
+      },
+    },
+  },
+  {
     name: 'plan_rename',
     description:
       'Preview renaming a step expression: the edit to the step definition and to every sentence it matches. Writes nothing. Refuses a rename that adds or retypes a parameter, or that would turn explanation into an example.',
@@ -238,6 +249,17 @@ export function createMcpServer(
           .filter((d) => only === undefined || d.path === only)
           .map((d) => ({ ...d, path: rel(d.path) }))
         return { diagnostics }
+      }
+      case 'list_prose': {
+        const only = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined
+        const oaths = [...workspace.prose()]
+          .filter(([path]) => only === undefined || path === only)
+          .map(([path, report]) => ({ path: rel(path), ...report }))
+          .sort((a, b) => a.path.localeCompare(b.path))
+        if (only !== undefined && oaths.length === 0) {
+          throw new ToolError(`${String(args.path)} is not an oath: the docs globs don't match it.`)
+        }
+        return { oaths }
       }
       case 'plan_rename':
       case 'rename_step': {

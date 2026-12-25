@@ -68,6 +68,7 @@ test('tools/list names the tools', async () => {
     'init',
     'list_steps',
     'diagnostics',
+    'list_prose',
     'plan_rename',
     'rename_step',
     'accept_drift',
@@ -427,6 +428,84 @@ test('the server reports the version of @varar/server', async () => {
     params: { protocolVersion: '2025-06-18' },
   })
   expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
+})
+
+test('list_prose reports, per section, the examples and the paragraphs that match no step', async () => {
+  writeFileSync(
+    join(dir, 'a.md'),
+    [
+      'An opening line of explanation.',
+      '',
+      '# A',
+      '',
+      'Given I greet "world"',
+      '',
+      '## Planned',
+      '',
+      'The moon answers.',
+      'It is polite.',
+      '',
+      '- the greeting is "hi"',
+      '- a list item that matches nothing',
+      '',
+    ].join('\n'),
+  )
+  writeFileSync(join(dir, 'b.md'), '# B\n\nNothing here runs.\n')
+  expect((await callTool('list_prose')).structuredContent).toEqual({
+    oaths: [
+      {
+        path: 'a.md',
+        examples: 2,
+        sections: [
+          {
+            headings: [],
+            examples: 0,
+            prose: [{ line: 1, text: 'An opening line of explanation.' }],
+          },
+          { headings: ['A'], examples: 1, prose: [] },
+          {
+            headings: ['A', 'Planned'],
+            examples: 1,
+            prose: [
+              { line: 9, text: 'The moon answers.\nIt is polite.' },
+              { line: 13, text: 'a list item that matches nothing' },
+            ],
+          },
+        ],
+      },
+      {
+        path: 'b.md',
+        examples: 0,
+        sections: [
+          { headings: ['B'], examples: 0, prose: [{ line: 3, text: 'Nothing here runs.' }] },
+        ],
+      },
+    ],
+  })
+  const one = (await callTool('list_prose', { path: 'b.md' })).structuredContent as {
+    oaths: ReadonlyArray<{ path: string }>
+  }
+  expect(one.oaths.map((o) => o.path)).toEqual(['b.md'])
+  expect((await callTool('list_prose', { path: 'nope.md' })).isError).toBe(true)
+})
+
+test('list_prose does not call a paragraph prose when a reference runs it elsewhere', async () => {
+  writeFileSync(
+    join(dir, 'a.md'),
+    '# A\n\n## Setup\n\nGiven I greet "world"\n\n## Use\n\n[Setup](#setup)\n\nthe greeting is "hi"\n',
+  )
+  expect((await callTool('list_prose', { path: 'a.md' })).structuredContent).toEqual({
+    oaths: [
+      {
+        path: 'a.md',
+        examples: 1,
+        sections: [
+          { headings: ['A', 'Setup'], examples: 0, prose: [] },
+          { headings: ['A', 'Use'], examples: 1, prose: [] },
+        ],
+      },
+    ],
+  })
 })
 
 test('init sets up a project that has no config, and the other tools then see it', async () => {
