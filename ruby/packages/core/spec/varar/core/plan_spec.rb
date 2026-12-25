@@ -179,6 +179,28 @@ module Varar
         )
         expect(result.examples.map { |ex| step_texts(ex) }).to eq([['I withdraw 40']])
       end
+
+      it 'reports an oath that plans no example once, at its first heading (#220)' do
+        result = plan_source("Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.", Registries.create_registry)
+        expect(result.diagnostics.length).to eq(1)
+        diagnostic = result.diagnostics[0]
+        expect([diagnostic.code, diagnostic.severity]).to eq(%w[oath-without-examples error])
+        expect(diagnostic.message).to eq(
+          'This oath has no example: no sentence in it matches a step. Write the steps, ' \
+          'or leave the file out of the `docs` globs in varar.config.json.'
+        )
+        expect([diagnostic.span.start_line, diagnostic.span.start_col, diagnostic.span.end_line]).to eq([3, 1, 3])
+      end
+
+      it 'reports an oath with no heading at its first paragraph, an empty one at its start' do
+        at = lambda do |source|
+          plan_source(source, Registries.create_registry).diagnostics.map do |d|
+            [d.code, d.span.start_line, d.span.end_offset]
+          end
+        end
+        expect(at.call("\nJust prose.")).to eq([['oath-without-examples', 2, 12]])
+        expect(at.call('')).to eq([['oath-without-examples', 1, 0]])
+      end
     end
   end
 end

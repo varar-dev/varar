@@ -21,6 +21,7 @@ export type DiagnosticCode =
   | 'near-miss'
   | 'tag-attaches-to-nothing'
   | 'tag-merges-into-example'
+  | 'oath-without-examples'
 
 export type Candidate = {
   readonly expression: string
@@ -34,6 +35,21 @@ export type AmbiguousInput = {
   readonly candidates: ReadonlyArray<Candidate>
 }
 
+// An oath that plans no example (#220). A file the `docs` globs match is
+// declared an oath, so one in which nothing runs is a mistake: an oath written
+// ahead of its steps, or a document that is not an oath at all. Not reported
+// when a reference runs the oath's paragraphs elsewhere, or when another error
+// already explains why nothing was planned.
+export function oathWithoutExamples(input: { readonly span: Span }): Diagnostic {
+  return {
+    severity: 'error',
+    code: 'oath-without-examples',
+    message:
+      'This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.',
+    span: input.span,
+  }
+}
+
 // A tag comment (ADR 0020) whose next block is not a heading or a paragraph
 // that belongs to an example: it tags nothing. An error, because a selection
 // by tag would quietly shrink by the examples its author meant to tag.
@@ -43,6 +59,19 @@ export function tagAttachesToNothing(input: { readonly span: Span }): Diagnostic
     code: 'tag-attaches-to-nothing',
     message:
       'This tag comment tags nothing: put it directly above a heading, or above a paragraph that is an example.',
+    span: input.span,
+  }
+}
+
+// A tag comment above a heading (ADR 0020) whose section, subsections included,
+// holds no example. It tags nothing just as one above prose does, and gets the
+// same code: the section was declared to hold examples and none of its
+// paragraphs runs (#220).
+export function tagCoversNoExample(input: { readonly span: Span }): Diagnostic {
+  return {
+    severity: 'error',
+    code: 'tag-attaches-to-nothing',
+    message: 'This tag comment tags nothing: there is no example in what it covers.',
     span: input.span,
   }
 }
@@ -74,7 +103,7 @@ export function ambiguousMatch(input: AmbiguousInput): Diagnostic {
 
 // A paragraph the baseline recorded as an example no longer matches any step:
 // drift. Rides the shared Diagnostic rail so every surface reports it the same
-// way — a non-zero CLI exit, a failing vitest/pytest test, an LSP squiggle.
+// way — a failing vitest/pytest test, an LSP squiggle.
 // `span` points at the drifted paragraph. Cleared by accepting (update mode).
 export function driftDetected(input: { readonly name: string; readonly span: Span }): Diagnostic {
   return {

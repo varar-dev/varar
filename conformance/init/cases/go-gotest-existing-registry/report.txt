@@ -1,0 +1,9 @@
+target: go-gotest (go.mod)
+created varar.config.json
+created varar/deep-thought.md
+created deep_thought.steps.go
+created .gitattributes
+skipped state.go (already declares Ctx)
+updated registry.go (registered the deep thought steps)
+skipped oaths_test.go (already runs the oaths)
+run: go test -count=1 ./...

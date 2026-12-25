@@ -132,7 +132,7 @@ export default defineConfig({
             'reference/custom-parameters',
             'reference/editor-support',
             'reference/run-results',
-            'reference/lint',
+            'reference/diagnostics',
             'reference/rename',
             'reference/mcp',
             'reference/example-projects',

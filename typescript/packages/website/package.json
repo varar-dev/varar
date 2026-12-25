@@ -35,7 +35,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@varar/core": "workspace:^",
     "@varar/language": "workspace:^",
-    "@varar/lsp": "workspace:^",
+    "@varar/server": "workspace:^",
     "@varar/varar": "workspace:^",
     "astro": "^7.4.13",
     "codemirror": "^6.0.2",

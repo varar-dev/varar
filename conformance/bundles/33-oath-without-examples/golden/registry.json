@@ -1,0 +1,21 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "I add {int}",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "The total is {int}",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "I add amount and expect total",
+      "parameterTypeNames": []
+    }
+  ]
+}

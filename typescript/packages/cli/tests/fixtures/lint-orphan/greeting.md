@@ -1,3 +1,0 @@
-# Greetings
-
-I greet "Aslak".

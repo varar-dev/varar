@@ -1,0 +1,17 @@
+{
+  "diagnostics": [
+    {
+      "code": "oath-without-examples",
+      "severity": "error",
+      "span": {
+        "endCol": 27,
+        "endLine": 1,
+        "endOffset": 26,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      }
+    }
+  ],
+  "examples": []
+}

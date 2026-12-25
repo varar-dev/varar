@@ -1,0 +1,7 @@
+target: csharp-vstest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created steps/deep-thought.steps.cs
+created .gitattributes
+run: dotnet add package Varar.TestAdapter --version 1.2.3
+run: dotnet test

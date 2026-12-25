@@ -28,7 +28,7 @@ export function explainLoadFailure(err: unknown, path: string): unknown {
   }
   if (message.includes('Cannot use import statement outside a module')) {
     return new Error(
-      `cannot load ${path}: step files are ES modules, but the nearest package.json does not say so. Add "type": "module" to it (\`varar init\` does this for you).`,
+      `cannot load ${path}: step files are ES modules, but the nearest package.json does not say so. Add "type": "module" to it.`,
       { cause: err },
     )
   }

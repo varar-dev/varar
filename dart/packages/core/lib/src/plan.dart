@@ -251,6 +251,30 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
   }
   flush();
 
+  // A tag comment above a heading tags a section; one that covers no example
+  // tags nothing (#220). A section a reference consumes runs where it is
+  // referenced, so its candidates still count as covered.
+  final starts = [
+    for (final ex in examples) ex.span.startOffset,
+    for (final ex in doc.examples)
+      if (consumed(ex)) ex.span.startOffset,
+  ];
+  for (final c in doc.tagComments) {
+    if (c.target != TagTarget.section) continue;
+    final (from, to) = _sectionRange(doc, c.span.endOffset);
+    if (!starts.any((offset) => from <= offset && (to == null || offset < to))) {
+      diagnostics.add(tagCoversNoExample(span: c.span));
+    }
+  }
+
+  // An oath in which nothing runs (#220), unless a reference runs its
+  // paragraphs elsewhere or an error above already says why.
+  if (examples.isEmpty &&
+      !doc.examples.any(consumed) &&
+      !diagnostics.any((d) => d.severity == Severity.error)) {
+    diagnostics.add(oathWithoutExamples(span: _anchorSpan(doc)));
+  }
+
   return ExecutionPlan(
     doc: doc,
     examples: _nameExamples(examples),
@@ -261,6 +285,28 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
     ],
   );
 }
+
+// The offsets a section spans: from the first heading at or after [offset] to
+// the next heading of the same or a higher level, or (null) the end of the
+// document.
+(int, int?) _sectionRange(Doc doc, int offset) {
+  for (var i = 0; i < doc.headings.length; i++) {
+    final heading = doc.headings[i];
+    if (heading.span.startOffset < offset) continue;
+    for (final later in doc.headings.skip(i + 1)) {
+      if (later.level <= heading.level) return (heading.span.startOffset, later.span.startOffset);
+    }
+    return (heading.span.startOffset, null);
+  }
+  return (offset, offset);
+}
+
+// Where a diagnostic about the whole oath points: its first heading, else its
+// first paragraph, else the start of the file.
+Span _anchorSpan(Doc doc) =>
+    doc.headings.firstOrNull?.span ??
+    doc.examples.firstOrNull?.span ??
+    const Span(startOffset: 0, endOffset: 0, startLine: 1, startCol: 1, endLine: 1, endCol: 1);
 
 // ADR 0017 §1. Name every example of one oath, in document order. A
 // header-bound row keeps its cell name. Any other example is named by its

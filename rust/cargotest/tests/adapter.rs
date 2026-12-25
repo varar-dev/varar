@@ -312,6 +312,15 @@ mod plan_diagnostics {
         );
     }
 
+    // #220: a prose-only oath runs nothing, so it fails rather than pass by default.
+    #[test]
+    fn a_prose_only_oath_is_one_failing_trial_located_at_its_heading() {
+        let got = failures("p.md", "# Prose\n\nNothing here matches a step.\n", build_registry());
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].0, "p.md::varar:diagnostic:oath-without-examples");
+        assert!(got[0].1.starts_with("p.md:1:1: This oath has no example:"), "{}", got[0].1);
+    }
+
     #[test]
     fn an_oath_without_diagnostics_has_none() {
         assert_eq!(failures("q.md", "# Q\n\nthe answer is 42.\n", build_registry()), vec![]);

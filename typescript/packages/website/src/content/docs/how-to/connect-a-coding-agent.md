@@ -6,7 +6,7 @@ description: Give Claude Code, Codex, OpenCode, Cursor, Copilot, Gemini CLI, Pi 
 This guide connects a coding agent to Varar in three parts, each optional:
 
 - **Skills** teach the agent how oaths behave and how to set Varar up.
-- **The MCP server** (`varar mcp`) gives it tools: list the steps, check the
+- **The MCP server** (`varar-mcp`) gives it tools: list the steps, check the
   oaths for problems, rename a step and every sentence it matches, accept drift.
 - **The language server** reports drift, ambiguous matches and near misses on
   the oath the agent just edited.
@@ -82,7 +82,7 @@ project:
 ```toml
 [mcp_servers.varar]
 command = "npx"
-args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
+args = ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
 ```
 
 **OpenCode** — `opencode.jsonc`, which starts servers in the workspace:
@@ -92,7 +92,7 @@ args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
   "$schema": "https://opencode.ai/config.json",
   "mcp": {
     "servers": {
-      "varar": { "type": "local", "command": ["npx", "-y", "@varar/cli", "mcp"] }
+      "varar": { "type": "local", "command": ["npx", "-y", "-p", "@varar/server", "varar-mcp"] }
     }
   }
 }
@@ -106,7 +106,7 @@ args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
     "varar": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@varar/cli", "mcp", "--root", "${workspaceFolder}"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "${workspaceFolder}"]
     }
   }
 }
@@ -120,7 +120,7 @@ args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
     "varar": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@varar/cli", "mcp"],
+      "args": ["-y", "-p", "@varar/server", "varar-mcp"],
       "cwd": "${workspaceFolder}"
     }
   }
@@ -134,7 +134,7 @@ args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
   "mcpServers": {
     "varar": {
       "command": "npx",
-      "args": ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
     }
   }
 }
@@ -147,13 +147,13 @@ args = ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
   "mcpServers": {
     "varar": {
       "command": "npx",
-      "args": ["-y", "@varar/cli", "mcp", "--root", "/path/to/project"]
+      "args": ["-y", "-p", "@varar/server", "varar-mcp", "--root", "/path/to/project"]
     }
   }
 }
 ```
 
-The tools are described in the [`varar mcp` reference](/reference/mcp/).
+The tools are described in the [MCP server reference](/reference/mcp/).
 
 ### 3. Add the language server
 
@@ -166,7 +166,7 @@ use.
 {
   "lsp": {
     "varar": {
-      "command": ["npx", "-y", "-p", "@varar/lsp", "varar-lsp", "--stdio"],
+      "command": ["npx", "-y", "-p", "@varar/server", "varar-lsp", "--stdio"],
       "extensions": [".md"]
     }
   }
@@ -182,15 +182,15 @@ same problems on request. For Neovim, Helix and other editors, see
 ## Aider
 
 Aider has no MCP or language-server support. Give it the skill as a read-only
-convention file, and let it run the CLI:
+convention file:
 
 ```bash
 curl -o VARAR.md https://raw.githubusercontent.com/varar-dev/varar/main/agents/claude/varar/skills/varar/SKILL.md
 aider --read VARAR.md
 ```
 
-The skill tells it to rename steps with
-[`varar rename`](/reference/rename/), never by hand.
+Without the MCP tools, Aider can't [rename a step](/reference/rename/) safely.
+Rename steps in your editor, and let the test run tell Aider about drift.
 
 ## Your project's style
 
@@ -204,6 +204,5 @@ the working loop to put beside it.
 ## Check it worked
 
 Ask the agent, without naming any tool, to rename a step in one of your oaths.
-A connected agent previews the rename (`plan_rename`, or `varar rename
---dry-run`) and lists every sentence it will rewrite, rather than editing the
-step definition by hand.
+A connected agent previews the rename (`plan_rename`) and lists every sentence
+it will rewrite, rather than editing the step definition by hand.

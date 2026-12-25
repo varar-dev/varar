@@ -1,0 +1,8 @@
+target: python-unittest (varar-unittest in pyproject.toml)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped tests/varar/deep_thought.steps.py (already exists)
+skipped .gitignore (already has .varar/)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped test_varar.py (already exists)
+run: uv run python -m unittest

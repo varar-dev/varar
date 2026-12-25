@@ -3,6 +3,11 @@
 Migration plan for deleting the standalone runner, leaving `varar` as
 `init` + `lint`.
 
+> **Superseded.** The `varar` CLI was later removed altogether: `init` is now a
+> tool of the MCP server and a command of the editor, for every port, and what
+> `lint` reported is in the language server and the MCP `diagnostics` tool.
+> This plan describes the CLI as it was when `run` left it.
+
 **Status: done (2026-09-06).** All four phases landed on `plan/remove-cli-run`.
 The one design question left open — where the reporter's baseline comes from —
 was settled in favour of the **runtime** plan, shipped from the worker on

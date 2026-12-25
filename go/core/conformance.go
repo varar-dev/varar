@@ -594,6 +594,8 @@ func diagnosticCodeString(code DiagnosticCode) string {
 		return "tag-attaches-to-nothing"
 	case CodeTagMergesIntoExample:
 		return "tag-merges-into-example"
+	case CodeOathWithoutExamples:
+		return "oath-without-examples"
 	}
 	return ""
 }

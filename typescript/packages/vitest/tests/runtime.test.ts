@@ -78,7 +78,8 @@ test('VARAR_UPDATE skips the drift gate', () => {
   const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
   const { reporter, diags } = capturingReporter()
   collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline })
-  expect(diags).toEqual([])
+  // The drift is accepted; what remains is an oath in which nothing runs.
+  expect(diags.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 // #121: under a sandboxed pool (workerd, a browser) this process never sees
@@ -88,7 +89,8 @@ test('the inlined update flag accepts drift where the environment cannot say so'
   const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }
   const { reporter, diags } = capturingReporter()
   collectVararExamples('vault.md', 'The vault is sealed.', { reporter, baseline, update: true })
-  expect(diags).toEqual([])
+  // The drift is accepted; what remains is an oath in which nothing runs.
+  expect(diags.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 test('the inlined update flag wins over this process’s own environment', () => {

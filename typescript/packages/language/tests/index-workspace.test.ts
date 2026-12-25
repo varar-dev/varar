@@ -46,7 +46,8 @@ test('an unmatched keyword-led sentence produces NO diagnostic (no Given/When/Th
     stepFiles: [],
     oathFiles: [{ path: '/m.md', source: '# M\n\nGiven I have 5 cukes' }],
   })
-  expect(idx.diagnostics).toEqual([])
+  // Nothing about the sentence — only that the oath as a whole runs nothing.
+  expect(idx.diagnostics.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 test('ambiguous matches surface as ambiguous-match diagnostics', () => {

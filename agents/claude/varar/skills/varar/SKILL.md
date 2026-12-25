@@ -25,20 +25,33 @@ never change the mechanics: those are how the tool works.
 
 ## Tools: use them, don't hand-edit
 
-If the `varar` MCP tools are available, use them. Otherwise the same engine is
-on the command line (`npx @varar/cli …`, Node.js required, any project language):
+If the `varar` MCP tools are available, use them:
 
-| Need | MCP tool | CLI |
-| --- | --- | --- |
-| Which steps exist, and how often each is used | `list_steps` | — |
-| What's wrong across the oaths (drift, ambiguity, broken references, near misses) | `diagnostics` | `varar lint` (TypeScript projects) |
-| Preview a rename | `plan_rename` | `varar rename --dry-run '<old>' '<new>'` |
-| Rename a step and every sentence it matches | `rename_step` | `varar rename '<old>' '<new>'` |
-| Accept deliberate drift for one oath | `accept_drift` | the runner's update flag (below) |
-| Add an example to a `file` group | `add_to_group` | `varar group add <group> <oath>:<line>` |
+| Need | MCP tool |
+| --- | --- |
+| Set Varar up in a project that has no `varar.config.json` | `init` |
+| Which steps exist, and how often each is used | `list_steps` |
+| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, steps no sentence uses) | `diagnostics` |
+| Which paragraphs run and which are only prose | `list_prose` |
+| A step definition drafted for a sentence | `draft_step` |
+| Preview a rename | `plan_rename` |
+| Rename a step and every sentence it matches | `rename_step` |
+| Accept deliberate drift for one oath | `accept_drift` |
+| Hold a paragraph to running before its step exists | `add_to_lock` |
+| Add an example to a `file` group | `add_to_group` |
+
+If they are not, offer to add the MCP server to the agent's configuration:
+`npx -y -p @varar/server varar-mcp` (Node.js required, any project language).
+There is no command-line equivalent. Without the tools, run the project's
+tests to see drift, accept deliberate drift with the runner's update flag
+(below), and after changing an expression by hand, search every oath for the
+old wording.
 
 - **Check `list_steps` before writing a step.** Reuse an existing one rather
   than adding a near-duplicate that splits the vocabulary.
+- **For a sentence with no step, start from `draft_step`.** It writes the
+  definition in the project's step language and template, with the sentence's
+  values as parameters. Paste it into a step file and fill in the body.
 - **Never hand-edit a step expression.** The definition and every sentence that
   matches it must change together, and a missed sentence turns into prose
   without failing anything. Rename refuses, changing nothing, when it can't
@@ -46,6 +59,10 @@ on the command line (`npx @varar/cli …`, Node.js required, any project languag
   retypes a parameter (each sentence would need a value) and when it would turn
   explanation elsewhere into an example. Then edit by hand, deliberately, and
   check `diagnostics` afterwards.
+- **After implementing an oath that was written first, check `list_prose`.**
+  A paragraph that never matched a step is prose and fails nothing. Account for
+  every paragraph it lists: it is explanation, or it still needs a step. A
+  section meant to hold an example that shows `examples: 0` is not done.
 - **After editing oaths or steps, check diagnostics.** In Claude Code, the
   language server also reports them on `.md` files after each edit.
 
@@ -96,6 +113,12 @@ that matches no step**.
   the half that still passes asserts less than the document claims. That is
   why drift exists (below).
 
+**An oath must hold at least one example.** A file the `docs` globs match in
+which no sentence matches a step fails with `oath-without-examples`, in every
+test run. Write its steps; or, if it is documentation and no oath, exclude it
+in `varar.config.json`. An oath whose paragraphs are only run through
+references is exempt.
+
 **An HTML comment is none of these.** It is not prose and not a delimiter:
 two step paragraphs with only a comment between them are one example.
 
@@ -130,9 +153,10 @@ that example.
 ```
 
 A tag comment above a table, a fence, a `---`, prose or nothing is an error
-(`tag-attaches-to-nothing`). One above a paragraph that continues the example
-before it is a warning (`tag-merges-into-example`): put a `---` above the
-comment. Tags are not part of an example's key, so adding one is not drift.
+(`tag-attaches-to-nothing`). So is one above a heading whose section, with its
+subsections, has no example: a tagged section must hold at least one. One above
+a paragraph that continues the example before it is a warning
+(`tag-merges-into-example`): put a `---` above the comment. Tags are not part of an example's key, so adding one is not drift.
 Tag only to put examples in a group (below), never as a label for its own sake.
 
 ## Writing an oath
@@ -240,6 +264,10 @@ https://varar.dev/reference/sensors/
 stops matching, the run fails with `drift` instead of letting a test decay into
 documentation.
 
+- **Written ahead** (an oath whose steps don't exist yet): for each paragraph
+  that is meant to run, call `add_to_lock`. It is drift from then on, so the
+  run fails until a step matches it and no paragraph stays prose unnoticed.
+  Leave paragraphs of explanation alone.
 - **Accidental** (a step renamed, a sentence capitalised): fix the sentence. Don't
   accept the drift.
 - **Deliberate** (setup moved into a referenced section, a claim removed on

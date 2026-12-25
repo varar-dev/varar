@@ -145,7 +145,7 @@ describe('language coverage (drift gate)', () => {
   })
 
   test('the grammar loaders and the VS Code bundler list the same grammars', () => {
-    const nodeLoader = grammarWasms('../../lsp/src/node-grammar-loader.ts')
+    const nodeLoader = grammarWasms('../../server/src/node-grammar-loader.ts')
     const testLoader = grammarWasms('./test-grammar-loader.ts')
     const vscodeBundler = grammarWasms('../../vscode/esbuild.mjs')
     expect(testLoader).toEqual(nodeLoader)

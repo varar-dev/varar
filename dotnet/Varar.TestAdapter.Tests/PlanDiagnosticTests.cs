@@ -50,6 +50,23 @@ public class PlanDiagnosticTests
     }
 
     [Fact]
+    public void AnOathInWhichNoSentenceMatchesAStepIsAFailingTestLocatedAtItsHeading()
+    {
+        // #220
+        using var w = new TempWorkspace("Opening prose.\n\n# Prose\n\nNothing here matches a step.\n");
+
+        var diagnostic = Assert.Single(w.Discover());
+
+        Assert.Equal("varar/d.md::varar:diagnostic:oath-without-examples", diagnostic.FullyQualifiedName);
+        Assert.Equal(3, diagnostic.LineNumber);
+        var result = w.Run(diagnostic);
+        Assert.Equal(TestOutcome.Failed, result.Outcome);
+        Assert.StartsWith(
+            "varar/d.md:3:1: This oath has no example: no sentence in it matches a step.",
+            result.ErrorMessage);
+    }
+
+    [Fact]
     public void AnOathWithoutDiagnosticsHasNoDiagnosticTest()
     {
         using var w = new TempWorkspace("I increment.\n\nThe count is 1.\n");

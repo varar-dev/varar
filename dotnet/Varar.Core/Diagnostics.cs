@@ -26,6 +26,9 @@ public enum DiagnosticCode
     /// <summary>Tag comments (ADR 0020): one that tags nothing, or merges into the open example.</summary>
     TagAttachesToNothing,
     TagMergesIntoExample,
+
+    /// <summary>An oath that plans no example (#220).</summary>
+    OathWithoutExamples,
 }
 
 /// <summary>A diagnostic on the shared rail. Port of <c>diagnostics.ts</c>.</summary>
@@ -53,6 +56,7 @@ public static class Diagnostics
         DiagnosticCode.AmbiguousAnchor => "ambiguous-anchor",
         DiagnosticCode.TagAttachesToNothing => "tag-attaches-to-nothing",
         DiagnosticCode.TagMergesIntoExample => "tag-merges-into-example",
+        DiagnosticCode.OathWithoutExamples => "oath-without-examples",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
 
@@ -71,6 +75,19 @@ public static class Diagnostics
         DiagnosticCode.Drift,
         $"This paragraph was an example and no longer matches any step (drift): \"{name}\".\n" +
         "Fix the step so it matches again, or accept it as prose (run in update mode).",
+        span);
+
+    /// <summary>
+    /// An oath that plans no example (#220). A file the <c>docs</c> globs match is declared an oath,
+    /// so one in which nothing runs is a mistake: an oath written ahead of its steps, or a document
+    /// that is not an oath at all. Not reported when a reference runs the oath's paragraphs
+    /// elsewhere, or when another error already explains why nothing was planned.
+    /// </summary>
+    public static Diagnostic OathWithoutExamples(Span span) => new(
+        Severity.Error,
+        DiagnosticCode.OathWithoutExamples,
+        "This oath has no example: no sentence in it matches a step. Write the steps, or leave the " +
+        "file out of the `docs` globs in varar.config.json.",
         span);
 
     /// <summary>
@@ -94,6 +111,17 @@ public static class Diagnostics
         DiagnosticCode.TagMergesIntoExample,
         "This tag comment is above a paragraph that continues the example before it, so it tags that " +
         "whole example. Add a `---` or a heading above the comment to start a new example.",
+        span);
+
+    /// <summary>
+    /// A tag comment above a heading whose section, subsections included, holds no example. It
+    /// tags nothing just as one above prose does, and gets the same code: the section was declared
+    /// to hold examples and none of its paragraphs runs (#220).
+    /// </summary>
+    public static Diagnostic TagCoversNoExample(Span span) => new(
+        Severity.Error,
+        DiagnosticCode.TagAttachesToNothing,
+        "This tag comment tags nothing: there is no example in what it covers.",
         span);
 
     public static Diagnostic ErrorFenceWithoutStep(Span span) => new(
