@@ -1,0 +1,10 @@
+target: rust-cargotest (Cargo.toml)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped src/varar/deep_thought.steps.rs (already exists)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped src/varar/mod.rs (already registers deep_thought)
+skipped src/lib.rs (already has pub mod varar;)
+skipped tests/varar.rs (already exists)
+skipped Cargo.toml (already has the varar test target)
+run: cargo test

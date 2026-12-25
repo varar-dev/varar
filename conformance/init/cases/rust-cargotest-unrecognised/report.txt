@@ -1,0 +1,21 @@
+target: rust-cargotest (Cargo.toml)
+created varar.config.json
+created varar/deep-thought.md
+created src/varar/deep_thought.steps.rs
+created .gitattributes
+left src/varar/mod.rs alone (not a shape init can edit safely). Add this yourself:
+    #[path = "deep_thought.steps.rs"]
+    pub mod deep_thought;
+
+    // inside build_registry():
+        deep_thought::register(&mut s);
+left src/lib.rs alone (it declares a varar module that is not `pub mod varar;`). Add this yourself:
+    pub mod varar;
+created tests/varar.rs
+left Cargo.toml alone (its varar test target does not turn the harness off). Add this yourself:
+    [[test]]
+    name = "varar"
+    path = "tests/varar.rs"
+    harness = false
+run: cargo add varar-cargotest@1.2.3
+run: cargo test

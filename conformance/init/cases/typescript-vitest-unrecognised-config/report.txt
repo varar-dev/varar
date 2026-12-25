@@ -1,0 +1,19 @@
+target: typescript-vitest (vitest.config.ts)
+created varar.config.json
+created varar/deep-thought.md
+created src/varar/deep-thought.steps.ts
+created .gitattributes
+left vitest.config.ts alone (not a shape init can edit safely). Add this yourself:
+    import vararPlugin from '@varar/vitest'
+    import { VararResultsReporter } from '@varar/vitest/reporter'
+
+    // inside defineConfig({ … }):
+      plugins: [vararPlugin()],
+      test: {
+        reporters: ['default', new VararResultsReporter()],
+      },
+updated package.json (added @varar/varar@^1.2.3, @varar/vitest@^1.2.3, vitest@^5.0.0)
+left package.json alone ("type" is "commonjs", and the step file is an ES module). Add this yourself:
+    "type": "module"
+run: npm install
+run: npx vitest run

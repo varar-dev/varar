@@ -1,0 +1,8 @@
+target: kotlin-kotest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created src/test/kotlin/varar/deep-thought.steps.kt
+created .gitattributes
+created src/test/kotlin/varar/ExamplesSpec.kt
+updated build.gradle.kts (added dev.varar:kotlin, dev.varar:kotest, junit-platform-launcher, useJUnitPlatform(), the oaths as test inputs)
+run: gradle test

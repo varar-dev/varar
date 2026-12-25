@@ -1,0 +1,9 @@
+target: go-gotest (go.mod)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped deep_thought.steps.go (already exists)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped state.go (already declares Ctx)
+skipped registry.go (already registers the deep thought steps)
+skipped oaths_test.go (already runs the oaths)
+run: go test -count=1 ./...

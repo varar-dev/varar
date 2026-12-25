@@ -131,6 +131,19 @@ the expression, so `'the visitor checks out the basket'` becomes
 `'The/the visitor checks out the basket'`. Every sentence that already matched
 still does.
 
+### Set Up This Project
+
+In a project that does not use Varar yet, run **Varar: Set Up This Project**
+from the Command Palette. It writes `varar.config.json`, a first oath with its
+step definition, and what your test framework needs to run them. When the
+project's files do not say which language and test framework it uses, you pick
+one from a list. The *Varar setup* output panel then shows each file that was
+written, anything left for you to add by hand, and the commands to run next.
+
+It never overwrites a file. It is the same setup as the MCP server's
+[`init` tool](/reference/mcp/#setting-a-project-up), which lists the languages
+and test frameworks it knows.
+
 ### Generate Step Definition from selection
 
 Select a sentence in an oath and run **BDD: Generate Step Definition from

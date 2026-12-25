@@ -1,0 +1,9 @@
+target: ruby-minitest (test/varar_test.rb)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped test/varar/deep_thought.steps.rb (already exists)
+skipped .gitignore (already has .varar/)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped test/varar_test.rb (already exists)
+skipped Rakefile (its test task already runs test/varar_test.rb)
+run: bundle exec rake test
