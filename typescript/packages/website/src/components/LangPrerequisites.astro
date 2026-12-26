@@ -5,11 +5,16 @@
  * state its baseline where every other per-language fact already lives, and a
  * reader on too old a runtime learns it before the install rather than from a
  * failure three steps later (#62).
+ *
+ * Its tab bar is hidden: the header's language selector switches it, and the
+ * install step right below shows the same bar, so two in a row read as nested
+ * tabs.
  */
 import { TabItem, Tabs } from '@astrojs/starlight/components'
 import { LANGUAGES } from '../lib/site-lang'
 ---
 
+<div class="lang-prerequisites">
 <Tabs syncKey="lang">
   {
     LANGUAGES.map((lang) => (
@@ -22,3 +27,10 @@ import { LANGUAGES } from '../lib/site-lang'
     ))
   }
 </Tabs>
+</div>
+
+<style>
+  .lang-prerequisites :global(.tablist-wrapper) {
+    display: none;
+  }
+</style>

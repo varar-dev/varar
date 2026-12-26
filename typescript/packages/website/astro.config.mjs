@@ -23,11 +23,11 @@ const nonDefaultLangs = languages.map((l) => l.id).filter((id) => id !== 'ts')
 // choice needs marking). The palette/font selects are dev-only design tools
 // (see src/components/ThemeSelect.astro), so production restores only the
 // language and always renders the default appearance.
-const restoreLang = `var l=localStorage.getItem('var-lang');if(${nonDefaultLangs
+const restoreLang = `var l=localStorage.getItem('varar-lang');if(${nonDefaultLangs
   .map((id) => `l==='${id}'`)
   .join('||')})d.lang=l;`
 const restoreAppearance =
-  "var p=localStorage.getItem('var-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='stix')d.fontProse='stix';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
+  "var p=localStorage.getItem('varar-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='stix')d.fontProse='stix';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
 
 /** @returns {import('astro').AstroIntegration} */
 const restorePrefs = () => ({
