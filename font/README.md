@@ -11,7 +11,7 @@ serves, `typescript/packages/website/public/fonts/VararStave-Bold.woff2`.
 |---|---|
 | `VararStave-Bold.woff2` | Web font |
 | `VararStave-Bold.ttf` | Desktop font |
-| `build.py` | Source. Every glyph is defined here; writes both font files |
+| `build.py` | Source. Every glyph is defined here, letters and digits as skeletons; writes both font files |
 | `specimen.html` | Type tester and character set. Open it in a browser |
 | `specimen.py`, `specimen.template.html` | Generate `specimen.html` |
 
@@ -29,6 +29,32 @@ bytes, so a diff in them means a glyph changed.
 
 The main settings are at the top of `build.py`: `WAIST` is the stroke thickness,
 `FLARE` the thickness at a free end. Set them equal for no flare.
+
+## How a glyph is defined
+
+A letter or digit is a skeleton: a few lines, each a list of points, and how each
+line ends. `build.py` works the outline out from that.
+
+```python
+glyph('M', stave(X), stave(455), line((X, H), (257, 330), (455, H), ends='ii'))
+```
+
+`ends` has one letter for each end of the line. Points in between are sharp bends.
+
+| End | Meaning |
+|---|---|
+| `f` | Free (the default). The stroke flares and is cut level, or plumb if the stroke is shallow |
+| `p` | Plain: no flare. For an end that another stroke hides, or that meets its twin in a point |
+| `i` | Into: the point is the flared end of another line. The stroke's edge runs exactly into that end's corner |
+| `e` | Elbow: a bar that leaves the end of a stave, as in E and L. Their outer edges meet in one corner |
+
+`stave(x)` is an upright line from baseline to cap height. `ring(...)` and
+`diamond(...)` are closed lines, for bowls. A bar along cap height or the baseline
+sits at `BARTOP` or `BARBOT`, so that its flared ends touch the line.
+
+What a skeleton cannot say is written as plain shapes: `clip=` keeps a line inside
+a shape (the crossbar of A), and the accents, Ø and 9 are made from finished glyphs.
+Punctuation is not built from skeletons.
 
 ## Use
 

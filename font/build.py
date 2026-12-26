@@ -1,10 +1,12 @@
 """Varar Stave: a parametric display font. python3 build.py -> VararStave-Bold.{ttf,woff2}
 
 Construction: flared chisel strokes, mitred points, diamond bowls, slanted inner bars.
-Lowercase maps to the capitals. Main knobs: WAIST and FLARE. See README.md.
+Letters and digits are skeletons: lines, and how each line ends (see "skeletons" below). Their
+outlines are computed. Lowercase maps to the capitals. Main knobs: WAIST and FLARE. See README.md.
 """
-from math import hypot
+from math import asin, atan2, cos, hypot, sin, sqrt
 from pathlib import Path
+from typing import NamedTuple
 from shutil import copyfile
 
 from shapely.geometry import LineString, Polygon, box
@@ -79,6 +81,7 @@ def g(name, shape, l=SB, r=SB):
 
 OPEN, DIAG = 22, 10
 
+# ---- outlines of single strokes ----
 def L(p, q, a=1, b=1):
     """Flared stroke p->q; a/b switch the flare on at each end. Steep strokes are cut level."""
     (x0, y0), (x1, y1) = p, q
@@ -95,6 +98,15 @@ def L(p, q, a=1, b=1):
         two.append((x + k, y) if steep else (x, y + k))
     return Polygon(one + two[::-1])
 
+def tip(p, q):
+    """A stroke that is free at p and bends at q: flared at p, and squared off at q, so that its
+    level cut never shows beside the bend."""
+    (x0, y0), (x1, y1) = p, q
+    d = hypot(x0 - x1, y0 - y1)
+    ux, uy = (x0 - x1) / d * 3000, (y0 - y1) / d * 3000   # from q back towards p
+    side = Polygon([(x1 - uy, y1 + ux), (x1 + uy, y1 - ux), (x1 + uy + ux, y1 - ux + uy), (x1 - uy + ux, y1 + ux + uy)])
+    return L(p, q, 1, 0).intersection(side)
+
 def P(*pts, a=0, b=0):
     """Polyline with sharp mitred corners; a/b flare its free ends."""
     pts = list(pts); parts = []
@@ -103,74 +115,213 @@ def P(*pts, a=0, b=0):
     first, last = pts[0], pts[-1]
     core = pts[:]
     if a:
-        parts.append(L(first, pts[1], 1, 0)); core[0] = inset(first, pts[1])
+        parts.append(tip(first, pts[1])); core[0] = inset(first, pts[1])
     if b:
-        parts.append(L(last, pts[-2], 1, 0)); core[-1] = inset(last, pts[-2])
+        parts.append(tip(last, pts[-2])); core[-1] = inset(last, pts[-2])
     parts.append(LineString(core).buffer(WAIST / 2, cap_style=2, join_style=2, mitre_limit=6))
     return unary_union(parts)
 
-def ringd(cx, cy, rx, ry):
-    """Diamond bowl."""
-    o = Polygon([(cx - rx, cy), (cx, cy + ry), (cx + rx, cy), (cx, cy - ry)])
-    j = dict(join_style=2, mitre_limit=8)
-    return o.buffer(WAIST / 2, **j).difference(o.buffer(-WAIST / 2, **j))
+def aim(a, c, side, over=40):
+    """Where to end an unflared stroke from a so that its edge runs exactly through the corner c,
+    and on a little into the stave there. side: +1 if c is left of the direction of travel, else -1."""
+    vx, vy = c[0] - a[0], c[1] - a[1]
+    d = hypot(vx, vy)
+    ang = atan2(vy, vx) - side * asin(WAIST / 2 / d)
+    r = sqrt(d * d - (WAIST / 2) ** 2) + over
+    return (a[0] + r * cos(ang), a[1] + r * sin(ang))
 
-def V_(x, y0=0, y1=H, a=1, b=1):
-    return L((x, y0), (x, y1), a, b)
+def strip(e1, c1, e2, c2):
+    """Unflared stroke between two flared ends e1 and e2: one edge runs through the corner c1, the
+    other through c2. Kept to the box that e1 and e2 span; the ends it joins cover the rest."""
+    vx, vy = c2[0] - c1[0], c2[1] - c1[1]
+    d = hypot(vx, vy)
+    mid = ((c1[0] + c2[0]) / 2, (c1[1] + c2[1]) / 2)
+    for s in (1, -1):
+        ang = atan2(vy, vx) + s * asin(WAIST / d)
+        ux, uy = cos(ang), sin(ang)
+        side = lambda p, o: ux * (p[1] - o[1]) - uy * (p[0] - o[0])
+        if side(e1, c1) * side(mid, c1) > 0 and side(e2, c2) * side(mid, c2) > 0:
+            break
+    else:
+        raise ValueError(f'no stroke fits between {e1} and {e2}')
+    far = 3000
+    band = Polygon([(c1[0] - far * ux, c1[1] - far * uy), (c1[0] + far * ux, c1[1] + far * uy),
+                    (c2[0] + far * ux, c2[1] + far * uy), (c2[0] - far * ux, c2[1] - far * uy)])
+    return band.intersection(box(min(e1[0], e2[0]), min(e1[1], e2[1]), max(e1[0], e2[0]), max(e1[1], e2[1])))
 
+# ---- skeletons ----
+# A glyph is a few lines. A line is its points plus how it ends, one letter for each end:
+#
+#   f  free: the stroke flares and is cut level (plumb, if the stroke is shallow)
+#   p  plain: no flare. For an end that another stroke hides, or that meets its twin in a point
+#   i  into: the point is the flared end of another line; the stroke's edge runs into its corner
+#   e  elbow: a bar leaving the end of a stave. Their outer edges meet in one corner
+#
+# Points in between are sharp bends. Everything else is worked out by `outline`.
 X = FLARE / 2            # centre of a left stave
-EDGE = WAIST / 2 + 6     # centre of a bar at cap height / baseline
+BAR = FLARE / 2          # a bar this far inside cap height / baseline touches the line with its flared ends
+BARTOP, BARBOT = H - BAR, BAR
+EDGE = WAIST / 2 + 6     # the same for the unflared part of a bar: S and the digits
 HI, LO = H - EDGE, EDGE
 
+class Line(NamedTuple):
+    pts: tuple
+    ends: str = 'ff'
+    clip: object = None    # keep only what is inside this shape
+    reach: float = None    # elbow: how far the bar runs past the stave's centre, if its end there is plain
+
+class Ring(NamedTuple):
+    pts: tuple
+
+def line(*pts, ends='ff', clip=None, reach=None):
+    return Line(tuple(pts), ends, clip, reach)
+
+def stave(x, y0=0, y1=H, ends='ff'):
+    return line((x, y0), (x, y1), ends=ends)
+
+def ring(*pts):
+    """Closed line: a bowl. Every point is a sharp bend."""
+    return Ring(tuple(pts))
+
+def diamond(cx, cy, rx, ry):
+    return ring((cx - rx, cy), (cx, cy + ry), (cx + rx, cy), (cx, cy - ry))
+
+def near(p, q):
+    return abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6
+
+def end_at(lines, me, p):
+    """The end of another line at p, as (is it flared, does that line run up and down there)."""
+    for o in lines:
+        if o is me or isinstance(o, Ring):
+            continue
+        for i, j, k in ((0, 1, 0), (-1, -2, 1)):
+            if near(o.pts[i], p):
+                n = o.pts[j]
+                return o.ends[k] == 'f', abs(n[1] - p[1]) > abs(n[0] - p[0])
+    raise ValueError(f'no line ends at {p}')
+
+def corner(lines, me, e, toward):
+    """The corner of the flared end at e that lies nearest toward."""
+    flared, upright = end_at(lines, me, e)
+    if not flared:
+        raise ValueError(f'the end at {e} is not flared, so it has no corner to run into')
+    if upright:
+        return (e[0] + (BAR if toward[0] > e[0] else -BAR), e[1])
+    return (e[0], e[1] + (BAR if toward[1] > e[1] else -BAR))
+
+def into(lines, me, e, a):
+    """The point to draw to, so that the stroke from a runs into the corner of the flared end at e."""
+    c = corner(lines, me, e, a)
+    cross = (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0])
+    return aim(a, c, -1 if cross > 0 else 1)
+
+def stroke(ln, lines):
+    """Outline of one line that is no elbow."""
+    if isinstance(ln, Ring):
+        o = Polygon(ln.pts)
+        j = dict(join_style=2, mitre_limit=8)
+        return o.buffer(WAIST / 2, **j).difference(o.buffer(-WAIST / 2, **j))
+    pts, (a, b) = list(ln.pts), ln.ends
+    if len(pts) == 2 and a == b == 'i':
+        s = strip(pts[0], corner(lines, ln, pts[0], pts[1]), pts[1], corner(lines, ln, pts[1], pts[0]))
+    elif len(pts) == 2 and 'i' not in ln.ends:
+        s = L(pts[0], pts[1], a == 'f', b == 'f')
+    else:
+        if a == 'i':
+            pts[0] = into(lines, ln, ln.pts[0], ln.pts[1])
+        if b == 'i':
+            pts[-1] = into(lines, ln, ln.pts[-1], ln.pts[-2])
+        s = P(*pts, a=a == 'f', b=b == 'f')
+    return s if ln.clip is None else s.intersection(ln.clip)
+
+def elbow(ln, lines, body):
+    """A bar that leaves the end of a stave, as (bar, dip). The bar starts at the stave's outer edge,
+    flared, and keeps inside the body there. The dip is the sliver between the bar's concave outer
+    edge and cap height / baseline: cut from the glyph, it ends the stave on the bar's curve."""
+    (x, y), (x1, y1) = ln.pts
+    if ln.ends[0] != 'e' or y != y1 or y not in (BARTOP, BARBOT):
+        raise ValueError(f'an elbow starts a level bar at BARTOP or BARBOT, not {ln.pts}')
+    top = y == BARTOP
+    flared, _ = end_at(lines, ln, (x, H if top else 0))
+    if ln.reach is None and not flared:
+        raise ValueError(f'the stave end at {x} is plain: say how far the bar reaches')
+    right = x1 > x
+    reach = BAR if ln.reach is None else ln.reach
+    x0 = x - reach if right else x + reach
+    bar = L((x0, y), (x1, y), 1, ln.ends[1] == 'f')
+    ahead = box(x, 0, 3000, H) if right else box(-3000, 0, x, H)
+    lo, hi = min(x0, x1), max(x0, x1)
+    dip = (box(lo, y, hi, H) if top else box(lo, 0, hi, y)).difference(bar)
+    return bar.intersection(body.union(ahead)), dip
+
+def is_elbow(ln):
+    return isinstance(ln, Line) and 'e' in ln.ends
+
+def strokes(lines):
+    """The outline of each line that is no elbow, in order: a glyph pulled apart."""
+    return [U(stroke(ln, lines)) for ln in lines if not is_elbow(ln)]
+
+def outline(lines):
+    """The outline of a skeleton."""
+    body = unary_union([stroke(ln, lines) for ln in lines if not is_elbow(ln)])
+    bars = [elbow(ln, lines, body) for ln in lines if is_elbow(ln)]
+    return U(body, *[b for b, _ in bars]).difference(unary_union([d for _, d in bars]))
+
+SKEL = {}   # name -> lines
+def glyph(name, *lines, l=SB, r=SB):
+    SKEL[name] = lines
+    g(name, outline(lines), l, r)
+
 # ---- letters ----
-def Ashape():
-    outer = Polygon([(40, 0), (215, H), (390, 0)])
-    return U(L((55, 0), (215, H), 1, 0), L((375, 0), (215, H), 1, 0),
-             P((0, 285), (430, 125)).intersection(outer))
-g('A', Ashape(), DIAG, DIAG)
-g('B', U(V_(X), P((X, HI + 37), (318, 525), (X, 372)), P((X, 372), (336, 195), (X, LO - 37))), SB, OPEN - 6)
-g('C', U(P((318, H), (64, 350), (318, 0), a=1, b=1)), 18, OPEN - 6)
-g('D', U(V_(X), P((X, HI + 34), (330, 470), (330, 230), (X, LO - 34))), SB, 30)
-def Ebar(x, r=335, m=295):
-    return [L((x, LO), (x + r, LO), 0, 1), L((x, 325), (x + m, 415), 0, 1), L((x, HI), (x + r, HI), 0, 1)]
-g('E', U(V_(X), *Ebar(X, 275, 235)), SB, OPEN)
-g('F', U(V_(X), *Ebar(X, 275, 230)[1:]), SB, OPEN - 8)
-g('G', U(P((318, H), (64, 350), (300, 25), a=1), L((302, 0), (302, 405), 1, 0), L((310, 357), (192, 357), 0, 1)), 18, SB)
-g('H', U(V_(X), V_(345), P((X, 400), (345, 300))))
-g('I', V_(X))
-g('J', U(P((235, H), (235, 175), (25, 25), a=1, b=0)), OPEN - 6, SB)
-g('K', U(V_(X), L((85, 325), (325, H), 0, 1), L((130, 420), (338, 0), 0, 1)), SB, DIAG)
-g('L', U(V_(X), L((X, LO), (322, LO), 0, 1)), SB, OPEN - 8)
-g('M', U(V_(X), V_(455), P((X, H - 20), (257, 330), (455, H - 20))))
-g('N', U(V_(X), V_(365), L((X + 5, H), (360, 0), 0, 0)))
-def Oshape(rx=150):
-    return U(L((205, H), (205 - rx, 350), 0, 0), L((205 - rx, 350), (205, 0), 0, 0),
-             L((205, H), (205 + rx, 350), 0, 0), L((205 + rx, 350), (205, 0), 0, 0))
-g('O', Oshape(), 18, 18)
-g('P', U(V_(X), P((X, HI + 37), (330, 490), (X, 300))), SB, OPEN - 14)
-g('Q', U(Oshape(), L((225, 215), (365, 0), 0, 1)), 18, 14)
-g('R', U(V_(X), P((X, HI + 37), (330, 505), (X, 335)), L((165, 385), (338, 0), 0, 1)), SB, DIAG)
-g('S', U(P((330, HI), (62, HI), (62, 452), (318, 262), (318, LO), (40, LO), a=1, b=1)), 28, 30)
-g('T', U(V_(185, b=0), L((0, HI), (370, HI))), 12, 12)
-g('U', U(P((X, H), (X, 210), (202, 38), (345, 210), (345, H), a=1, b=1)), SB, SB)
-g('V', U(L((55, H), (210, 0), 1, 0), L((365, H), (210, 0), 1, 0)), DIAG, DIAG)
-g('W', U(L((55, H), (165, 0), 1, 0), L((280, 560), (165, 0), 0, 0), L((280, 560), (395, 0), 0, 0),
-         L((505, H), (395, 0), 1, 0)), DIAG, DIAG)
-g('X', U(L((60, 0), (340, H)), L((340, 0), (60, H))), DIAG, DIAG)
-g('Y', U(L((55, H), (205, 300), 1, 0), L((355, H), (205, 300), 1, 0), V_(205, 0, 330, 1, 0)), DIAG, DIAG)
-g('Z', U(L((0, HI), (345, HI), 1, 0), L((0, LO), (345, LO), 0, 1), flush(345, H - 20, 0, 20)), OPEN, OPEN)
+glyph('A', line((55, 0), (215, H), ends='fp'), line((375, 0), (215, H), ends='fp'),
+      line((0, 285), (430, 125), ends='pp', clip=Polygon([(40, 0), (215, H), (390, 0)])), l=DIAG, r=DIAG)
+glyph('B', stave(X), line((X, H), (318, 525), (X, 372), ends='ip'), line((X, 372), (336, 195), (X, 0), ends='pi'), r=OPEN - 6)
+glyph('C', line((318, H), (64, 350), (318, 0)), l=18, r=OPEN - 6)
+glyph('D', stave(X), line((X, H), (330, 470), (330, 230), (X, 0), ends='ii'), r=30)
+def Ebars(x, r, m, **top):
+    """Bottom, middle and top bar of an E whose stave is centred at x."""
+    return [line((x, BARBOT), (x + r, BARBOT), ends='ef'), line((x, 325), (x + m, 415), ends='pf'),
+            line((x, BARTOP), (x + r, BARTOP), ends='ef', **top)]
+glyph('E', stave(X), *Ebars(X, 275, 235), r=OPEN)
+glyph('F', stave(X), *Ebars(X, 275, 230)[1:], r=OPEN - 8)
+glyph('G', line((318, H), (64, 350), (302, 0), ends='fi'), line((302, 0), (302, 405), ends='fp'),
+      line((310, 357), (192, 357), ends='pf'), l=18)
+glyph('H', stave(X), stave(345), line((X, 400), (345, 300), ends='pp'))
+glyph('I', stave(X))
+glyph('J', line((235, H), (235, 260), (50, 0)), l=OPEN - 6)
+glyph('K', stave(X), line((85, 325), (325, H), ends='pf'), line((130, 420), (338, 0), ends='pf'), r=DIAG)
+glyph('L', stave(X), line((X, BARBOT), (322, BARBOT), ends='ef'), r=OPEN - 8)
+glyph('M', stave(X), stave(455), line((X, H), (257, 330), (455, H), ends='ii'))
+glyph('N', stave(X), stave(365), line((X, H), (365, 0), ends='ii'))
+O = diamond(205, 350, 150, 350)
+glyph('O', O, l=18, r=18)
+glyph('P', stave(X), line((X, H), (330, 490), (X, 300), ends='ip'), r=OPEN - 14)
+glyph('Q', O, line((225, 215), (365, 0), ends='pf'), l=18, r=14)
+glyph('R', stave(X), line((X, H), (330, 505), (X, 335), ends='ip'), line((165, 385), (338, 0), ends='pf'), r=DIAG)
+glyph('S', line((330, HI), (62, HI), (62, 452), (318, 262), (318, LO), (40, LO)), l=28, r=30)
+glyph('T', stave(185, 0, BARTOP, ends='fp'), line((0, BARTOP), (370, BARTOP)), l=12, r=12)
+glyph('U', line((X, H), (X, 210), (202, 38), (345, 210), (345, H)))
+glyph('V', line((55, H), (210, 0), ends='fp'), line((365, H), (210, 0), ends='fp'), l=DIAG, r=DIAG)
+glyph('W', line((55, H), (165, 0), ends='fp'), line((280, 560), (165, 0), ends='pp'), line((280, 560), (395, 0), ends='pp'),
+      line((505, H), (395, 0), ends='fp'), l=DIAG, r=DIAG)
+glyph('X', line((60, 0), (340, H)), line((340, 0), (60, H)), l=DIAG, r=DIAG)
+glyph('Y', line((55, H), (205, 300), ends='fp'), line((355, H), (205, 300), ends='fp'), stave(205, 0, 330, ends='fp'), l=DIAG, r=DIAG)
+glyph('Z', line((0, BARTOP), (345, BARTOP)), line((0, BARBOT), (345, BARBOT)),
+      line((345, BARTOP), (0, BARBOT), ends='ii'), l=OPEN, r=OPEN)
 
 # AE, Oslash, Aring and accents
 ax = 300
-g('AE', U(L((55, 0), (ax + 5, H), 1, 0), V_(ax, 0, H, 1, 0), *Ebar(ax, 270, 230),
-          P((60, 215), (ax, 215)).intersection(Polygon([(55, 0), (ax, H), (ax, 0)]))), DIAG, OPEN)
-g('Oslash', U(Oshape(), D(45, -45, 365, H + 45, 50), lo=-45, hi=H + 45), 12, 12)
+glyph('AE', line((55, 0), (ax + 5, H), ends='fp'), stave(ax, ends='fp'),
+      line((60, 215), (ax, 215), ends='pp', clip=Polygon([(55, 0), (ax, H), (ax, 0)])),
+      *Ebars(ax, 270, 230, reach=WAIST * hypot(1, (ax - 50) / H) / 2 - 5),   # the top bar starts at the diagonal's apex
+      l=DIAG, r=OPEN)
+g('Oslash', U(G['O'][0], D(45, -45, 365, H + 45, 50), lo=-45, hi=H + 45), 12, 12)
 def ring_(cx):
     return dia(cx, 822, 96).difference(dia(cx, 822, 40))
 def dots(cx):
     return unary_union([dia(cx - 88, 800, 62), dia(cx + 88, 800, 62)])
-g('Aring', Ashape().union(ring_(215)), DIAG, DIAG)
-g('Adieresis', Ashape().union(dots(215)), DIAG, DIAG)
+g('Aring', G['A'][0].union(ring_(215)), DIAG, DIAG)
+g('Adieresis', G['A'][0].union(dots(215)), DIAG, DIAG)
 g('Odieresis', G['O'][0].union(dots(205)), 18, 18)
 g('Udieresis', G['U'][0].union(dots(202)))
 g('Eacute', G['E'][0].union(D(165, 745, 240, 875, 78)), SB, OPEN)
@@ -178,25 +329,23 @@ g('Eacute', G['E'][0].union(D(165, 745, 240, 875, 78)), SB, OPEN)
 # ---- digits (tabular) ----
 F, FA = 360, 420
 f = M * F / 2
-def dg(name, shape):
+def centred(name, shape):
     x0, _, x1, _ = shape.bounds
     p = (FA - (x1 - x0)) / 2
     g(name, shape, p, p)
-dg('zero', U(LineString([(180, 20), (54, 200), (54, 500), (180, 680), (306, 500), (306, 200), (180, 20)])
-             .buffer(1).union(Polygon([(180, 20), (54, 200), (54, 500), (180, 680), (306, 500), (306, 200)]))
-             .buffer(WAIST / 2 - 1, join_style=2, mitre_limit=6)
-             .difference(Polygon([(180, 20), (54, 200), (54, 500), (180, 680), (306, 500), (306, 200)])
-                         .buffer(-WAIST / 2, join_style=2, mitre_limit=6))))
-dg('one', U(V_(230), L((235, 640), (60, 500), 0, 1)))
-dg('two', U(P((35, 545), (175, 645), (308, 505), (75, 60), a=1), L((25, LO), (345, LO), 0, 1)))
-dg('three', U(P((25, HI), (290, HI), (140, 410), (312, 235), (30, 25), a=1, b=0)))
-dg('four', U(L((235, H), (62, 215), 1, 0), L((15, 215), (365, 215), 0, 1), V_(262, 0, 420)))
-dg('five', U(P((325, HI), (68, HI), (68, 415), (312, 245), (30, 25), a=1, b=0)))
-six = U(ringd(182, 215, 126, 178), L((58, 215), (262, H), 0, 1))
-dg('six', six)
-dg('seven', U(L((10, HI), (345, HI), 1, 0), L((292, H - 30), (110, 0), 0, 1)))
-dg('eight', U(ringd(180, 535, 106, 140), ringd(180, 200, 126, 165)))
-dg('nine', rotate(six, 180, origin=(180, H / 2)))
+def digit(name, *lines):
+    SKEL[name] = lines
+    centred(name, outline(lines))
+digit('zero', ring((180, 20), (54, 200), (54, 500), (180, 680), (306, 500), (306, 200)))
+digit('one', stave(230), line((235, 640), (60, 500), ends='pf'))
+digit('two', line((35, 545), (175, 645), (308, 505), (75, 60), ends='fp'), line((25, LO), (345, LO), ends='pf'))
+digit('three', line((25, HI), (290, HI), (140, 410), (312, 235), (30, 25), ends='fp'))
+digit('four', line((235, H), (62, 215), ends='fp'), line((15, 215), (365, 215), ends='pf'), stave(262, 0, 420))
+digit('five', line((325, HI), (68, HI), (68, 415), (312, 245), (30, 25), ends='fp'))
+digit('six', diamond(182, 215, 126, 178), line((58, 215), (262, H), ends='pf'))
+digit('seven', line((10, HI), (345, HI), ends='fp'), line((292, H - 30), (110, 0), ends='pf'))
+digit('eight', diamond(180, 535, 106, 140), diamond(180, 200, 126, 165))
+centred('nine', rotate(G['six'][0], 180, origin=(180, H / 2)))
 
 # ---- punctuation ----
 dot = dia(76, 76, 76)

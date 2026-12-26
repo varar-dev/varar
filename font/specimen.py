@@ -3,7 +3,7 @@
 import base64
 from pathlib import Path
 
-from build import HI, L, P, U, V_, X
+from build import SKEL, strokes
 
 HERE = Path(__file__).parent
 
@@ -26,9 +26,7 @@ def path(shape, fill):
 
 def exploded_r():
     """The letter R pulled apart into the strokes it is built from."""
-    stave = V_(X)
-    bow = U(P((X, HI + 37), (330, 505), (X, 335)))
-    leg = U(L((165, 385), (338, 0), 0, 1))
+    stave, bow, leg = strokes(SKEL["R"])
     gap = 12
     return (
         path(stave, "#fff")
