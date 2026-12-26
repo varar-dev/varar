@@ -469,7 +469,8 @@ numbered ` (2)`, the third ` (3)`, and so on, in document order.
 
 A name is for reading, not for identity. What identifies an example — in the
 [drift baseline](#drift-detection), for instance — is its first matching
-paragraph's text in full: hard line breaks collapsed to single spaces, and a
+paragraph's text in full: every run of whitespace, line breaks included,
+collapsed to a single space, and a
 single trailing `.`, `!` or `?` stripped. So renaming a heading renames tests,
 but it is never drift.
 
@@ -477,6 +478,15 @@ but it is never drift.
 
 Varar splits a paragraph into sentences on `.`, `!`, `?`, and hard line breaks,
 with a few guards so real prose doesn't fragment:
+
+- A **soft line break** — a plain line break inside a paragraph — is not a
+  boundary. Markdown renders it as a space, and so does Varar: the line break
+  and the spaces around it read as one space, so a step expression can span a
+  wrapped line, and a `{string}` that wraps captures its words joined by one
+  space.
+- A **hard line break** is: a line that ends in a backslash (`\`) or in two or
+  more spaces, or that is followed by a blank line. The backslash is markup,
+  not part of the sentence.
 
 - Terminators **inside backtick code spans or double-quoted strings** don't
   split — `The message is "Hello, world!"` stays one sentence, so a `{string}`

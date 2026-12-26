@@ -1,0 +1,257 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 20,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 76,
+            "endLine": 5,
+            "endOffset": 251,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 20
+          },
+          "text": "A plain line break inside a paragraph is a soft line break. Markdown renders it\nas a space, and so does the matcher, with the spaces around it. Only a hard\nline break, a line that ends in a backslash or two spaces, ends a sentence."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Soft line breaks"
+      ],
+      "span": {
+        "endCol": 76,
+        "endLine": 5,
+        "endOffset": 251,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 20
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 288,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 75,
+            "endLine": 10,
+            "endOffset": 382,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 288
+          },
+          "text": "Anne's second agent\n   joins with the agent link as \"Coach Lee\", and the coach is \"Coach Lee\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Soft line breaks",
+        "A step that wraps across lines"
+      ],
+      "span": {
+        "endCol": 75,
+        "endLine": 10,
+        "endOffset": 382,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 288
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 411,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 36,
+            "endLine": 15,
+            "endOffset": 495,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 411
+          },
+          "text": "Anne's agent joins with the agent link as \"Coach\nKim\", and the coach is \"Coach Kim\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Soft line breaks",
+        "A parameter that wraps"
+      ],
+      "span": {
+        "endCol": 36,
+        "endLine": 15,
+        "endOffset": 495,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 411
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "blockquote",
+          "segmentMap": [
+            {
+              "sourceOffset": 524,
+              "textOffset": 0
+            },
+            {
+              "sourceOffset": 554,
+              "textOffset": 28
+            }
+          ],
+          "span": {
+            "endCol": 59,
+            "endLine": 20,
+            "endOffset": 610,
+            "startCol": 1,
+            "startLine": 19,
+            "startOffset": 522
+          },
+          "text": "Anne's agent joins with the\nagent link as \"Coach Lee\", and the coach is \"Coach Lee\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Soft line breaks",
+        "A wrapped blockquote"
+      ],
+      "span": {
+        "endCol": 59,
+        "endLine": 20,
+        "endOffset": 610,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 522
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 650,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 42,
+            "endLine": 25,
+            "endOffset": 712,
+            "startCol": 1,
+            "startLine": 24,
+            "startOffset": 650
+          },
+          "text": "Anne's second agent\\\njoins with the agent link as \"Coach Lee\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Soft line breaks",
+        "A hard line break ends a sentence"
+      ],
+      "span": {
+        "endCol": 42,
+        "endLine": 25,
+        "endOffset": 712,
+        "startCol": 1,
+        "startLine": 24,
+        "startOffset": 650
+      },
+      "tags": []
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 19,
+        "endLine": 1,
+        "endOffset": 18,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Soft line breaks"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 34,
+        "endLine": 7,
+        "endOffset": 286,
+        "startCol": 1,
+        "startLine": 7,
+        "startOffset": 253
+      },
+      "text": "A step that wraps across lines"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 26,
+        "endLine": 12,
+        "endOffset": 409,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 384
+      },
+      "text": "A parameter that wraps"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 24,
+        "endLine": 17,
+        "endOffset": 520,
+        "startCol": 1,
+        "startLine": 17,
+        "startOffset": 497
+      },
+      "text": "A wrapped blockquote"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 37,
+        "endLine": 22,
+        "endOffset": 648,
+        "startCol": 1,
+        "startLine": 22,
+        "startOffset": 612
+      },
+      "text": "A hard line break ends a sentence"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md",
+  "tagComments": []
+}

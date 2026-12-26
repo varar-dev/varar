@@ -573,7 +573,7 @@ public static class Plan
             {
                 var span = LiftSpan(lines, block, collision.MatchStart, collision.MatchEnd);
                 diagnostics.Add(Varar.Core.Diagnostics.AmbiguousMatch(
-                    Scanner.Slice(blockText, collision.MatchStart, collision.MatchEnd),
+                    Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, collision.MatchStart, collision.MatchEnd)),
                     span,
                     [.. collision.Candidates
                         .Select(c => new Candidate(c.Expression, c.StepDef.ExpressionSourceFile, c.StepDef.ExpressionSourceLine))]));
@@ -583,13 +583,13 @@ public static class Plan
             if (!hadAmbiguous && result.Steps.Length > 0)
             {
                 stepsByBlock[idx] = result.Steps.Select(hit => new PlannedStep(
-                    Scanner.Slice(blockText, hit.MatchStart, hit.MatchEnd),
+                    Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, hit.MatchStart, hit.MatchEnd)),
                     LiftSpan(lines, block, hit.MatchStart, hit.MatchEnd),
                     [.. hit.ParamSpans.Select(p => LiftSpan(lines, block, p.Start, p.End))],
                     hit.StepDef,
                     hit.Args,
                     hit.Formats,
-                    ParamTexts: [.. hit.ParamSpans.Select(p => Scanner.Slice(blockText, p.Start, p.End))])).ToList();
+                    ParamTexts: [.. hit.ParamSpans.Select(p => Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, p.Start, p.End)))])).ToList();
             }
         }
 
@@ -719,9 +719,9 @@ public static class Plan
             var hits = Matcher.FindHits(sentence.Text, ctx.Registry, ctx.StepIndex);
             var adjusted = hits.Select(h => h with
             {
-                MatchStart = h.MatchStart + sentence.StartOffset,
-                MatchEnd = h.MatchEnd + sentence.StartOffset,
-                ParamSpans = [.. h.ParamSpans.Select(p => new ParamSpan(p.Start + sentence.StartOffset, p.End + sentence.StartOffset))],
+                MatchStart = Sentences.BlockOffset(sentence, h.MatchStart),
+                MatchEnd = Sentences.BlockOffset(sentence, h.MatchEnd),
+                ParamSpans = [.. h.ParamSpans.Select(p => new ParamSpan(Sentences.BlockOffset(sentence, p.Start), Sentences.BlockOffset(sentence, p.End)))],
             }).ToImmutableArray();
 
             switch (Matcher.ResolveHits(adjusted))

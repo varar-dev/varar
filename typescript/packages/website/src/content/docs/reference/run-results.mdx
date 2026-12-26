@@ -112,7 +112,7 @@ optional member works that way.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `name` | `string` | The example's primary paragraph, line breaks collapsed and trailing punctuation stripped |
+| `name` | `string` | The example's primary paragraph, whitespace and line breaks collapsed and trailing punctuation stripped |
 | `status` | `'passed' \| 'failed' \| 'skipped'` | `'failed'` when the example has a `failure` or any `releaseFailures`. `'skipped'` when the run picked a group the example is not in: it did not run, and has neither |
 | `lines` | `ReadonlyArray<number>` | 1-based source lines of the example's steps, in document order |
 | `failure?` | object | What failed in the example's steps. Absent when they all passed |
@@ -232,7 +232,8 @@ varar/library.md	Noor borrowed *Kindred*, due back on June 1, 2026. When she ask
   starting with `#` are ignored.
 - Every other line is an oath path (POSIX, relative to the project root), a
   tab, and the text of one paragraph that produced an example: the paragraph
-  with hard line breaks collapsed to single spaces and a single trailing `.`,
+  with every run of whitespace, line breaks included, collapsed to a single
+  space and a single trailing `.`,
   `!` or `?` removed.
 - Oaths are sorted by path. An oath's paragraphs are in document order, and a
   paragraph that occurs twice is listed twice.

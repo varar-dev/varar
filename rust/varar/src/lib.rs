@@ -27,9 +27,13 @@ pub use value_conv::{FromSlot, ToSlot};
 pub use varar_core::error::{HandlerError, RegistryError};
 pub use varar_core::registry::Registry;
 
-// Releasing what a state acquired (ADR 0021) is Rust's own `Drop`: the state,
-// or a field of it, implements `Drop`, and when an example ends every state it
-// created is dropped, last created first, whatever happened. A panic in `drop`
+// Releasing what a state acquired (ADR 0021) is Rust's own `Drop`: what the
+// state holds implements `Drop`, and when an example ends every state it
+// created is dropped, last created first, whatever happened. That includes the
+// states a stimulus replaced: none is dropped while the example runs. The
+// state holds the resource through an `Rc`, not directly, because each step
+// receives a clone of the state: a `Drop` on the state type itself would run
+// after every step. A panic in `drop`
 // is a release error, reported beside the example's own failure. A factory may
 // take the example's `RunContext` and keep it, to see in `drop` whether the
 // example failed:

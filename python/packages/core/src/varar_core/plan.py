@@ -39,11 +39,10 @@ from varar_core.reference import (
     slugify,
 )
 from varar_core.registry import Registry, StepRegistration
-from varar_core.sentences import split_sentences
+from varar_core.sentences import block_offset, collapse_soft_breaks, split_sentences
 from varar_core.span import (
     SourceIndex,
     Span,
-    cp_index_for_utf16,
     index,
     span_at,
     to_utf16_offset,
@@ -241,13 +240,13 @@ def _plan_block(text: str, ctx: _PlanContext) -> _BlockPlan:
                 Hit(
                     expression=h.expression,
                     step_def=h.step_def,
-                    match_start=h.match_start + sentence.start_offset,
-                    match_end=h.match_end + sentence.start_offset,
+                    match_start=block_offset(sentence, h.match_start),
+                    match_end=block_offset(sentence, h.match_end),
                     args=h.args,
                     param_spans=tuple(
                         type(p)(
-                            start=p.start + sentence.start_offset,
-                            end=p.end + sentence.start_offset,
+                            start=block_offset(sentence, p.start),
+                            end=block_offset(sentence, p.end),
                         )
                         for p in h.param_spans
                     ),
@@ -794,17 +793,9 @@ def _plan_candidate(
             diagnostics.append(
                 ambiguous_match(
                     AmbiguousInput(
-                        text=block.text[  # type: ignore[index]
-                            # slice using cp indices — for span reporting
-                            # we need the UTF-16 text; here we slice the
-                            # Python str for the diagnostic message only.
-                            cp_index_for_utf16(
-                                block.text, collision.match_start
-                            )  # type: ignore[union-attr]
-                             : cp_index_for_utf16(
-                                block.text, collision.match_end
-                            )  # type: ignore[union-attr]
-                        ],
+                        text=collapse_soft_breaks(
+                            utf16_slice(block.text, collision.match_start, collision.match_end)  # type: ignore[union-attr]
+                        ),
                         span=span,
                         candidates=tuple(
                             Candidate(
@@ -822,13 +813,17 @@ def _plan_candidate(
         if not had_ambiguous and result.steps:
             block_steps: list[PlannedStep] = [
                 PlannedStep(
-                    text=utf16_slice(block.text, hit.match_start, hit.match_end),  # type: ignore[union-attr]
-                    match_span=_lift_span(source_index, block, hit.match_start, hit.match_end),
+                    text=collapse_soft_breaks(
+                        utf16_slice(block.text, hit.match_start, hit.match_end)  # type: ignore[union-attr]
+                    ),
+                    match_span=_lift_span(
+                        source_index, block, hit.match_start, hit.match_end
+                    ),
                     param_spans=tuple(
                         _lift_span(source_index, block, p.start, p.end) for p in hit.param_spans
                     ),
                     param_texts=tuple(
-                        utf16_slice(block.text, p.start, p.end)  # type: ignore[union-attr]
+                        collapse_soft_breaks(utf16_slice(block.text, p.start, p.end))  # type: ignore[union-attr]
                         for p in hit.param_spans
                     ),
                     step_def=hit.step_def,
