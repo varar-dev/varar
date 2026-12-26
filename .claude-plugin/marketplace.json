@@ -18,6 +18,19 @@
         "path": "agents/claude/varar",
         "ref": "v0.10.1"
       }
+    },
+    {
+      "name": "varar-example-map",
+      "description": "Turns a finished Example Mapping board into Varar oaths: each rule a heading, each example a paragraph, shown as a diff and written only after you say yes.",
+      "category": "testing",
+      "tags": ["bdd", "example-mapping", "testing", "markdown"],
+      "dependencies": ["varar"],
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/varar-dev/varar.git",
+        "path": "agents/claude/varar-example-map",
+        "ref": "v0.10.1"
+      }
     }
   ]
 }
