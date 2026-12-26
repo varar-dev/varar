@@ -1,0 +1,592 @@
+---
+/**
+ * The front page. It stands outside Starlight: it has its own header and one
+ * look, red in light and dark mode alike. The docs follow the reader's theme.
+ */
+import { Image } from 'astro:assets'
+import '../styles/brand.css'
+import statue from '../assets/varar-logo.webp'
+
+const title = 'Varar: docs your agent can trust'
+const description =
+  'Varar runs the examples in your Markdown docs as tests. If the code does something else, the build fails.'
+const repo = 'https://github.com/varar-dev/varar'
+const url = new URL('/', Astro.site)
+
+const runners = [
+  ['TypeScript', 'Vitest'],
+  ['Java, Kotlin', 'JUnit, Kotest'],
+  ['Python', 'pytest, unittest'],
+  ['Ruby', 'RSpec, minitest'],
+  ['Rust', 'cargo test'],
+  ['C#', 'dotnet test'],
+  ['Go', 'go test'],
+]
+
+const tools = [
+  {
+    name: 'Agent plugin',
+    href: '/how-to/connect-a-coding-agent/',
+    text: 'Teaches your agent to write good docs and set Varar up for you.',
+  },
+  {
+    name: 'MCP server',
+    href: '/reference/mcp/',
+    text: 'Lets your agent list steps, find problems and rename safely.',
+  },
+  {
+    name: 'Language server',
+    href: '/reference/editor-support/',
+    text: 'Shows mismatches and drift in any editor that speaks LSP.',
+  },
+  {
+    name: 'VS Code extension',
+    href: '/reference/editor-support/#install',
+    text: 'Jump from a sentence to the code behind it, in VS Code and Cursor.',
+  },
+]
+
+const table = `# Roman numbers
+
+| decimal | roman  |
+| ------: | :----- |
+|       4 | IV     |
+|      90 | XC     |
+|     944 | CMXLIV |`
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#c4231a" />
+    <link rel="canonical" href={url} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:site_name" content="Varar" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <header class="hero">
+      <div class="pitch">
+        <nav aria-label="Main">
+          <a class="wordmark" href="/">Varar</a>
+          <a href="/tutorials/get-started/">Docs</a>
+          <a href={repo}>GitHub</a>
+        </nav>
+        <div>
+          <h1>Docs your agent can trust</h1>
+          <p class="lead">{description}</p>
+          <div class="actions">
+            <a class="button" href="/tutorials/get-started/">Get started</a>
+            <a class="button outline" href="/tutorials/try-varar/">Try it in your browser</a>
+          </div>
+        </div>
+      </div>
+
+      {/* Without JavaScript this stays on the failing build, which is the point it makes. */}
+      <varar-demo data-build="fails">
+        <div class="doc">
+          <div class="file"><span>Your docs</span><code>library.md</code></div>
+          <p>
+            Maya borrowed <em>Emma</em>, due back on June 1, 2026. She returns it on June 6, 2026
+            and owes a <span class="fee">£2.50</span> late fee, 50p for each day overdue.
+          </p>
+          <div class="result" aria-live="polite">
+            <span class="when-fails">Build failed: expected £2.50 but was £2.00</span>
+            <span class="when-passes">Build passed: the docs and the code agree</span>
+          </div>
+        </div>
+        <div class="code">
+          <div class="file"><span>Your code</span><code>library.ts</code></div>
+          <pre tabindex="0"><code><span>const daysLate = daysSince(due)</span><span class="when-fails wrong">return (daysLate - 1) * FEE_PER_DAY</span><span class="when-passes">return daysLate * FEE_PER_DAY</span></code></pre>
+        </div>
+        <div class="switch">
+          <button type="button" data-build="fails" aria-pressed="true">Agent adds a grace day</button>
+          <button type="button" data-build="passes" aria-pressed="false">Agent keeps to the docs</button>
+        </div>
+      </varar-demo>
+    </header>
+
+    <main>
+      <div class="knit black" aria-hidden="true"></div>
+      <section class="why">
+        <p>
+          Agents read before they write. When your docs and your code disagree, they have to guess
+          which one is right. Varar catches the disagreement first.
+        </p>
+      </section>
+
+      <section class="features">
+        <article>
+          <pre class="panel" tabindex="0"><code>{table}</code></pre>
+          <h2>Plain Markdown</h2>
+          <p>
+            Write sentences and tables the way you already do. There are no keywords to learn.
+          </p>
+          <a href="/explanation/markup-is-yours/">How Varar reads Markdown</a>
+        </article>
+        <article>
+          <div class="panel reworded">
+            <del>Ben borrowed <em>Dune</em>, due back on June 12, 2026.</del>
+            <ins>Ben has <em>Dune</em> on loan until June 12, 2026.</ins>
+            <strong>This paragraph used to be tested. Now it isn’t.</strong>
+          </div>
+          <h2>Drift detection</h2>
+          <p>
+            Reword a tested paragraph and it can stop being a test. Varar fails the run until you
+            confirm you meant it.
+          </p>
+          <a href="/reference/examples/#drift-detection">How drift is caught</a>
+        </article>
+        <article>
+          <dl class="panel runners">
+            {
+              runners.map(([language, runner]) => (
+                <div>
+                  <dt>{language}</dt>
+                  <dd>{runner}</dd>
+                </div>
+              ))
+            }
+          </dl>
+          <h2>Your test runner</h2>
+          <p>
+            Works in eight languages, with the test command you already run on your machine and in
+            CI.
+          </p>
+          <a href="/tutorials/get-started/">Set up your project</a>
+        </article>
+      </section>
+
+      <div class="knit yellow" aria-hidden="true"></div>
+      <section class="agents">
+        <div>
+          <h2>Bring your own agent</h2>
+          <p>
+            Varar works with Claude Code, Codex, Cursor, Copilot, Gemini CLI, OpenCode and Pi. It
+            fits the way you work instead of prescribing one.
+          </p>
+        </div>
+        <ul>
+          {
+            tools.map(({ name, href, text }) => (
+              <li>
+                <a href={href}>{name}</a>
+                <p>{text}</p>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="name">
+        <Image src={statue} alt="Carved figure of Vár holding an oath ring" width={900} />
+        <div>
+          <h2>Varar is Old Norse for oaths</h2>
+          <p>
+            Vár is the goddess who listens to promises and punishes those who break them. Your docs
+            are the promise.
+          </p>
+        </div>
+        <a class="button" href="/tutorials/get-started/">Get started</a>
+      </section>
+    </main>
+
+    <footer>
+      <span>Created by Aslak Hellesøy. MIT licensed.</span>
+      <a href={repo}>Source on GitHub</a>
+    </footer>
+
+    <script>
+      class VararDemo extends HTMLElement {
+        connectedCallback(): void {
+          const buttons = [...this.querySelectorAll('button')]
+          for (const button of buttons) {
+            button.addEventListener('click', () => {
+              this.dataset.build = button.dataset.build
+              for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
+            })
+          }
+        }
+      }
+      customElements.define('varar-demo', VararDemo)
+    </script>
+  </body>
+</html>
+
+<style>
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  body {
+    --gutter: clamp(1.25rem, 4vw, 3rem);
+    margin: 0;
+    background: var(--varar-red);
+    color: #fff;
+    font: 1.125rem/1.5 var(--varar-font-text);
+    -webkit-text-size-adjust: 100%;
+  }
+  h1,
+  h2,
+  p,
+  pre,
+  dl,
+  dd,
+  ul {
+    margin: 0;
+  }
+  h1,
+  h2,
+  .wordmark {
+    font-family: var(--varar-font-display);
+    font-weight: 700;
+    line-height: 1.05;
+  }
+  h2 {
+    font-size: clamp(2.25rem, 4vw, 3.25rem);
+    text-wrap: balance;
+  }
+  a {
+    color: #fff;
+  }
+  a:hover {
+    color: var(--varar-yellow);
+  }
+  :focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+  }
+  code {
+    font-family: var(--varar-font-mono);
+  }
+  .button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 3.25rem;
+    padding: 0 1.6rem;
+    border: 2px solid var(--varar-yellow);
+    background: var(--varar-yellow);
+    color: var(--varar-black);
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .button:hover,
+  .button.outline:hover {
+    border-color: #fff;
+    background: #fff;
+    color: var(--varar-black);
+  }
+  .button.outline {
+    border-color: #fff;
+    background: transparent;
+    color: #fff;
+  }
+
+  /* A knitted band in the colour of the section below (scripts/knit-bands.mjs). */
+  .knit {
+    height: 94px;
+    margin-bottom: -1px; /* no hairline of red between the stitches and the section */
+    mask: url('../assets/knit-rose.svg') 50% 100% / auto 94px repeat-x;
+  }
+  .knit.black {
+    background: var(--varar-black);
+  }
+  .knit.yellow {
+    background: var(--varar-yellow);
+  }
+
+  .hero {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3rem calc(var(--gutter) * 2);
+    padding: 1.75rem var(--gutter) 3rem;
+  }
+  .pitch {
+    flex: 1 1 24rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4rem;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.75rem;
+  }
+  nav a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+  }
+  .wordmark {
+    font-size: 2rem;
+  }
+  h1 {
+    font-size: clamp(3.25rem, 5.6vw, 5.5rem);
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+  .lead {
+    max-width: 24em;
+    margin-top: 1.5rem;
+    font-size: 1.3125rem;
+    line-height: 1.45;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 2rem;
+  }
+
+  varar-demo {
+    flex: 2 1 32rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .doc,
+  .code {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: clamp(1.25rem, 3vw, 2.5rem);
+  }
+  .doc {
+    background: var(--varar-yellow);
+    color: var(--varar-black);
+  }
+  .doc p {
+    font: clamp(1.375rem, 2.3vw, 1.875rem) / 1.5 var(--varar-font-document);
+  }
+  .fee {
+    padding: 1px 7px;
+    background: var(--varar-black);
+    color: #fff;
+  }
+  [data-build='fails'] .fee {
+    background: var(--varar-red);
+  }
+  .result {
+    font-weight: 700;
+  }
+  .result .when-fails {
+    color: #8f140d;
+  }
+  .code {
+    padding-block: clamp(1.25rem, 3vw, 2rem);
+    background: var(--varar-black);
+  }
+  .file {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    font-size: 1rem;
+  }
+  .file code {
+    font-size: 0.875rem;
+  }
+  .code pre {
+    overflow-x: auto;
+    font-size: clamp(0.875rem, 1.25vw, 1.0625rem);
+    line-height: 1.75;
+  }
+  .code pre span {
+    display: block;
+  }
+  .code pre .wrong {
+    background: var(--varar-red);
+  }
+  /* After the rules above: it has to win over their display. */
+  varar-demo[data-build='fails'] .code pre .when-passes,
+  varar-demo[data-build='fails'] .result .when-passes,
+  varar-demo[data-build='passes'] .code pre .when-fails,
+  varar-demo[data-build='passes'] .result .when-fails {
+    display: none;
+  }
+  .switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding-top: 1.25rem;
+  }
+  .switch button {
+    flex: 1 1 13.75rem;
+    min-height: 3rem;
+    padding: 0.5rem 1.1rem;
+    border: 2px solid #fff;
+    border-radius: 0;
+    background: transparent;
+    color: #fff;
+    font: 700 1rem var(--varar-font-text);
+    cursor: pointer;
+  }
+  .switch button[aria-pressed='true'] {
+    background: #fff;
+    color: var(--varar-black);
+  }
+
+  .why {
+    padding: clamp(2.5rem, 6vw, 5.5rem) var(--gutter);
+    background: var(--varar-black);
+  }
+  .why p {
+    max-width: 25em;
+    font-size: clamp(1.75rem, 3.4vw, 2.875rem);
+    line-height: 1.25;
+    letter-spacing: -0.015em;
+    text-wrap: pretty;
+  }
+
+  .features {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 3.5rem 2.5rem;
+    padding: clamp(3.5rem, 7vw, 6rem) var(--gutter);
+  }
+  /* Panel, heading, text and link line up across the three columns. */
+  .features article {
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0.75rem;
+  }
+  .features h2 {
+    margin-top: 1rem;
+    font-size: 2.125rem;
+  }
+  .features article > a {
+    justify-self: start;
+    padding: 0.6rem 0;
+    font-weight: 700;
+  }
+  .panel {
+    padding: 1.5rem;
+    background: var(--varar-black);
+  }
+  pre.panel {
+    overflow-x: auto;
+    font-size: 0.9375rem;
+    line-height: 1.7;
+  }
+  .reworded {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    background: var(--varar-yellow);
+    color: var(--varar-black);
+    font: 1.25rem/1.45 var(--varar-font-document);
+  }
+  .reworded ins {
+    padding: 0.25rem 0.6rem;
+    background: #fff;
+    text-decoration: none;
+  }
+  .reworded strong {
+    font: 700 1rem/1.5 var(--varar-font-text);
+  }
+  .runners {
+    display: grid;
+    align-content: start;
+    gap: 0.55rem;
+    font-size: 1.0625rem;
+  }
+  .runners div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  .runners dt {
+    font-weight: 700;
+  }
+
+  .agents {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3rem 5rem;
+    padding: clamp(3.5rem, 8vw, 6.5rem) var(--gutter);
+    background: var(--varar-yellow);
+    color: var(--varar-black);
+  }
+  .agents > div {
+    flex: 1 1 20rem;
+  }
+  .agents > div p {
+    max-width: 26em;
+    margin-top: 1rem;
+    font-size: 1.25rem;
+  }
+  .agents ul {
+    flex: 2 1 32rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 2.25rem 3rem;
+    padding: 0;
+    list-style: none;
+  }
+  .agents a {
+    color: inherit;
+    font-size: 1.3125rem;
+    font-weight: 700;
+  }
+  .agents a:hover {
+    color: #8f140d;
+  }
+  .agents :focus-visible {
+    outline-color: var(--varar-black);
+  }
+  .agents li p {
+    margin-top: 0.4rem;
+  }
+
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2rem 4.5rem;
+    padding: clamp(3rem, 6vw, 5rem) var(--gutter);
+  }
+  /* Printed onto the red in black, like a woodcut. */
+  .name img {
+    width: 230px;
+    height: 400px;
+    object-fit: cover;
+    filter: grayscale(1) contrast(1.3) brightness(1.15);
+    mix-blend-mode: multiply;
+  }
+  .name > div {
+    flex: 1 1 21rem;
+  }
+  .name p {
+    max-width: 30em;
+    margin-top: 0.75rem;
+    font-size: 1.25rem;
+  }
+
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 2rem;
+    margin: 0 var(--gutter);
+    padding: 1.25rem 0 2rem;
+    border-top: 2px solid #fff;
+    font-size: 1rem;
+  }
+  footer a {
+    padding: 0.5rem 0;
+  }
+</style>

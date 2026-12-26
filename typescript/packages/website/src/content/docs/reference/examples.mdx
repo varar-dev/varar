@@ -3,6 +3,8 @@ title: Examples
 description: How Varar identifies an example in a Markdown oath — where one begins and ends, how tables, doc strings, headings, and prose fit in, and how drift is detected when an example stops being one.
 ---
 
+import LibraryEditor from '$components/examples/LibraryEditor.astro';
+
 In Varar the Markdown *is* the test. An oath file is ordinary Markdown — prose,
 headings, lists, tables, code blocks — and Varar runs the parts of it that match
 your step definitions. This page is the reference for the unit it runs: the
@@ -586,6 +588,12 @@ has two consequences:
 - **Un-sharing a section starts its history afresh.** Delete every reference to
   a section and it becomes an ordinary example again with no baseline history,
   so it is treated as new, not restored.
+
+To see drift happen, cycle the version button to **Reword (drift)**. The *Ben*
+paragraph no longer matches any step, so Varar marks it and offers **Accept as
+prose**:
+
+<LibraryEditor />
 
 ### Recording a paragraph before its step exists
 

@@ -4,6 +4,7 @@ description: Return computed values from a step and let Varar compare them again
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
+import RomanNumeralsEditor from '$components/examples/RomanNumeralsEditor.astro';
 
 This guide shows you how to check tabular and multi-line expectations. In Varar a
 step may `return` a value; Varar compares it against what the Markdown claims and
@@ -135,6 +136,10 @@ keyed by the header, and returns the computed columns:
 
 Each row runs as its own check. If `toRoman(9)` returned `"VIIII"`, only the
 `IX` cell fails — with expected and actual, anchored to that cell.
+
+Try it here. Change a numeral and its row fails:
+
+<RomanNumeralsEditor />
 
 ## Check a whole table at once
 
