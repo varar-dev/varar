@@ -1,9 +1,10 @@
 import { DEFAULT_SNIPPET_TEMPLATE } from '@varar/language'
-import { registerHandlers } from '@varar/lsp'
+import { registerHandlers } from '@varar/server'
 import {
   BrowserMessageReader,
   BrowserMessageWriter,
   createConnection,
+  type Diagnostic,
 } from 'vscode-languageserver/browser'
 import { createBrowserGrammarLoader } from './browser-grammar-loader.ts'
 import { createMemoryFileSystem } from './memory-file-system.ts'
@@ -35,6 +36,11 @@ self.onmessage = (e: MessageEvent<{ seed: Record<string, string> }>) => {
 
   const tsd = createTsDiagnostics()
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
+  // TypeScript's diagnostics for each .ts tab, as last computed. The Varar
+  // server publishes them with its own (an `orphan-step` lands in a step tab
+  // too): were this worker to publish them itself, each publish would replace
+  // the other's.
+  const typeErrors = new Map<string, ReadonlyArray<Diagnostic>>()
 
   function onDidChangeDocument(uri: string, text: string): void {
     // Every .ts doc feeds the TS service — plain .ts library tabs both get
@@ -46,20 +52,20 @@ self.onmessage = (e: MessageEvent<{ seed: Record<string, string> }>) => {
     timers.set(
       uri,
       setTimeout(() => {
-        const diagnostics = tsd.diagnostics(uri)
-        void connection.sendDiagnostics({ uri, diagnostics })
+        typeErrors.set(uri, tsd.diagnostics(uri))
+        server.republish(uri)
       }, 250),
     )
   }
 
-  registerHandlers(
+  const server = registerHandlers(
     connection,
     async () => ({
       fs: createMemoryFileSystem(e.data.seed),
       config,
       grammarLoader: createBrowserGrammarLoader(),
     }),
-    { onDidChangeDocument },
+    { onDidChangeDocument, moreDiagnostics: (uri) => typeErrors.get(uri) ?? [] },
   )
   connection.listen()
 }

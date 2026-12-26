@@ -191,8 +191,48 @@ module Varar
         end
         flush.call
 
+        # A tag comment above a heading tags a section; one that covers no
+        # example tags nothing (#220). A section a reference consumes runs where
+        # it is referenced, so its candidates still count as covered.
+        starts = examples.map { |ex| ex.span.start_offset } +
+                 doc.examples.select { |ex| consumed.call(ex) }.map { |ex| ex.span.start_offset }
+        doc.tag_comments.each do |c|
+          next unless c.target == 'section'
+
+          from, to = section_range(doc, c.span.end_offset)
+          next if starts.any? { |offset| from <= offset && (to.nil? || offset < to) }
+
+          diagnostics << Diagnostics.tag_covers_no_example(c.span)
+        end
+
+        consumed_spans = doc.examples.select { |ex| consumed.call(ex) }.map(&:span)
+        # An oath in which nothing runs (#220) — unless a reference runs its
+        # paragraphs elsewhere, or another error already says why.
+        if examples.empty? && consumed_spans.empty? && diagnostics.none? { |d| d.severity == 'error' }
+          diagnostics << Diagnostics.oath_without_examples(anchor_span(doc))
+        end
+
         ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics,
-                          consumed: doc.examples.select { |ex| consumed.call(ex) }.map(&:span))
+                          consumed: consumed_spans)
+      end
+
+      # Where a diagnostic about the whole oath points: its first heading, else
+      # its first paragraph, else the start of the file.
+      def anchor_span(doc)
+        doc.headings.first&.span || doc.examples.first&.span ||
+          Span.new(start_offset: 0, end_offset: 0, start_line: 1, start_col: 1, end_line: 1, end_col: 1)
+      end
+
+      # The offsets a section spans: from the first heading at or after
+      # `offset` to the next heading of the same or a higher level, or (nil) the
+      # end of the document.
+      def section_range(doc, offset)
+        at = doc.headings.index { |h| h.span.start_offset >= offset }
+        return [offset, offset] if at.nil?
+
+        heading = doc.headings[at]
+        later = doc.headings[(at + 1)..].find { |h| h.level <= heading.level }
+        [heading.span.start_offset, later&.span&.start_offset]
       end
 
       # ADR 0017 §1. Name every example of one oath, in document order. A
@@ -353,7 +393,7 @@ module Varar
             cp_end = Offsets.cp_index_for_utf16(block.text, collision.match_end)
             diagnostics << Diagnostics.ambiguous_match(
               AmbiguousInput.new(
-                text: block.text[cp_start...cp_end],
+                text: Sentences.collapse_soft_breaks(block.text[cp_start...cp_end]),
                 span: span,
                 candidates: collision.candidates.map do |c|
                   Candidate.new(
@@ -371,10 +411,12 @@ module Varar
 
           steps_by_block[idx] = result.steps.map do |hit|
             PlannedStep.new(
-              text: Offsets.utf16_slice(block.text, hit.match_start, hit.match_end),
+              text: Sentences.collapse_soft_breaks(Offsets.utf16_slice(block.text, hit.match_start, hit.match_end)),
               match_span: lift_span(source_index, block, hit.match_start, hit.match_end),
               param_spans: hit.param_spans.map { |p| lift_span(source_index, block, p.start, p.end) },
-              param_texts: hit.param_spans.map { |p| Offsets.utf16_slice(block.text, p.start, p.end) },
+              param_texts: hit.param_spans.map do |p|
+                Sentences.collapse_soft_breaks(Offsets.utf16_slice(block.text, p.start, p.end))
+              end,
               step_def: hit.step_def,
               args: hit.args,
               formats: hit.formats
@@ -489,11 +531,12 @@ module Varar
             Hit.new(
               expression: h.expression,
               step_def: h.step_def,
-              match_start: h.match_start + sentence.start_offset,
-              match_end: h.match_end + sentence.start_offset,
+              match_start: Sentences.block_offset(sentence, h.match_start),
+              match_end: Sentences.block_offset(sentence, h.match_end),
               args: h.args,
               param_spans: h.param_spans.map do |p|
-                ParamSpan.new(start: p.start + sentence.start_offset, end: p.end + sentence.start_offset)
+                ParamSpan.new(start: Sentences.block_offset(sentence, p.start),
+                              end: Sentences.block_offset(sentence, p.end))
               end,
               formats: h.formats
             )

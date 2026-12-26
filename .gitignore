@@ -7,9 +7,6 @@ coverage
 .superpowers
 .varar/
 
-# varar.lock baselines written by the CLI integration tests (temp fixtures)
-typescript/packages/cli/tests/fixtures/run-basic/varar.lock
-typescript/packages/cli/tests/fixtures/drift-tmp-*/
 # varar.lock written by the Python conformance dogfood command
 python/varar.lock
 # varar.lock written into the Kotest fixture roots on every test run
@@ -31,3 +28,6 @@ htmlcov/
 coverage.lcov
 
 release/dist/
+
+# The init smoke contract scaffolds into a copy of each sample project
+examples/.init-*/

@@ -1,0 +1,9 @@
+target: typescript-vitest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created src/varar/deep-thought.steps.ts
+created .gitattributes
+created vitest.config.ts
+created package.json
+run: npm install
+run: npx vitest run

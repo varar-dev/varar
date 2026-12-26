@@ -99,6 +99,32 @@ export type DiagnosticRef = {
   readonly fix?: { readonly file: string; readonly range: Range; readonly newText: string }
 }
 
+// A step definition no oath uses is dead code: the other half of a rename,
+// where drift catches the paragraph and this catches the step it left behind.
+//
+// Reported only when nothing in the workspace is an error. An ambiguous
+// sentence leaves ALL its candidates unmatched, so one ambiguity would call
+// every one of them dead. Fix the errors, then ask about orphans.
+function orphanSteps(
+  stepDefs: ReadonlyArray<StepDef>,
+  matches: ReadonlyArray<MatchRef>,
+  diagnostics: ReadonlyArray<DiagnosticRef>,
+): ReadonlyArray<DiagnosticRef> {
+  if (diagnostics.some((d) => d.severity === 'error')) return []
+  const key = (d: StepDef) => `${d.file}\n${d.expression}`
+  const used = new Set(matches.map((m) => key(m.stepDef)))
+  return stepDefs
+    .filter((d) => !used.has(key(d)))
+    .map((d) => ({
+      // The file the diagnostic is in: here a step file, not an oath.
+      oathPath: d.file,
+      code: 'orphan-step',
+      severity: 'warning' as const,
+      message: `No sentence in any oath matches this step: "${d.expression}".`,
+      range: d.expressionRange,
+    }))
+}
+
 export type WorkspaceIndex = {
   readonly stepDefs: ReadonlyArray<StepDef>
   readonly matches: ReadonlyArray<MatchRef>
@@ -321,6 +347,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
     diagnostics.push(...fileDiagnostics)
   }
 
+  diagnostics.push(...orphanSteps(stepDefs, matches, diagnostics))
   return { stepDefs, matches, diagnostics, registry, workspace, oaths }
 
   // A section two oaths reference is planned once per referrer, so its matches

@@ -110,7 +110,8 @@ def test_plan_skips_example_with_no_matches() -> None:
     doc = parse("d.md", source)
     result = plan(doc, _reg(), empty_workspace())
     assert result.examples == ()
-    assert result.diagnostics == ()
+    # Nothing about the sentence — only that the oath as a whole runs nothing.
+    assert [d.code for d in result.diagnostics] == ["oath-without-examples"]
 
 
 def test_plan_merges_consecutive_list_items_into_one_example() -> None:
@@ -178,14 +179,14 @@ def test_keyword_led_sentence_with_no_match_produces_no_diagnostic() -> None:
     r = create_registry()
     doc = parse("m.md", "# Empty\n\nGiven I have 5 cukes in my belly.")
     result = plan(doc, r, empty_workspace())
-    assert result.diagnostics == ()
+    assert [d.code for d in result.diagnostics] == ["oath-without-examples"]
 
 
 def test_unmatched_sentence_without_keyword_is_silently_prose() -> None:
     r = create_registry()
     doc = parse("p.md", "# Prose\n\nI have 5 cukes in my belly.")
     result = plan(doc, r, empty_workspace())
-    assert result.diagnostics == ()
+    assert [d.code for d in result.diagnostics] == ["oath-without-examples"]
 
 
 def test_header_bound_table_expands_into_one_example_per_row() -> None:
@@ -560,3 +561,20 @@ def test_whole_file_reference_is_never_ambiguous() -> None:
         "I shelve 5 books",
         "I borrow a book",
     ]
+
+
+def test_an_oath_that_plans_no_example_is_reported_once_at_its_first_heading() -> None:
+    doc = parse("p.md", "Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.")
+    (diagnostic,) = plan(doc, create_registry(), empty_workspace()).diagnostics
+    assert diagnostic.code == "oath-without-examples"
+    assert diagnostic.severity == "error"
+    assert (diagnostic.span.start_line, diagnostic.span.start_col, diagnostic.span.end_line) == (3, 1, 3)
+
+
+def test_an_oath_with_no_heading_is_reported_at_its_first_paragraph_an_empty_one_at_its_start() -> None:
+    def at(source: str) -> list[tuple[str, int, int]]:
+        diagnostics = plan(parse("p.md", source), create_registry(), empty_workspace()).diagnostics
+        return [(d.code, d.span.start_line, d.span.end_offset) for d in diagnostics]
+
+    assert at("\nJust prose.") == [("oath-without-examples", 2, 12)]
+    assert at("") == [("oath-without-examples", 1, 0)]

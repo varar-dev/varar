@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strings"
@@ -210,8 +211,41 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 	}
 	flush()
 
+	// A tag comment above a heading tags a section; one that covers no example
+	// tags nothing (#220). A section a reference consumes runs where it is
+	// referenced, so its candidates still count as covered.
+	starts := make([]int, 0, len(examples)+len(consumedSpans))
+	for _, ex := range examples {
+		starts = append(starts, ex.Span.StartOffset)
+	}
+	for _, span := range consumedSpans {
+		starts = append(starts, span.StartOffset)
+	}
+	for _, c := range doc.TagComments {
+		if c.Target != TagTargetSection {
+			continue
+		}
+		from, to := sectionRange(doc, c.Span.EndOffset)
+		covered := false
+		for _, offset := range starts {
+			if from <= offset && offset < to {
+				covered = true
+				break
+			}
+		}
+		if !covered {
+			diagnostics = append(diagnostics, tagCoversNoExample(c.Span))
+		}
+	}
+
 	// A table or fence that doesn't attach to a step is just Markdown content,
 	// not a mistake — it produces no diagnostic.
+
+	// An oath that plans nothing is an error (#220) — unless a reference runs
+	// its paragraphs elsewhere, or another error already explains why.
+	if len(examples) == 0 && len(consumedSpans) == 0 && !hasError(diagnostics) {
+		diagnostics = append(diagnostics, oathWithoutExamples(anchorSpan(doc)))
+	}
 
 	return ExecutionPlan{
 		Doc:         doc,
@@ -219,6 +253,45 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		Diagnostics: diagnostics,
 		Consumed:    consumedSpans,
 	}
+}
+
+// sectionRange is the offsets a section spans: from the first heading at or
+// after offset to the next heading of the same or a higher level, or the end of
+// the document.
+func sectionRange(doc Doc, offset int) (int, int) {
+	for i, heading := range doc.Headings {
+		if heading.Span.StartOffset < offset {
+			continue
+		}
+		for _, later := range doc.Headings[i+1:] {
+			if later.Level <= heading.Level {
+				return heading.Span.StartOffset, later.Span.StartOffset
+			}
+		}
+		return heading.Span.StartOffset, math.MaxInt
+	}
+	return offset, offset
+}
+
+func hasError(diagnostics []Diagnostic) bool {
+	for _, d := range diagnostics {
+		if d.Severity == SeverityError {
+			return true
+		}
+	}
+	return false
+}
+
+// anchorSpan is where a diagnostic about the whole oath points: its first
+// heading, else its first paragraph, else the start of the file.
+func anchorSpan(doc Doc) Span {
+	if len(doc.Headings) > 0 {
+		return doc.Headings[0].Span
+	}
+	if len(doc.Examples) > 0 {
+		return doc.Examples[0].Span
+	}
+	return Span{StartOffset: 0, EndOffset: 0, StartLine: 1, StartCol: 1, EndLine: 1, EndCol: 1}
 }
 
 // nameExamples names every example of one oath, in document order (ADR 0017
@@ -530,7 +603,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 			for i, c := range collision.candidates {
 				candidates[i] = Candidate{Expression: c.expression, SourceFile: c.stepDef.ExpressionSourceFile, SourceLine: c.stepDef.ExpressionSourceLine}
 			}
-			stepText := newSourceIndex(text).sliceAt(collision.matchStart, collision.matchEnd)
+			stepText := collapseSoftBreaks(newSourceIndex(text).sliceAt(collision.matchStart, collision.matchEnd))
 			*diagnostics = append(*diagnostics, ambiguousMatch(stepText, span, candidates))
 			hadAmbiguous = true
 		}
@@ -544,10 +617,10 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				}
 				paramTexts := make([]string, len(h.paramSpans))
 				for i, p := range h.paramSpans {
-					paramTexts[i] = textIdx.sliceAt(p.start, p.end)
+					paramTexts[i] = collapseSoftBreaks(textIdx.sliceAt(p.start, p.end))
 				}
 				blockSteps = append(blockSteps, PlannedStep{
-					Text:       textIdx.sliceAt(h.matchStart, h.matchEnd),
+					Text:       collapseSoftBreaks(textIdx.sliceAt(h.matchStart, h.matchEnd)),
 					MatchSpan:  liftSpan(sourceIdx, block, h.matchStart, h.matchEnd),
 					ParamSpans: paramSpans,
 					ParamTexts: paramTexts,
@@ -714,19 +787,18 @@ func planBlock(text string, ctx *planContext) ([]hit, []ambiguity) {
 	var allSteps []hit
 	var allAmbiguities []ambiguity
 	for _, sen := range splitSentences(text) {
-		off := sen.startOffset
 		raw := findHits(sen.text, ctx.registry, ctx.steps)
 		adjusted := make([]hit, len(raw))
 		for i, h := range raw {
 			spans := make([]paramSpan, len(h.paramSpans))
 			for j, p := range h.paramSpans {
-				spans[j] = paramSpan{start: p.start + off, end: p.end + off}
+				spans[j] = paramSpan{start: blockOffset(sen, p.start), end: blockOffset(sen, p.end)}
 			}
 			adjusted[i] = hit{
 				expression: h.expression,
 				stepDef:    h.stepDef,
-				matchStart: h.matchStart + off,
-				matchEnd:   h.matchEnd + off,
+				matchStart: blockOffset(sen, h.matchStart),
+				matchEnd:   blockOffset(sen, h.matchEnd),
 				args:       h.args,
 				paramSpans: spans,
 				formats:    h.formats,

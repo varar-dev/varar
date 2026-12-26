@@ -1,0 +1,10 @@
+target: csharp-vstest (asked for)
+created varar.config.json
+created varar/deep-thought.md
+created steps/deep-thought.steps.cs
+created .gitattributes
+left Shop.csproj alone (it does not look like a class library, and oaths run in a test project). Add this yourself:
+    # in a test project (a class library) that holds steps/:
+    dotnet add package Microsoft.NET.Test.Sdk
+    dotnet add package Varar.TestAdapter --version 1.2.3
+run: dotnet test

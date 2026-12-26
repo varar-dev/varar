@@ -1,0 +1,17 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "agent joins with the agent link as {string}",
+      "parameterTypeNames": [
+        "string"
+      ]
+    },
+    {
+      "expression": "the coach is {string}",
+      "parameterTypeNames": [
+        "string"
+      ]
+    }
+  ]
+}

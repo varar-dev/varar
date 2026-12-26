@@ -20,7 +20,33 @@ func withStep() core.Registry {
 	return r
 }
 
-func emptyReg() core.Registry { return core.CreateRegistry() }
+// waveOnly knows the fixture's second paragraph but not its first.
+func waveOnly() core.Registry { return stepsReg("I wave") }
+
+func greetAndWave() core.Registry { return stepsReg("I greet {string}", "I wave") }
+
+func stepsReg(expressions ...string) core.Registry {
+	k := core.Stimulus
+	r := core.CreateRegistry()
+	for i, expression := range expressions {
+		next, err := core.AddStep(r, expression, "s.go", i+1,
+			core.NewHandler(func(state any, args []core.Value) (any, error) { return nil, nil }), &k)
+		if err != nil {
+			panic(err)
+		}
+		r = next
+	}
+	return r
+}
+
+// setupTwo is setup with a second example, so that an oath whose first example
+// drifts keeps a live one — an oath left with none is an error of its own (#220).
+func setupTwo(t *testing.T) string {
+	t.Helper()
+	root := setup(t)
+	os.WriteFile(filepath.Join(root, "oath.md"), []byte("I greet \"world\".\n\n---\n\nI wave."), 0o644)
+	return root
+}
 
 func nullContext(string) any { return core.NullValue }
 
@@ -51,15 +77,22 @@ func TestCollectEnumeratesOnePassingExample(t *testing.T) {
 }
 
 func TestCollectReportsDriftWhenStepRemoved(t *testing.T) {
-	root := setup(t)
-	// First, a clean run with the step records the baseline.
-	if _, err := gotest.Collect(root, withStep, nullContext, false); err != nil {
+	root := setupTwo(t)
+	// First, a clean run with both steps records the baseline.
+	if _, err := gotest.Collect(root, greetAndWave, nullContext, false); err != nil {
 		t.Fatal(err)
 	}
-	// Now the step is gone: the paragraph matches nothing → drift.
-	cases, err := gotest.Collect(root, emptyReg, nullContext, false)
+	// Now the greeting step is gone: its paragraph matches nothing → drift. The
+	// other example is still live, so drift is the only thing reported.
+	cases, err := gotest.Collect(root, waveOnly, nullContext, false)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(cases) != 2 {
+		t.Fatalf("expected the live example and the drift case, got %+v", cases)
+	}
+	if diags := diagnosticCases(cases); len(diags) != 0 {
+		t.Errorf("unexpected diagnostic cases: %+v", diags)
 	}
 	var drift *gotest.Case
 	for i := range cases {
@@ -76,18 +109,47 @@ func TestCollectReportsDriftWhenStepRemoved(t *testing.T) {
 }
 
 func TestUpdateModeAcceptsDrift(t *testing.T) {
-	root := setup(t)
-	if _, err := gotest.Collect(root, withStep, nullContext, false); err != nil {
+	root := setupTwo(t)
+	if _, err := gotest.Collect(root, greetAndWave, nullContext, false); err != nil {
 		t.Fatal(err)
 	}
-	cases, err := gotest.Collect(root, emptyReg, nullContext, true)
+	cases, err := gotest.Collect(root, waveOnly, nullContext, true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Only the example that still matches is left: no drift, no diagnostic.
+	if len(cases) != 1 || cases[0].Name != "oath.md::I wave" {
+		t.Fatalf("expected the one live example, got %+v", cases)
 	}
 	for _, c := range cases {
 		if c.DriftMessage != "" {
 			t.Errorf("update mode should accept drift, got %s", c.DriftMessage)
 		}
+	}
+	lock, _ := os.ReadFile(filepath.Join(root, "varar.lock"))
+	if strings.Contains(string(lock), "greet") || !strings.Contains(string(lock), "I wave") {
+		t.Errorf("the baseline should hold only the live example, got %q", lock)
+	}
+}
+
+// #220: an oath no sentence of which matches a step is not silently ignored —
+// it fails with exactly one diagnostic case.
+func TestAnOathWithoutExamplesIsAFailingDiagnosticCase(t *testing.T) {
+	root := setup(t)
+	os.WriteFile(filepath.Join(root, "oath.md"), []byte("# Notes\n\nJust some prose.\n"), 0o644)
+	cases, err := gotest.Collect(root, withStep, nullContext, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cases) != 1 {
+		t.Fatalf("expected 1 case, got %+v", cases)
+	}
+	if cases[0].Name != "oath.md::varar:diagnostic:oath-without-examples" {
+		t.Errorf("name: %s", cases[0].Name)
+	}
+	want := "oath.md:1:1: This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json."
+	if cases[0].DiagnosticMessage != want {
+		t.Errorf("message: %q", cases[0].DiagnosticMessage)
 	}
 }
 

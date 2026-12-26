@@ -5,5 +5,10 @@
     "directory": "./dist",
     "not_found_handling": "404-page"
   },
+  // Serves PR previews on workers.dev (.github/workflows/website-preview.yml).
+  // Takes effect on the next deploy from main.
+  "preview_urls": true,
+  // Required by `wrangler preview`, even when empty.
+  "previews": {},
   "routes": [{ "pattern": "varar.dev", "custom_domain": true }]
 }

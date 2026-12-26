@@ -394,8 +394,9 @@ public final class Steps<C extends State> {
 
     /**
      * Closes {@code state} if it is {@link AutoCloseable}, and returns what that threw: the
-     * exception, then each one suppressed on it — try-with-resources' way of reporting that
-     * closing several things failed more than once, so every one is reported (ADR 0021).
+     * exception, then each one suppressed on it, at any depth — try-with-resources' way of
+     * reporting that closing several things failed more than once, so every one is reported
+     * (ADR 0021).
      */
     static List<Throwable> close(Object state) {
         if (!(state instanceof AutoCloseable closeable)) return List.of();
@@ -404,10 +405,17 @@ public final class Steps<C extends State> {
             return List.of();
         } catch (Throwable t) {
             List<Throwable> errors = new ArrayList<>();
-            errors.add(t);
-            Collections.addAll(errors, t.getSuppressed());
+            flatten(t, errors);
             return List.copyOf(errors);
         }
+    }
+
+    // A close() that itself used try-with-resources nests: its second error is suppressed on
+    // its first, and that one may carry its own.
+    private static void flatten(Throwable t, List<Throwable> into) {
+        for (Throwable seen : into) if (seen == t) return;
+        into.add(t);
+        for (Throwable s : t.getSuppressed()) flatten(s, into);
     }
 
     /** The shell's side of one example's run context for one step file. */

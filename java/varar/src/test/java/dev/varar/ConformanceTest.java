@@ -176,6 +176,9 @@ class ConformanceTest {
                         new dev.varar.conformance.bundle31.HouseSteps());
             case "30-float-parameter" -> List.of(new dev.varar.conformance.bundle30.HalvesSteps());
             case "32-tag-comments" -> List.of(new dev.varar.conformance.bundle32.TotalSteps());
+            case "33-oath-without-examples" -> List.of(new dev.varar.conformance.bundle33.TotalSteps());
+            case "34-tagged-empty-oath" -> List.of(new dev.varar.conformance.bundle34.TotalSteps());
+            case "35-soft-line-breaks" -> List.of(new dev.varar.conformance.bundle35.CoachSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }

@@ -5,9 +5,12 @@ import pytest
 
 from varar_core.sentences import (
     Sentence,
+    SentenceOffset,
     _build_cp_to_u16,
+    _is_hard_break,
     _is_inside_number_or_abbrev,
     _push_segment,
+    block_offset,
     split_sentences,
 )
 
@@ -24,8 +27,18 @@ def test_splits_a_paragraph_on_periods_question_marks_exclamation_marks():
 def test_keeps_offsets_relative_to_the_input_text():
     result = split_sentences("Alpha. Beta.")
     assert result == (
-        Sentence(text="Alpha.", start_offset=0, end_offset=6),
-        Sentence(text="Beta.", start_offset=7, end_offset=12),
+        Sentence(
+            text="Alpha.",
+            start_offset=0,
+            end_offset=6,
+            offsets=(SentenceOffset(text_offset=0, block_offset=0),),
+        ),
+        Sentence(
+            text="Beta.",
+            start_offset=7,
+            end_offset=12,
+            offsets=(SentenceOffset(text_offset=0, block_offset=7),),
+        ),
     )
 
 
@@ -59,12 +72,48 @@ def test_does_not_split_on_terminators_inside_a_double_quoted_string():
     assert _texts(result) == ['Alpha "with . and ? inside" beta.', "Gamma."]
 
 
-def test_splits_on_a_single_newline_gherkin_style_line_per_step():
-    result = split_sentences('Given I greet "world"\nThen the greeting is "Hello, world!"')
+def test_a_soft_line_break_is_a_space_not_a_boundary():
+    result = split_sentences("Anne's second agent\njoins with the agent link.")
+    assert _texts(result) == ["Anne's second agent joins with the agent link."]
+
+
+def test_the_spaces_around_a_soft_line_break_collapse_with_it():
+    result = split_sentences("A list item that\n   wraps here")
+    assert _texts(result) == ["A list item that wraps here"]
+
+
+def test_maps_sentence_offsets_past_a_soft_line_break_back_to_the_block_text():
+    text = "Alpha beta\n  gamma."
+    [sentence] = split_sentences(text)
+    assert sentence.text == "Alpha beta gamma."
+    gamma = sentence.text.index("gamma")
+    assert text[block_offset(sentence, gamma) : block_offset(sentence, gamma + 5)] == "gamma"
+    # The space a line break became maps to where the line break starts.
+    assert block_offset(sentence, sentence.text.index(" gamma")) == text.index("\n")
+    assert sentence.end_offset == len(text)
+
+
+def test_a_line_ending_in_two_spaces_is_a_hard_break_and_a_boundary():
+    result = split_sentences('Given I greet "world"  \nThen the greeting is "Hello, world!"')
     assert _texts(result) == [
         'Given I greet "world"',
         'Then the greeting is "Hello, world!"',
     ]
+
+
+def test_a_line_ending_in_a_backslash_is_a_hard_break_the_backslash_is_not_text():
+    text = "First line\\\nSecond line"
+    result = split_sentences(text)
+    assert _texts(result) == ["First line", "Second line"]
+    assert result[1].start_offset == text.index("Second")
+
+
+def test_soft_break_offsets_count_utf16_units_past_an_astral_character():
+    text = "Party 🎉 time\nnow."
+    [sentence] = split_sentences(text)
+    assert sentence.text == "Party 🎉 time now."
+    # "now" is at code point 13 / UTF-16 unit 14 in both text and block.
+    assert block_offset(sentence, 14) == 14
 
 
 def test_splits_between_terminators_outside_quoted_strings_ignoring_those_inside():
@@ -109,14 +158,17 @@ def _char_by_char_split_sentences(text):
             i += 1
             continue
         ch = text[i]
-        if ch in ("\n", ".", "!", "?"):
-            if ch == "." and _is_inside_number_or_abbrev(text, i):
-                i += 1
-                continue
-            end = i + 1
+        terminator = ch in (".", "!", "?")
+        if (terminator and not (ch == "." and _is_inside_number_or_abbrev(text, i))) or (
+            ch == "\n" and _is_hard_break(text, i)
+        ):
+            if terminator:
+                end = i + 1
+                i = end
+            else:
+                end = i - 1 if i >= 1 and text[i - 1] == "\\" else i
             _push_segment(out, text, segment_start, end, cp_to_u16)
-            i = end
-            while i < n and text[i] in (" ", "\n"):
+            while i < n and text[i] in (" ", "\t", "\n"):
                 i += 1
             segment_start = i
             continue
@@ -133,6 +185,8 @@ def _char_by_char_split_sentences(text):
         "One sentence without a terminator",
         "One. Two! Three? Four",
         "Line one\nline two\n\nline four.\n",
+        "Soft\n  break  \nhard\\\nback\tslash\n \t\nblank.",
+        'A "quoted\n\nzone" and `tick\\\nzone` end.',
         "Pi is 3.14 and e.g. this, i.e. that, etc. and cf. this vs. that.",
         "A dot.lowercase continues. A dot.Upper splits.",
         'I greet "Hello, world! How are you?" twice. Then stop.',

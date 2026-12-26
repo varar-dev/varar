@@ -215,6 +215,35 @@ public static class Plan
 
         Flush();
 
+        // A tag comment above a heading tags a section; one that covers no example tags nothing
+        // (#220). A section a reference consumes runs where it is referenced, so its candidates
+        // still count as covered.
+        var starts = examples.Select(ex => ex.Span.StartOffset)
+            .Concat(doc.Examples.Where(Consumed).Select(ex => ex.Span.StartOffset))
+            .ToList();
+        foreach (var c in doc.TagComments)
+        {
+            if (c.Target != "section")
+            {
+                continue;
+            }
+
+            var (from, to) = SectionRange(doc, c.Span.EndOffset);
+            if (!starts.Any(offset => from <= offset && offset < to))
+            {
+                diagnostics.Add(Diagnostics.TagCoversNoExample(c.Span));
+            }
+        }
+
+        // An oath in which nothing runs (#220): reported last, and only when no reference runs its
+        // paragraphs elsewhere and no other error already explains why nothing was planned.
+        if (examples.Count == 0
+            && !doc.Examples.Any(Consumed)
+            && !diagnostics.Any(d => d.Severity == Severity.Error))
+        {
+            diagnostics.Add(Varar.Core.Diagnostics.OathWithoutExamples(AnchorSpan(doc)));
+        }
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
         return new ExecutionPlan(
@@ -223,6 +252,32 @@ public static class Plan
             diagnostics.ToImmutable(),
             [.. doc.Examples.Where(Consumed).Select(ex => ex.Span)]);
     }
+
+    // The offsets a section spans: from the first heading at or after `offset` to the next heading
+    // of the same or a higher level, or the end of the document.
+    private static (int From, int To) SectionRange(Doc doc, int offset)
+    {
+        for (var i = 0; i < doc.Headings.Length; i++)
+        {
+            var heading = doc.Headings[i];
+            if (heading.Span.StartOffset < offset)
+            {
+                continue;
+            }
+
+            var later = doc.Headings.Skip(i + 1).FirstOrDefault(h => h.Level <= heading.Level);
+            return (heading.Span.StartOffset, later?.Span.StartOffset ?? int.MaxValue);
+        }
+
+        return (offset, offset);
+    }
+
+    // Where a diagnostic about the whole oath points: its first heading, else its first paragraph,
+    // else the start of the file.
+    private static Span AnchorSpan(Doc doc) =>
+        !doc.Headings.IsDefaultOrEmpty ? doc.Headings[0].Span
+        : !doc.Examples.IsDefaultOrEmpty ? doc.Examples[0].Span
+        : new Span(0, 0, 1, 1, 1, 1);
 
     // ADR 0017 §1. Name every example of one oath, in document order. A header-bound row keeps its
     // cell name. Any other example is named by its innermost heading when it is the only example
@@ -518,7 +573,7 @@ public static class Plan
             {
                 var span = LiftSpan(lines, block, collision.MatchStart, collision.MatchEnd);
                 diagnostics.Add(Varar.Core.Diagnostics.AmbiguousMatch(
-                    Scanner.Slice(blockText, collision.MatchStart, collision.MatchEnd),
+                    Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, collision.MatchStart, collision.MatchEnd)),
                     span,
                     [.. collision.Candidates
                         .Select(c => new Candidate(c.Expression, c.StepDef.ExpressionSourceFile, c.StepDef.ExpressionSourceLine))]));
@@ -528,13 +583,13 @@ public static class Plan
             if (!hadAmbiguous && result.Steps.Length > 0)
             {
                 stepsByBlock[idx] = result.Steps.Select(hit => new PlannedStep(
-                    Scanner.Slice(blockText, hit.MatchStart, hit.MatchEnd),
+                    Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, hit.MatchStart, hit.MatchEnd)),
                     LiftSpan(lines, block, hit.MatchStart, hit.MatchEnd),
                     [.. hit.ParamSpans.Select(p => LiftSpan(lines, block, p.Start, p.End))],
                     hit.StepDef,
                     hit.Args,
                     hit.Formats,
-                    ParamTexts: [.. hit.ParamSpans.Select(p => Scanner.Slice(blockText, p.Start, p.End))])).ToList();
+                    ParamTexts: [.. hit.ParamSpans.Select(p => Sentences.CollapseSoftBreaks(Scanner.Slice(blockText, p.Start, p.End)))])).ToList();
             }
         }
 
@@ -664,9 +719,9 @@ public static class Plan
             var hits = Matcher.FindHits(sentence.Text, ctx.Registry, ctx.StepIndex);
             var adjusted = hits.Select(h => h with
             {
-                MatchStart = h.MatchStart + sentence.StartOffset,
-                MatchEnd = h.MatchEnd + sentence.StartOffset,
-                ParamSpans = [.. h.ParamSpans.Select(p => new ParamSpan(p.Start + sentence.StartOffset, p.End + sentence.StartOffset))],
+                MatchStart = Sentences.BlockOffset(sentence, h.MatchStart),
+                MatchEnd = Sentences.BlockOffset(sentence, h.MatchEnd),
+                ParamSpans = [.. h.ParamSpans.Select(p => new ParamSpan(Sentences.BlockOffset(sentence, p.Start), Sentences.BlockOffset(sentence, p.End)))],
             }).ToImmutableArray();
 
             switch (Matcher.ResolveHits(adjusted))

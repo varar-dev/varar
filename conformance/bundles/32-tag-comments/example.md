@@ -63,6 +63,39 @@ I add amount and expect total:
 
 The total is 12.
 
+## An example in a subsection is enough for its tagged section
+
+<!-- @parent -->
+### The tagged section holds only prose of its own
+
+Nothing here matches a step.
+
+#### Its subsection holds the example
+
+I add 13. The total is 13.
+
+## A tagged section that is referenced still counts
+
+<!-- @lent -->
+### Lent setup
+
+I add 14.
+
+### The example that borrows it
+
+[Lent setup](#lent-setup)
+
+The total is 14.
+
+<!-- @declared -->
+## A tagged section with no example tags nothing
+
+This section is all prose: no paragraph in it matches a step.
+
+### Its subsection has no example either
+
+Still prose.
+
 ## Tags that tag nothing
 
 <!-- @before-a-table -->

@@ -1,0 +1,18 @@
+[package]
+name = "varar-example-rust-cargotest"
+version = "0.0.1"
+edition = "2024"
+publish = false
+description = "The sample project before Varar: init adds the test target"
+
+# The Varar crates stay: the smoke run resolves them from this repository,
+# which no published version can stand in for.
+[dependencies]
+varar-core = { path = "../../rust/core" }
+varar-cargotest = { path = "../../rust/cargotest" }
+varar = { path = "../../rust/varar" }
+chrono = "0.4"
+
+[lib]
+name = "example"
+path = "src/lib.rs"

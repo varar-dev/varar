@@ -1,7 +1,6 @@
 package dev.varar.junit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClasspathResource;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectDirectory;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectUniqueId;
@@ -126,12 +125,10 @@ class OathEngineBehaviorTest {
      * source of steps (e.g. scanning every {@code StepDefinitions} on the classpath).
      * {@code widgets.md}'s sentences match only {@link WidgetSteps}' expressions; {@link
      * CounterSteps}' expressions ("I add {int} to the counter" / "the counter should be {int}")
-     * match nothing in it. Per {@code Plan.plan}'s documented behavior (confirmed against {@code
-     * varar-core}'s own {@code PlanTest#planSkipsAnExampleHeadingWhoseBodyHasNoMatchesAndNoKeywordLedSentences}),
-     * a paragraph matching no loaded step is silently skipped — zero examples, not an error — so
-     * loading only {@code CounterSteps} must discover nothing for this file, and a childless
-     * container is itself pruned by the Launcher (per {@code DiscoverySelectorResolverTest}'s
-     * javadoc), leaving zero children at the engine root entirely.
+     * match nothing in it. A paragraph matching no loaded step is prose, and an oath with no
+     * example at all fails with exactly one {@code oath-without-examples} diagnostic (#220) — so
+     * loading only {@code CounterSteps} must discover no example for this file, only that
+     * diagnostic leaf.
      */
     @Test
     void varStepsOnlyLoadsTheNamedClassesNotEveryStepDefinitionOnTheClasspath(
@@ -141,11 +138,14 @@ class OathEngineBehaviorTest {
                 .selectors(selectClasspathResource("examplefixture/widgets.md"))
                 .configurationParameter(ConfigBridge.CONFIG_ROOT_KEY, onlyCounterStepsWorkspace.toString())
                 .discover();
-        assertTrue(
-                onlyCounterSteps.getEngineDescriptor().getChildren().isEmpty(),
+        assertEquals(
+                List.of("varar:diagnostic:oath-without-examples"),
+                onlyOathDescriptor(onlyCounterSteps.getEngineDescriptor()).getChildren().stream()
+                        .map(TestDescriptor::getDisplayName)
+                        .toList(),
                 "CounterSteps' expressions don't match widgets.md's sentences -- steps must be"
-                        + " the only source of loaded steps, so nothing survives discovery (and the"
-                        + " resulting childless container is itself pruned)");
+                        + " the only source of loaded steps, so no example survives discovery, only"
+                        + " the diagnostic that the oath has none");
 
         writeConfig(bothStepsWorkspace, "examplefixture/**/*.md", COUNTER_STEPS + "," + WIDGET_STEPS);
         EngineDiscoveryResults bothSteps = EngineTestKit.engine("varar")

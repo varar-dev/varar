@@ -6,13 +6,29 @@ module Varar
     # "ambiguous-match", "error-fence-without-step", "drift",
     # "reference-not-found", "reference-empty", "reference-cycle",
     # "ambiguous-anchor", "near-miss", "tag-attaches-to-nothing",
-    # "tag-merges-into-example". Port of diagnostics.ts.
+    # "tag-merges-into-example", "oath-without-examples". Port of
+    # diagnostics.ts.
     Diagnostic = Data.define(:code, :severity, :message, :span)
     Candidate = Data.define(:expression, :source_file, :source_line)
     AmbiguousInput = Data.define(:text, :span, :candidates)
 
     module Diagnostics
       module_function
+
+      # An oath in which nothing matched a step (#220). The `docs` globs
+      # declared it an oath, so one in which nothing runs is a mistake: an oath
+      # written ahead of its steps, or a document that is not an oath at all.
+      # Not reported when a reference runs the oath's paragraphs elsewhere, or
+      # when another error already explains why nothing was planned.
+      def oath_without_examples(span)
+        Diagnostic.new(
+          severity: 'error',
+          code: 'oath-without-examples',
+          message: 'This oath has no example: no sentence in it matches a step. Write the steps, ' \
+                   'or leave the file out of the `docs` globs in varar.config.json.',
+          span: span
+        )
+      end
 
       # A tag comment (ADR 0020) whose next block is not a heading or a
       # paragraph that belongs to an example: it tags nothing. An error, because
@@ -32,6 +48,18 @@ module Varar
       # comment is not a delimiter, so the two paragraphs are one example. The
       # tags still apply to that whole example; the author most likely forgot a
       # `---`.
+      # A tag comment above a heading whose section, subsections included,
+      # holds no example. It tags nothing just as one above prose does, and gets
+      # the same code (#220).
+      def tag_covers_no_example(span)
+        Diagnostic.new(
+          severity: 'error',
+          code: 'tag-attaches-to-nothing',
+          message: 'This tag comment tags nothing: there is no example in what it covers.',
+          span: span
+        )
+      end
+
       def tag_merges_into_example(span)
         Diagnostic.new(
           severity: 'warning',

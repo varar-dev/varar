@@ -117,6 +117,19 @@ class RunContextTest {
     }
 
     @Test
+    void aCloseWhoseSuppressedErrorSuppressedAnotherReportsAllThree() {
+        IllegalStateException first = new IllegalStateException("window jammed");
+        IllegalStateException second = new IllegalStateException("door jammed");
+        IllegalStateException third = new IllegalStateException("lock jammed");
+        second.addSuppressed(third);
+        first.addSuppressed(second);
+        List<Throwable> errors = Steps.close((AutoCloseable) () -> {
+            throw first;
+        });
+        assertEquals(List.of(first, second, third), errors);
+    }
+
+    @Test
     void aZeroArgumentFactoryStillWorks() {
         assertNull(run("# X\n\nnothing happens.\n", new PlainSteps()));
         assertEquals(List.of(), LOG);

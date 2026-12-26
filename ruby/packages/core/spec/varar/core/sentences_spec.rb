@@ -37,15 +37,15 @@ module Varar
             next
           end
           ch = text[i]
-          if ["\n", '.', '!', '?'].include?(ch)
-            if ch == '.' && Sentences.inside_number_or_abbrev?(text, i)
-              i += 1
-              next
-            end
-            stop = i + 1
+          terminator = ['.', '!', '?'].include?(ch) && !(ch == '.' && Sentences.inside_number_or_abbrev?(text, i))
+          if terminator || Sentences.hard_break?(text, i)
+            stop = if terminator then i + 1
+                   elsif i.positive? && text[i - 1] == '\\' then i - 1
+                   else i
+                   end
             Sentences.push_segment(out, text, segment_start, stop, cp_to_u16)
-            i = stop
-            i += 1 while i < n && [' ', "\n"].include?(text[i])
+            i += 1 if terminator
+            i += 1 while i < n && [' ', "\t", "\n"].include?(text[i])
             segment_start = i
             next
           end
@@ -75,11 +75,76 @@ module Varar
         'Café crêpes à la carte. Ünïcödé! Fine.',
         '...',
         '. . .',
-        '"""'
+        '"""',
+        "Anne's second agent\n   joins with the agent link.",
+        "Two spaces  \nend a line. Back\\\nslash too\n\nand blank lines.",
+        "A \"quoted\nline\" wraps.\t\n\tTabs 😀\nwrap too\\"
       ].each do |text|
         it "splits #{text.inspect} as the character-by-character splitter does" do
           expect(described_class.split_sentences(text)).to eq(CharByCharSentences.split_sentences(text))
         end
+      end
+
+      def texts(text)
+        described_class.split_sentences(text).map(&:text)
+      end
+
+      it 'splits a paragraph on periods, question marks, exclamation marks' do
+        expect(texts('First sentence. Second one? Third one!')).to eq(['First sentence.', 'Second one?', 'Third one!'])
+      end
+
+      it 'keeps offsets relative to the input text' do
+        expect(described_class.split_sentences('Alpha. Beta.')).to eq(
+          [
+            Sentence.new(text: 'Alpha.', start_offset: 0, end_offset: 6,
+                         offsets: [SentenceOffset.new(text_offset: 0, block_offset: 0)]),
+            Sentence.new(text: 'Beta.', start_offset: 7, end_offset: 12,
+                         offsets: [SentenceOffset.new(text_offset: 0, block_offset: 7)])
+          ]
+        )
+      end
+
+      it 'a soft line break is a space, not a boundary' do
+        expect(texts("Anne's second agent\njoins with the agent link.")).to eq(
+          ["Anne's second agent joins with the agent link."]
+        )
+      end
+
+      it 'the spaces around a soft line break collapse with it' do
+        expect(texts("A list item that\n   wraps here")).to eq(['A list item that wraps here'])
+      end
+
+      it 'maps sentence offsets past a soft line break back to the block text' do
+        text = "Alpha beta\n  gamma."
+        sentence = described_class.split_sentences(text).first
+        expect(sentence.text).to eq('Alpha beta gamma.')
+        gamma = sentence.text.index('gamma')
+        from = described_class.block_offset(sentence, gamma)
+        expect(text[from...described_class.block_offset(sentence, gamma + 5)]).to eq('gamma')
+        # The space a line break became maps to where the line break starts.
+        expect(described_class.block_offset(sentence, sentence.text.index(' gamma'))).to eq(text.index("\n"))
+        expect(sentence.end_offset).to eq(text.length)
+      end
+
+      it 'a line ending in two spaces is a hard break, and a boundary' do
+        expect(texts(%(Given I greet "world"  \nThen the greeting is "Hello, world!"))).to eq(
+          ['Given I greet "world"', 'Then the greeting is "Hello, world!"']
+        )
+      end
+
+      it 'a line ending in a backslash is a hard break; the backslash is not text' do
+        text = "First line\\\nSecond line"
+        result = described_class.split_sentences(text)
+        expect(result.map(&:text)).to eq(['First line', 'Second line'])
+        expect(result[1].start_offset).to eq(text.index('Second'))
+      end
+
+      it 'maps offsets past a soft line break in UTF-16 code units' do
+        text = "😀 alpha\n  gamma."
+        sentence = described_class.split_sentences(text).first
+        expect(sentence.text).to eq('😀 alpha gamma.')
+        # 😀 is two UTF-16 units: "gamma" starts at unit 10 in the sentence, 12 in the block.
+        expect(described_class.block_offset(sentence, 10)).to eq(12)
       end
     end
   end

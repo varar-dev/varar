@@ -1,0 +1,8 @@
+target: java-junit-maven (pom.xml)
+skipped varar.config.json (already exists)
+skipped varar/deep-thought.md (already exists)
+skipped src/test/java/varar/DeepThoughtSteps.java (already exists)
+skipped .gitattributes (already has varar.lock merge=union)
+skipped src/test/java/varar/RunVararTest.java (already exists)
+skipped pom.xml (already has what a run needs)
+run: mvn test

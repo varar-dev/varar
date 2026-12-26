@@ -16,8 +16,8 @@ function globAbs(cwd: string, patterns: ReadonlyArray<string>): string[] {
 
 // Resolve `include` globs to a de-duplicated, absolute file list, dropping any
 // path matched by an `exclude` glob. The single source of truth for turning a
-// `{ include, exclude }` glob pair into concrete files, shared by the CLI
-// (`run`/`lint`) and the vitest plugin.
+// `{ include, exclude }` glob pair into concrete files, shared by the runner
+// and the vitest plugin.
 export function findFiles(
   cwd: string,
   include: ReadonlyArray<string>,

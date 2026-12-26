@@ -1,0 +1,7 @@
+target: flutter-test (pubspec.yaml takes a package from the Flutter SDK)
+skipped varar.config.json (already exists)
+created varar/deep-thought.md
+created test/varar/deep_thought.steps.dart
+skipped .gitattributes (already has varar.lock merge=union)
+updated test/varar_test.dart (added the first steps)
+run: flutter test

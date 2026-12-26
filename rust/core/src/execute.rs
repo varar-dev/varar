@@ -178,8 +178,10 @@ fn run_example(
     // The step files whose factory was called, in order — including one whose
     // factory panicked, which has no state to release.
     let mut created: Vec<String> = Vec::new();
-    // Release errors raised before the end: a state a stimulus replaced, whose
-    // drop then panicked.
+    // The states a stimulus replaced, oldest first, per step file. They are
+    // kept until the example ends: what only a replaced state held is released
+    // with everything else, where its drop can see the verdict (ADR 0021).
+    let mut replaced_by_file: HashMap<String, Vec<Rc<dyn Any>>> = HashMap::new();
     let mut release_errors: Vec<HandlerError> = Vec::new();
     let mut last_return: Option<Value> = None;
     let mut thrown: Option<StepFailure> = None;
@@ -231,12 +233,15 @@ fn run_example(
                             StepOutput::Compared(v) => v.map(|v| Rc::new(v) as Rc<dyn Any>),
                         };
                         if let Some(next) = next {
-                            // The state it replaces is dropped now. What it
-                            // shares with the next one lives on; what only it
-                            // held is released here, and a panic in that
-                            // drop is a release error like any other.
-                            let replaced = state_by_file.insert(file.clone(), next);
-                            release_errors.extend(drop_state(replaced));
+                            // The state it replaces is not dropped now, but
+                            // when the example ends: what only it held must
+                            // not be released mid-example, before the verdict.
+                            if let Some(replaced) = state_by_file.insert(file.clone(), next) {
+                                replaced_by_file
+                                    .entry(file.clone())
+                                    .or_default()
+                                    .push(replaced);
+                            }
                         }
                         None
                     }
@@ -320,8 +325,9 @@ fn run_example(
     // The example's verdict, decided before release: what it will report.
     let failure = verdict(ex, thrown, path);
 
-    // Release every state that was created, last first (ADR 0021). One release
-    // that fails does not stop the others.
+    // Release every state that was created, last first (ADR 0021): per step
+    // file its last state, then the ones a stimulus replaced, newest first.
+    // One release that fails does not stop the others.
     run.set_failure(failure.clone());
     for file in created.iter().rev() {
         let state = state_by_file.remove(file);
@@ -333,6 +339,14 @@ fn run_example(
             None => drop_state(state),
         };
         release_errors.extend(errors);
+        for replaced in replaced_by_file
+            .remove(file)
+            .unwrap_or_default()
+            .into_iter()
+            .rev()
+        {
+            release_errors.extend(drop_state(Some(replaced)));
+        }
     }
     // Recorded while a factory's panic unwound what it had acquired.
     release_errors.extend(take_pending());

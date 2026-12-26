@@ -443,6 +443,7 @@ public final class Conformance {
             case AMBIGUOUS_ANCHOR -> "ambiguous-anchor";
             case TAG_ATTACHES_TO_NOTHING -> "tag-attaches-to-nothing";
             case TAG_MERGES_INTO_EXAMPLE -> "tag-merges-into-example";
+            case OATH_WITHOUT_EXAMPLES -> "oath-without-examples";
             case ERROR_FENCE_WITHOUT_STEP -> "error-fence-without-step";
             case DRIFT -> "drift";
         };

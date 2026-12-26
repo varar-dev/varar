@@ -60,26 +60,56 @@ glue it has (a JUnit suite class, a `spec/varar_spec.rb`, a `test_varar.py`, a
 `gh api repos/varar-dev/varar-examples/contents/<example-project>/<path>` or
 fetch `https://raw.githubusercontent.com/varar-dev/varar-examples/main/<example-project>/<path>`.
 
-Where the port has a `varar init` scaffold, install and run it, which writes
-the config, a first oath and its steps:
+**If the `varar` MCP tools are available, call `init`.** It writes the config,
+a first oath with its step definition, and the test-framework wiring, for the
+target you name (the example project's name, such as `python-pytest`). Leave
+the target out and it detects one; if it answers that more than one fits, ask
+the user. Call it with `dry_run: true` first and tell the user what it will
+write. It never overwrites a file. Then:
 
-| Language | Install | Scaffold | Run |
-| --- | --- | --- | --- |
-| TypeScript | `pnpm add -D @varar/varar @varar/cli` (or npm/yarn) | `pnpm exec varar init` | `pnpm vitest run` |
-| Python | `uv add --dev pytest-varar` (or pip/poetry) | `uv run varar init` | `uv run pytest` |
-| Ruby | `bundle add varar-rspec` (Minitest: `varar-minitest`) | `bundle exec varar init` | `bundle exec rspec` / `bundle exec rake test` |
+- run the `commands` it returns, in order: they add the Varar dependency and
+  run the tests;
+- for each file under `manual`, make the edit the report spells out. Those are
+  files `init` would not change because their shape was not one it knows.
 
-The others have no scaffold. Add the dependency the example project uses, then
-create the files by hand:
+Without the MCP tools, do it by hand. Add the dependency the example project
+uses, then create the files:
 
 | Language | Install | Run |
 | --- | --- | --- |
+| TypeScript | `pnpm add -D @varar/varar @varar/vitest vitest` (or npm/yarn) | `pnpm vitest run` |
+| Python | `uv add --dev pytest-varar` (or pip/poetry) | `uv run pytest` |
+| Ruby | `bundle add varar-rspec` (Minitest: `varar-minitest`) | `bundle exec rspec` / `bundle exec rake test` |
 | Java | the `dev.varar:junit` test dependency in `pom.xml` / `build.gradle` | `mvn test` / `./gradlew test` |
 | Kotlin | the `dev.varar` test dependency (JUnit or Kotest) in `build.gradle.kts` | `./gradlew test` |
 | Rust | `cargo add varar-cargotest --dev` | `cargo test` |
 | C# | `dotnet add package Varar.TestAdapter` | `dotnet test` |
 | Go | `go get github.com/varar-dev/varar/go` | `go test` |
 | Dart | `dart pub add dev:varar dev:varar_test` (Flutter: `flutter pub add`) | `dart test` / `flutter test` |
+
+For TypeScript, the files are `varar.config.json` and a `vitest.config.ts`
+that adds the plugin and the reporter. If the project already has a vitest
+config, add these to it rather than replacing it:
+
+```ts
+import vararPlugin from '@varar/vitest'
+import { VararResultsReporter } from '@varar/vitest/reporter'
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+  plugins: [vararPlugin()],
+  test: {
+    reporters: ['default', new VararResultsReporter()],
+  },
+})
+```
+
+The plugin replaces vitest's `include`. In a project that also has unit tests,
+give the oaths a vitest project of their own, as
+https://varar.dev/how-to/run-with-vitest/ shows. Step files are ES modules, so
+`package.json` needs `"type": "module"`: add it when the field is absent, and
+ask before changing a `type` the project already chose. Add `.varar/` to
+`.gitignore` when the project has one.
 
 Use the project's own package manager when it has one (npm, yarn, poetry,
 Gradle rather than Maven). For a version, take the one in the example project:
@@ -95,12 +125,12 @@ language's conventional place (copy the `steps` glob from the example project):
 }
 ```
 
-Also add `varar.lock merge=union` to `.gitattributes` (`varar init` does this
+Also add `varar.lock merge=union` to `.gitattributes` (`init` does this
 itself), so two branches' drift baselines merge line by line.
 
 ## 3. A first oath, passing then failing
 
-If the scaffold didn't write one, create `varar/deep-thought.md`:
+If `init` didn't write one, create `varar/deep-thought.md`:
 
 ```markdown
 # Deep Thought
@@ -135,7 +165,7 @@ Ask before installing anything.
   `code --install-extension varar.varar` or `cursor --install-extension
   varar.varar`. Cursor installs from Open VSX, where the extension is
   published as well.
-- **Other editors:** the language server is `npx -y -p @varar/lsp varar-lsp
+- **Other editors:** the language server is `npx -y -p @varar/server varar-lsp
   --stdio`, for Markdown files. Point the user at
   https://varar.dev/reference/editor-support/.
 
@@ -164,7 +194,7 @@ project's README or contributing guide.
 
 Any other coding agent (Codex,
 OpenCode, Cursor, Gemini CLI, Copilot, …) benefits from the same: offer to add
-the MCP server, `npx -y @varar/cli mcp`, to its configuration, and, where it
+the MCP server, `npx -y -p @varar/server varar-mcp`, to its configuration, and, where it
 supports language servers, `varar-lsp` for Markdown. The per-agent snippets are
 at https://varar.dev/how-to/connect-a-coding-agent/.
 

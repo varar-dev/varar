@@ -31,15 +31,17 @@ class DriftGateTest {
                         + WidgetSteps.class.getName()
                         + "\"] }",
                 StandardCharsets.UTF_8);
-        // Prose now — matches no WidgetSteps expression.
-        Files.writeString(workspace.resolve("vault.md"), "The vault is sealed.\n", StandardCharsets.UTF_8);
+        // The first paragraph is prose now — it matches no WidgetSteps expression. The second still
+        // matches, so the oath keeps a live example (one with none is an error of its own, #220).
+        Files.writeString(
+                workspace.resolve("vault.md"), "The vault is sealed.\n\nI have 3 widgets.\n", StandardCharsets.UTF_8);
     }
 
     private static void writeLock(Path workspace) throws Exception {
         writeProject(workspace);
         Files.writeString(
                 workspace.resolve("varar.lock"),
-                Drift.LOCK_HEADER + "\nvault.md\tThe vault is sealed\n",
+                Drift.LOCK_HEADER + "\nvault.md\tThe vault is sealed\nvault.md\tI have 3 widgets\n",
                 StandardCharsets.UTF_8);
     }
 
@@ -48,7 +50,8 @@ class DriftGateTest {
         Files.writeString(
                 workspace.resolve("varar.lock.json"),
                 "{\"version\":2,\"oaths\":{\"vault.md\":{\"sourceHash\":\"fnv1a:0\",\"examples\":["
-                        + "{\"name\":\"The vault is sealed\",\"line\":1}]}}}",
+                        + "{\"name\":\"The vault is sealed\",\"line\":1},"
+                        + "{\"name\":\"I have 3 widgets\",\"line\":3}]}}}",
                 StandardCharsets.UTF_8);
     }
 
@@ -90,8 +93,10 @@ class DriftGateTest {
         writeLock(workspace);
         EngineExecutionResults results = executeInUpdateMode(workspace);
         assertEquals(0, results.testEvents().failed().count(), "update mode accepts the drift");
-        // The now-prose paragraph is gone from the re-recorded baseline: a bare path line.
-        assertEquals(Drift.LOCK_HEADER + "\nvault.md\n", Files.readString(workspace.resolve("varar.lock")));
+        // The now-prose paragraph is gone from the re-recorded baseline: only the live example is left.
+        assertEquals(
+                Drift.LOCK_HEADER + "\nvault.md\tI have 3 widgets\n",
+                Files.readString(workspace.resolve("varar.lock")));
     }
 
     // ADR 0017: a version 2 varar.lock.json is still read while it is the only baseline.
@@ -106,7 +111,9 @@ class DriftGateTest {
     void writingTheLockRetiresTheLegacyFile(@TempDir Path workspace) throws Exception {
         writeLegacyLock(workspace);
         executeInUpdateMode(workspace);
-        assertEquals(Drift.LOCK_HEADER + "\nvault.md\n", Files.readString(workspace.resolve("varar.lock")));
+        assertEquals(
+                Drift.LOCK_HEADER + "\nvault.md\tI have 3 widgets\n",
+                Files.readString(workspace.resolve("varar.lock")));
         assertFalse(Files.exists(workspace.resolve("varar.lock.json")), "the legacy lock is deleted");
     }
 

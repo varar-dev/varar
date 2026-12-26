@@ -247,10 +247,60 @@ public final class Plan {
         }
         if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
 
+        // A tag comment above a heading tags a section; one that covers no example tags nothing
+        // (#220). A section a reference consumes runs where it is referenced, so its candidates
+        // still count as covered.
+        List<Integer> starts = new ArrayList<>();
+        for (PlannedExample ex : examples) starts.add(ex.span().startOffset());
+        for (Span span : consumedSpans) starts.add(span.startOffset());
+        for (Ast.TagComment c : doc.tagComments()) {
+            if (c.target() != Ast.TagTarget.SECTION) continue;
+            int[] range = sectionRange(doc, c.span().endOffset());
+            boolean covered = starts.stream().anyMatch(offset -> range[0] <= offset && offset < range[1]);
+            if (!covered) diagnostics.add(Diagnostics.tagCoversNoExample(c.span()));
+        }
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake
         // — it produces no diagnostic.
 
+        // An oath in which nothing runs (#220), unless a reference runs its paragraphs elsewhere
+        // or an error above already says why.
+        if (examples.isEmpty()
+                && consumedSpans.isEmpty()
+                && diagnostics.stream().noneMatch(d -> d.severity() == Diagnostics.Severity.ERROR)) {
+            diagnostics.add(Diagnostics.oathWithoutExamples(anchorSpan(doc)));
+        }
+
         return new ExecutionPlan(doc, nameExamples(examples), diagnostics, consumedSpans);
+    }
+
+    /**
+     * The offsets a section spans: from the first heading at or after {@code offset} to the next
+     * heading of the same or a higher level, or the end of the document.
+     */
+    private static int[] sectionRange(Ast.Doc doc, int offset) {
+        List<Ast.Heading> headings = doc.headings();
+        for (int i = 0; i < headings.size(); i++) {
+            Ast.Heading heading = headings.get(i);
+            if (heading.span().startOffset() < offset) continue;
+            for (Ast.Heading later : headings.subList(i + 1, headings.size())) {
+                if (later.level() <= heading.level()) {
+                    return new int[] {heading.span().startOffset(), later.span().startOffset()};
+                }
+            }
+            return new int[] {heading.span().startOffset(), Integer.MAX_VALUE};
+        }
+        return new int[] {offset, offset};
+    }
+
+    /**
+     * Where a diagnostic about the whole oath points: its first heading, else its first paragraph,
+     * else the start of the file.
+     */
+    private static Span anchorSpan(Ast.Doc doc) {
+        if (!doc.headings().isEmpty()) return doc.headings().get(0).span();
+        if (!doc.examples().isEmpty()) return doc.examples().get(0).span();
+        return new Span(0, 0, 1, 1, 1, 1);
     }
 
     /**
@@ -575,7 +625,9 @@ public final class Plan {
                             c.stepDef().expressionSourceLine()));
                 }
                 diagnostics.add(Diagnostics.ambiguousMatch(
-                        text.substring(collision.matchStart(), collision.matchEnd()), span, candidates));
+                        Sentences.collapseSoftBreaks(text.substring(collision.matchStart(), collision.matchEnd())),
+                        span,
+                        candidates));
                 hadAmbiguous = true;
             }
             if (!hadAmbiguous && !result.steps().isEmpty()) {
@@ -587,10 +639,10 @@ public final class Plan {
                     }
                     List<String> paramTexts = new ArrayList<>(hit.paramSpans().size());
                     for (Matcher.ParamSpan p : hit.paramSpans()) {
-                        paramTexts.add(text.substring(p.start(), p.end()));
+                        paramTexts.add(Sentences.collapseSoftBreaks(text.substring(p.start(), p.end())));
                     }
                     blockSteps.add(new PlannedStep(
-                            text.substring(hit.matchStart(), hit.matchEnd()),
+                            Sentences.collapseSoftBreaks(text.substring(hit.matchStart(), hit.matchEnd())),
                             liftSpan(lines, block, hit.matchStart(), hit.matchEnd()),
                             paramSpans,
                             hit.stepDef(),
@@ -754,13 +806,13 @@ public final class Plan {
                         new ArrayList<>(h.paramSpans().size());
                 for (Matcher.ParamSpan p : h.paramSpans()) {
                     paramSpans.add(new Matcher.ParamSpan(
-                            p.start() + sentence.startOffset(), p.end() + sentence.startOffset()));
+                            Sentences.blockOffset(sentence, p.start()), Sentences.blockOffset(sentence, p.end())));
                 }
                 adjusted.add(new Matcher.Hit(
                         h.expression(),
                         h.stepDef(),
-                        h.matchStart() + sentence.startOffset(),
-                        h.matchEnd() + sentence.startOffset(),
+                        Sentences.blockOffset(sentence, h.matchStart()),
+                        Sentences.blockOffset(sentence, h.matchEnd()),
                         h.args(),
                         paramSpans,
                         h.formats()));

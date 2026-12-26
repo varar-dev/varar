@@ -6,9 +6,9 @@
 use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table, TagTarget};
 use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
-    Candidate, Diagnostic, ambiguous_anchor, ambiguous_match, error_fence_without_step,
-    reference_cycle, reference_empty, reference_not_found, tag_attaches_to_nothing,
-    tag_merges_into_example,
+    Candidate, Diagnostic, Severity, ambiguous_anchor, ambiguous_match, error_fence_without_step,
+    oath_without_examples, reference_cycle, reference_empty, reference_not_found,
+    tag_attaches_to_nothing, tag_covers_no_example, tag_merges_into_example,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
 use crate::offsets::{java_trim, utf16_len};
@@ -16,7 +16,7 @@ use crate::reference::{
     OathWorkspace, Reference, reference_of, section_candidates, section_key, slugify,
 };
 use crate::registry::{FormatFn, Registry, StepRegistration};
-use crate::sentences::split_sentences;
+use crate::sentences::{block_offset, collapse_soft_breaks, split_sentences};
 use crate::span::{SourceIndex, Span};
 use crate::step_index::{StepIndex, create_step_index};
 use crate::value::Value;
@@ -225,8 +225,41 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         examples.push(finish_merged(m, &index));
     }
 
+    // A tag comment above a heading tags a section; one that covers no example
+    // tags nothing (#220). A section a reference consumes runs where it is
+    // referenced, so its candidates still count as covered.
+    let starts: Vec<usize> = examples
+        .iter()
+        .map(|ex| ex.span.start_offset)
+        .chain(
+            doc.examples
+                .iter()
+                .filter(|ex| consumed(ex))
+                .map(|ex| ex.span.start_offset),
+        )
+        .collect();
+    for c in &doc.tag_comments {
+        if !matches!(c.target, TagTarget::Section) {
+            continue;
+        }
+        let (from, to) = section_range(doc, c.span.end_offset);
+        if !starts.iter().any(|&offset| from <= offset && offset < to) {
+            diagnostics.push(tag_covers_no_example(c.span));
+        }
+    }
+
     // A table or fence that doesn't attach to a step is just Markdown content,
     // not a mistake — it produces no diagnostic.
+
+    // An oath that plans nothing runs nothing, and would pass by default
+    // (#220). Not when a reference runs its paragraphs elsewhere, nor when an
+    // error already explains why nothing was planned.
+    if examples.is_empty()
+        && !doc.examples.iter().any(&consumed)
+        && !diagnostics.iter().any(|d| d.severity == Severity::Error)
+    {
+        diagnostics.push(oath_without_examples(anchor_span(doc)));
+    }
 
     ExecutionPlan {
         doc: doc.clone(),
@@ -239,6 +272,41 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
             .map(|ex| ex.span)
             .collect(),
     }
+}
+
+/// The offsets a section spans: from the first heading at or after `offset` to
+/// the next heading of the same or a higher level, or the end of the document.
+fn section_range(doc: &Doc, offset: usize) -> (usize, usize) {
+    let Some(at) = doc
+        .headings
+        .iter()
+        .position(|h| h.span.start_offset >= offset)
+    else {
+        return (offset, offset);
+    };
+    let heading = &doc.headings[at];
+    let end = doc.headings[at + 1..]
+        .iter()
+        .find(|h| h.level <= heading.level)
+        .map_or(usize::MAX, |h| h.span.start_offset);
+    (heading.span.start_offset, end)
+}
+
+/// Where a diagnostic about the whole oath points: its first heading, else its
+/// first paragraph, else the start of the file.
+fn anchor_span(doc: &Doc) -> Span {
+    doc.headings
+        .first()
+        .map(|h| h.span)
+        .or_else(|| doc.examples.first().map(|ex| ex.span))
+        .unwrap_or(Span {
+            start_offset: 0,
+            end_offset: 0,
+            start_line: 1,
+            start_col: 1,
+            end_line: 1,
+            end_col: 1,
+        })
 }
 
 /// ADR 0017 §1. Names every example of one oath, in document order. A
@@ -592,9 +660,12 @@ fn plan_candidate(
                     source_line: c.step_def.expression_source_line,
                 })
                 .collect();
-            let step_text =
-                SourceIndex::new(text).slice(text, collision.match_start, collision.match_end);
-            diagnostics.push(ambiguous_match(step_text, span, &candidates));
+            let step_text = collapse_soft_breaks(SourceIndex::new(text).slice(
+                text,
+                collision.match_start,
+                collision.match_end,
+            ));
+            diagnostics.push(ambiguous_match(&step_text, span, &candidates));
             had_ambiguous = true;
         }
         if !had_ambiguous && !block_hits.is_empty() {
@@ -603,9 +674,11 @@ fn plan_candidate(
             let block_steps: Vec<PlannedStep> = block_hits
                 .into_iter()
                 .map(|hit| PlannedStep {
-                    text: text_index
-                        .slice(text, hit.match_start, hit.match_end)
-                        .to_string(),
+                    text: collapse_soft_breaks(text_index.slice(
+                        text,
+                        hit.match_start,
+                        hit.match_end,
+                    )),
                     match_span: lift_span(&index, block, hit.match_start, hit.match_end),
                     param_spans: hit
                         .param_spans
@@ -615,7 +688,7 @@ fn plan_candidate(
                     param_texts: hit
                         .param_spans
                         .iter()
-                        .map(|p| text_index.slice(text, p.start, p.end).to_string())
+                        .map(|p| collapse_soft_breaks(text_index.slice(text, p.start, p.end)))
                         .collect(),
                     doc_path: None,
                     step_def: hit.step_def,
@@ -784,7 +857,6 @@ fn plan_block(text: &str, ctx: &PlanContext) -> (Vec<Hit>, Vec<Ambiguity>) {
     let mut all_steps = Vec::new();
     let mut all_ambiguities = Vec::new();
     for sentence in split_sentences(text) {
-        let off = sentence.start_offset;
         let adjusted: Vec<Hit> = find_hits_indexed(&sentence.text, ctx.registry, &ctx.step_index)
             .into_iter()
             .map(|h| {
@@ -792,15 +864,15 @@ fn plan_block(text: &str, ctx: &PlanContext) -> (Vec<Hit>, Vec<Ambiguity>) {
                     .param_spans
                     .iter()
                     .map(|p| ParamSpan {
-                        start: p.start + off,
-                        end: p.end + off,
+                        start: block_offset(&sentence, p.start),
+                        end: block_offset(&sentence, p.end),
                     })
                     .collect();
                 Hit {
                     expression: h.expression,
                     step_def: h.step_def,
-                    match_start: h.match_start + off,
-                    match_end: h.match_end + off,
+                    match_start: block_offset(&sentence, h.match_start),
+                    match_end: block_offset(&sentence, h.match_end),
                     args: h.args,
                     param_spans,
                     formats: h.formats,

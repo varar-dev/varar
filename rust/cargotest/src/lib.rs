@@ -57,7 +57,8 @@ pub type ContextFactory = fn(&str) -> Rc<dyn Any>;
 /// (or a capture-less closure) will do: it must be `Copy + Send + Sync`, since
 /// every test thread calls it.
 ///
-/// When an example ends, each state it created is dropped, last created first;
+/// When an example ends, each state it created is dropped, last created first
+/// (a state a stimulus replaced is kept until then, too);
 /// a panic in `drop` is a release error, reported beside the example's own
 /// failure (ADR 0021). `M` only tells the two shapes apart.
 pub trait StateFactory<M>: Copy + Send + Sync + 'static {

@@ -47,7 +47,9 @@ public final class Diagnostics {
         /** A tag comment (ADR 0020) that tags nothing. */
         TAG_ATTACHES_TO_NOTHING,
         /** A tag comment above a paragraph that merges into the example before it (ADR 0020). */
-        TAG_MERGES_INTO_EXAMPLE
+        TAG_MERGES_INTO_EXAMPLE,
+        /** An oath that plans no example (#220). */
+        OATH_WITHOUT_EXAMPLES
     }
 
     /**
@@ -139,6 +141,21 @@ public final class Diagnostics {
     }
 
     /**
+     * An oath that plans no example (#220). A file the {@code docs} globs match is declared an
+     * oath, so one in which nothing runs is a mistake: an oath written ahead of its steps, or a
+     * document that is not an oath at all. Not reported when a reference runs the oath's paragraphs
+     * elsewhere, or when another error already explains why nothing was planned.
+     */
+    public static Diagnostic oathWithoutExamples(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.OATH_WITHOUT_EXAMPLES,
+                Severity.ERROR,
+                span,
+                "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out "
+                        + "of the `docs` globs in varar.config.json.");
+    }
+
+    /**
      * A tag comment (ADR 0020) whose next block is not a heading or a paragraph that belongs to an
      * example: it tags nothing. An error, because a selection by tag would quietly shrink by the
      * examples its author meant to tag.
@@ -164,5 +181,18 @@ public final class Diagnostics {
                 span,
                 "This tag comment is above a paragraph that continues the example before it, so it tags that whole "
                         + "example. Add a `---` or a heading above the comment to start a new example.");
+    }
+
+    /**
+     * A tag comment above a heading whose section, subsections included, holds no example. It tags
+     * nothing just as one above prose does, and gets the same code: the section was declared to
+     * hold examples and none of its paragraphs runs (#220).
+     */
+    public static Diagnostic tagCoversNoExample(Span span) {
+        return new Diagnostic(
+                DiagnosticCode.TAG_ATTACHES_TO_NOTHING,
+                Severity.ERROR,
+                span,
+                "This tag comment tags nothing: there is no example in what it covers.");
     }
 }

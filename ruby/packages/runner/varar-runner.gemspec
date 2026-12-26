@@ -10,9 +10,7 @@ Gem::Specification.new do |s|
   s.homepage = 'https://varar.dev'
   s.license = 'MIT'
   s.required_ruby_version = '>= 3.2'
-  s.files = Dir['lib/**/*.rb'] + Dir['exe/*']
-  s.bindir = 'exe'
-  s.executables = ['varar']
+  s.files = Dir['lib/**/*.rb']
   s.require_paths = ['lib']
 
   s.add_dependency 'varar', '0.10.1'

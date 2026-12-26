@@ -17,22 +17,21 @@ existing project or starting one from scratch.
 Open a terminal and add Varar as a dev dependency:
 
 ```bash
-pnpm add -D @varar/varar
+pnpm add -D @varar/varar @varar/vitest vitest
 ```
 
-## Scaffold a project
+## Set the project up
 
-```bash
-pnpm exec varar init
-```
-
-This creates a config file and a first example, side by side:
+Create a config file, a first oath and its steps file:
 
 ```
-created varar.config.json
-created varar/hello-varar.md
-created src/varar/hello-varar.steps.ts
+varar.config.json
+varar/hello-varar.md
+src/varar/hello-varar.steps.ts
 ```
+
+Your editor or coding agent can also write a first set for you: **Varar: Set
+Up This Project** in VS Code, or the MCP server's `init` tool.
 
 `varar.config.json` says which files are oaths and which files bind their steps:
 
@@ -57,7 +56,7 @@ I greet "world". The greeting should be "Hello, world!".
 pnpm vitest run
 ```
 
-The freshly scaffolded example passes:
+The first example passes:
 
 ```
 ✓ varar/hello-varar.md (1 test) 1ms

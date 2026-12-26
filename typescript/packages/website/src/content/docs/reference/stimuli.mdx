@@ -439,13 +439,17 @@ below show which your language does.
   </TabItem>
   <TabItem label="Rust">
     ```rust
-    // The state (or a field of it) implements Drop. Varar drops the state
+    // What the state holds implements Drop, and the state holds it through
+    // an Rc: each step receives a clone of the state. Varar drops every state
     // when the example ends.
     impl Drop for Page {
         fn drop(&mut self) {
             self.close();
         }
     }
+
+    #[derive(Clone)]
+    struct Ctx { page: Rc<Page> }
     ```
   </TabItem>
   <TabItem label="C#">

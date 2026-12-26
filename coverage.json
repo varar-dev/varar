@@ -3,65 +3,65 @@
     "port": "ts",
     "label": "TypeScript",
     "lines": {
-      "covered": 2831,
-      "total": 3334,
-      "pct": 84.9
+      "covered": 3144,
+      "total": 3693,
+      "pct": 85.1
     },
     "branches": {
-      "covered": 1751,
-      "total": 2371,
-      "pct": 73.9
+      "covered": 2003,
+      "total": 2692,
+      "pct": 74.4
     }
   },
   {
     "port": "jvm",
     "label": "Java / Kotlin",
     "lines": {
-      "covered": 3016,
-      "total": 3215,
-      "pct": 93.8
+      "covered": 3539,
+      "total": 3759,
+      "pct": 94.1
     },
     "branches": {
-      "covered": 1408,
-      "total": 1751,
-      "pct": 80.4
+      "covered": 1657,
+      "total": 2039,
+      "pct": 81.3
     }
   },
   {
     "port": "python",
     "label": "Python",
     "lines": {
-      "covered": 2495,
-      "total": 2581,
-      "pct": 96.7
+      "covered": 3045,
+      "total": 3147,
+      "pct": 96.8
     },
     "branches": {
-      "covered": 681,
-      "total": 758,
-      "pct": 89.8
+      "covered": 850,
+      "total": 938,
+      "pct": 90.6
     }
   },
   {
     "port": "ruby",
     "label": "Ruby",
     "lines": {
-      "covered": 1828,
-      "total": 1907,
-      "pct": 95.9
+      "covered": 2174,
+      "total": 2252,
+      "pct": 96.5
     },
     "branches": {
-      "covered": 505,
-      "total": 637,
-      "pct": 79.3
+      "covered": 644,
+      "total": 789,
+      "pct": 81.6
     }
   },
   {
     "port": "rust",
     "label": "Rust",
     "lines": {
-      "covered": 4030,
-      "total": 4400,
-      "pct": 91.6
+      "covered": 4677,
+      "total": 5038,
+      "pct": 92.8
     },
     "branches": {
       "covered": 0,
@@ -73,23 +73,23 @@
     "port": "csharp",
     "label": "C#",
     "lines": {
-      "covered": 2875,
-      "total": 3245,
-      "pct": 88.6
+      "covered": 3511,
+      "total": 3891,
+      "pct": 90.2
     },
     "branches": {
-      "covered": 939,
-      "total": 1195,
-      "pct": 78.6
+      "covered": 1196,
+      "total": 1469,
+      "pct": 81.4
     }
   },
   {
     "port": "go",
     "label": "Go",
     "lines": {
-      "covered": 3117,
-      "total": 3685,
-      "pct": 84.6
+      "covered": 3695,
+      "total": 4252,
+      "pct": 86.9
     },
     "branches": {
       "covered": 0,
@@ -101,9 +101,9 @@
     "port": "dart",
     "label": "Dart",
     "lines": {
-      "covered": 1635,
-      "total": 1776,
-      "pct": 92.1
+      "covered": 1949,
+      "total": 2093,
+      "pct": 93.1
     },
     "branches": {
       "covered": 0,

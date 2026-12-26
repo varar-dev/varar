@@ -5,8 +5,8 @@
 # package's package.json — but dependencies already implied by a drawn path
 # are omitted for readability: most packages also declare a direct dep on
 # @varar/core (its types are imported directly, and pnpm's strict
-# layout requires declaring everything you import), and vitest / cli
-# likewise declare config (and vitest varar). See each package.json
+# layout requires declaring everything you import), and vitest
+# likewise declares config and varar. See each package.json
 # for the full list.
 # Boundaries follow the hexagonal architecture: pure functional core,
 # imperative shell (adapters), editor tooling — plus the static-analysis
@@ -117,15 +117,12 @@ shell: "Imperative shell — adapters, the only place side effects live" {
     class: ported
   }
 
-  cli: "@varar/cli\n[Component: npm package]\n\nCommand-line interface" {
-    class: component
-  }
 }
 
 tooling: "Editor tooling" {
   class: boundary
 
-  lsp: "@varar/lsp\n[Component: npm package]\n\nLanguage server: diagnostics,\ngo-to-definition, completions" {
+  lsp: "@varar/server\n[Component: npm package]\n\nLanguage server: diagnostics,\ngo-to-definition, completions.\nMCP server for coding agents" {
     class: component
   }
 
@@ -170,8 +167,6 @@ shell.runner -> core.config
 
 shell.vitest -> shell.runner
 shell.vitest -> analysis.language
-
-shell.cli -> shell.runner
 
 # --- Editor tooling ---
 

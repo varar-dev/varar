@@ -188,7 +188,7 @@
     {
       "name": "near-miss",
       "what": "sentences that would match a step but for their capital first letter (#118)",
-      "why": "TypeScript only, on purpose: only authoring tools report near misses, and both of them \u2014 `varar lint` and the one language server that serves every language \u2014 are written in TypeScript. The matcher itself never relaxes case, so no runtime needs it.",
+      "why": "TypeScript only, on purpose: only authoring tools report near misses, and both of them \u2014 the one language server that serves every language, and the MCP server beside it \u2014 are written in TypeScript. The matcher itself never relaxes case, so no runtime needs it.",
       "files": {
         "typescript": "near-miss.ts"
       }

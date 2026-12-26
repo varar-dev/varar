@@ -136,7 +136,8 @@ test('plan skips an example heading whose body has no matches and no keyword-led
   const doc = parse('d.md', source)
   const result = plan(doc, reg(), emptyWorkspace())
   expect(result.examples).toHaveLength(0)
-  expect(result.diagnostics).toHaveLength(0)
+  // Nothing about the sentence — only that the oath as a whole runs nothing.
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 test('plan merges consecutive list items into one example (a scenario as a bullet list)', () => {
@@ -265,14 +266,14 @@ test('a keyword-led sentence with no match does NOT produce a diagnostic (no Giv
   const r = createRegistry()
   const doc = parse('m.md', '# Empty\n\nGiven I have 5 cukes in my belly.')
   const result = plan(doc, r, emptyWorkspace())
-  expect(result.diagnostics).toHaveLength(0)
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 test('an unmatched sentence without a keyword is also silently treated as prose', () => {
   const r = createRegistry()
   const doc = parse('p.md', '# Prose\n\nI have 5 cukes in my belly.')
   const result = plan(doc, r, emptyWorkspace())
-  expect(result.diagnostics).toHaveLength(0)
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['oath-without-examples'])
 })
 
 test('a header-bound table (paragraph names every header cell) expands into one example per row', () => {
@@ -662,4 +663,26 @@ And the following assets have been imported:
   expect(ex?.steps).toHaveLength(2)
   expect(ex?.steps[0]?.dataTable?.rows).toHaveLength(1)
   expect(ex?.steps[1]?.dataTable?.rows).toHaveLength(1)
+})
+
+test('an oath that plans no example is reported once, at its first heading (#220)', () => {
+  const doc = parse('p.md', 'Opening prose.\n\n# Prose\n\nI have 5 cukes in my belly.')
+  const [diagnostic, ...rest] = plan(doc, createRegistry(), emptyWorkspace()).diagnostics
+  expect(rest).toEqual([])
+  expect(diagnostic).toMatchObject({
+    code: 'oath-without-examples',
+    severity: 'error',
+    span: { startLine: 3, startCol: 1, endLine: 3 },
+  })
+})
+
+test('an oath with no heading is reported at its first paragraph, an empty one at its start', () => {
+  const at = (source: string) =>
+    plan(parse('p.md', source), createRegistry(), emptyWorkspace()).diagnostics.map((d) => [
+      d.code,
+      d.span.startLine,
+      d.span.endOffset,
+    ])
+  expect(at('\nJust prose.')).toEqual([['oath-without-examples', 2, 12]])
+  expect(at('')).toEqual([['oath-without-examples', 1, 0]])
 })
