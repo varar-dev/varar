@@ -5,7 +5,7 @@ description: Set Varar up in this project — detect the language and test frame
 
 # Set up Varar
 
-Take the user from nothing to a passing oath they have also seen fail, in their
+Take the user from nothing to an oath they have seen kept and seen broken, in their
 own project and test framework. Work in this order, and confirm with the user
 before anything that edits files outside the project or installs software
 globally.

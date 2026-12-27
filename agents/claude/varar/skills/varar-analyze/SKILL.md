@@ -181,7 +181,7 @@ Keep in mind while writing:
 - **Reuse steps across areas.** The same people and the same few verbs carry every
   area. Check which steps exist before adding one.
 
-When an oath passes, see it fail once by changing its example, then look for unit tests
+When an oath is kept, see it broken once by changing an example, then look for unit tests
 with the same inputs and outcome and remove them.
 
 ## 7. Write the project's Varar section

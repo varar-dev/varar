@@ -3,7 +3,7 @@ title: Examples
 description: How Varar identifies an example in a Markdown oath — where one begins and ends, how tables, doc strings, headings, and prose fit in, and how drift is detected when an example stops being one.
 ---
 
-In Varar the Markdown *is* the test. An oath file is ordinary Markdown — prose,
+In Varar the Markdown *is* the test. An [oath](/explanation/oaths/) is ordinary Markdown — prose,
 headings, lists, tables, code blocks — and Varar runs the parts of it that match
 your step definitions. This page is the reference for the unit it runs: the
 **example**. It covers exactly what becomes an example, where one begins and
@@ -41,7 +41,7 @@ against your registered [stimuli](/reference/stimuli/) and
 - **At least one sentence matches a step** → the paragraph is an **example**. Its
   matching sentences run as steps, in order.
 - **No sentence matches** → the paragraph is **prose**. Varar reads past it: no
-  test, no failure.
+  example, no failure.
 
 This is what lets a single file interleave narrative explanation with executable
 examples. A heading, an introductory paragraph, an aside — all sit happily
@@ -49,7 +49,7 @@ beside the paragraphs that actually drive the system. Only the matching ones
 run.
 
 A paragraph that matches at least one step but not every sentence is still one
-example. The unmatched sentences are narration that travels *with* the test —
+example. The unmatched sentences are narration that travels *with* the example —
 they even become part of its name (see [Naming](#naming)). Varar never guesses
 that an unmatched sentence "should have" been a step; there is no keyword
 sniffing, no "missing step" inference from sentence shape.
@@ -220,7 +220,7 @@ Six rules follow:
   came from is the [run result](/reference/run-results/): a failure inside a
   shared section names the document it was written in.
 - **The same section referenced twice runs twice.** Two references are two
-  splices — "the nightly batch runs" twice is a real scenario, not a mistake.
+  splices — "the nightly batch runs" twice is a real case, not a mistake.
 - **A whole-file reference means the whole file.** `[Setup](./shared/setup.md)`
   splices every section in that oath, so its meaning changes when the file
   grows a second section. Link to an anchor when the file has more than one.
@@ -344,13 +344,13 @@ Attachment is positional and adjacency-based:
 - It attaches to the **last matched step** of the block above it (so a paragraph
   with several steps hands the table to the final one).
 - A table or fence that has no step-bearing block above it is just Markdown
-  content — not an error, not a test.
+  content — not an error, not an example.
 
 A single example can carry a whole Given → table → When → doc string flow.
 Consecutive matching paragraphs merge into one example (see
 [Where an example begins and ends](#where-an-example-begins-and-ends)), and each
 paragraph's table or doc string attaches to it — so an arrange-with-a-table,
-act-with-a-doc-string sequence stays one test. Separate the paragraphs with
+act-with-a-doc-string sequence stays one example. Separate the paragraphs with
 blank lines, exactly as ordinary Markdown (and every formatter) expects:
 
 ````markdown
@@ -469,7 +469,7 @@ A name is for reading, not for identity. What identifies an example — in the
 [drift baseline](#drift-detection), for instance — is its first matching
 paragraph's text in full: every run of whitespace, line breaks included,
 collapsed to a single space, and a
-single trailing `.`, `!` or `?` stripped. So renaming a heading renames tests,
+single trailing `.`, `!` or `?` stripped. So renaming a heading renames examples,
 but it is never drift.
 
 ## Sentences, emphasis, and formatting
@@ -676,7 +676,7 @@ before a rename does this.
 ### Why it's important
 
 The whole promise of Varar is that the Markdown is the test. If an example could
-quietly stop being a test, that promise leaks: a document that reads like a
+quietly stop being an example, that promise leaks: a document that reads like a
 passing specification would actually be verifying nothing, and no one would
 know. Silent coverage loss is the worst failure mode a test system has, because
 it looks exactly like success — a green suite testing less than it claims.

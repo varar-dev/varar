@@ -24,7 +24,7 @@ for human judgment is small and well-defined. Three mechanisms do the work.
 
 In most test frameworks the oath text and the assertion are two artefacts: a
 sentence that claims something, and test code somewhere else that hopefully
-checks it. The two can disagree — a scenario that says "the balance is 70" bound
+checks it. The two can disagree — an example that says "the balance is 70" bound
 to a step that asserts nothing at all still passes.
 
 In Varar the value in the document *is* the assertion. A
@@ -46,8 +46,8 @@ anything. The suite stays green while covering less than it claims.
 Varar treats that transition as [**drift**](/reference/examples/#drift-detection)
 and fails the run until you explicitly acknowledge it. The acknowledgment
 rewrites a committed baseline (`varar.lock`), so the decision "this
-paragraph is intentionally no longer a test" is visible in review instead of
-swallowed. An oath can stop being executable — but never silently.
+paragraph is intentionally no longer an example" is visible in review instead of
+swallowed. A paragraph can stop being an example — but never silently.
 
 ## Failures land in the document
 
@@ -67,7 +67,7 @@ pretend otherwise. Nothing mechanical stops someone — human or agent — from:
 - **editing a claimed value to whatever the code produced.** The example still
   matches, the comparison now passes, and the oath has been quietly weakened
   from "what we want" to "what we got";
-- **deleting an example, or a whole oath file** (file removal is a different
+- **deleting an example, or a whole oath** (file removal is a different
   signal from drift, and is not gated);
 - **writing examples that match and pass but claim very little.**
 

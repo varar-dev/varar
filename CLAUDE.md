@@ -78,6 +78,24 @@ Decide the quadrant before writing and don't mix them in one page.
   to an existing page describing changed behavior can't be draft-gated — land
   it with the code and release promptly.
 
+## Terminology
+
+One meaning per word, in docs, diagnostics, tool descriptions and comments. The
+user-facing glossary is `reference/glossary.md` on the website; keep it and
+this list in step.
+
+- **oath** — a promise about the software, written as one Markdown document
+  (every file the `docs` globs match). Always the whole document, never an
+  example or a paragraph. Say "oath", not "oath file".
+- **kept / broken** — an oath is kept when every example in it passes, broken
+  when one fails. Examples pass or fail; oaths are kept or broken.
+- **example** — the unit that runs. Not "test", not "scenario", not "oath".
+- **test** — what the test framework runs and reports (one per example), and
+  testing in general. Never a synonym for oath or example.
+- **scenario** — Cucumber's word; only when comparing with Cucumber.
+- **paragraph**, **sentence**, **step**, **stimulus**, **sensor**, **prose**,
+  **drift** — as the glossary defines them.
+
 ## Architectural principles (non-negotiable)
 
 - **Immutable types.** All data types are `readonly` — no mutable fields, no in-place mutation. Use `ReadonlyArray<T>` and `ReadonlyMap<K, V>`. Updates produce a new value.
