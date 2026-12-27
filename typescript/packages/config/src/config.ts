@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { DEFAULT_DIAGNOSTIC_LEVELS, type DiagnosticLevel, type DiagnosticLevels } from '@varar/core'
 import type { Config, Globs, ParsedConfig, Selector } from './config-types.ts'
 
 const EMPTY_PARSED: ParsedConfig = {
@@ -10,9 +11,10 @@ const EMPTY_PARSED: ParsedConfig = {
   steps: [],
   snippets: {},
   groups: {},
+  diagnostics: {},
 }
 
-const KNOWN_KEYS = new Set(['$schema', 'docs', 'steps', 'snippets', 'groups'])
+const KNOWN_KEYS = new Set(['$schema', 'docs', 'steps', 'snippets', 'groups', 'diagnostics'])
 const KNOWN_DOCS_KEYS = new Set(['include', 'exclude'])
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -92,6 +94,30 @@ function parseGroups(value: unknown, sourcePath: string): Readonly<Record<string
   return groups
 }
 
+const LEVELS: ReadonlyArray<DiagnosticLevel> = ['off', 'warn', 'error']
+
+// `diagnostics` maps a configurable diagnostic's code to its level. A code
+// that is not configurable, or a level that is not one of the three, fails:
+// a typo here would otherwise leave the default in force unnoticed.
+function parseDiagnostics(value: unknown, sourcePath: string): DiagnosticLevels {
+  if (value === undefined || value === null) return {}
+  if (!isRecord(value)) throw new Error(`${sourcePath}: "diagnostics" must be an object`)
+  const known = Object.keys(DEFAULT_DIAGNOSTIC_LEVELS)
+  const levels: Record<string, DiagnosticLevel> = {}
+  for (const [code, level] of Object.entries(value)) {
+    if (!known.includes(code)) {
+      throw new Error(
+        `${sourcePath}: unknown key "diagnostics.${code}" (known: ${known.join(', ')})`,
+      )
+    }
+    if (!LEVELS.some((l) => l === level)) {
+      throw new Error(`${sourcePath}: "diagnostics.${code}" must be one of off, warn, error`)
+    }
+    levels[code] = level as DiagnosticLevel
+  }
+  return levels
+}
+
 // Pure. Parses the varar.config.json TEXT (no filesystem) so the conformance
 // harness and loadConfig share one implementation. Fails loudly — a
 // typo'd config that silently discovers nothing is the failure mode this
@@ -107,7 +133,7 @@ export function parseConfig(jsonText: string, sourcePath: string): ParsedConfig 
   for (const key of Object.keys(data)) {
     if (!KNOWN_KEYS.has(key)) {
       throw new Error(
-        `${sourcePath}: unknown key "${key}" (known keys: docs, steps, snippets, groups)`,
+        `${sourcePath}: unknown key "${key}" (known keys: docs, steps, snippets, groups, diagnostics)`,
       )
     }
   }
@@ -139,6 +165,7 @@ export function parseConfig(jsonText: string, sourcePath: string): ParsedConfig 
     steps: stringArray(data.steps, 'steps', sourcePath),
     snippets,
     groups: parseGroups(data.groups, sourcePath),
+    diagnostics: parseDiagnostics(data.diagnostics, sourcePath),
   }
 }
 
@@ -150,5 +177,6 @@ export async function loadConfig(cwd: string): Promise<Config> {
     steps: parsed.steps,
     snippets: parsed.snippets,
     groups: parsed.groups,
+    diagnostics: parsed.diagnostics,
   }
 }

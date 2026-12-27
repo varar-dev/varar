@@ -1,6 +1,7 @@
 import {
   collectExamples,
   type Diagnostic,
+  type DiagnosticLevels,
   type ExecutePorts,
   type ExecutionPlan,
   type OathWorkspace,
@@ -35,8 +36,11 @@ export function planOath(
   source: string,
   registry: Registry,
   workspace: OathWorkspace,
+  // varar.config.json's `diagnostics`: the level of each configurable
+  // diagnostic. An adapter passes what its config declares.
+  levels: DiagnosticLevels = {},
 ): ExecutionPlan {
-  return plan(parse(path, source), registry, workspace)
+  return plan(parse(path, source), registry, workspace, levels)
 }
 
 export class RecordingReporter implements Reporter {

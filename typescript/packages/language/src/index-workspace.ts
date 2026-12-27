@@ -2,6 +2,7 @@ import {
   addStep,
   buildWorkspace,
   createRegistry,
+  type DiagnosticLevels,
   type Doc,
   defineParameterType,
   type ExecutionPlan,
@@ -10,7 +11,6 @@ import {
   type NearMiss,
   nearMiss,
   type OathWorkspace,
-  type PlannedExample,
   parse,
   plan,
   type Registry,
@@ -60,6 +60,9 @@ export type WorkspaceInput = {
   // (createTreeSitterScanner); callers build it at their async shell edge with
   // an environment-specific GrammarLoader and pass the resolved instance here.
   readonly scanner: StepDefScanner
+  // varar.config.json's `diagnostics`: the level of each configurable
+  // diagnostic. Left out, each has its default.
+  readonly diagnostics?: DiagnosticLevels
 }
 
 export type MatchRef = {
@@ -124,40 +127,6 @@ function orphanSteps(
       message: `No sentence in any oath matches this step: "${d.expression}".`,
       range: d.expressionRange,
     }))
-}
-
-// An example in which every step is a stimulus checks nothing but that its
-// steps don't throw (#220). Usually the sentence that states the outcome never
-// matched a step, so it is prose and the example passes while asserting less
-// than it says.
-//
-// Not reported for an example with an `error` fence, whose failure is the
-// outcome, or while the oath has an error: an ambiguous sentence is not
-// planned, and it may be the sensor. A header-bound table is reported once, at
-// its binding paragraph, not once per row.
-function examplesWithoutSensor(
-  oathPath: string,
-  result: ExecutionPlan,
-): ReadonlyArray<DiagnosticRef> {
-  if (result.diagnostics.some((d) => d.severity === 'error')) return []
-  const out = new Map<string, DiagnosticRef>()
-  for (const ex of result.examples) {
-    if (ex.expectedOutcome === 'fail' || hasSensor(ex)) continue
-    const span = ex.headerBinding?.matchSpan ?? ex.span
-    out.set(`${span.startOffset}:${span.endOffset}`, {
-      oathPath,
-      code: 'example-without-sensor',
-      severity: 'warning',
-      message:
-        "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
-      range: toRange(span),
-    })
-  }
-  return [...out.values()]
-}
-
-function hasSensor(ex: PlannedExample): boolean {
-  return ex.steps.some((step) => step.stepDef.kind === 'sensor')
 }
 
 export type WorkspaceIndex = {
@@ -285,11 +254,14 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
     ].join('\n'),
   )
 
+  const levels = input.diagnostics ?? {}
+  const levelsKey = JSON.stringify(levels)
+
   for (const { file, docKey, doc } of docs) {
     // Parse is pure in the source, so it is cached by content alone; the plan
     // and everything derived from it also depend on the registry and on the
     // project's reference topology.
-    const planKey = `${docKey}\u0000${registryKey}\u0000${workspaceKey}`
+    const planKey = `${docKey}\u0000${registryKey}\u0000${workspaceKey}\u0000${levelsKey}`
     const cached = cache?.plans.get(planKey)
     if (cached) {
       oaths.set(file.path, cached)
@@ -297,7 +269,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
       diagnostics.push(...cached.diagnostics)
       continue
     }
-    const result = plan(doc, registry, workspace)
+    const result = plan(doc, registry, workspace, levels)
     const fileMatches: MatchRef[] = []
     const fileDiagnostics: DiagnosticRef[] = []
     // Header-bound tables expand to one example per row, all sharing the same
@@ -370,7 +342,6 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
         ...(fix ? { fix } : {}),
       })
     }
-    fileDiagnostics.push(...examplesWithoutSensor(file.path, result))
     const planned: PlannedOath = {
       doc,
       plan: result,

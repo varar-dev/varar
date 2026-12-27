@@ -7,6 +7,7 @@ import 'registry.dart';
 import 'sentences.dart';
 import 'span.dart';
 import 'step_index.dart';
+import 'step_role.dart';
 
 final class ExecutionPlan {
   const ExecutionPlan({
@@ -156,8 +157,15 @@ final class PlannedStep {
 
 /// AST + registry → the execution plan. `workspace` carries every oath in the
 /// project plus which sections a reference block consumes (ADR 0016); pass
-/// [emptyWorkspace] to plan a document in isolation.
-ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
+/// [emptyWorkspace] to plan a document in isolation. [levels] is the level of
+/// each configurable diagnostic — varar.config.json's `diagnostics`; a code
+/// left out has its default level.
+ExecutionPlan plan(
+  Doc doc,
+  Registry registry,
+  OathWorkspace workspace, [
+  DiagnosticLevels levels = const {},
+]) {
   final diagnostics = <Diagnostic>[];
   final ctx = _PlanContext(registry);
   // A section another oath references stops being a standalone example: it
@@ -275,6 +283,8 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
     diagnostics.add(oathWithoutExamples(span: _anchorSpan(doc)));
   }
 
+  diagnostics.addAll(_examplesWithoutSensor(examples, diagnostics, levels));
+
   return ExecutionPlan(
     doc: doc,
     examples: _nameExamples(examples),
@@ -299,6 +309,34 @@ ExecutionPlan plan(Doc doc, Registry registry, OathWorkspace workspace) {
     return (heading.span.startOffset, null);
   }
   return (offset, offset);
+}
+
+// Every example in which each step is a stimulus (#220), at the configured
+// level. Not reported for an expected-to-fail example, whose failure is the
+// outcome, or while the oath has an error: an ambiguous sentence is not
+// planned, and it may be the sensor. The rows of a header-bound table share
+// one diagnostic, at their binding paragraph.
+List<Diagnostic> _examplesWithoutSensor(
+  List<PlannedExample> examples,
+  List<Diagnostic> diagnostics,
+  DiagnosticLevels levels,
+) {
+  const code = 'example-without-sensor';
+  final level = levels[code] ?? defaultDiagnosticLevels[code]!;
+  if (level == DiagnosticLevel.off || diagnostics.any((d) => d.severity == Severity.error)) {
+    return const [];
+  }
+  final severity = level == DiagnosticLevel.error ? Severity.error : Severity.warning;
+  final out = <Diagnostic>[];
+  final seen = <int>{};
+  for (final ex in examples) {
+    if (ex.expectedFail) continue;
+    if (!ex.steps.every((step) => step.stepDef.kind == StepKind.stimulus)) continue;
+    final span = ex.headerBinding?.matchSpan ?? ex.span;
+    if (!seen.add(span.startOffset)) continue;
+    out.add(exampleWithoutSensor(span: span, severity: severity));
+  }
+  return out;
 }
 
 // Where a diagnostic about the whole oath points: its first heading, else its

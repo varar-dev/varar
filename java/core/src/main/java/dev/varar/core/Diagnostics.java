@@ -1,6 +1,8 @@
 package dev.varar.core;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
@@ -49,8 +51,43 @@ public final class Diagnostics {
         /** A tag comment above a paragraph that merges into the example before it (ADR 0020). */
         TAG_MERGES_INTO_EXAMPLE,
         /** An oath that plans no example (#220). */
-        OATH_WITHOUT_EXAMPLES
+        OATH_WITHOUT_EXAMPLES,
+        /** An example in which every step is a stimulus (#220). */
+        EXAMPLE_WITHOUT_SENSOR
     }
+
+    /**
+     * How loudly a configurable diagnostic is reported: not at all, as a warning (authoring tools
+     * show it, a run ignores it), or as an error (a run fails on it, as on any plan error).
+     */
+    public enum DiagnosticLevel {
+        OFF,
+        WARN,
+        ERROR;
+
+        /** The level as varar.config.json spells it: {@code off}, {@code warn} or {@code error}. */
+        public String wire() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        /** The level varar.config.json spells {@code wire}, or {@code null} when it is none of the three. */
+        public static DiagnosticLevel fromWire(Object wire) {
+            for (DiagnosticLevel level : values()) {
+                if (level.wire().equals(wire)) return level;
+            }
+            return null;
+        }
+    }
+
+    /** The code of {@link #exampleWithoutSensor}, as varar.config.json's {@code diagnostics} names it. */
+    public static final String EXAMPLE_WITHOUT_SENSOR = "example-without-sensor";
+
+    /**
+     * The codes varar.config.json's {@code diagnostics} may name, and the level each has when left
+     * out. The levels a caller passes to {@link Plan#plan} are a sparse map of the same shape.
+     */
+    public static final Map<String, DiagnosticLevel> DEFAULT_DIAGNOSTIC_LEVELS =
+            Map.of(EXAMPLE_WITHOUT_SENSOR, DiagnosticLevel.WARN);
 
     /**
      * One diagnostic: its code, severity, the source span it points at, and the human-readable
@@ -153,6 +190,21 @@ public final class Diagnostics {
                 span,
                 "This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out "
                         + "of the `docs` globs in varar.config.json.");
+    }
+
+    /**
+     * An example in which every step is a stimulus (#220). It checks nothing but that its steps
+     * don't throw; usually the sentence that states the outcome matches no step, so it is prose and
+     * the example passes while asserting less than it says. A warning or an error, as
+     * varar.config.json's {@code diagnostics} says (a warning when it says nothing).
+     */
+    public static Diagnostic exampleWithoutSensor(Span span, Severity severity) {
+        return new Diagnostic(
+                DiagnosticCode.EXAMPLE_WITHOUT_SENSOR,
+                severity,
+                span,
+                "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for "
+                        + "the outcome it describes.");
     }
 
     /**

@@ -19,6 +19,7 @@ test('parseConfig reads all keys', () => {
     steps: ['**/*.steps.ts'],
     snippets: { typescript: 'T' },
     groups: {},
+    diagnostics: {},
   })
 })
 
@@ -29,6 +30,7 @@ test('all keys are optional and default to empty; $schema is ignored', () => {
     steps: [],
     snippets: {},
     groups: {},
+    diagnostics: {},
   })
 })
 
@@ -42,6 +44,7 @@ test('null values are treated as absent, not errors', () => {
     steps: [],
     snippets: {},
     groups: {},
+    diagnostics: {},
   })
 })
 
@@ -138,4 +141,21 @@ test('groups: each selector is read; a wrong one throws naming the group', () =>
   expect(() =>
     parseConfig('{ "groups": { "X": { "select": "tag", "tags": [] } } }', 'varar.config.json'),
   ).toThrowError(/group name "X"/)
+})
+
+test('diagnostics: a level per configurable code; an unknown code or level throws', () => {
+  const read = (diagnostics: string) =>
+    parseConfig(`{ "diagnostics": ${diagnostics} }`, 'varar.config.json').diagnostics
+  expect(read('{ "example-without-sensor": "error" }')).toEqual({
+    'example-without-sensor': 'error',
+  })
+  expect(read('{}')).toEqual({})
+  expect(read('null')).toEqual({})
+  expect(() => read('{ "example-without-sensors": "error" }')).toThrowError(
+    /unknown key "diagnostics\.example-without-sensors" \(known: example-without-sensor\)/,
+  )
+  expect(() => read('{ "example-without-sensor": "strict" }')).toThrowError(
+    /"diagnostics\.example-without-sensor" must be one of off, warn, error/,
+  )
+  expect(() => read('["example-without-sensor"]')).toThrowError(/"diagnostics" must be an object/)
 })

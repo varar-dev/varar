@@ -96,7 +96,10 @@ module Varar
 
       module_function
 
-      def plan(doc, registry, workspace)
+      # +levels+ is the project's level per configurable diagnostic — a sparse
+      # hash from code to 'off'/'warn'/'error', as varar.config.json's
+      # `diagnostics` holds it. A code it does not name keeps its default.
+      def plan(doc, registry, workspace, levels = {})
         diagnostics = []
         ctx = Context.for(registry)
 
@@ -212,8 +215,29 @@ module Varar
           diagnostics << Diagnostics.oath_without_examples(anchor_span(doc))
         end
 
+        diagnostics.concat(examples_without_sensor(examples, diagnostics, levels))
+
         ExecutionPlan.new(doc: doc, examples: name_examples(examples), diagnostics: diagnostics,
                           consumed: consumed_spans)
+      end
+
+      # An example in which every step is a stimulus (#220), reported at the
+      # project's level. Not reported for an expected-to-fail example, whose
+      # failure is the outcome, or while the oath has an error: an ambiguous
+      # sentence is not planned, and it may be the sensor. A step with no role
+      # settles nothing, so an example holding one is left alone. The rows of a
+      # header-bound table share one diagnostic, at their binding paragraph.
+      def examples_without_sensor(examples, diagnostics, levels)
+        level = Diagnostics.level(levels, 'example-without-sensor')
+        return [] if level == 'off' || diagnostics.any? { |d| d.severity == 'error' }
+
+        severity = level == 'error' ? 'error' : 'warning'
+        sensorless = examples.select do |ex|
+          ex.expected_outcome != 'fail' && ex.steps.all? { |step| step.step_def.kind == 'stimulus' }
+        end
+        sensorless.map { |ex| ex.header_binding&.match_span || ex.span }
+                  .uniq(&:start_offset)
+                  .map { |span| Diagnostics.example_without_sensor(span, severity) }
       end
 
       # Where a diagnostic about the whole oath points: its first heading, else

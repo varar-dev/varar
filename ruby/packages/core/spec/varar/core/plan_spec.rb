@@ -127,7 +127,9 @@ module Varar
         shared = Parse.parse('shared.md', "# Shared\n\n## Setup\n\nI have 100 in my account.\n")
         source = "# Fees\n\n## Overdraft\n\n[Setup](./shared.md#setup)\n\nI withdraw 40.\n"
         doc = Parse.parse('fees.md', source)
-        plan = described_class.plan(doc, account_reg, Reference.build_workspace([shared, doc]))
+        # About references: the example needs no sensor.
+        plan = described_class.plan(doc, account_reg, Reference.build_workspace([shared, doc]),
+                                    { 'example-without-sensor' => 'off' })
         expect(plan.diagnostics).to be_empty
         expect(plan.examples.length).to eq(1)
         example = plan.examples[0]
@@ -200,6 +202,112 @@ module Varar
         end
         expect(at.call("\nJust prose.")).to eq([['oath-without-examples', 2, 12]])
         expect(at.call('')).to eq([['oath-without-examples', 1, 0]])
+      end
+
+      # #220: an example in which every step is a stimulus checks nothing but
+      # that its steps don't throw.
+      describe 'an example without a sensor' do
+        def bank
+          [
+            ['{word} deposits {int}', 'stimulus'], ['{word} withdraws {int}', 'stimulus'],
+            ["{word}'s balance is {int}", 'sensor'], ['{word} closes the account', nil],
+            ['debtor owes creditor', 'sensor'], ['debtor pays creditor', 'stimulus']
+          ].reduce(Registries.create_registry) do |r, (expression, kind)|
+            Registries.add_step(r, expression: expression, expression_source_file: 'bank.steps.rb',
+                                   expression_source_line: 1, handler: noop, kind: kind)
+          end
+        end
+
+        def plan_bank(source, levels = nil, registry = bank)
+          doc = Parse.parse('bank.md', source)
+          return described_class.plan(doc, registry, Reference.empty_workspace) if levels.nil?
+
+          described_class.plan(doc, registry, Reference.empty_workspace, levels)
+        end
+
+        def without_sensor(source, levels = nil, registry = bank)
+          plan_bank(source, levels, registry).diagnostics.select { |d| d.code == 'example-without-sensor' }
+        end
+
+        it 'is a warning over the whole example' do
+          found = without_sensor("# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n")
+          expect(found.length).to eq(1)
+          expect([found[0].severity, found[0].code]).to eq(%w[warning example-without-sensor])
+          expect(found[0].message).to eq(
+            "This example has no sensor, so it checks nothing but that its steps don't throw. " \
+            'Write a sensor for the outcome it describes.'
+          )
+          span = found[0].span
+          expect([span.start_line, span.start_col, span.end_line, span.end_col]).to eq([3, 1, 4, 20])
+        end
+
+        it 'follows the level: off reports nothing, warn a warning, error an error' do
+          source = "Alice deposits 100.\n"
+          at = ->(level) { without_sensor(source, { 'example-without-sensor' => level }).map(&:severity) }
+          expect(at.call('off')).to eq([])
+          expect(at.call('warn')).to eq(['warning'])
+          expect(at.call('error')).to eq(['error'])
+          expect(without_sensor(source, {}).map(&:severity)).to eq(['warning'])
+        end
+
+        it 'is not reported for an example with a sensor, wherever the sensor sits' do
+          expect(without_sensor("Alice deposits 100.\nAlice's balance is 70.\n")).to eq([])
+          expect(without_sensor("Alice's balance is 70.\nAlice deposits 100.\n")).to eq([])
+        end
+
+        it 'is reported for each such example on its own, in document order' do
+          source = "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\n" \
+                   "Carol withdraws 1.\n"
+          expect(without_sensor(source).map { |d| d.span.start_line }).to eq([1, 10])
+        end
+
+        it 'is not reported for an expected-to-fail example: its failure is the outcome' do
+          expect(without_sensor("Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n")).to eq([])
+        end
+
+        # A step registered without a role settles nothing either way.
+        it 'is not reported for an example holding a step with no role' do
+          expect(without_sensor("Alice deposits 100.\nAlice closes the account.\n")).to eq([])
+        end
+
+        # The ambiguous sentence is not planned, and it may be the sensor.
+        it 'is not reported while the oath has an error, at any level' do
+          registry = Registries.add_step(bank, expression: "Alice's balance is 70",
+                                               expression_source_file: 'more.steps.rb',
+                                               expression_source_line: 1, handler: noop, kind: 'sensor')
+          source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n"
+          result = plan_bank(source, { 'example-without-sensor' => 'error' }, registry)
+          expect(result.diagnostics.map(&:code)).to eq(['ambiguous-match'])
+        end
+
+        it 'is reported after every other diagnostic of the oath' do
+          result = plan_bank("Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n")
+          expect(result.diagnostics.map(&:code)).to eq(%w[tag-merges-into-example example-without-sensor])
+        end
+
+        it 'is reported once for a header-bound table, at its binding paragraph' do
+          table = "\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n"
+          expect(without_sensor("debtor owes creditor#{table}")).to eq([])
+          spans = without_sensor("debtor pays creditor#{table}").map do |d|
+            [d.span.start_line, d.span.start_col, d.span.end_line, d.span.end_col]
+          end
+          expect(spans).to eq([[1, 1, 1, 21]])
+        end
+
+        it 'counts a sensor that a reference splices in for the example it joins' do
+          registry = [['{word} borrows {string}', 'stimulus'], ['She owes {string}', 'sensor']]
+                     .reduce(Registries.create_registry) do |r, (expression, kind)|
+            Registries.add_step(r, expression: expression, expression_source_file: 'fees.steps.rb',
+                                   expression_source_line: 1, handler: noop, kind: kind)
+          end
+          docs = [
+            Parse.parse('varar/fees.md', "# Fees\n\nMaya borrows \"Emma\".\n\n[Owing](./owing.md)\n"),
+            Parse.parse('varar/owing.md', "# Owing\n\nShe owes \"£2.50\".\n")
+          ]
+          result = described_class.plan(docs[0], registry, Reference.build_workspace(docs))
+          expect(result.examples[0].steps.map { |s| s.step_def.kind }).to eq(%w[stimulus sensor])
+          expect(result.diagnostics).to eq([])
+        end
       end
     end
   end

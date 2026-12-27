@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Varar.Core;
 using Xunit;
 
@@ -53,6 +54,7 @@ public static class ConformanceFixtures
             ["33-oath-without-examples"] = Corpus.B33.TotalSteps.Register,
             ["34-tagged-empty-oath"] = Corpus.B34.TotalSteps.Register,
             ["35-soft-line-breaks"] = Corpus.B35.CoachSteps.Register,
+            ["36-example-without-sensor"] = Corpus.B36.TotalSteps.Register,
         };
 
     /// <summary>
@@ -176,6 +178,7 @@ public static class ConformanceFixtures
             ["33-oath-without-examples"] = One(Corpus.B33.TotalSteps.State),
             ["34-tagged-empty-oath"] = One(Corpus.B34.TotalSteps.State),
             ["35-soft-line-breaks"] = One(Corpus.B35.CoachSteps.State),
+            ["36-example-without-sensor"] = One(Corpus.B36.TotalSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>
@@ -222,5 +225,33 @@ public static class ConformanceFixtures
             .Select(p => Parse.Run(Path.GetFileName(p), File.ReadAllText(p)))
             .ToList();
         return (docs.Single(d => d.Path == "example.md"), Reference_.BuildWorkspace(docs));
+    }
+
+    /// <summary>
+    /// The bundle's <c>diagnostics.json</c>, when it has one: the level of each configurable
+    /// diagnostic, as varar.config.json's <c>diagnostics</c> gives it. No file — no levels, so
+    /// every diagnostic is at its default.
+    /// </summary>
+    public static ImmutableDictionary<DiagnosticCode, DiagnosticLevel> BundleLevels(string bundleDir)
+    {
+        var levels = Diagnostics.NoLevels;
+        var path = Path.Combine(bundleDir, "diagnostics.json");
+        if (!File.Exists(path))
+        {
+            return levels;
+        }
+
+        var entries = JsonValue.Parse(File.ReadAllText(path)) is VMap map
+            ? map.Entries
+            : throw new InvalidDataException($"{path}: must be an object");
+        foreach (var (code, level) in entries)
+        {
+            var parsed = level is VString s ? Diagnostics.LevelFromWire(code, s.Str) : null;
+            var (known, value) = parsed
+                ?? throw new InvalidDataException($"{path}: \"{code}\" is not a configurable diagnostic and level");
+            levels = levels.SetItem(known, value);
+        }
+
+        return levels;
     }
 }

@@ -2,6 +2,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
+from varar_core.diagnostics import DiagnosticLevels
 from varar_core.execute import CollectPorts, collect_examples
 from varar_core.parse import parse
 from varar_core.plan import ExecutionPlan, PlannedExample, plan
@@ -16,9 +17,15 @@ class RecordingReporter:
         self.diagnostics.append(d)
 
 def plan_oath(
-    path: str, source: str, registry: Registry, workspace: OathWorkspace
+    path: str,
+    source: str,
+    registry: Registry,
+    workspace: OathWorkspace,
+    # varar.config.json's `diagnostics`: the level of each configurable
+    # diagnostic. Left out, each has its default level.
+    levels: DiagnosticLevels | None = None,
 ) -> ExecutionPlan:
-    return plan(parse(path, source), registry, workspace)
+    return plan(parse(path, source), registry, workspace, levels)
 
 def examples_with_runs(
     execution_plan: ExecutionPlan,

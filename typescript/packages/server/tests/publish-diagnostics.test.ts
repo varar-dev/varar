@@ -49,6 +49,7 @@ async function start(
         steps: ['**/*.steps.ts'],
         snippets: { typescript: DEFAULT_SNIPPET_TEMPLATE },
         groups: {},
+        diagnostics: {},
       },
       grammarLoader: createNodeGrammarLoader(),
     }),

@@ -25,12 +25,17 @@ Two tools report the result, from the same engine:
 | `tag-attaches-to-nothing` | error | A tag comment that tags nothing: it is not directly above a heading or an example, or it is above a heading whose section, subsections included, holds no example. |
 | `tag-merges-into-example` | warning | A tag comment above a paragraph that continues the example before it. It tags that whole example. Add a `---` or a heading above the comment to start a new one. |
 | `near-miss` | warning | A sentence that would match a step if its first letter weren't capitalised. [Matching is case-sensitive](/reference/examples/#how-a-sentence-matches), so it is prose, usually by accident. The message gives the fix: the expression with the capitalised word added as an alternation, such as `The/the visitor checks out the basket`. |
-| `example-without-sensor` | warning | An example in which every matching step is a stimulus. It checks nothing but that its steps don't throw, usually because the sentence that states the outcome matches no step and is prose. An example with an [`error` fence](/reference/examples/#expected-to-fail-examples) is exempt, because its failure is the outcome. A table bound by its header is reported once, at the paragraph above it. It is held back while the oath has an error, because an ambiguous sentence is not planned and may be the sensor. |
+| `example-without-sensor` | warning, or [as configured](/reference/configuration/#diagnostics) | An example in which every step is a stimulus. It checks nothing but that its steps don't throw, usually because the sentence that states the outcome matches no step and is prose. An example with an [`error` fence](/reference/examples/#expected-to-fail-examples) is exempt, because its failure is the outcome. A table bound by its header is reported once, at the paragraph above it. It is held back while the oath has an error, because an ambiguous sentence is not planned and may be the sensor. |
 | `orphan-step` | warning | A step definition that no sentence in any oath matches. It is dead code, often the half of a rename that was left behind. It is the one diagnostic reported in a step file, at the expression. It is held back while any error is reported, because an ambiguous sentence leaves all its candidate steps unmatched. |
 | `drift` | warning | A paragraph that `varar.lock` records as an example no longer matches any step. See [drift detection](/reference/examples/#drift-detection). A run fails on drift; here it is a warning. |
 
 The errors also fail a run. These tools report them earlier, without running
 anything.
+
+One code has a level you choose. `example-without-sensor` is a warning unless
+[`diagnostics`](/reference/configuration/#diagnostics) in `varar.config.json`
+turns it off or makes it an error, and as an error it fails a run like the
+others.
 
 ## What is never reported
 

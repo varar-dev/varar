@@ -1,0 +1,196 @@
+{
+  "examples": [
+    {
+      "name": "Every step is a stimulus",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Every step is a stimulus",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Every step is a stimulus",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 2"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Every step is a stimulus",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Every step is a stimulus",
+          "matchedExpression": "I add {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "I add 3"
+        }
+      ]
+    },
+    {
+      "name": "One sensor is enough, wherever it sits",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "One sensor is enough, wherever it sits",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "One sensor is enough, wherever it sits",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 2"
+        },
+        {
+          "contextKey": {
+            "exampleName": "One sensor is enough, wherever it sits",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "One sensor is enough, wherever it sits",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 2"
+        },
+        {
+          "contextKey": {
+            "exampleName": "One sensor is enough, wherever it sits",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "One sensor is enough, wherever it sits",
+          "matchedExpression": "I add {int}",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "I add 3"
+        }
+      ]
+    },
+    {
+      "name": "An expected failure is its own outcome",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "An expected failure is its own outcome",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "An expected failure is its own outcome",
+          "failure": {
+            "anchor": {
+              "endCol": 11,
+              "endLine": 18,
+              "endOffset": 465,
+              "startCol": 1,
+              "startLine": 18,
+              "startOffset": 455
+            },
+            "kind": "thrown",
+            "line": 18
+          },
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "I add 1000"
+        }
+      ]
+    },
+    {
+      "name": "Each example is judged on its own › I add 1",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Each example is judged on its own › I add 1",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Each example is judged on its own › I add 1",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 1"
+        }
+      ]
+    },
+    {
+      "name": "Each example is judged on its own › I add 4",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Each example is judged on its own › I add 4",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Each example is judged on its own › I add 4",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 4"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Each example is judged on its own › I add 4",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Each example is judged on its own › I add 4",
+          "matchedExpression": "The total is {int}",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "The total is 4"
+        }
+      ]
+    },
+    {
+      "name": "Each example is judged on its own › I add 5",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Each example is judged on its own › I add 5",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "Each example is judged on its own › I add 5",
+          "matchedExpression": "I add {int}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add 5"
+        }
+      ]
+    },
+    {
+      "name": "1 / 1",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "1 / 1",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "1 / 1",
+          "matchedExpression": "I add amount and expect total",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add amount and expect total"
+        }
+      ]
+    },
+    {
+      "name": "2 / 2",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "2 / 2",
+            "stepFile": "total.steps"
+          },
+          "exampleName": "2 / 2",
+          "matchedExpression": "I add amount and expect total",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I add amount and expect total"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,504 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 29,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 38,
+            "endLine": 6,
+            "endOffset": 284,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 29
+          },
+          "text": "An example in which every step is a stimulus checks nothing but that its steps\ndon't throw. That is `example-without-sensor`. It is a warning unless\n`diagnostics` in varar.config.json says otherwise, and this bundle's\n`diagnostics.json` makes it an error."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor"
+      ],
+      "span": {
+        "endCol": 38,
+        "endLine": 6,
+        "endOffset": 284,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 29
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 315,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 18,
+            "endLine": 10,
+            "endOffset": 332,
+            "startCol": 1,
+            "startLine": 10,
+            "startOffset": 315
+          },
+          "text": "I add 2. I add 3."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "Every step is a stimulus"
+      ],
+      "span": {
+        "endCol": 18,
+        "endLine": 10,
+        "endOffset": 332,
+        "startCol": 1,
+        "startLine": 10,
+        "startOffset": 315
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 377,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 34,
+            "endLine": 14,
+            "endOffset": 410,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 377
+          },
+          "text": "I add 2. The total is 2. I add 3."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "One sensor is enough, wherever it sits"
+      ],
+      "span": {
+        "endCol": 34,
+        "endLine": 14,
+        "endOffset": 410,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 377
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 455,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 12,
+            "endLine": 18,
+            "endOffset": 466,
+            "startCol": 1,
+            "startLine": 18,
+            "startOffset": 455
+          },
+          "text": "I add 1000."
+        },
+        {
+          "body": "1000 is too much\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 22,
+            "endOffset": 494,
+            "startCol": 1,
+            "startLine": 21,
+            "startOffset": 477
+          },
+          "info": "error",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 22,
+            "endOffset": 497,
+            "startCol": 1,
+            "startLine": 20,
+            "startOffset": 468
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "An expected failure is its own outcome"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 22,
+        "endOffset": 497,
+        "startCol": 1,
+        "startLine": 18,
+        "startOffset": 455
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 537,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 9,
+            "endLine": 26,
+            "endOffset": 545,
+            "startCol": 1,
+            "startLine": 26,
+            "startOffset": 537
+          },
+          "text": "I add 1."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 9,
+        "endLine": 26,
+        "endOffset": 545,
+        "startCol": 1,
+        "startLine": 26,
+        "startOffset": 537
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 552,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 30,
+            "endOffset": 576,
+            "startCol": 1,
+            "startLine": 30,
+            "startOffset": 552
+          },
+          "text": "I add 4. The total is 4."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 30,
+        "endOffset": 576,
+        "startCol": 1,
+        "startLine": 30,
+        "startOffset": 552
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 583,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 9,
+            "endLine": 34,
+            "endOffset": 591,
+            "startCol": 1,
+            "startLine": 34,
+            "startOffset": 583
+          },
+          "text": "I add 5."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 9,
+        "endLine": 34,
+        "endOffset": 591,
+        "startCol": 1,
+        "startLine": 34,
+        "startOffset": 583
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 647,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 31,
+            "endLine": 38,
+            "endOffset": 677,
+            "startCol": 1,
+            "startLine": 38,
+            "startOffset": 647
+          },
+          "text": "I add amount and expect total."
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 9,
+                "endLine": 40,
+                "endOffset": 687,
+                "startCol": 3,
+                "startLine": 40,
+                "startOffset": 681
+              },
+              {
+                "endCol": 17,
+                "endLine": 40,
+                "endOffset": 695,
+                "startCol": 12,
+                "startLine": 40,
+                "startOffset": 690
+              }
+            ],
+            "cells": [
+              "amount",
+              "total"
+            ],
+            "span": {
+              "endCol": 19,
+              "endLine": 40,
+              "endOffset": 697,
+              "startCol": 1,
+              "startLine": 40,
+              "startOffset": 679
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 4,
+                  "endLine": 42,
+                  "endOffset": 720,
+                  "startCol": 3,
+                  "startLine": 42,
+                  "startOffset": 719
+                },
+                {
+                  "endCol": 13,
+                  "endLine": 42,
+                  "endOffset": 729,
+                  "startCol": 12,
+                  "startLine": 42,
+                  "startOffset": 728
+                }
+              ],
+              "cells": [
+                "1",
+                "1"
+              ],
+              "span": {
+                "endCol": 19,
+                "endLine": 42,
+                "endOffset": 735,
+                "startCol": 1,
+                "startLine": 42,
+                "startOffset": 717
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 4,
+                  "endLine": 43,
+                  "endOffset": 739,
+                  "startCol": 3,
+                  "startLine": 43,
+                  "startOffset": 738
+                },
+                {
+                  "endCol": 13,
+                  "endLine": 43,
+                  "endOffset": 748,
+                  "startCol": 12,
+                  "startLine": 43,
+                  "startOffset": 747
+                }
+              ],
+              "cells": [
+                "2",
+                "2"
+              ],
+              "span": {
+                "endCol": 19,
+                "endLine": 43,
+                "endOffset": 754,
+                "startCol": 1,
+                "startLine": 43,
+                "startOffset": 736
+              }
+            }
+          ],
+          "span": {
+            "endCol": 19,
+            "endLine": 43,
+            "endOffset": 754,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 679
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "An example needs a sensor",
+        "A table bound by its header runs a sensor per row"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 43,
+        "endOffset": 754,
+        "startCol": 1,
+        "startLine": 38,
+        "startOffset": 647
+      },
+      "tags": []
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 28,
+        "endLine": 1,
+        "endOffset": 27,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "An example needs a sensor"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 28,
+        "endLine": 8,
+        "endOffset": 313,
+        "startCol": 1,
+        "startLine": 8,
+        "startOffset": 286
+      },
+      "text": "Every step is a stimulus"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 42,
+        "endLine": 12,
+        "endOffset": 375,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 334
+      },
+      "text": "One sensor is enough, wherever it sits"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 42,
+        "endLine": 16,
+        "endOffset": 453,
+        "startCol": 1,
+        "startLine": 16,
+        "startOffset": 412
+      },
+      "text": "An expected failure is its own outcome"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 37,
+        "endLine": 24,
+        "endOffset": 535,
+        "startCol": 1,
+        "startLine": 24,
+        "startOffset": 499
+      },
+      "text": "Each example is judged on its own"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 53,
+        "endLine": 36,
+        "endOffset": 645,
+        "startCol": 1,
+        "startLine": 36,
+        "startOffset": 593
+      },
+      "text": "A table bound by its header runs a sensor per row"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md",
+  "tagComments": []
+}

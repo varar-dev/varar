@@ -209,84 +209,22 @@ test('a reference whose anchor names two headings in its file surfaces as an amb
   expect(anchors[0]?.message).toContain('"/abs/varar/shared.md" has 2 headings')
 })
 
-// #220: an example in which every step is a stimulus checks nothing but that
-// its steps don't throw.
-const BANK_STEPS = {
-  path: '/abs/bank.steps.ts',
-  source: `stimulus('{word} deposits {int}', (ctx, name, n) => {})
-stimulus('{word} withdraws {int}', (ctx, name, n) => {})
-sensor("{word}'s balance is {int}", (ctx, name) => 70)
-sensor('{word} owes {word}', (ctx, name) => ({}))
-stimulus('{word} pays {word}', (ctx, name) => ({}))
-`,
-}
-
-function withoutSensor(source: string) {
-  const idx = build({ stepFiles: [BANK_STEPS], oathFiles: [{ path: '/abs/bank.md', source }] })
-  return idx.diagnostics.filter((d) => d.code === 'example-without-sensor')
-}
-
-test('warns about an example in which no step is a sensor, over the whole example', () => {
-  expect(withoutSensor('# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n')).toEqual([
-    {
-      oathPath: '/abs/bank.md',
-      code: 'example-without-sensor',
-      severity: 'warning',
-      message:
-        "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
-      range: { start: { line: 3, character: 1 }, end: { line: 4, character: 20 } },
-    },
-  ])
-})
-
-test('an example with a sensor is not warned about, wherever the sensor sits', () => {
-  expect(withoutSensor("Alice deposits 100.\nAlice's balance is 70.\n")).toEqual([])
-  expect(withoutSensor("Alice's balance is 70.\nAlice deposits 100.\n")).toEqual([])
-})
-
-test('each example without a sensor is warned about on its own', () => {
-  const source =
-    "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\nCarol withdraws 1.\n"
-  expect(withoutSensor(source).map((d) => d.range.start.line)).toEqual([1, 10])
-})
-
-test('an expected-to-fail example needs no sensor: its failure is the outcome', () => {
-  expect(withoutSensor('Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n')).toEqual([])
-})
-
-// The ambiguous sentence is not planned, and it may be the sensor.
-test('no example is warned about while the oath has an error', () => {
-  const idx = build({
+// #220: the level of `example-without-sensor` is the config's to set.
+test('the index plans with the configured diagnostic levels', () => {
+  const input = {
     stepFiles: [
-      BANK_STEPS,
-      { path: '/abs/more.steps.ts', source: `sensor("Alice's balance is 70", () => {})\n` },
+      { path: '/abs/bank.steps.ts', source: "stimulus('I deposit {int}', (ctx, n) => {})\n" },
     ],
-    oathFiles: [{ path: '/abs/bank.md', source: "Alice deposits 100.\nAlice's balance is 70.\n" }],
-  })
-  const codes = idx.diagnostics.map((d) => d.code)
-  expect(codes).toContain('ambiguous-match')
-  expect(codes).not.toContain('example-without-sensor')
-})
-
-test('a sensor that a reference splices in counts', () => {
-  const idx = build({
-    stepFiles: [BANK_STEPS],
-    oathFiles: [
-      {
-        path: '/abs/bank.md',
-        source: '# Bank\n\nAlice deposits 100.\n\n[Check](check.md)\n',
-      },
-      { path: '/abs/check.md', source: "# Check\n\nAlice's balance is 70.\n" },
-    ],
-  })
-  expect(idx.diagnostics.filter((d) => d.code !== 'orphan-step')).toEqual([])
-  expect(idx.matches.map((m) => m.oathPath)).toEqual(['/abs/bank.md', '/abs/check.md'])
-})
-
-test('a header-bound table is warned about once, at its binding paragraph', () => {
-  const table = '\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n'
-  expect(withoutSensor(`debtor owes creditor${table}`)).toEqual([])
-  expect(withoutSensor(`debtor pays creditor${table}`).map((d) => d.range)).toEqual([
-    { start: { line: 1, character: 1 }, end: { line: 1, character: 21 } },
+    oathFiles: [{ path: '/abs/bank.md', source: '# Bank\n\nI deposit 100.\n' }],
+  }
+  const found = (levels?: WorkspaceInput['diagnostics']) =>
+    build({ ...input, ...(levels ? { diagnostics: levels } : {}) }).diagnostics.map((d) => [
+      d.code,
+      d.severity,
+    ])
+  expect(found()).toEqual([['example-without-sensor', 'warning']])
+  expect(found({ 'example-without-sensor': 'error' })).toEqual([
+    ['example-without-sensor', 'error'],
   ])
+  expect(found({ 'example-without-sensor': 'off' })).toEqual([])
 })

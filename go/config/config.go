@@ -1,7 +1,7 @@
 // Package config is the strict, fail-loud reader for varar.config.json.
 //
 // Port of @varar/config / var_config / varar-config. The canonical shape is
-// { docs: { include, exclude }, steps, snippets, groups }; every key is
+// { docs: { include, exclude }, steps, snippets, groups, diagnostics }; every key is
 // optional and defaults to empty. A missing file yields the empty config;
 // malformed JSON, wrong types, or unknown keys fail loudly with the file path.
 // Proven by the shared corpus at conformance/config/cases/.
@@ -15,9 +15,11 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/varar-dev/varar/go/core"
 )
 
-var knownKeys = map[string]bool{"$schema": true, "docs": true, "steps": true, "snippets": true, "groups": true}
+var knownKeys = map[string]bool{"$schema": true, "docs": true, "steps": true, "snippets": true, "groups": true, "diagnostics": true}
 var knownDocsKeys = map[string]bool{"include": true, "exclude": true}
 
 // Config is the parsed configuration. All fields default to empty.
@@ -27,6 +29,10 @@ type Config struct {
 	Steps       []string
 	Snippets    map[string]string
 	Groups      map[string]Selector
+	// Diagnostics is the level of each configurable diagnostic the file names.
+	// Sparse: a code left out is absent here and has its default level in the
+	// planner (core.PlanWithLevels).
+	Diagnostics core.DiagnosticLevels
 }
 
 // Selector is a group's selector, as declared (ADR 0020). Select is "glob"
@@ -48,6 +54,7 @@ func Default() Config {
 		Steps:       []string{},
 		Snippets:    map[string]string{},
 		Groups:      map[string]Selector{},
+		Diagnostics: core.DiagnosticLevels{},
 	}
 }
 
@@ -141,7 +148,52 @@ func ParseConfig(text []byte, source string) (Config, error) {
 	if cfg.Groups, err = parseGroups(obj["groups"], path); err != nil {
 		return Config{}, err
 	}
+	if cfg.Diagnostics, err = parseDiagnostics(obj["diagnostics"], path); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// parseDiagnostics reads `diagnostics`: a configurable diagnostic's code mapped
+// to its level. A code that is not configurable, or a level that is not one of
+// the three, fails: a typo here would otherwise leave the default in force
+// unnoticed.
+func parseDiagnostics(raw json.RawMessage, path string) (core.DiagnosticLevels, error) {
+	levels := core.DiagnosticLevels{}
+	if isNull(raw) {
+		return levels, nil
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &obj); err != nil || obj == nil {
+		return nil, fmt.Errorf("%s: \"diagnostics\" must be an object", path)
+	}
+	defaults := core.DefaultDiagnosticLevels()
+	known := make([]string, 0, len(defaults))
+	for code := range defaults {
+		known = append(known, code)
+	}
+	sort.Strings(known)
+	codes := make([]string, 0, len(obj))
+	for code := range obj {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		if _, ok := defaults[code]; !ok {
+			return nil, fmt.Errorf("%s: unknown key \"diagnostics.%s\" (known: %s)", path, code, strings.Join(known, ", "))
+		}
+		var level string
+		if err := json.Unmarshal(obj[code], &level); err != nil {
+			level = ""
+		}
+		switch core.DiagnosticLevel(level) {
+		case core.LevelOff, core.LevelWarn, core.LevelError:
+			levels[code] = core.DiagnosticLevel(level)
+		default:
+			return nil, fmt.Errorf("%s: \"diagnostics.%s\" must be one of off, warn, error", path, code)
+		}
+	}
+	return levels, nil
 }
 
 func isNull(raw json.RawMessage) bool {

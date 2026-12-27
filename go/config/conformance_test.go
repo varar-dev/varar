@@ -48,11 +48,16 @@ func toConfigArtifact(cfg config.Config) core.Value {
 		}
 		groups[name] = core.MapValue(fields)
 	}
+	diagnostics := map[string]core.Value{}
+	for code, level := range cfg.Diagnostics {
+		diagnostics[code] = core.StrValue(string(level))
+	}
 	return core.MapValue(map[string]core.Value{
-		"docs":     docs,
-		"steps":    strList(cfg.Steps),
-		"snippets": core.MapValue(snippets),
-		"groups":   core.MapValue(groups),
+		"docs":        docs,
+		"steps":       strList(cfg.Steps),
+		"snippets":    core.MapValue(snippets),
+		"groups":      core.MapValue(groups),
+		"diagnostics": core.MapValue(diagnostics),
 	})
 }
 

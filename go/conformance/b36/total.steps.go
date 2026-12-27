@@ -1,0 +1,1 @@
+../../../conformance/bundles/36-example-without-sensor/total.steps.go

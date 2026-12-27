@@ -3,9 +3,15 @@ import 'package:varar_core/varar_core.dart';
 /// Plan one oath. `workspace` carries every other oath in the project plus the
 /// sections a reference block consumes (ADR 0016); it is required because an
 /// adapter that omitted it would run consumed sections as standalone examples,
-/// which is green and wrong.
-ExecutionPlan planOath(String path, String source, Registry registry, OathWorkspace workspace) =>
-    plan(parse(path, source), registry, workspace);
+/// which is green and wrong. [levels] is the config's `diagnostics`: the level
+/// of each configurable diagnostic.
+ExecutionPlan planOath(
+  String path,
+  String source,
+  Registry registry,
+  OathWorkspace workspace, [
+  DiagnosticLevels levels = const {},
+]) => plan(parse(path, source), registry, workspace, levels);
 
 /// The per-example display names: each example's planned name (ADR 0017).
 /// Names are unique within an oath except for header-bound rows, which can

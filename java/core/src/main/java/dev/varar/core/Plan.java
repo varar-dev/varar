@@ -3,10 +3,12 @@ package dev.varar.core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -142,8 +144,24 @@ public final class Plan {
     // Main entry point
     // -----------------------------------------------------------------------------------------
 
-    /** Plans {@code doc} against {@code registry}: mirrors {@code plan()} in plan.ts exactly. */
+    /**
+     * Plans {@code doc} against {@code registry}: mirrors {@code plan()} in plan.ts exactly. Every
+     * configurable diagnostic has its default level.
+     */
     public static ExecutionPlan plan(Ast.Doc doc, Registry registry, Reference.OathWorkspace workspace) {
+        return plan(doc, registry, workspace, Map.of());
+    }
+
+    /**
+     * As {@link #plan(Ast.Doc, Registry, Reference.OathWorkspace)}, with the level of each
+     * configurable diagnostic: varar.config.json's {@code diagnostics}. A code left out of {@code
+     * levels} has its default level ({@link Diagnostics#DEFAULT_DIAGNOSTIC_LEVELS}).
+     */
+    public static ExecutionPlan plan(
+            Ast.Doc doc,
+            Registry registry,
+            Reference.OathWorkspace workspace,
+            Map<String, Diagnostics.DiagnosticLevel> levels) {
         List<Diagnostics.Diagnostic> diagnostics = new ArrayList<>();
         PlanContext ctx = new PlanContext(registry);
 
@@ -271,7 +289,40 @@ public final class Plan {
             diagnostics.add(Diagnostics.oathWithoutExamples(anchorSpan(doc)));
         }
 
+        diagnostics.addAll(examplesWithoutSensor(examples, diagnostics, levels));
+
         return new ExecutionPlan(doc, nameExamples(examples), diagnostics, consumedSpans);
+    }
+
+    /**
+     * Every example in which each step is a stimulus (#220), at the configured level. Not reported
+     * for an expected-to-fail example, whose failure is the outcome, or while the oath has an
+     * error: an ambiguous sentence is not planned, and it may be the sensor. A step with no role
+     * settles nothing, so an example holding one is left alone. The rows of a header-bound table
+     * share one diagnostic, at their binding paragraph.
+     */
+    private static List<Diagnostics.Diagnostic> examplesWithoutSensor(
+            List<PlannedExample> examples,
+            List<Diagnostics.Diagnostic> diagnostics,
+            Map<String, Diagnostics.DiagnosticLevel> levels) {
+        Diagnostics.DiagnosticLevel level = levels.get(Diagnostics.EXAMPLE_WITHOUT_SENSOR);
+        if (level == null) level = Diagnostics.DEFAULT_DIAGNOSTIC_LEVELS.get(Diagnostics.EXAMPLE_WITHOUT_SENSOR);
+        if (level == Diagnostics.DiagnosticLevel.OFF
+                || diagnostics.stream().anyMatch(d -> d.severity() == Diagnostics.Severity.ERROR)) {
+            return List.of();
+        }
+        Diagnostics.Severity severity =
+                level == Diagnostics.DiagnosticLevel.ERROR ? Diagnostics.Severity.ERROR : Diagnostics.Severity.WARNING;
+        List<Diagnostics.Diagnostic> out = new ArrayList<>();
+        Set<Integer> seen = new HashSet<>();
+        for (PlannedExample ex : examples) {
+            if ("fail".equals(ex.expectedOutcome())) continue;
+            if (!ex.steps().stream().allMatch(step -> step.stepDef().kind() == StepKind.STIMULUS)) continue;
+            Span span = ex.headerBinding() != null ? ex.headerBinding().matchSpan() : ex.span();
+            if (!seen.add(span.startOffset())) continue;
+            out.add(Diagnostics.exampleWithoutSensor(span, severity));
+        }
+        return out;
     }
 
     /**

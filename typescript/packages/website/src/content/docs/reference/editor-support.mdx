@@ -111,7 +111,8 @@ squiggles. Beyond parse errors, it ingests the results of the last run (the
   with the Markdown, the diff is anchored to the exact source span, so the
   failing cell or doc-string line is reddened in place.
 - **Examples without a sensor** — an example in which every step is a
-  stimulus gets a warning over the whole example. See
+  stimulus gets a warning over the whole example, or an error when
+  [`diagnostics`](/reference/configuration/#diagnostics) says so. See
   [`example-without-sensor`](/reference/diagnostics/#codes).
 - **Orphan steps** — a step definition no sentence in any oath matches gets a
   warning in its step file, at the expression. See

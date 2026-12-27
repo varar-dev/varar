@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.varar.core.Ast;
 import dev.varar.core.Conformance;
+import dev.varar.core.Diagnostics;
 import dev.varar.core.JsonValue;
 import dev.varar.core.Parse;
 import dev.varar.core.Plan;
@@ -120,6 +121,17 @@ class ConformanceTest {
         }
     }
 
+    /**
+     * The bundle's {@code diagnostics.json}, when it has one: the level of each configurable
+     * diagnostic, as varar.config.json's {@code diagnostics} gives it. No file, no levels — every
+     * diagnostic has its default.
+     */
+    private static Map<String, Diagnostics.DiagnosticLevel> bundleLevels(Path bundle) throws IOException {
+        Path file = bundle.resolve("diagnostics.json");
+        if (!Files.exists(file)) return Map.of();
+        return Conformance.diagnosticLevels(Files.readString(file, StandardCharsets.UTF_8));
+    }
+
     private static Ast.Doc exampleDoc(List<Ast.Doc> docs) {
         return docs.stream()
                 .filter(d -> d.path().equals("example.md"))
@@ -179,6 +191,7 @@ class ConformanceTest {
             case "33-oath-without-examples" -> List.of(new dev.varar.conformance.bundle33.TotalSteps());
             case "34-tagged-empty-oath" -> List.of(new dev.varar.conformance.bundle34.TotalSteps());
             case "35-soft-line-breaks" -> List.of(new dev.varar.conformance.bundle35.CoachSteps());
+            case "36-example-without-sensor" -> List.of(new dev.varar.conformance.bundle36.TotalSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }
@@ -221,7 +234,7 @@ class ConformanceTest {
 
         List<Ast.Doc> docs = bundleDocs(bundle);
         Ast.Doc doc = exampleDoc(docs);
-        Plan.ExecutionPlan plan = Plan.plan(doc, registry, Reference.buildWorkspace(docs));
+        Plan.ExecutionPlan plan = Plan.plan(doc, registry, Reference.buildWorkspace(docs), bundleLevels(bundle));
 
         var artifact = Conformance.toPlanArtifact(plan);
         Object actual = JsonValue.normalize(artifact);
@@ -256,8 +269,8 @@ class ConformanceTest {
         List<Ast.Doc> docs = bundleDocs(bundle);
         Ast.Doc doc = exampleDoc(docs);
 
-        Conformance.BundleArtifacts artifacts =
-                Conformance.runConformance(doc, registry, merged.contexts(), Reference.buildWorkspace(docs));
+        Conformance.BundleArtifacts artifacts = Conformance.runConformance(
+                doc, registry, merged.contexts(), Reference.buildWorkspace(docs), bundleLevels(bundle));
 
         Object actual = JsonValue.normalize(artifacts.trace());
         Object expected = JsonValue.normalize(JsonValue.parse(

@@ -1,0 +1,4 @@
+{
+  "docs": { "include": ["varar/**/*.md"] },
+  "diagnostics": { "example-without-sensors": "error" }
+}

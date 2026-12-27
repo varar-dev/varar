@@ -64,7 +64,9 @@ old wording.
   every paragraph it lists: it is explanation, or it still needs a step. A
   section meant to hold an example that shows `examples: 0` is not done.
   Neither is an example that `diagnostics` reports as `example-without-sensor`:
-  its outcome sentence matches no step, so it checks nothing.
+  its outcome sentence matches no step, so it checks nothing. A project can
+  make that fail the run with `"diagnostics": { "example-without-sensor":
+  "error" }` in `varar.config.json`.
 - **After editing oaths or steps, check diagnostics.** In Claude Code, the
   language server also reports them on `.md` files after each edit.
 

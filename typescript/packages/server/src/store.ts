@@ -223,6 +223,7 @@ export function createStore(deps: StoreDeps): Store {
           stepFiles,
           oathFiles,
           scanner,
+          diagnostics: config.diagnostics,
         },
         indexCache,
       )
@@ -250,7 +251,10 @@ export function createStore(deps: StoreDeps): Store {
       const oathPath = toOathPath(located.root, absPath)
       const source = await fs.read(absPath)
       const doc = parse(absPath, source)
-      const baseline = deriveOathBaseline(doc, plan(doc, current.registry, current.workspace))
+      const baseline = deriveOathBaseline(
+        doc,
+        plan(doc, current.registry, current.workspace, config.diagnostics),
+      )
       const next: LockFile = {
         version: 3,
         oaths: { ...(existing?.oaths ?? {}), [oathPath]: baseline },

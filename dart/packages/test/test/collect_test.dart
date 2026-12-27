@@ -128,6 +128,30 @@ void main() {
     expect(finding.message, startsWith('varar/notes.md:1:1: This oath has no example'));
   });
 
+  test('an example without a sensor fails the run when the config makes it an error', () {
+    write(
+      'varar.config.json',
+      '{"docs": {"include": ["varar/**/*.md"], "exclude": []}, '
+          '"diagnostics": {"example-without-sensor": "error"}}',
+    );
+    write('varar/bank.md', '# Bank\n\nI withdraw 40.\n');
+    final cases = collect(withdraw);
+    expect([for (final c in cases) c.name], ['Bank', 'varar:diagnostic:example-without-sensor']);
+    final finding = cases.last;
+    expect(finding.run, isNull);
+    expect(
+      finding.message,
+      startsWith('varar/bank.md:3:1: This example has no sensor, so it checks nothing'),
+    );
+  });
+
+  test('an example without a sensor is only a warning by default: the run passes', () {
+    write('varar/bank.md', '# Bank\n\nI withdraw 40.\n');
+    final cases = collect(withdraw);
+    expect([for (final c in cases) c.name], ['Bank']);
+    expect(cases.single.run, isNotNull);
+  });
+
   test('a section another oath references runs there, not on its own', () {
     write('varar/shared.md', '## Setup\n\nI withdraw 1.\n');
     write('varar/bank.md', '[Setup](./shared.md#setup)\n\nI withdraw 40.\n');

@@ -53,3 +53,22 @@ def test_diagnostic_failures_is_empty_for_a_clean_plan(tmp_path):
     (tmp_path / "c.steps.py").write_text(STEPS, encoding="utf-8")
     loaded = load_steps(["**/*.steps.py"], tmp_path)
     assert diagnostic_failures(plan_oath("c.md", SRC_PASS, loaded.registry, empty_workspace()), "c.md") == ()
+
+
+def test_plan_oath_passes_the_diagnostic_levels_to_the_planner(tmp_path):
+    from varar_runner.run import diagnostic_failures
+
+    (tmp_path / "c.steps.py").write_text(STEPS, encoding="utf-8")
+    loaded = load_steps(["**/*.steps.py"], tmp_path)
+    src = "# Calc\n\nI add 2\n"
+
+    def failures(levels=None):
+        plan = plan_oath("c.md", src, loaded.registry, empty_workspace(), levels)
+        return [f.message for f in diagnostic_failures(plan, "c.md")]
+
+    assert failures() == []
+    assert failures({"example-without-sensor": "warn"}) == []
+    assert failures({"example-without-sensor": "error"}) == [
+        "c.md:3:1: This example has no sensor, so it checks nothing but that its steps "
+        "don't throw. Write a sensor for the outcome it describes."
+    ]

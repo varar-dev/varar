@@ -51,12 +51,17 @@ for (const name of readdirSync(BUNDLES, { withFileTypes: true })
       const docs = oathFiles.map((f) => parse(f, readFileSync(resolve(dir, f), 'utf8')))
       const doc = docs.find((d) => d.path === 'example.md')
       if (!doc) throw new Error(`Bundle "${name}" has no example.md`)
+      // A bundle may set the level of a configurable diagnostic, as
+      // varar.config.json's `diagnostics` does: `diagnostics.json`.
+      const levelsFile = resolve(dir, 'diagnostics.json')
+      const levels = existsSync(levelsFile) ? JSON.parse(readFileSync(levelsFile, 'utf8')) : {}
       const artifacts = await runConformance(
         doc,
         registry,
         contexts,
         _customParameterTypes(),
         buildWorkspace(docs),
+        levels,
       )
 
       const goldenDir = resolve(dir, 'golden')

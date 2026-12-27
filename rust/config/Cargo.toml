@@ -10,12 +10,11 @@ repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
+# varar-core for the diagnostic codes and levels `diagnostics` may name (one
+# list, the planner's); the tests also compare the conformance corpus through
+# its canonical JSON. The reader itself stays pure.
 [dependencies]
 serde_json = "1"
-
-# Test-only: the conformance corpus is compared through varar-core's canonical
-# JSON. The reader itself stays pure (serde_json only).
-[dev-dependencies]
 varar-core.workspace = true
 
 [lib]

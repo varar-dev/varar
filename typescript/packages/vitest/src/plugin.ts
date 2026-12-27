@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findFiles, loadConfig, toOathPath } from '@varar/config'
 import {
+  type DiagnosticLevels,
   type OathBaseline,
   parseLockFile,
   type ResolvedSelector,
@@ -44,6 +45,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
   const cwd = options.cwd ?? process.cwd()
   let stepFiles: ReadonlyArray<string> = []
   let stepGlobs: ReadonlyArray<string> = []
+  let diagnosticLevels: DiagnosticLevels = {}
   // Absolute paths of the oath files discovered from `cfg.docs`. The `load`
   // hook transforms only these into virtual test modules — there is no longer
   // a `.md` extension to key off of.
@@ -97,6 +99,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
     async configResolved() {
       const cfg = await loadConfig(cwd)
       stepGlobs = cfg.steps
+      diagnosticLevels = cfg.diagnostics
       stepFiles = findFiles(cwd, cfg.steps)
       oathFiles = new Set(findFiles(cwd, cfg.docs.include, cfg.docs.exclude))
       const abs = resolve(cwd, 'varar.config.json')
@@ -152,6 +155,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
           : {}),
         stepImports: stepFiles,
         stepGlobs,
+        diagnostics: diagnosticLevels,
         update: updateRequested(),
         source,
         examples,
@@ -174,6 +178,8 @@ export type GenerateInput = {
   // The `steps` globs the imports came from, quoted by the runtime when a
   // steps() call arrives from a file they do not match.
   readonly stepGlobs?: ReadonlyArray<string>
+  // varar.config.json's `diagnostics`, handed to the runtime plan.
+  readonly diagnostics?: DiagnosticLevels
   // Whether this run accepts drift (VARAR_UPDATE), read here, in the main Node
   // process. The oaths may run in a sandbox that never sees the shell's
   // environment — workerd under @cloudflare/vitest-pool-workers, a browser —
@@ -231,7 +237,7 @@ export function generateVirtualModule(input: GenerateInput): string {
     // collectVararExamples, so the only `test(...)` callsites in this module
     // are the real per-example ones below — static AST discovery sees an
     // exact test tree.
-    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, update: ${input.update === true}, group: ${JSON.stringify(input.group ?? null)}, selector: ${JSON.stringify(input.selector ?? null)} })`,
+    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, diagnostics: ${JSON.stringify(input.diagnostics ?? {})}, update: ${input.update === true}, group: ${JSON.stringify(input.group ?? null)}, selector: ${JSON.stringify(input.selector ?? null)} })`,
   ]
   // Every section of this oath is consumed by a reference elsewhere, so it
   // holds no standalone example. It is still a discovered oath: it plans, and
