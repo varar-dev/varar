@@ -67,6 +67,40 @@ public class PlanDiagnosticTests
     }
 
     [Fact]
+    public void AnExampleWithoutASensorIsAFailingTestWhenTheConfigMakesItAnError()
+    {
+        // #220
+        using var w = new TempWorkspace(
+            "# Counting\n\nI increment.\n", """{ "example-without-sensor": "error" }""");
+
+        var cases = w.Discover();
+
+        var diagnostic = Assert.Single(cases, c => c.FullyQualifiedName.Contains("varar:diagnostic:"));
+        Assert.Equal("varar/d.md::varar:diagnostic:example-without-sensor", diagnostic.FullyQualifiedName);
+        Assert.Equal(3, diagnostic.LineNumber);
+        var result = w.Run(diagnostic);
+        Assert.Equal(TestOutcome.Failed, result.Outcome);
+        Assert.StartsWith(
+            "varar/d.md:3:1: This example has no sensor, so it checks nothing but that its steps don't throw.",
+            result.ErrorMessage);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{ "example-without-sensor": "warn" }""")]
+    [InlineData("""{ "example-without-sensor": "off" }""")]
+    public void AnExampleWithoutASensorDoesNotFailTheRunAtAnyOtherLevel(string? diagnostics)
+    {
+        // A warning by default: authoring tools show it, a run ignores it.
+        using var w = new TempWorkspace("# Counting\n\nI increment.\n", diagnostics);
+
+        var example = Assert.Single(w.Discover());
+
+        Assert.DoesNotContain("varar:diagnostic:", example.FullyQualifiedName);
+        Assert.Equal(TestOutcome.Passed, w.Run(example).Outcome);
+    }
+
+    [Fact]
     public void AnOathWithoutDiagnosticsHasNoDiagnosticTest()
     {
         using var w = new TempWorkspace("I increment.\n\nThe count is 1.\n");
@@ -76,12 +110,13 @@ public class PlanDiagnosticTests
 
     private sealed class TempWorkspace : IDisposable
     {
-        public TempWorkspace(string oath)
+        // `diagnostics` is the config's `diagnostics` object as JSON; null leaves the key out.
+        public TempWorkspace(string oath, string? diagnostics = null)
         {
             Directory.CreateDirectory(Path.Combine(Root, "varar"));
             File.WriteAllText(
                 Path.Combine(Root, "varar.config.json"),
-                """{ "docs": { "include": ["varar/**/*.md"], "exclude": [] } }""");
+                $$"""{ "docs": { "include": ["varar/**/*.md"], "exclude": [] }, "diagnostics": {{diagnostics ?? "null"}} }""");
             File.WriteAllText(Path.Combine(Root, "varar", "d.md"), oath);
             Workspace = new VararAdapter.Workspace(
                 Root, ConfigFile.Load(Root), Runner.Runner.LoadSteps(typeof(AmbiguousSteps).Assembly));

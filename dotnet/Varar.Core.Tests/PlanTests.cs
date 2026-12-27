@@ -200,4 +200,114 @@ public class PlanTests
         Assert.Equal([(DiagnosticCode.OathWithoutExamples, 1, 0)], At(string.Empty));
         Assert.Equal(new Span(0, 0, 1, 1, 1, 1), PlanFor(string.Empty, Registry.Create()).Diagnostics[0].Span);
     }
+
+    // ---- #220: an example in which every step is a stimulus checks nothing but that its steps
+    // don't throw. ----
+
+    private static Registry Bank()
+    {
+        static Registry Step(Registry r, string expression, StepKind? kind = null) =>
+            Registry.AddStep(r, new StepInput(expression, "bank.steps.cs", 1, (_, _) => null, kind));
+
+        var r = Registry.Create();
+        r = Step(r, "{word} deposits {int}", StepKind.Stimulus);
+        r = Step(r, "{word} withdraws {int}", StepKind.Stimulus);
+        r = Step(r, "{word}'s balance is {int}", StepKind.Sensor);
+        r = Step(r, "{word} closes the account");
+        r = Step(r, "debtor owes creditor", StepKind.Sensor);
+        r = Step(r, "debtor pays creditor", StepKind.Stimulus);
+        return r;
+    }
+
+    private static ImmutableDictionary<DiagnosticCode, DiagnosticLevel> Level(DiagnosticLevel level) =>
+        Diagnostics.NoLevels.Add(DiagnosticCode.ExampleWithoutSensor, level);
+
+    private static Diagnostic[] WithoutSensor(
+        string source, ImmutableDictionary<DiagnosticCode, DiagnosticLevel>? levels = null) =>
+        [.. Plan.Run(Parse.Run("bank.md", source), Bank(), Reference_.EmptyWorkspace(), levels).Diagnostics
+            .Where(d => d.Code == DiagnosticCode.ExampleWithoutSensor)];
+
+    [Fact]
+    public void AnExampleInWhichEveryStepIsAStimulusIsAWarningOverTheWholeExample()
+    {
+        var found = Assert.Single(WithoutSensor("# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n"));
+        Assert.Equal(Severity.Warning, found.Severity);
+        Assert.Equal("example-without-sensor", found.Code.ToWire());
+        Assert.Equal(
+            "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
+            found.Message);
+        Assert.Equal(
+            (3, 1, 4, 20),
+            (found.Span.StartLine, found.Span.StartCol, found.Span.EndLine, found.Span.EndCol));
+    }
+
+    [Fact]
+    public void TheLevelDecidesOffReportsNothingWarnAWarningErrorAnError()
+    {
+        const string source = "Alice deposits 100.\n";
+        static Severity[] At(DiagnosticLevel level) =>
+            [.. WithoutSensor(source, Level(level)).Select(d => d.Severity)];
+
+        Assert.Empty(At(DiagnosticLevel.Off));
+        Assert.Equal([Severity.Warning], At(DiagnosticLevel.Warn));
+        Assert.Equal([Severity.Error], At(DiagnosticLevel.Error));
+        Assert.Equal([Severity.Warning], WithoutSensor(source, Diagnostics.NoLevels).Select(d => d.Severity));
+        Assert.Equal([Severity.Warning], WithoutSensor(source).Select(d => d.Severity));
+        Assert.Equal(DiagnosticLevel.Warn, Diagnostics.DefaultLevels[DiagnosticCode.ExampleWithoutSensor]);
+    }
+
+    [Fact]
+    public void AnExampleWithASensorIsNotReportedWhereverTheSensorSits()
+    {
+        Assert.Empty(WithoutSensor("Alice deposits 100.\nAlice's balance is 70.\n"));
+        Assert.Empty(WithoutSensor("Alice's balance is 70.\nAlice deposits 100.\n"));
+    }
+
+    [Fact]
+    public void EachExampleWithoutASensorIsReportedOnItsOwnInDocumentOrder()
+    {
+        const string source =
+            "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\nCarol withdraws 1.\n";
+        Assert.Equal([1, 10], WithoutSensor(source).Select(d => d.Span.StartLine));
+    }
+
+    [Fact]
+    public void AnExpectedToFailExampleNeedsNoSensorItsFailureIsTheOutcome() =>
+        Assert.Empty(WithoutSensor("Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n"));
+
+    // A step registered without a role settles nothing either way.
+    [Fact]
+    public void AnExampleHoldingAStepWithNoRoleIsNotReported() =>
+        Assert.Empty(WithoutSensor("Alice deposits 100.\nAlice closes the account.\n"));
+
+    // The ambiguous sentence is not planned, and it may be the sensor.
+    [Fact]
+    public void NoExampleIsReportedWhileTheOathHasAnErrorAtAnyLevel()
+    {
+        var registry = Registry.AddStep(
+            Bank(), new StepInput("Alice's balance is 70", "more.steps.cs", 1, (_, _) => null, StepKind.Sensor));
+        const string source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n";
+        var plan = Plan.Run(
+            Parse.Run("bank.md", source), registry, Reference_.EmptyWorkspace(), Level(DiagnosticLevel.Error));
+        Assert.Equal([DiagnosticCode.AmbiguousMatch], plan.Diagnostics.Select(d => d.Code));
+    }
+
+    [Fact]
+    public void ItIsReportedAfterEveryOtherDiagnosticOfTheOath()
+    {
+        const string source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+        var plan = Plan.Run(Parse.Run("bank.md", source), Bank(), Reference_.EmptyWorkspace());
+        Assert.Equal(
+            [DiagnosticCode.TagMergesIntoExample, DiagnosticCode.ExampleWithoutSensor],
+            plan.Diagnostics.Select(d => d.Code));
+    }
+
+    [Fact]
+    public void AHeaderBoundTableIsReportedOnceAtItsBindingParagraph()
+    {
+        const string table = "\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n";
+        Assert.Empty(WithoutSensor($"debtor owes creditor{table}"));
+        var span = Assert.Single(WithoutSensor($"debtor pays creditor{table}")).Span;
+        Assert.Equal((1, 1, 1, 21), (span.StartLine, span.StartCol, span.EndLine, span.EndCol));
+    }
 }

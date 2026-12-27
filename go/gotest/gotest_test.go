@@ -266,3 +266,42 @@ func TestAnOathWithoutDiagnosticsHasNoDiagnosticCase(t *testing.T) {
 		t.Errorf("unexpected diagnostic cases: %+v", diags)
 	}
 }
+
+// #220: an example in which every step is a stimulus fails the run only when
+// varar.config.json's `diagnostics` makes it an error.
+func TestAnExampleWithoutASensorFailsTheRunOnlyAtLevelError(t *testing.T) {
+	collect := func(diagnostics string) []gotest.Case {
+		t.Helper()
+		root := setup(t)
+		os.WriteFile(filepath.Join(root, "varar.config.json"),
+			[]byte(`{"docs":{"include":["*.md"]}`+diagnostics+`}`), 0o644)
+		os.WriteFile(filepath.Join(root, "oath.md"), []byte("# Greeting\n\nI greet \"world\".\n"), 0o644)
+		cases, err := gotest.Collect(root, withStep, nullContext, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cases
+	}
+
+	cases := collect(`,"diagnostics":{"example-without-sensor":"error"}`)
+	diags := diagnosticCases(cases)
+	if len(diags) != 1 {
+		t.Fatalf("error: expected 1 diagnostic case, got %+v", cases)
+	}
+	if diags[0].Name != "oath.md::varar:diagnostic:example-without-sensor" {
+		t.Errorf("name: %s", diags[0].Name)
+	}
+	want := "oath.md:3:1: This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes."
+	if diags[0].DiagnosticMessage != want {
+		t.Errorf("message: %q", diags[0].DiagnosticMessage)
+	}
+
+	// The default level, and `warn` spelled out, are warnings: the run has the
+	// example alone, and nothing fails.
+	for _, diagnostics := range []string{"", `,"diagnostics":{"example-without-sensor":"warn"}`, `,"diagnostics":{"example-without-sensor":"off"}`} {
+		cases := collect(diagnostics)
+		if len(cases) != 1 || cases[0].Name != "oath.md::Greeting" || cases[0].DiagnosticMessage != "" || cases[0].DriftMessage != "" {
+			t.Errorf("%q: expected the one passing example, got %+v", diagnostics, cases)
+		}
+	}
+}

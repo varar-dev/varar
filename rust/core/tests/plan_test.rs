@@ -5,17 +5,30 @@ mod common;
 
 use common::vmap;
 use varar_core::cell_diff::RowCheck;
-use varar_core::diagnostics::{DiagnosticCode, Severity};
+use varar_core::diagnostics::{
+    Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticLevels, Severity,
+};
 use varar_core::handler::Handler;
 use varar_core::offsets::utf16_slice;
 use varar_core::parse::parse;
-use varar_core::plan::plan;
+use varar_core::plan::{plan, plan_with_levels};
 use varar_core::registry::{Registry, add_step, create_registry};
 use varar_core::step_kind::StepKind;
 use varar_core::value::Value;
 
-fn codes(diagnostics: &[varar_core::diagnostics::Diagnostic]) -> Vec<DiagnosticCode> {
+fn codes(diagnostics: &[Diagnostic]) -> Vec<DiagnosticCode> {
     diagnostics.iter().map(|d| d.code).collect()
+}
+
+fn levels(level: DiagnosticLevel) -> DiagnosticLevels {
+    DiagnosticLevels::default()
+        .with(DiagnosticCode::ExampleWithoutSensor, level)
+        .unwrap()
+}
+
+/// For a test about something else, whose example has no sensor.
+fn no_sensor_check() -> DiagnosticLevels {
+    levels(DiagnosticLevel::Off)
 }
 
 fn reg() -> Registry {
@@ -55,7 +68,7 @@ fn step_texts(ex: &varar_core::plan::PlannedExample) -> Vec<String> {
 fn plan_produces_a_planned_example_with_steps_in_document_order() {
     let source = "# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should have 60 left.";
     let doc = parse("w.md", source);
-    let result = plan(&doc, &reg(), &empty_workspace());
+    let result = plan_with_levels(&doc, &reg(), &empty_workspace(), &no_sensor_check());
     assert_eq!(0, result.diagnostics.len());
     assert_eq!(1, result.examples.len());
     let ex = &result.examples[0];
@@ -272,7 +285,8 @@ const YAHTZEE: &str = "# Yahtzee\n\neach row lists the dice, the category and th
 fn a_header_bound_table_expands_into_one_example_per_row() {
     let r = create_registry();
     let r = step(&r, "each row lists the dice, the category and the score", "s.ts", 1);
-    let result = plan(&parse("y.md", YAHTZEE), &r, &empty_workspace());
+    let result =
+        plan_with_levels(&parse("y.md", YAHTZEE), &r, &empty_workspace(), &no_sensor_check());
     assert_eq!(0, result.diagnostics.len());
     assert_eq!(2, result.examples.len());
     let first = &result.examples[0];
@@ -359,7 +373,8 @@ fn a_table_not_attached_to_a_step_is_allowed_no_diagnostic() {
     let r = create_registry();
     let r = step(&r, "I have {int} cukes", "s.ts", 1);
     let source = "# Detached\n\nGiven I have 5 cukes.\n\nSome interrupting prose paragraph.\n\n| name | age |\n|------|-----|\n| Bob  | 30  |";
-    let result = plan(&parse("o.md", source), &r, &empty_workspace());
+    let result =
+        plan_with_levels(&parse("o.md", source), &r, &empty_workspace(), &no_sensor_check());
     assert_eq!(0, result.diagnostics.len());
 }
 
@@ -584,7 +599,7 @@ fn an_example_a_reference_block_opens_belongs_to_the_referring_document() {
     let source = "# Late fees\n\n## Shelf invariants\n\nProse.\n\n[Setup](./shared.md#setup)";
     let doc = parse("varar/a.md", source);
     let workspace = build_workspace(&[shared, doc.clone()]);
-    let result = plan(&doc, &r, &workspace);
+    let result = plan_with_levels(&doc, &r, &workspace, &no_sensor_check());
     assert_eq!(0, result.diagnostics.len());
     assert_eq!(1, result.examples.len());
     let ex = &result.examples[0];
@@ -646,4 +661,168 @@ fn an_oath_with_no_heading_is_reported_at_its_first_paragraph_an_empty_one_at_it
     };
     assert_eq!(vec![(DiagnosticCode::OathWithoutExamples, 2, 12)], at("\nJust prose."));
     assert_eq!(vec![(DiagnosticCode::OathWithoutExamples, 1, 0)], at(""));
+}
+
+// #220: an example in which every step is a stimulus checks nothing but that
+// its steps don't throw.
+fn bank() -> Registry {
+    let step = |r: &Registry, expression: &str, kind: Option<StepKind>| {
+        add_step(r, expression, "bank.steps.ts", 1, Handler::noop(), kind).unwrap()
+    };
+    let r = create_registry();
+    let r = step(&r, "{word} deposits {int}", Some(StepKind::Stimulus));
+    let r = step(&r, "{word} withdraws {int}", Some(StepKind::Stimulus));
+    let r = step(&r, "{word}'s balance is {int}", Some(StepKind::Sensor));
+    let r = step(&r, "{word} closes the account", None);
+    let r = step(&r, "debtor owes creditor", Some(StepKind::Sensor));
+    step(&r, "debtor pays creditor", Some(StepKind::Stimulus))
+}
+
+fn only_without_sensor(diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    diagnostics
+        .into_iter()
+        .filter(|d| d.code == DiagnosticCode::ExampleWithoutSensor)
+        .collect()
+}
+
+/// The `example-without-sensor` diagnostics of `source`, at the default level.
+fn without_sensor(source: &str) -> Vec<Diagnostic> {
+    only_without_sensor(plan(&parse("bank.md", source), &bank(), &empty_workspace()).diagnostics)
+}
+
+fn without_sensor_at(source: &str, levels: &DiagnosticLevels) -> Vec<Diagnostic> {
+    only_without_sensor(
+        plan_with_levels(&parse("bank.md", source), &bank(), &empty_workspace(), levels)
+            .diagnostics,
+    )
+}
+
+#[test]
+fn an_example_in_which_every_step_is_a_stimulus_is_a_warning_over_the_whole_example() {
+    let found = without_sensor("# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n");
+    assert_eq!(1, found.len());
+    let d = &found[0];
+    assert_eq!(Severity::Warning, d.severity);
+    assert_eq!("example-without-sensor", d.code.as_str());
+    assert_eq!(
+        "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
+        d.message
+    );
+    assert_eq!(
+        (3, 1, 4, 20),
+        (d.span.start_line, d.span.start_col, d.span.end_line, d.span.end_col)
+    );
+}
+
+#[test]
+fn the_level_decides_off_reports_nothing_warn_a_warning_error_an_error() {
+    let source = "Alice deposits 100.\n";
+    let at = |level: DiagnosticLevel| -> Vec<Severity> {
+        without_sensor_at(source, &levels(level))
+            .iter()
+            .map(|d| d.severity)
+            .collect()
+    };
+    assert_eq!(Vec::<Severity>::new(), at(DiagnosticLevel::Off));
+    assert_eq!(vec![Severity::Warning], at(DiagnosticLevel::Warn));
+    assert_eq!(vec![Severity::Error], at(DiagnosticLevel::Error));
+    // Nothing named, and no levels at all: the default, a warning.
+    let unnamed = without_sensor_at(source, &DiagnosticLevels::default());
+    assert_eq!(vec![Severity::Warning], unnamed.iter().map(|d| d.severity).collect::<Vec<_>>());
+    assert_eq!(unnamed, without_sensor(source));
+}
+
+#[test]
+fn an_example_with_a_sensor_is_not_reported_wherever_the_sensor_sits() {
+    assert_eq!(0, without_sensor("Alice deposits 100.\nAlice's balance is 70.\n").len());
+    assert_eq!(0, without_sensor("Alice's balance is 70.\nAlice deposits 100.\n").len());
+}
+
+#[test]
+fn each_example_without_a_sensor_is_reported_on_its_own_in_document_order() {
+    let source = "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\nCarol withdraws 1.\n";
+    let lines: Vec<usize> = without_sensor(source)
+        .iter()
+        .map(|d| d.span.start_line)
+        .collect();
+    assert_eq!(vec![1, 10], lines);
+}
+
+#[test]
+fn an_expected_to_fail_example_needs_no_sensor_its_failure_is_the_outcome() {
+    let source = "Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n";
+    assert_eq!(0, without_sensor(source).len());
+}
+
+// A step registered without a role settles nothing either way.
+#[test]
+fn an_example_holding_a_step_with_no_role_is_not_reported() {
+    assert_eq!(0, without_sensor("Alice deposits 100.\nAlice closes the account.\n").len());
+}
+
+// The ambiguous sentence is not planned, and it may be the sensor.
+#[test]
+fn no_example_is_reported_while_the_oath_has_an_error_at_any_level() {
+    let registry = add_step(
+        &bank(),
+        "Alice's balance is 70",
+        "more.steps.ts",
+        1,
+        Handler::noop(),
+        Some(StepKind::Sensor),
+    )
+    .unwrap();
+    let source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n";
+    let result = plan_with_levels(
+        &parse("bank.md", source),
+        &registry,
+        &empty_workspace(),
+        &levels(DiagnosticLevel::Error),
+    );
+    assert_eq!(vec![DiagnosticCode::AmbiguousMatch], codes(&result.diagnostics));
+}
+
+#[test]
+fn it_is_reported_after_every_other_diagnostic_of_the_oath() {
+    let source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+    let result = plan(&parse("bank.md", source), &bank(), &empty_workspace());
+    assert_eq!(
+        vec![
+            DiagnosticCode::TagMergesIntoExample,
+            DiagnosticCode::ExampleWithoutSensor
+        ],
+        codes(&result.diagnostics)
+    );
+}
+
+#[test]
+fn a_header_bound_table_is_reported_once_at_its_binding_paragraph() {
+    let table = "\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n";
+    assert_eq!(0, without_sensor(&format!("debtor owes creditor{table}")).len());
+    let spans: Vec<(usize, usize, usize, usize)> =
+        without_sensor(&format!("debtor pays creditor{table}"))
+            .iter()
+            .map(|d| (d.span.start_line, d.span.start_col, d.span.end_line, d.span.end_col))
+            .collect();
+    assert_eq!(vec![(1, 1, 1, 21)], spans);
+}
+
+#[test]
+fn a_sensor_that_a_reference_splices_in_counts_for_the_example_it_joins() {
+    let r = create_registry();
+    let r = step(&r, "Maya borrows {string}", "s.ts", 1);
+    let r = add_step(&r, "She owes {string}", "s.ts", 2, Handler::noop(), Some(StepKind::Sensor))
+        .unwrap();
+    let docs = [
+        parse("varar/fees.md", "# Fees\n\nMaya borrows \"Emma\".\n\n[Owing](./owing.md)\n"),
+        parse("varar/owing.md", "# Owing\n\nShe owes \"£2.50\".\n"),
+    ];
+    let result = plan(&docs[0], &r, &build_workspace(&docs));
+    let kinds: Vec<Option<StepKind>> = result.examples[0]
+        .steps
+        .iter()
+        .map(|s| s.step_def.kind)
+        .collect();
+    assert_eq!(vec![Some(StepKind::Stimulus), Some(StepKind::Sensor)], kinds);
+    assert_eq!(0, result.diagnostics.len());
 }

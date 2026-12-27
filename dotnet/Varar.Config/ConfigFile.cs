@@ -21,11 +21,16 @@ public sealed record Globs(ImmutableArray<string> Include, ImmutableArray<string
 /// The parsed, unresolved shape of <c>varar.config.json</c> — pure data, shared byte-for-byte with
 /// every port's reader. Port of <c>config-types.ts</c>.
 /// </summary>
+/// <param name="Diagnostics">
+/// The level of each configurable diagnostic, by code. Sparse: a code the config does not name is
+/// absent, and the planner gives it its default.
+/// </param>
 public sealed record ParsedConfig(
     Globs Docs,
     ImmutableArray<string> Steps,
     ImmutableDictionary<string, string> Snippets,
-    ImmutableDictionary<string, Selector> Groups);
+    ImmutableDictionary<string, Selector> Groups,
+    ImmutableDictionary<DiagnosticCode, DiagnosticLevel> Diagnostics);
 
 /// <summary>A group's selector, as declared (ADR 0020).</summary>
 public abstract record Selector
@@ -63,7 +68,7 @@ public abstract record Selector
 public static class ConfigFile
 {
     private static readonly HashSet<string> KnownKeys =
-        new(StringComparer.Ordinal) { "$schema", "docs", "steps", "snippets", "groups" };
+        new(StringComparer.Ordinal) { "$schema", "docs", "steps", "snippets", "groups", "diagnostics" };
 
     private static readonly HashSet<string> KnownDocsKeys =
         new(StringComparer.Ordinal) { "include", "exclude" };
@@ -72,7 +77,8 @@ public static class ConfigFile
         new Globs([], []),
         [],
         ImmutableDictionary<string, string>.Empty,
-        ImmutableDictionary<string, Selector>.Empty);
+        ImmutableDictionary<string, Selector>.Empty,
+        Varar.Core.Diagnostics.NoLevels);
 
     // A group name and a tag name share one spelling (ADR 0020).
     private static readonly Regex NameRe = new(@"^[a-z0-9][a-z0-9-]*\z", RegexOptions.CultureInvariant);
@@ -111,7 +117,7 @@ public static class ConfigFile
                 if (!KnownKeys.Contains(prop.Name))
                 {
                     throw new ConfigException(
-                        $"{sourcePath}: unknown key \"{prop.Name}\" (known keys: docs, steps, snippets, groups)");
+                        $"{sourcePath}: unknown key \"{prop.Name}\" (known keys: docs, steps, snippets, groups, diagnostics)");
                 }
             }
 
@@ -158,7 +164,8 @@ public static class ConfigFile
                 docs,
                 StringArray(root, "steps", "steps", sourcePath),
                 snippets,
-                ParseGroups(root, sourcePath));
+                ParseGroups(root, sourcePath),
+                ParseDiagnostics(root, sourcePath));
         }
     }
 
@@ -178,6 +185,8 @@ public static class ConfigFile
         new("steps", Value.List(config.Steps.Select(Value.Of))),
         new("snippets", Value.Map(config.Snippets.Select(kv => new KeyValuePair<string, Value>(kv.Key, Value.Of(kv.Value))))),
         new("groups", Value.Map(config.Groups.Select(kv => new KeyValuePair<string, Value>(kv.Key, SelectorArtifact(kv.Value))))),
+        new("diagnostics", Value.Map(config.Diagnostics.Select(
+            kv => new KeyValuePair<string, Value>(kv.Key.ToWire(), Value.Of(kv.Value.ToWire()))))),
     ]);
 
     private static Value SelectorArtifact(Selector selector) => selector switch
@@ -247,6 +256,47 @@ public static class ConfigFile
         }
 
         return groups.ToImmutable();
+    }
+
+    // `diagnostics` maps a configurable diagnostic's code to its level. A code that is not
+    // configurable, or a level that is not one of the three, fails: a typo here would otherwise
+    // leave the default in force unnoticed.
+    private static ImmutableDictionary<DiagnosticCode, DiagnosticLevel> ParseDiagnostics(
+        JsonElement root, string sourcePath)
+    {
+        var levels = Varar.Core.Diagnostics.NoLevels;
+        if (!root.TryGetProperty("diagnostics", out var diagnosticsEl) || diagnosticsEl.ValueKind == JsonValueKind.Null)
+        {
+            return levels;
+        }
+
+        if (diagnosticsEl.ValueKind != JsonValueKind.Object)
+        {
+            throw new ConfigException($"{sourcePath}: \"diagnostics\" must be an object");
+        }
+
+        var known = Varar.Core.Diagnostics.DefaultLevels.Keys.Select(code => code.ToWire()).ToList();
+        foreach (var entry in diagnosticsEl.EnumerateObject())
+        {
+            if (!known.Contains(entry.Name))
+            {
+                throw new ConfigException(
+                    $"{sourcePath}: unknown key \"diagnostics.{entry.Name}\" (known: {string.Join(", ", known)})");
+            }
+
+            var parsed = entry.Value.ValueKind == JsonValueKind.String
+                ? Varar.Core.Diagnostics.LevelFromWire(entry.Name, entry.Value.GetString()!)
+                : null;
+            if (parsed is not { } level)
+            {
+                throw new ConfigException(
+                    $"{sourcePath}: \"diagnostics.{entry.Name}\" must be one of off, warn, error");
+            }
+
+            levels = levels.SetItem(level.Code, level.Level);
+        }
+
+        return levels;
     }
 
     private static Selector ParseGlob(JsonElement raw, string where, string sourcePath)

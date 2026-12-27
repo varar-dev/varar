@@ -115,7 +115,8 @@ List<VararCase> collectVarar(
   final docs = {for (final e in sources.entries) e.key: parse(e.key, e.value)};
   final workspace = buildWorkspace(docs.values.toList());
   final plans = {
-    for (final MapEntry(:key, :value) in docs.entries) key: plan(value, loaded.registry, workspace),
+    for (final MapEntry(:key, :value) in docs.entries)
+      key: plan(value, loaded.registry, workspace, config.diagnostics),
   };
 
   // The whole project is planned at once, so the group selects from every

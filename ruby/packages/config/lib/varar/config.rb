@@ -10,8 +10,10 @@ module Varar
     VERSION = '0.10.1'
 
     # The parsed config. All fields default to empty.
-    Config = Data.define(:docs_include, :docs_exclude, :steps, :snippets, :groups) do
-      def initialize(docs_include: [], docs_exclude: [], steps: [], snippets: {}, groups: {})
+    # diagnostics: the level of each configurable diagnostic the file names —
+    # sparse; a code it leaves out keeps the planner's default.
+    Config = Data.define(:docs_include, :docs_exclude, :steps, :snippets, :groups, :diagnostics) do
+      def initialize(docs_include: [], docs_exclude: [], steps: [], snippets: {}, groups: {}, diagnostics: {})
         super
       end
     end
@@ -28,8 +30,14 @@ module Varar
       def select = 'tag'
     end
 
-    KNOWN_KEYS = %w[$schema docs steps snippets groups].freeze
+    KNOWN_KEYS = %w[$schema docs steps snippets groups diagnostics].freeze
     KNOWN_DOCS_KEYS = %w[include exclude].freeze
+    # The diagnostics a project may set a level for, and the levels. This gem
+    # depends on nothing, so the codes are named here too; each one's DEFAULT
+    # level lives only in the core (Core::DEFAULT_DIAGNOSTIC_LEVELS), and a
+    # spec holds the two lists together.
+    CONFIGURABLE_DIAGNOSTICS = %w[example-without-sensor].freeze
+    DIAGNOSTIC_LEVELS = %w[off warn error].freeze
     # A group name and a tag name share one spelling (ADR 0020).
     NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/
     SELECTOR_KEYS = {
@@ -85,8 +93,29 @@ module Varar
         docs_exclude: string_array(docs['exclude'], 'docs.exclude', path),
         steps: string_array(data['steps'], 'steps', path),
         snippets: snippets,
-        groups: parse_groups(data['groups'], path)
+        groups: parse_groups(data['groups'], path),
+        diagnostics: parse_diagnostics(data['diagnostics'], path)
       )
+    end
+
+    # `diagnostics` maps a configurable diagnostic's code to its level. A code
+    # that is not configurable, or a level that is not one of the three, fails:
+    # a typo here would otherwise leave the default in force unnoticed.
+    def parse_diagnostics(value, path)
+      return {}.freeze if value.nil?
+      raise ArgumentError, "#{path}: \"diagnostics\" must be an object" unless value.is_a?(::Hash)
+
+      known = CONFIGURABLE_DIAGNOSTICS
+      value.each do |code, level|
+        unless known.include?(code)
+          raise ArgumentError, "#{path}: unknown key \"diagnostics.#{code}\" (known: #{known.join(', ')})"
+        end
+        next if DIAGNOSTIC_LEVELS.include?(level)
+
+        raise ArgumentError,
+              "#{path}: \"diagnostics.#{code}\" must be one of #{DIAGNOSTIC_LEVELS.join(', ')}"
+      end
+      value.dup.freeze
     end
 
     def parse_groups(value, path)

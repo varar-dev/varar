@@ -25,6 +25,7 @@ def _artifact(cfg) -> dict:
         "steps": list(cfg.steps),
         "snippets": dict(cfg.snippets),
         "groups": {name: _selector(sel) for name, sel in cfg.groups.items()},
+        "diagnostics": dict(cfg.diagnostics),
     }
 
 

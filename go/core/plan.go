@@ -91,7 +91,16 @@ var (
 // example; a matching candidate after a delimiter (or the first) starts a new
 // one; a non-matching candidate (prose) is a delimiter that closes the open
 // example and is dropped; a header-bound candidate stays standalone.
+//
+// Every configurable diagnostic has its default level; PlanWithLevels takes
+// the levels varar.config.json's `diagnostics` gives.
 func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
+	return PlanWithLevels(doc, registry, workspace, nil)
+}
+
+// PlanWithLevels is Plan with the level of each configurable diagnostic:
+// varar.config.json's `diagnostics`. A code left out has its default level.
+func PlanWithLevels(doc Doc, registry Registry, workspace OathWorkspace, levels DiagnosticLevels) ExecutionPlan {
 	diagnostics := []Diagnostic{}
 	ctx := newPlanContext(registry)
 
@@ -247,6 +256,8 @@ func Plan(doc Doc, registry Registry, workspace OathWorkspace) ExecutionPlan {
 		diagnostics = append(diagnostics, oathWithoutExamples(anchorSpan(doc)))
 	}
 
+	diagnostics = append(diagnostics, examplesWithoutSensor(examples, diagnostics, levels)...)
+
 	return ExecutionPlan{
 		Doc:         doc,
 		Examples:    nameExamples(examples),
@@ -271,6 +282,52 @@ func sectionRange(doc Doc, offset int) (int, int) {
 		return heading.Span.StartOffset, math.MaxInt
 	}
 	return offset, offset
+}
+
+// examplesWithoutSensor reports every example in which each step is a stimulus
+// (#220), at the configured level. Not reported for an expected-to-fail
+// example, whose failure is the outcome, or while the oath has an error: an
+// ambiguous sentence is not planned, and it may be the sensor. A step with no
+// role settles nothing, so an example holding one is left alone. The rows of a
+// header-bound table share one diagnostic, at their binding paragraph.
+func examplesWithoutSensor(examples []PlannedExample, diagnostics []Diagnostic, levels DiagnosticLevels) []Diagnostic {
+	level := levels.levelOf(CodeExampleWithoutSensor)
+	if level == LevelOff || hasError(diagnostics) {
+		return nil
+	}
+	severity := SeverityWarning
+	if level == LevelError {
+		severity = SeverityError
+	}
+	var out []Diagnostic
+	seen := map[int]bool{}
+	for _, ex := range examples {
+		if ex.ExpectedOutcome != nil && *ex.ExpectedOutcome == "fail" {
+			continue
+		}
+		if !everyStepIsAStimulus(ex.Steps) {
+			continue
+		}
+		span := ex.Span
+		if ex.HeaderBinding != nil {
+			span = ex.HeaderBinding.MatchSpan
+		}
+		if seen[span.StartOffset] {
+			continue
+		}
+		seen[span.StartOffset] = true
+		out = append(out, exampleWithoutSensor(span, severity))
+	}
+	return out
+}
+
+func everyStepIsAStimulus(steps []PlannedStep) bool {
+	for _, step := range steps {
+		if step.StepDef == nil || step.StepDef.Kind == nil || *step.StepDef.Kind != Stimulus {
+			return false
+		}
+	}
+	return true
 }
 
 func hasError(diagnostics []Diagnostic) bool {

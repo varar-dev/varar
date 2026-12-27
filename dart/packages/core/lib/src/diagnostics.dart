@@ -14,11 +14,25 @@ final class Diagnostic {
   /// One of `ambiguous-match`, `error-fence-without-step`, `drift`,
   /// `reference-not-found`, `reference-empty`, `reference-cycle`,
   /// `ambiguous-anchor`, `tag-attaches-to-nothing`, `tag-merges-into-example`,
-  /// `oath-without-examples`.
+  /// `oath-without-examples`, `example-without-sensor`.
   final String code;
   final String message;
   final Span span;
 }
+
+/// How loudly a configurable diagnostic is reported: not at all, as a warning
+/// (authoring tools show it, a run ignores it), or as an error (a run fails on
+/// it, as on any plan error).
+enum DiagnosticLevel { off, warn, error }
+
+/// The level of each configurable diagnostic, by code: the `diagnostics` object
+/// of varar.config.json. Sparse — a code left out has its default level.
+typedef DiagnosticLevels = Map<String, DiagnosticLevel>;
+
+/// The codes `diagnostics` may name, and the level each has when left out.
+const defaultDiagnosticLevels = <String, DiagnosticLevel>{
+  'example-without-sensor': DiagnosticLevel.warn,
+};
 
 final class Candidate {
   const Candidate(this.expression, this.sourceFile, this.sourceLine);
@@ -53,6 +67,19 @@ Diagnostic oathWithoutExamples({required Span span}) => Diagnostic(
   code: 'oath-without-examples',
   message:
       'This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.',
+  span: span,
+);
+
+/// An example in which every step is a stimulus (#220). It checks nothing but
+/// that its steps don't throw; usually the sentence that states the outcome
+/// matches no step, so it is prose and the example passes while asserting less
+/// than it says. A warning or an error, as varar.config.json's `diagnostics`
+/// says (a warning when it says nothing).
+Diagnostic exampleWithoutSensor({required Span span, required Severity severity}) => Diagnostic(
+  severity: severity,
+  code: 'example-without-sensor',
+  message:
+      "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
   span: span,
 );
 

@@ -48,7 +48,7 @@ module Varar
       # Every oath is planned whatever the group — diagnostics and drift cover
       # them all — and the group selects over the whole project at once, so a
       # selection file line that selects nothing raises before any example runs.
-      planned = Runner.plan_oaths(oaths, root, loaded.registry, workspace)
+      planned = Runner.plan_oaths(oaths, root, loaded.registry, workspace, cfg.diagnostics)
       selection = Runner.selection(group, selector, planned)
 
       planned.each do |oath|

@@ -1,5 +1,6 @@
 package dev.varar.config;
 
+import dev.varar.core.Diagnostics;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,7 +21,9 @@ import java.util.regex.Pattern;
  * {@code docs.exclude} removes matches, both are plain globs (no {@code !}
  * prefix); {@code steps} globs step-definition files; {@code snippets} maps
  * language id to snippet template; {@code groups} maps a group name to its {@link Selector}
- * (ADR 0020), in declaration order. Contract: conformance/config/README.md. All keys optional; unknown
+ * (ADR 0020), in declaration order; {@code diagnostics} maps a configurable diagnostic's code to its
+ * level, sparsely — a code the file does not name is absent, and the planner gives it its default.
+ * Contract: conformance/config/README.md. All keys optional; unknown
  * keys, wrong types, and malformed JSON fail loudly (a typo'd config must
  * never silently discover nothing); a {@code $schema} key is ignored.
  */
@@ -29,9 +32,11 @@ public record Config(
         List<String> docsExclude,
         List<String> steps,
         Map<String, String> snippets,
-        Map<String, Selector> groups) {
+        Map<String, Selector> groups,
+        Map<String, Diagnostics.DiagnosticLevel> diagnostics) {
 
-    private static final Set<String> KNOWN_KEYS = Set.of("$schema", "docs", "steps", "snippets", "groups");
+    private static final Set<String> KNOWN_KEYS =
+            Set.of("$schema", "docs", "steps", "snippets", "groups", "diagnostics");
     private static final Set<String> KNOWN_DOCS_KEYS = Set.of("include", "exclude");
 
     /** A group name and a tag name share one spelling (ADR 0020). */
@@ -48,6 +53,17 @@ public record Config(
         steps = List.copyOf(steps);
         snippets = Map.copyOf(snippets);
         groups = Collections.unmodifiableMap(new LinkedHashMap<>(groups));
+        diagnostics = Collections.unmodifiableMap(new LinkedHashMap<>(diagnostics));
+    }
+
+    /** A config that leaves every diagnostic at its default level. */
+    public Config(
+            List<String> docsInclude,
+            List<String> docsExclude,
+            List<String> steps,
+            Map<String, String> snippets,
+            Map<String, Selector> groups) {
+        this(docsInclude, docsExclude, steps, snippets, groups, Map.of());
     }
 
     /** A config with no groups. */
@@ -127,7 +143,36 @@ public record Config(
                 docsExclude,
                 stringList(map.get("steps"), "steps", sourceName),
                 snippets,
-                parseGroups(map.get("groups"), sourceName));
+                parseGroups(map.get("groups"), sourceName),
+                parseDiagnostics(map.get("diagnostics"), sourceName));
+    }
+
+    /**
+     * {@code diagnostics} maps a configurable diagnostic's code to its level. A code that is not
+     * configurable, or a level that is not one of the three, fails: a typo here would otherwise
+     * leave the default in force unnoticed.
+     */
+    private static Map<String, Diagnostics.DiagnosticLevel> parseDiagnostics(Object value, String sourceName) {
+        if (value == null) return Map.of();
+        if (!(value instanceof Map<?, ?> raw)) {
+            throw new IllegalArgumentException(sourceName + ": 'diagnostics' must be an object");
+        }
+        Set<String> known = new TreeSet<>(Diagnostics.DEFAULT_DIAGNOSTIC_LEVELS.keySet());
+        Map<String, Diagnostics.DiagnosticLevel> levels = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : raw.entrySet()) {
+            String code = (String) entry.getKey();
+            if (!known.contains(code)) {
+                throw new IllegalArgumentException(sourceName + ": unknown key 'diagnostics." + code + "' (known: "
+                        + String.join(", ", known) + ")");
+            }
+            Diagnostics.DiagnosticLevel level = Diagnostics.DiagnosticLevel.fromWire(entry.getValue());
+            if (level == null) {
+                throw new IllegalArgumentException(
+                        sourceName + ": 'diagnostics." + code + "' must be one of off, warn, error");
+            }
+            levels.put(code, level);
+        }
+        return levels;
     }
 
     private static Map<String, Selector> parseGroups(Object value, String sourceName) {

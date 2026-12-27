@@ -125,7 +125,7 @@ internal static class VararAdapter
             {
                 text = File.ReadAllText(oath);
                 doc = Parse.Run(relName, text);
-                plan = Plan.Run(doc, workspace.Registry, oathWorkspace);
+                plan = Plan.Run(doc, workspace.Registry, oathWorkspace, workspace.Config.Diagnostics);
             }
             catch (Exception e)
             {
@@ -350,7 +350,8 @@ internal static class VararAdapter
                             oathPath,
                             File.ReadAllText(Path.Combine(workspace.Root, oathPath)),
                             workspace.Registry,
-                            oathWorkspace);
+                            oathWorkspace,
+                            workspace.Config.Diagnostics);
                         planCache[oathPath] = plan;
                     }
 

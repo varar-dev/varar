@@ -1,5 +1,78 @@
 {
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 36,
+        "endLine": 19,
+        "endOffset": 811,
+        "startCol": 1,
+        "startLine": 19,
+        "startOffset": 776
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 45,
+        "endLine": 27,
+        "endOffset": 1065,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 1021
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 17,
+        "endLine": 31,
+        "endOffset": 1088,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 1072
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 37,
+        "endLine": 36,
+        "endOffset": 1263,
+        "startCol": 1,
+        "startLine": 35,
+        "startOffset": 1171
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 36,
+        "endLine": 40,
+        "endOffset": 1350,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 1315
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 55,
+        "endLine": 44,
+        "endOffset": 1477,
+        "startCol": 1,
+        "startLine": 44,
+        "startOffset": 1423
+      }
+    }
+  ],
   "examples": [
     {
       "expectedOutcome": "pass",

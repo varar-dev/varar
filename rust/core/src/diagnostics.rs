@@ -2,6 +2,7 @@
 //! that `Plan` needs / `Diagnostics.java`.
 
 use crate::span::Span;
+use std::collections::BTreeMap;
 
 /// Diagnostic severity. `Info` is not constructed today.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +32,101 @@ pub enum DiagnosticCode {
     TagMergesIntoExample,
     /// An oath that plans no example at all (#220).
     OathWithoutExamples,
+    /// An example in which every step is a stimulus (#220). Configurable: see
+    /// [`DiagnosticLevels`].
+    ExampleWithoutSensor,
+}
+
+/// How loudly a configurable diagnostic is reported: not at all, as a warning
+/// (authoring tools show it, a run ignores it), or as an error (a run fails on
+/// it, as on any plan error).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiagnosticLevel {
+    Off,
+    Warn,
+    Error,
+}
+
+impl DiagnosticLevel {
+    /// Every level, in the order an error message lists them.
+    pub const ALL: [DiagnosticLevel; 3] = [
+        DiagnosticLevel::Off,
+        DiagnosticLevel::Warn,
+        DiagnosticLevel::Error,
+    ];
+
+    /// The level's wire name, as `varar.config.json` spells it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            DiagnosticLevel::Off => "off",
+            DiagnosticLevel::Warn => "warn",
+            DiagnosticLevel::Error => "error",
+        }
+    }
+
+    /// The level `name` spells, if it is one.
+    pub fn parse(name: &str) -> Option<DiagnosticLevel> {
+        Self::ALL.into_iter().find(|level| level.as_str() == name)
+    }
+}
+
+/// The codes `diagnostics` may name, and the level each has when left out.
+/// The one place a default level is written down.
+pub const DEFAULT_DIAGNOSTIC_LEVELS: &[(DiagnosticCode, DiagnosticLevel)] =
+    &[(DiagnosticCode::ExampleWithoutSensor, DiagnosticLevel::Warn)];
+
+/// The level of each configurable diagnostic, by code: the `diagnostics` object
+/// of varar.config.json. Sparse — a code left out has its default level, so
+/// `DiagnosticLevels::default()` is every default.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DiagnosticLevels(BTreeMap<DiagnosticCode, DiagnosticLevel>);
+
+impl DiagnosticLevels {
+    /// No code named: every configurable diagnostic at its default level.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// These levels with `code` set to `level`. `Err` names the code when it is
+    /// not configurable — a level set on it would never be read.
+    pub fn with(mut self, code: DiagnosticCode, level: DiagnosticLevel) -> Result<Self, String> {
+        if !DEFAULT_DIAGNOSTIC_LEVELS
+            .iter()
+            .any(|(known, _)| *known == code)
+        {
+            return Err(format!("\"{}\" is not a configurable diagnostic", code.as_str()));
+        }
+        self.0.insert(code, level);
+        Ok(self)
+    }
+
+    /// The level the config names for `code`, if it names one.
+    pub fn get(&self, code: DiagnosticCode) -> Option<DiagnosticLevel> {
+        self.0.get(&code).copied()
+    }
+
+    /// The level `code` is reported at: the one named, else its default.
+    /// `Off` for a code that is not configurable and so has neither.
+    pub fn level_of(&self, code: DiagnosticCode) -> DiagnosticLevel {
+        self.get(code)
+            .or_else(|| {
+                DEFAULT_DIAGNOSTIC_LEVELS
+                    .iter()
+                    .find(|(known, _)| *known == code)
+                    .map(|(_, level)| *level)
+            })
+            .unwrap_or(DiagnosticLevel::Off)
+    }
+
+    /// The named codes and their levels, in code order.
+    pub fn iter(&self) -> impl Iterator<Item = (DiagnosticCode, DiagnosticLevel)> + '_ {
+        self.0.iter().map(|(code, level)| (*code, *level))
+    }
+
+    /// Whether no code is named.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 /// One diagnostic: its code, severity, the human-readable message (worded as
@@ -58,6 +154,7 @@ impl DiagnosticCode {
             DiagnosticCode::TagAttachesToNothing => "tag-attaches-to-nothing",
             DiagnosticCode::TagMergesIntoExample => "tag-merges-into-example",
             DiagnosticCode::OathWithoutExamples => "oath-without-examples",
+            DiagnosticCode::ExampleWithoutSensor => "example-without-sensor",
         }
     }
 }
@@ -91,6 +188,21 @@ pub fn oath_without_examples(span: Span) -> Diagnostic {
             .to_string(),
         span,
     )
+}
+
+/// An example in which every step is a stimulus (#220). It checks nothing but
+/// that its steps don't throw; usually the sentence that states the outcome
+/// matches no step, so it is prose and the example passes while asserting less
+/// than it says. A warning or an error, as varar.config.json's `diagnostics`
+/// says (a warning when it says nothing).
+pub fn example_without_sensor(span: Span, severity: Severity) -> Diagnostic {
+    Diagnostic {
+        code: DiagnosticCode::ExampleWithoutSensor,
+        severity,
+        message: "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes."
+            .to_string(),
+        span,
+    }
 }
 
 /// A tag comment (ADR 0020) whose next block is not a heading or a paragraph

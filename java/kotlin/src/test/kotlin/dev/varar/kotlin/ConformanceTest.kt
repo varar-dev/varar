@@ -3,6 +3,7 @@ package dev.varar.kotlin
 import dev.varar.StepDefinitions
 import dev.varar.Steps
 import dev.varar.core.Conformance
+import dev.varar.core.Diagnostics
 import dev.varar.core.JsonValue
 import dev.varar.core.Parse
 import dev.varar.core.Reference
@@ -42,6 +43,7 @@ import dev.varar.kotlin.conformance.bundle32.steps as bundle32Steps
 import dev.varar.kotlin.conformance.bundle33.steps as bundle33Steps
 import dev.varar.kotlin.conformance.bundle34.steps as bundle34Steps
 import dev.varar.kotlin.conformance.bundle35.steps as bundle35Steps
+import dev.varar.kotlin.conformance.bundle36.steps as bundle36Steps
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -96,6 +98,7 @@ class ConformanceTest {
                 merged.registry(),
                 merged.contexts(),
                 Reference.buildWorkspace(docs),
+                bundleLevels(bundle),
             )
 
         val actual = JsonValue.normalize(artifacts.trace())
@@ -165,6 +168,16 @@ class ConformanceTest {
                     .toList()
             }
 
+        /**
+         * The bundle's `diagnostics.json`, when it has one: the level of each configurable
+         * diagnostic, as varar.config.json's `diagnostics` gives it. No file, no levels.
+         */
+        private fun bundleLevels(bundle: Path): Map<String, Diagnostics.DiagnosticLevel> {
+            val file = bundle.resolve("diagnostics.json")
+            if (!Files.exists(file)) return emptyMap()
+            return Conformance.diagnosticLevels(Files.readString(file, StandardCharsets.UTF_8))
+        }
+
         /** Binds every step file of the bundle, then merges them into its one registry. */
         private fun load(bundleName: String): Steps.Merged =
             Steps.merge(loadFixture(bundleName).map { Steps.bind(it) })
@@ -209,6 +222,7 @@ class ConformanceTest {
                 "33-oath-without-examples" -> listOf(bundle33Steps)
                 "34-tagged-empty-oath" -> listOf(bundle34Steps)
                 "35-soft-line-breaks" -> listOf(bundle35Steps)
+                "36-example-without-sensor" -> listOf(bundle36Steps)
                 else ->
                     throw IllegalStateException(
                         "No Kotlin step fixture registered for bundle $bundleName"

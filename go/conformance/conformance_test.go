@@ -11,6 +11,7 @@
 package conformance_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -54,6 +55,7 @@ import (
 	b33 "github.com/varar-dev/varar/go/conformance/b33"
 	b34 "github.com/varar-dev/varar/go/conformance/b34"
 	b35 "github.com/varar-dev/varar/go/conformance/b35"
+	b36 "github.com/varar-dev/varar/go/conformance/b36"
 )
 
 type fixture struct {
@@ -101,6 +103,7 @@ var fixtures = map[string]fixture{
 	"33-oath-without-examples":      {register: b33.Register, state: oneState(b33.State)},
 	"34-tagged-empty-oath":          {register: b34.Register, state: oneState(b34.State)},
 	"35-soft-line-breaks":           {register: b35.Register, state: oneState(b35.State)},
+	"36-example-without-sensor":     {register: b36.Register, state: oneState(b36.State)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file
@@ -177,6 +180,25 @@ func golden(t *testing.T, name, artifact string) string {
 	return string(b)
 }
 
+// levelsOf is a bundle's `diagnostics.json`, when it has one: the level of each
+// configurable diagnostic, in the shape of varar.config.json's `diagnostics`.
+// No file → nil → every default.
+func levelsOf(t *testing.T, name string) core.DiagnosticLevels {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(bundlesDir(), name, "diagnostics.json"))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatalf("read diagnostics.json %s: %v", name, err)
+	}
+	var levels core.DiagnosticLevels
+	if err := json.Unmarshal(b, &levels); err != nil {
+		t.Fatalf("%s/diagnostics.json: %v", name, err)
+	}
+	return levels
+}
+
 func registryFor(t *testing.T, name string) core.Registry {
 	t.Helper()
 	f, ok := fixtures[name]
@@ -211,7 +233,7 @@ func TestPlanMatchesGolden(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			reg := registryFor(t, name)
 			doc, workspace := bundleDocs(t, name)
-			plan := core.Plan(doc, reg, workspace)
+			plan := core.PlanWithLevels(doc, reg, workspace, levelsOf(t, name))
 			assertMatchesGolden(t, name, "plan.json", core.ToPlanArtifact(plan), golden(t, name, "plan.json"))
 		})
 	}
@@ -224,14 +246,13 @@ func TestTraceMatchesGolden(t *testing.T) {
 			s := varar.NewSteps[varar.Value]()
 			f.register(s)
 			doc, workspace := bundleDocs(t, name)
-			var artifacts core.BundleArtifacts
+			ports := core.ExecutePorts{CreateContext: f.state}
 			if f.states != nil {
 				// Bundle 31's log outlives its examples; start it afresh.
 				b31.Reset()
-				artifacts = core.RunConformanceWithStates(doc, s.Registry(), f.states, workspace)
-			} else {
-				artifacts = core.RunConformancePerStepFile(doc, s.Registry(), f.state, workspace)
+				ports = core.ExecutePorts{States: f.states}
 			}
+			artifacts := core.RunConformanceWithLevels(doc, s.Registry(), ports, workspace, levelsOf(t, name))
 			assertMatchesGolden(t, name, "trace.json", artifacts.Trace, golden(t, name, "trace.json"))
 		})
 	}

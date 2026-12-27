@@ -7,6 +7,10 @@ from varar_core.registry import add_step, create_registry
 from varar_core.reference import build_workspace, empty_workspace
 
 
+# For a test about something else, whose example has no sensor.
+_NO_SENSOR_CHECK = {"example-without-sensor": "off"}
+
+
 def _noop(*_args: object, **_kwargs: object) -> None:
     pass
 
@@ -22,7 +26,7 @@ def _reg():
 def test_plan_produces_a_planned_example_with_steps_in_document_order() -> None:
     source = "# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should have 60 left."
     doc = parse("w.md", source)
-    result = plan(doc, _reg(), empty_workspace())
+    result = plan(doc, _reg(), empty_workspace(), _NO_SENSOR_CHECK)
     assert result.diagnostics == ()
     assert len(result.examples) == 1
     ex = result.examples[0]
@@ -200,7 +204,7 @@ def test_header_bound_table_expands_into_one_example_per_row() -> None:
         "| 3, 3, 3, 4, 4 | full house | 17    |\n"
         "| 3, 3, 3, 3, 3 | Yahtzee    | 50    |"
     )
-    result = plan(parse("y.md", source), r, empty_workspace())
+    result = plan(parse("y.md", source), r, empty_workspace(), _NO_SENSOR_CHECK)
     assert result.diagnostics == ()
     assert len(result.examples) == 2
     first, second = result.examples
@@ -274,7 +278,7 @@ def test_detached_table_produces_no_diagnostic() -> None:
         "Some interrupting prose paragraph.\n\n"
         "| name | age |\n|------|-----|\n| Bob  | 30  |"
     )
-    result = plan(parse("o.md", source), r, empty_workspace())
+    result = plan(parse("o.md", source), r, empty_workspace(), _NO_SENSOR_CHECK)
     assert result.diagnostics == ()
 
 
@@ -472,7 +476,8 @@ def _plan_with(main: str):
     r = add_step(r, expression="Fees are enabled", expression_source_file="steps.ts", expression_source_line=4, handler=_noop, kind="stimulus")
     main_doc = parse("fees.md", main)
     workspace = build_workspace([main_doc, parse("shared.md", _SHARED)])
-    return plan(main_doc, r, workspace)
+    # These tests are about references; their examples need no sensor.
+    return plan(main_doc, r, workspace, _NO_SENSOR_CHECK)
 
 
 def test_an_example_a_reference_opens_is_placed_at_the_reference_block_under_the_referring_headings() -> None:
@@ -554,7 +559,9 @@ def test_whole_file_reference_is_never_ambiguous() -> None:
         "## A stocked library\n\nI shelve 3 books.\n\n## A stocked library\n\nI shelve 5 books.\n",
     )
     host = parse("example.md", "# Late fees\n\n[Setup](./shared.md)\n\nI borrow a book.\n")
-    result = plan(host, _library_registry(), build_workspace((shared, host)))
+    result = plan(
+        host, _library_registry(), build_workspace((shared, host)), _NO_SENSOR_CHECK
+    )
     assert result.diagnostics == ()
     assert [s.text for s in result.examples[0].steps] == [
         "I shelve 3 books",
@@ -578,3 +585,128 @@ def test_an_oath_with_no_heading_is_reported_at_its_first_paragraph_an_empty_one
 
     assert at("\nJust prose.") == [("oath-without-examples", 2, 12)]
     assert at("") == [("oath-without-examples", 1, 0)]
+
+
+# #220: an example in which every step is a stimulus checks nothing but that
+# its steps don't throw.
+_NO_SENSOR_MESSAGE = (
+    "This example has no sensor, so it checks nothing but that its steps don't throw. "
+    "Write a sensor for the outcome it describes."
+)
+
+
+def _bank():
+    def step(r, expression: str, kind=None):
+        return add_step(
+            r,
+            expression=expression,
+            expression_source_file="bank.steps.py",
+            expression_source_line=1,
+            handler=_noop,
+            kind=kind,
+        )
+
+    r = create_registry()
+    r = step(r, "{word} deposits {int}", "stimulus")
+    r = step(r, "{word} withdraws {int}", "stimulus")
+    r = step(r, "{word}'s balance is {int}", "sensor")
+    r = step(r, "{word} closes the account")
+    r = step(r, "debtor owes creditor", "sensor")
+    r = step(r, "debtor pays creditor", "stimulus")
+    return r
+
+
+def _without_sensor(source: str, levels=None, registry=None):
+    planned = plan(parse("bank.md", source), registry or _bank(), empty_workspace(), levels)
+    return [d for d in planned.diagnostics if d.code == "example-without-sensor"]
+
+
+def test_an_example_in_which_every_step_is_a_stimulus_is_a_warning_over_the_whole_example() -> None:
+    (found,) = _without_sensor("# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n")
+    assert found.severity == "warning"
+    assert found.code == "example-without-sensor"
+    assert found.message == _NO_SENSOR_MESSAGE
+    span = found.span
+    assert (span.start_line, span.start_col, span.end_line, span.end_col) == (3, 1, 4, 20)
+
+
+def test_the_level_decides_off_reports_nothing_warn_a_warning_error_an_error() -> None:
+    source = "Alice deposits 100.\n"
+
+    def at(level: str) -> list[str]:
+        return [d.severity for d in _without_sensor(source, {"example-without-sensor": level})]
+
+    assert at("off") == []
+    assert at("warn") == ["warning"]
+    assert at("error") == ["error"]
+    assert [d.severity for d in _without_sensor(source, {})] == ["warning"]
+    assert [d.severity for d in _without_sensor(source)] == ["warning"]
+
+
+def test_an_example_with_a_sensor_is_not_reported_wherever_the_sensor_sits() -> None:
+    assert _without_sensor("Alice deposits 100.\nAlice's balance is 70.\n") == []
+    assert _without_sensor("Alice's balance is 70.\nAlice deposits 100.\n") == []
+
+
+def test_each_example_without_a_sensor_is_reported_on_its_own_in_document_order() -> None:
+    source = (
+        "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\n"
+        "Carol withdraws 1.\n"
+    )
+    assert [d.span.start_line for d in _without_sensor(source)] == [1, 10]
+
+
+def test_an_expected_to_fail_example_needs_no_sensor_its_failure_is_the_outcome() -> None:
+    assert _without_sensor("Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n") == []
+
+
+# A step registered without a role settles nothing either way.
+def test_an_example_holding_a_step_with_no_role_is_not_reported() -> None:
+    assert _without_sensor("Alice deposits 100.\nAlice closes the account.\n") == []
+
+
+# The ambiguous sentence is not planned, and it may be the sensor.
+def test_no_example_is_reported_while_the_oath_has_an_error_at_any_level() -> None:
+    registry = add_step(
+        _bank(),
+        expression="Alice's balance is 70",
+        expression_source_file="more.steps.py",
+        expression_source_line=1,
+        handler=_noop,
+        kind="sensor",
+    )
+    source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n"
+    result = plan(
+        parse("bank.md", source), registry, empty_workspace(), {"example-without-sensor": "error"}
+    )
+    assert [d.code for d in result.diagnostics] == ["ambiguous-match"]
+
+
+def test_it_is_reported_after_every_other_diagnostic_of_the_oath() -> None:
+    source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n"
+    result = plan(parse("bank.md", source), _bank(), empty_workspace())
+    assert [d.code for d in result.diagnostics] == [
+        "tag-merges-into-example",
+        "example-without-sensor",
+    ]
+
+
+def test_a_header_bound_table_is_reported_once_at_its_binding_paragraph() -> None:
+    table = "\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n"
+    assert _without_sensor(f"debtor owes creditor{table}") == []
+    (found,) = _without_sensor(f"debtor pays creditor{table}")
+    span = found.span
+    assert (span.start_line, span.start_col, span.end_line, span.end_col) == (1, 1, 1, 21)
+
+
+def test_a_sensor_that_a_reference_splices_in_counts_for_the_example_it_joins() -> None:
+    r = create_registry()
+    r = add_step(r, expression="{word} borrows {string}", expression_source_file="s.py", expression_source_line=1, handler=_noop, kind="stimulus")
+    r = add_step(r, expression="She owes {string}", expression_source_file="s.py", expression_source_line=2, handler=_noop, kind="sensor")
+    docs = [
+        parse("varar/fees.md", '# Fees\n\nMaya borrows "Emma".\n\n[Owing](./owing.md)\n'),
+        parse("varar/owing.md", '# Owing\n\nShe owes "£2.50".\n'),
+    ]
+    p = plan(docs[0], r, build_workspace(docs))
+    assert [s.step_def.kind for s in p.examples[0].steps] == ["stimulus", "sensor"]
+    assert p.diagnostics == ()

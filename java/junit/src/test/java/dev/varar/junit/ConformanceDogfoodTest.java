@@ -210,11 +210,13 @@ class ConformanceDogfoodTest {
                 bundleCase.expectedFailed(),
                 results.testEvents().failed().filter(isDiagnostic.negate()).count(),
                 () -> bundleCase.bundleName() + ": expected failed-example count from golden/trace.json");
-        long planDiagnostics =
-                Files.readString(bundleDir.resolve("golden/plan.json")).split("\"code\"", -1).length - 1;
+        // Only an error fails the run: a warning in the plan (an example without a sensor, at its
+        // default level) is no test.
+        long planErrors =
+                Files.readString(bundleDir.resolve("golden/plan.json")).split("\"severity\": \"error\"", -1).length - 1;
         assertEquals(
-                planDiagnostics,
+                planErrors,
                 results.testEvents().failed().filter(isDiagnostic).count(),
-                () -> bundleCase.bundleName() + ": one failing test per diagnostic in golden/plan.json");
+                () -> bundleCase.bundleName() + ": one failing test per error diagnostic in golden/plan.json");
     }
 }

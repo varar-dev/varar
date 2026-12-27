@@ -9,9 +9,17 @@ import (
 // PlanOath plans one oath. workspace carries every other oath in the project
 // plus the sections a reference block consumes (ADR 0016); it is required
 // because an adapter that omitted it would run consumed sections as standalone
-// examples, which is green and wrong.
+// examples, which is green and wrong. Every configurable diagnostic has its
+// default level; a real run uses PlanOathWithLevels.
 func PlanOath(name, source string, registry core.Registry, workspace core.OathWorkspace) core.ExecutionPlan {
-	return core.Plan(core.Parse(name, source), registry, workspace)
+	return PlanOathWithLevels(name, source, registry, workspace, nil)
+}
+
+// PlanOathWithLevels is PlanOath with the level of each configurable
+// diagnostic — the loaded config's Diagnostics. A code left out has its
+// default level.
+func PlanOathWithLevels(name, source string, registry core.Registry, workspace core.OathWorkspace, levels core.DiagnosticLevels) core.ExecutionPlan {
+	return core.PlanWithLevels(core.Parse(name, source), registry, workspace, levels)
 }
 
 // ExampleNames is the per-example display names: each example's planned name

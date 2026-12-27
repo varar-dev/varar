@@ -1,0 +1,5 @@
+{
+  "$schema": "../../varar.config.schema.json",
+  "docs": { "include": ["varar/**/*.md"] },
+  "diagnostics": { "example-without-sensor": "error" }
+}

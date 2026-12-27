@@ -7,6 +7,9 @@ import { addStep, createRegistry, type Registry } from '../src/registry.ts'
 // Reuse is a link (ADR 0016): a block whose entire content is a link to an oath
 // section splices that section's steps in at its own position.
 
+// These tests are about references; their examples need no sensor.
+const NO_SENSOR_CHECK = { 'example-without-sensor': 'off' } as const
+
 function reg(): Registry {
   let r = createRegistry()
   for (const expression of [
@@ -42,8 +45,8 @@ function planWith(main: string, shared = SHARED) {
   const docs = [parse('varar/fees.md', main), parse('varar/shared.md', shared)]
   const workspace = buildWorkspace(docs)
   return {
-    main: plan(docs[0]!, reg(), workspace),
-    shared: plan(docs[1]!, reg(), workspace),
+    main: plan(docs[0]!, reg(), workspace, NO_SENSOR_CHECK),
+    shared: plan(docs[1]!, reg(), workspace, NO_SENSOR_CHECK),
   }
 }
 
@@ -228,7 +231,7 @@ test('a link-only paragraph with any other target stays prose', () => {
 Maya borrows "Emma".
 `
   const doc = parse('varar/fees.md', source)
-  const p = plan(doc, reg(), emptyWorkspace())
+  const p = plan(doc, reg(), emptyWorkspace(), NO_SENSOR_CHECK)
 
   expect(references(doc)).toEqual([])
   expect(p.diagnostics).toEqual([])
@@ -400,4 +403,14 @@ test('headings that differ only in inline markup or case still share an anchor',
     '# Shared\n\n## *Setup*\n\nFees are enabled.\n\n## setup\n\nFees are enabled.\n',
   )
   expect(main.diagnostics.map((d) => d.code)).toEqual(['ambiguous-anchor'])
+})
+
+test('a sensor that a reference splices in counts for the example it joins', () => {
+  const docs = [
+    parse('varar/fees.md', '# Fees\n\nMaya borrows "Emma".\n\n[Owing](./owing.md)\n'),
+    parse('varar/owing.md', '# Owing\n\nShe owes "£2.50".\n'),
+  ]
+  const p = plan(docs[0]!, reg(), buildWorkspace(docs))
+  expect(p.examples[0]?.steps.map((s) => s.stepDef.kind)).toEqual(['stimulus', 'sensor'])
+  expect(p.diagnostics).toEqual([])
 })

@@ -21,7 +21,8 @@ module Varar
         'docs' => { 'include' => cfg.docs_include, 'exclude' => cfg.docs_exclude },
         'steps' => cfg.steps,
         'snippets' => cfg.snippets,
-        'groups' => cfg.groups.transform_values { |sel| { 'select' => sel.select, **sel.to_h.transform_keys(&:to_s) } }
+        'groups' => cfg.groups.transform_values { |sel| { 'select' => sel.select, **sel.to_h.transform_keys(&:to_s) } },
+        'diagnostics' => cfg.diagnostics
       }
     end
 

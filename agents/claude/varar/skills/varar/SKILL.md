@@ -5,8 +5,12 @@ description: Write, edit, rename and run Varar oaths — Markdown documents whos
 
 # Varar oaths
 
-An oath is a Markdown document that is also a test. A sentence that matches a
-step expression runs; a sentence that doesn't is prose. The document is the
+An oath is a promise about the system, written as a Markdown document and kept
+by its examples. A sentence that matches a step expression runs; a sentence
+that doesn't is prose. Adjacent paragraphs that run form an example, which
+passes or fails. The oath is kept when every example in it passes, and broken
+when one fails. "Oath" always means the whole document, never one example, and
+"test" means what the test framework runs: one per example. The document is the
 specification, the test and the documentation at once, so it has to read like
 something a person wants to read, not a test script wearing a hat. Its reader,
 a person or an agent, should be able to predict what the system does from it.
@@ -31,7 +35,7 @@ If the `varar` MCP tools are available, use them:
 | --- | --- |
 | Set Varar up in a project that has no `varar.config.json` | `init` |
 | Which steps exist, and how often each is used | `list_steps` |
-| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, steps no sentence uses) | `diagnostics` |
+| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, examples with no sensor, steps no sentence uses) | `diagnostics` |
 | Which paragraphs run and which are only prose | `list_prose` |
 | A step definition drafted for a sentence | `draft_step` |
 | Preview a rename | `plan_rename` |
@@ -63,6 +67,10 @@ old wording.
   A paragraph that never matched a step is prose and fails nothing. Account for
   every paragraph it lists: it is explanation, or it still needs a step. A
   section meant to hold an example that shows `examples: 0` is not done.
+  Neither is an example that `diagnostics` reports as `example-without-sensor`:
+  its outcome sentence matches no step, so it checks nothing. A project can
+  make that fail the run with `"diagnostics": { "example-without-sensor":
+  "error" }` in `varar.config.json`.
 - **After editing oaths or steps, check diagnostics.** In Claude Code, the
   language server also reports them on `.md` files after each edit.
 
@@ -200,7 +208,7 @@ Tag only to put examples in a group (below), never as a label for its own sake.
 - **Every table column is a claim that it matters.** A column with the same value
   in every row of every example is noise: give it a default in the step and take
   it off the page.
-- **Once the oath passes, prune unit tests it duplicates.** A unit test with the
+- **Once the oath is kept, prune unit tests it duplicates.** A unit test with the
   same inputs and outcome as an example is now redundant. Keep the ones that
   cover what the oath deliberately leaves out.
 
@@ -263,7 +271,7 @@ https://varar.dev/reference/sensors/
 ## Drift
 
 `varar.lock` records which paragraphs were examples. **Commit it.** When one
-stops matching, the run fails with `drift` instead of letting a test decay into
+stops matching, the run fails with `drift` instead of letting an example decay into
 documentation.
 
 - **Written ahead** (an oath whose steps don't exist yet): for each paragraph

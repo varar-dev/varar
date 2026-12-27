@@ -6,14 +6,39 @@ module Varar
     # "ambiguous-match", "error-fence-without-step", "drift",
     # "reference-not-found", "reference-empty", "reference-cycle",
     # "ambiguous-anchor", "near-miss", "tag-attaches-to-nothing",
-    # "tag-merges-into-example", "oath-without-examples". Port of
-    # diagnostics.ts.
+    # "tag-merges-into-example", "oath-without-examples",
+    # "example-without-sensor". Port of diagnostics.ts.
     Diagnostic = Data.define(:code, :severity, :message, :span)
     Candidate = Data.define(:expression, :source_file, :source_line)
     AmbiguousInput = Data.define(:text, :span, :candidates)
 
+    # What a project makes of a configurable diagnostic: 'off' drops it, 'warn'
+    # reports it without failing a run, 'error' fails the run. A code a project
+    # does not name keeps its default.
+    DEFAULT_DIAGNOSTIC_LEVELS = { 'example-without-sensor' => 'warn' }.freeze
+
     module Diagnostics
       module_function
+
+      # The level of a configurable +code+: what +levels+ (a sparse hash from
+      # code to level, as varar.config.json's `diagnostics` holds it) says,
+      # else the code's default.
+      def level(levels, code)
+        levels[code] || DEFAULT_DIAGNOSTIC_LEVELS.fetch(code)
+      end
+
+      # An example in which every step is a stimulus (#220): it checks nothing
+      # but that its steps don't throw. +severity+ comes from the project's
+      # level for it.
+      def example_without_sensor(span, severity)
+        Diagnostic.new(
+          severity: severity,
+          code: 'example-without-sensor',
+          message: "This example has no sensor, so it checks nothing but that its steps don't throw. " \
+                   'Write a sensor for the outcome it describes.',
+          span: span
+        )
+      end
 
       # An oath in which nothing matched a step (#220). The `docs` globs
       # declared it an oath, so one in which nothing runs is a mistake: an oath

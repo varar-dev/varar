@@ -1,0 +1,14 @@
+{
+  "diagnostics": {
+    "example-without-sensor": "error"
+  },
+  "docs": {
+    "exclude": [],
+    "include": [
+      "varar/**/*.md"
+    ]
+  },
+  "groups": {},
+  "snippets": {},
+  "steps": []
+}

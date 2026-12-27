@@ -32,7 +32,7 @@ const PROTOCOL_VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25
 const LATEST = PROTOCOL_VERSIONS[PROTOCOL_VERSIONS.length - 1]
 
 const INSTRUCTIONS =
-  'Varar runs Markdown oaths: a sentence that matches a step expression runs as a test, the rest is prose. ' +
+  'Varar runs Markdown oaths: a sentence that matches a step expression runs as part of an example, the rest is prose. ' +
   'Before adding a step, call list_steps and reuse one. Never hand-edit a step expression: rename_step ' +
   'rewrites the definition and every sentence it matches, where a missed sentence would silently become prose. ' +
   'After editing oaths or steps, call diagnostics. In a project with no varar.config.json, init sets Varar up.'
@@ -75,7 +75,7 @@ const TOOLS = [
   {
     name: 'diagnostics',
     description:
-      'Problems across all oaths, without running the tests: drift (a paragraph that used to be an example and is now prose), ambiguous matches, broken references, and near misses (a sentence that would match a step but for its capital first letter).',
+      'Problems across all oaths, without running the tests: drift (a paragraph that used to be an example and is now prose), ambiguous matches, broken references, near misses (a sentence that would match a step but for its capital first letter), examples with no sensor, and steps no sentence matches.',
     inputSchema: {
       type: 'object',
       properties: {

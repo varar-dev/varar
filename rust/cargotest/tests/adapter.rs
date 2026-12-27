@@ -259,12 +259,14 @@ mod drift_gate {
 mod plan_diagnostics {
     use super::{build_registry, context};
     use varar_cargotest::{diagnostic_failures, trials};
+    use varar_config::parse_config;
+    use varar_core::diagnostics::DiagnosticLevels;
     use varar_core::handler::Handler;
     use varar_core::parse::parse;
     use varar_core::reference::build_workspace;
     use varar_core::registry::{Registry, add_step};
     use varar_core::step_kind::StepKind;
-    use varar_runner::plan_oath;
+    use varar_runner::{plan_oath, plan_oath_with_levels};
 
     fn ambiguous_registry() -> Registry {
         add_step(
@@ -319,6 +321,101 @@ mod plan_diagnostics {
         assert_eq!(got.len(), 1, "{got:?}");
         assert_eq!(got[0].0, "p.md::varar:diagnostic:oath-without-examples");
         assert!(got[0].1.starts_with("p.md:1:1: This oath has no example:"), "{}", got[0].1);
+    }
+
+    // #220: an example with no sensor is a warning by default, which a run
+    // ignores; the config's `diagnostics` can make it an error, which fails.
+    #[test]
+    fn an_example_without_a_sensor_fails_the_run_only_when_the_config_says_error() {
+        let registry = || {
+            add_step(
+                &build_registry(),
+                "I wait",
+                "s.rs",
+                3,
+                Handler::sync0(|_state| Ok(None)),
+                Some(StepKind::Stimulus),
+            )
+            .unwrap()
+        };
+        let (rel, source) = ("w.md", "# W\n\nI wait.\n");
+        let workspace = build_workspace(&[parse(rel, source)]);
+        let at = |levels: &DiagnosticLevels| {
+            let execution = plan_oath_with_levels(rel, source, &registry(), &workspace, levels);
+            diagnostic_failures(rel, &execution)
+        };
+        let configured = |json: &str| parse_config(json, "varar.config.json").unwrap().diagnostics;
+
+        let got = at(&configured(r#"{"diagnostics":{"example-without-sensor":"error"}}"#));
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].0, "w.md::varar:diagnostic:example-without-sensor");
+        assert_eq!(
+            got[0].1,
+            "w.md:3:1: This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes."
+        );
+        assert_eq!(at(&configured(r#"{"diagnostics":{"example-without-sensor":"warn"}}"#)), vec![]);
+        assert_eq!(at(&configured(r#"{"diagnostics":{"example-without-sensor":"off"}}"#)), vec![]);
+        assert_eq!(at(&configured("{}")), vec![]);
+        // The default levels are what `plan_oath` plans with.
+        assert_eq!(failures(rel, source, registry()), vec![]);
+    }
+
+    // Wired into `trials`: the level comes from the project's varar.config.json.
+    #[test]
+    fn trials_fail_an_example_without_a_sensor_when_the_config_says_error() {
+        fn stimulus_only() -> Registry {
+            add_step(
+                &build_registry(),
+                "I wait",
+                "s.rs",
+                3,
+                Handler::sync0(|_state| Ok(None)),
+                Some(StepKind::Stimulus),
+            )
+            .unwrap()
+        }
+        let run = |dir: &str, diagnostics: &str| {
+            let root = std::env::temp_dir().join(dir);
+            let _ = std::fs::remove_dir_all(&root);
+            std::fs::create_dir_all(&root).unwrap();
+            std::fs::write(
+                root.join("varar.config.json"),
+                format!(
+                    r#"{{"docs":{{"include":["*.md"],"exclude":[]}},"steps":[]{diagnostics}}}"#
+                ),
+            )
+            .unwrap();
+            std::fs::write(root.join("w.md"), "# W\n\nI wait.\n").unwrap();
+            let all = trials(&root, stimulus_only, context);
+            let names: Vec<String> = all.iter().map(|t| t.name().to_string()).collect();
+            let args = libtest_mimic::Arguments {
+                test_threads: Some(1),
+                quiet: true,
+                ..libtest_mimic::Arguments::default()
+            };
+            let conclusion = libtest_mimic::run(&args, all);
+            let _ = std::fs::remove_dir_all(&root);
+            (names, conclusion.num_passed, conclusion.num_failed)
+        };
+
+        let error = run(
+            "varar-cargotest-sensorless-error",
+            r#","diagnostics":{"example-without-sensor":"error"}"#,
+        );
+        assert_eq!(
+            error,
+            (
+                vec![
+                    "w.md::varar:diagnostic:example-without-sensor".to_string(),
+                    "w.md::W".to_string()
+                ],
+                1,
+                1
+            )
+        );
+        // Not configured: a warning, which the run ignores.
+        let default = run("varar-cargotest-sensorless-default", "");
+        assert_eq!(default, (vec!["w.md::W".to_string()], 1, 0));
     }
 
     #[test]

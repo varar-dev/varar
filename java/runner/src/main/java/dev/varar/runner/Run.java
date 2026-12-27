@@ -8,6 +8,7 @@ import dev.varar.core.Reference;
 import dev.varar.core.Registry;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -27,11 +28,26 @@ public final class Run {
     /**
      * Plans one oath. {@code workspace} carries every other oath in the project plus the sections a
      * reference block consumes (ADR 0016); it is required because an adapter that omitted it would
-     * run consumed sections as standalone examples, which is green and wrong.
+     * run consumed sections as standalone examples, which is green and wrong. Every configurable
+     * diagnostic has its default level.
      */
     public static Plan.ExecutionPlan planOath(
             String path, String source, Registry registry, Reference.OathWorkspace workspace) {
-        return Plan.plan(Parse.parse(path, source), registry, workspace);
+        return planOath(path, source, registry, workspace, Map.of());
+    }
+
+    /**
+     * As {@link #planOath(String, String, Registry, Reference.OathWorkspace)}, with the level of
+     * each configurable diagnostic: the {@code diagnostics} of the project's varar.config.json. An
+     * adapter passes it, so that a diagnostic the project made an error fails the run.
+     */
+    public static Plan.ExecutionPlan planOath(
+            String path,
+            String source,
+            Registry registry,
+            Reference.OathWorkspace workspace,
+            Map<String, Diagnostics.DiagnosticLevel> levels) {
+        return Plan.plan(Parse.parse(path, source), registry, workspace, levels);
     }
 
     /** One planned example paired with the {@link Runnable} that actually runs it. */

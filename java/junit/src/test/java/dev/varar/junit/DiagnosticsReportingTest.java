@@ -28,9 +28,16 @@ import org.junit.platform.testkit.engine.EngineTestKit;
 class DiagnosticsReportingTest {
 
     private static void writeProject(Path workspace, String stepsClass, String oath) throws Exception {
+        writeProject(workspace, stepsClass, oath, "{}");
+    }
+
+    /** As above, with {@code diagnostics} as the config's {@code diagnostics} object. */
+    private static void writeProject(Path workspace, String stepsClass, String oath, String diagnostics)
+            throws Exception {
         Files.writeString(
                 workspace.resolve("varar.config.json"),
-                "{ \"docs\": { \"include\": [\"varar/*.md\"], \"exclude\": [] }, \"steps\": [\"" + stepsClass + "\"] }",
+                "{ \"docs\": { \"include\": [\"varar/*.md\"], \"exclude\": [] }, \"steps\": [\"" + stepsClass
+                        + "\"], \"diagnostics\": " + diagnostics + " }",
                 StandardCharsets.UTF_8);
         Files.createDirectories(workspace.resolve("varar"));
         Files.writeString(workspace.resolve("varar/oath.md"), oath, StandardCharsets.UTF_8);
@@ -104,5 +111,45 @@ class DiagnosticsReportingTest {
                         .count(),
                 "counter.md's sentences match unambiguously — no diagnostic, so no diagnostic test");
         assertEquals(0, results.testEvents().failed().count());
+    }
+
+    // #220: the level of a configurable diagnostic comes from varar.config.json's `diagnostics`.
+    private static final String SENSORLESS = "# Counter\n\nI add 5 to the counter.\n";
+
+    @Test
+    void anExampleWithoutASensorFailsTheRunWhenTheConfigMakesItAnError(@TempDir Path workspace) throws Exception {
+        writeProject(workspace, CounterSteps.class.getName(), SENSORLESS, "{ \"example-without-sensor\": \"error\" }");
+
+        EngineExecutionResults results = execute(workspace);
+
+        assertEquals(1, results.testEvents().failed().count(), "one failing test, for the one diagnostic");
+        assertEquals(1, results.testEvents().succeeded().count(), "the example itself still runs, and passes");
+        results.testEvents()
+                .assertThatEvents()
+                .haveExactly(
+                        1,
+                        event(
+                                test(),
+                                displayName("varar:diagnostic:example-without-sensor"),
+                                finishedWithFailure(
+                                        message("varar/oath.md:3:1: This example has no sensor, so it checks nothing "
+                                                + "but that its steps don't throw. Write a sensor for the outcome it "
+                                                + "describes."))));
+    }
+
+    @Test
+    void anExampleWithoutASensorPassesByDefault(@TempDir Path workspace) throws Exception {
+        writeProject(workspace, CounterSteps.class.getName(), SENSORLESS);
+
+        EngineExecutionResults results = execute(workspace);
+
+        assertEquals(0, results.testEvents().failed().count(), "a warning does not fail the run");
+        assertEquals(1, results.testEvents().succeeded().count());
+        assertEquals(
+                0,
+                results.testEvents()
+                        .filter(e -> e.getTestDescriptor().getDisplayName().startsWith("varar:diagnostic:"))
+                        .count(),
+                "a warning-severity diagnostic is no test");
     }
 }

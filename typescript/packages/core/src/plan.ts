@@ -3,8 +3,11 @@ import type { RowCheck } from './cell-diff.ts'
 import {
   ambiguousAnchor,
   ambiguousMatch,
+  DEFAULT_DIAGNOSTIC_LEVELS,
   type Diagnostic,
+  type DiagnosticLevels,
   errorFenceWithoutStep,
+  exampleWithoutSensor,
   oathWithoutExamples,
   referenceCycle,
   referenceEmpty,
@@ -122,6 +125,9 @@ export function plan(
   // otherwise silently run consumed sections as standalone examples — green,
   // and wrong. Pass emptyWorkspace() to plan a document in isolation.
   workspace: OathWorkspace,
+  // The level of each configurable diagnostic: varar.config.json's
+  // `diagnostics`. A code left out has its default level.
+  levels: DiagnosticLevels = {},
 ): ExecutionPlan {
   const diagnostics: Diagnostic[] = []
   const ctx = planContext(registry)
@@ -250,12 +256,42 @@ export function plan(
     diagnostics.push(oathWithoutExamples({ span: anchorSpan(doc) }))
   }
 
+  diagnostics.push(...examplesWithoutSensor(examples, diagnostics, levels))
+
   return {
     doc,
     examples: nameExamples(examples),
     diagnostics,
     consumed: doc.examples.filter(consumed).map((ex) => ex.span),
   }
+}
+
+// Every example in which each step is a stimulus (#220), at the configured
+// level. Not reported for an expected-to-fail example, whose failure is the
+// outcome, or while the oath has an error: an ambiguous sentence is not
+// planned, and it may be the sensor. A step with no role settles nothing, so
+// an example holding one is left alone. The rows of a header-bound table share
+// one diagnostic, at their binding paragraph.
+function examplesWithoutSensor(
+  examples: ReadonlyArray<PlannedExample>,
+  diagnostics: ReadonlyArray<Diagnostic>,
+  levels: DiagnosticLevels,
+): ReadonlyArray<Diagnostic> {
+  const level =
+    levels['example-without-sensor'] ?? DEFAULT_DIAGNOSTIC_LEVELS['example-without-sensor']
+  if (level === 'off' || diagnostics.some((d) => d.severity === 'error')) return []
+  const severity = level === 'error' ? 'error' : 'warning'
+  const out: Diagnostic[] = []
+  const seen = new Set<number>()
+  for (const ex of examples) {
+    if (ex.expectedOutcome === 'fail') continue
+    if (!ex.steps.every((step) => step.stepDef.kind === 'stimulus')) continue
+    const span = ex.headerBinding?.matchSpan ?? ex.span
+    if (seen.has(span.startOffset)) continue
+    seen.add(span.startOffset)
+    out.push(exampleWithoutSensor({ span, severity }))
+  }
+  return out
 }
 
 // The offsets a section spans: from the first heading at or after `offset` to

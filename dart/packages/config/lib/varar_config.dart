@@ -5,6 +5,9 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:varar_core/varar_core.dart'
+    show DiagnosticLevel, DiagnosticLevels, defaultDiagnosticLevels;
+
 /// The parsed shape of varar.config.json — pure data, shared with every port
 /// (see conformance/config/README.md).
 final class Config {
@@ -14,6 +17,7 @@ final class Config {
     this.steps = const [],
     this.snippets = const {},
     this.groups = const {},
+    this.diagnostics = const {},
   });
 
   /// Oath discovery globs. No default: an empty `include` discovers nothing.
@@ -28,12 +32,17 @@ final class Config {
   /// Named subsets of the examples, each declared by a selector (ADR 0020).
   final Map<String, GroupSelector> groups;
 
+  /// The level of each configurable diagnostic, by code. Sparse: a code the
+  /// config does not name is absent, and the planner gives it its default.
+  final DiagnosticLevels diagnostics;
+
   /// The canonical projection the config conformance corpus compares.
   Map<String, Object?> toJson() => {
     'docs': {'include': docsInclude, 'exclude': docsExclude},
     'steps': steps,
     'snippets': snippets,
     'groups': {for (final MapEntry(:key, :value) in groups.entries) key: value.toJson()},
+    'diagnostics': {for (final MapEntry(:key, :value) in diagnostics.entries) key: value.name},
   };
 }
 
@@ -78,7 +87,7 @@ final class ConfigError implements Exception {
   String toString() => message;
 }
 
-const _knownKeys = {r'$schema', 'docs', 'steps', 'snippets', 'groups'};
+const _knownKeys = {r'$schema', 'docs', 'steps', 'snippets', 'groups', 'diagnostics'};
 const _knownDocsKeys = {'include', 'exclude'};
 
 List<String> _stringList(Object? value, String key, String source) {
@@ -155,6 +164,27 @@ List<String> _tags(Object? value, String where, String source) {
   return tags;
 }
 
+// `diagnostics` maps a configurable diagnostic's code to its level. A code
+// that is not configurable, or a level that is not one of the three, fails:
+// a typo here would otherwise leave the default in force unnoticed.
+DiagnosticLevels _diagnostics(Object? value, String source) {
+  if (value == null) return const {};
+  if (value is! Map<String, Object?>) throw ConfigError('$source: "diagnostics" must be an object');
+  final known = defaultDiagnosticLevels.keys;
+  final levels = <String, DiagnosticLevel>{};
+  for (final MapEntry(key: code, value: raw) in value.entries) {
+    if (!known.contains(code)) {
+      throw ConfigError('$source: unknown key "diagnostics.$code" (known: ${known.join(', ')})');
+    }
+    final level = DiagnosticLevel.values.where((l) => l.name == raw).firstOrNull;
+    if (level == null) {
+      throw ConfigError('$source: "diagnostics.$code" must be one of off, warn, error');
+    }
+    levels[code] = level;
+  }
+  return Map.unmodifiable(levels);
+}
+
 /// Parse the TEXT of a varar.config.json. Pure: nothing is read from [source],
 /// which only labels errors (a path, a URL, `<memory>`). Fails loudly — a
 /// typo'd config that silently discovers nothing is what this refuses.
@@ -168,7 +198,9 @@ Config parseConfig(String text, String source) {
   if (data is! Map<String, Object?>) throw ConfigError('$source: top level must be an object');
   for (final key in data.keys) {
     if (!_knownKeys.contains(key)) {
-      throw ConfigError('$source: unknown key "$key" (known keys: docs, steps, snippets, groups)');
+      throw ConfigError(
+        '$source: unknown key "$key" (known keys: docs, steps, snippets, groups, diagnostics)',
+      );
     }
   }
   var include = const <String>[];
@@ -198,6 +230,7 @@ Config parseConfig(String text, String source) {
     steps: _stringList(data['steps'], 'steps', source),
     snippets: snippets,
     groups: _groups(data['groups'], source),
+    diagnostics: _diagnostics(data['diagnostics'], source),
   );
 }
 

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.varar.core.Diagnostics;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -65,5 +66,36 @@ class ConfigTest {
     void recordIsImmutable() {
         Config config = Config.empty();
         assertThrows(UnsupportedOperationException.class, () -> config.steps().add("x"));
+    }
+
+    @Test
+    void diagnosticsALevelPerConfigurableCodeAnUnknownCodeOrLevelThrows() {
+        assertEquals(
+                Map.of("example-without-sensor", Diagnostics.DiagnosticLevel.ERROR),
+                diagnostics("{ \"example-without-sensor\": \"error\" }"));
+        assertEquals(Map.of(), diagnostics("{}"));
+        assertEquals(Map.of(), diagnostics("null"));
+        assertEquals(Map.of(), Config.parse("{}", "varar.config.json").diagnostics());
+        assertEquals(
+                "varar.config.json: unknown key 'diagnostics.example-without-sensors' (known: example-without-sensor)",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> diagnostics("{ \"example-without-sensors\": \"error\" }"))
+                        .getMessage());
+        assertEquals(
+                "varar.config.json: 'diagnostics.example-without-sensor' must be one of off, warn, error",
+                assertThrows(
+                                IllegalArgumentException.class,
+                                () -> diagnostics("{ \"example-without-sensor\": \"strict\" }"))
+                        .getMessage());
+        assertEquals(
+                "varar.config.json: 'diagnostics' must be an object",
+                assertThrows(IllegalArgumentException.class, () -> diagnostics("[\"example-without-sensor\"]"))
+                        .getMessage());
+    }
+
+    private static Map<String, Diagnostics.DiagnosticLevel> diagnostics(String json) {
+        return Config.parse("{ \"diagnostics\": " + json + " }", "varar.config.json")
+                .diagnostics();
     }
 }

@@ -26,7 +26,7 @@ from typing import Any, Callable
 
 from varar_config import read_config
 from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
-from varar_core.diagnostics import drift_detected
+from varar_core.diagnostics import DiagnosticLevels, drift_detected
 from varar_core.drift import new_example_notice, prune_baselines, reconcile_drift
 from varar_core.execute import is_unexpected_pass_error
 from varar_core.failure import to_example_failures
@@ -101,7 +101,7 @@ def generate_tests(namespace: dict[str, Any], root: str | Path | None = None) ->
 
     for oath_path in oaths:
         cls = _oath_test_case(
-            oath_path, root, loaded, module_name, store, results, workspace, picked
+            oath_path, root, loaded, module_name, store, results, workspace, picked, cfg.diagnostics
         )
         namespace[cls.__name__] = cls
 
@@ -131,6 +131,8 @@ def _oath_test_case(
     results: ResultsCollector,
     workspace: OathWorkspace,
     picked: PickedGroup | None = None,
+    # varar.config.json's `diagnostics`: the level of each configurable one.
+    levels: DiagnosticLevels | None = None,
 ) -> type[unittest.TestCase]:
     """Build one TestCase subclass for *oath_path*, one method per example."""
     # walk_up: an oath outside the config root (matched via a ../ glob) still
@@ -140,7 +142,7 @@ def _oath_test_case(
     # `rel`, not the basename: doc.path is an oath's identity in every port, so
     # a relative reference resolves alike and two same-named oaths in different
     # directories stay distinct (ADR 0016).
-    execution_plan = plan_oath(rel, source, loaded.registry, workspace)
+    execution_plan = plan_oath(rel, source, loaded.registry, workspace, levels)
     pairs = examples_with_runs(
         execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
     )

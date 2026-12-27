@@ -165,11 +165,13 @@ def pytest_collect_file(file_path: Path, parent: pytest.Collector):
 
 class OathFile(pytest.File):
     def collect(self):
-        _cfg, loaded, root, store, results, workspace = _STASH[id(self.config)]
+        cfg, loaded, root, store, results, workspace = _STASH[id(self.config)]
         source = self.path.read_text(encoding="utf-8")
         # The oath's workspace-relative POSIX path, not its basename: doc.path
         # is an oath's identity in every port (ADR 0016).
-        execution_plan = plan_oath(_oath_path(self.path, root), source, loaded.registry, workspace)
+        execution_plan = plan_oath(
+            _oath_path(self.path, root), source, loaded.registry, workspace, cfg.diagnostics
+        )
         pairs = examples_with_runs(
             execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
         )

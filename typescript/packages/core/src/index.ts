@@ -45,9 +45,17 @@ export type {
   Candidate,
   Diagnostic,
   DiagnosticCode,
+  DiagnosticLevel,
+  DiagnosticLevels,
   Severity,
 } from './diagnostics.ts'
-export { ambiguousAnchor, ambiguousMatch, driftDetected, nearMiss } from './diagnostics.ts'
+export {
+  ambiguousAnchor,
+  ambiguousMatch,
+  DEFAULT_DIAGNOSTIC_LEVELS,
+  driftDetected,
+  nearMiss,
+} from './diagnostics.ts'
 export { compareDocString, DOC_STRING_COLUMN } from './doc-string-diff.ts'
 export type { Drift, LockFile, NewExample, OathBaseline } from './drift.ts'
 export {

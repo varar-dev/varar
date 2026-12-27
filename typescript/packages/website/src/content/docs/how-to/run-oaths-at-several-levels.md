@@ -190,7 +190,7 @@ Two rules keep the levels honest:
   in a slow driver to save time: the example would pass there without having
   checked anything.
 
-[Why the same oath passes at every level](/explanation/one-oath-many-levels/)
+[Why the same oath is kept at every level](/explanation/one-oath-many-levels/)
 explains what makes this work, and what a failure at only one level tells you.
 
 ## 4. Choose the level with a group

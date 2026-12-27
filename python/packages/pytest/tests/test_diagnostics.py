@@ -58,3 +58,41 @@ def test_an_oath_without_diagnostics_yields_no_diagnostic_item(pytester):
     result = pytester.runpytest("-v")
     result.assert_outcomes(passed=1)
     assert "varar:diagnostic" not in result.stdout.str()
+
+
+# #220: an example in which every step is a stimulus. A warning by default,
+# which a run ignores; `diagnostics` in varar.config.json can make it an error.
+def _with_level(pytester, level: str) -> None:
+    (pytester.path / "varar.config.json").write_text(
+        VAR_CONFIG.rstrip()[:-1] + f', "diagnostics": {{"example-without-sensor": "{level}"}}}}',
+        encoding="utf-8",
+    )
+
+
+def test_an_example_without_a_sensor_passes_by_default(pytester):
+    _project(pytester, "# Calc\n\nI add 2.\n")
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(passed=1)
+    assert "varar:diagnostic" not in result.stdout.str()
+
+
+def test_an_example_without_a_sensor_fails_the_run_when_configured_as_an_error(pytester):
+    _project(pytester, "# Calc\n\nI add 2.\n")
+    _with_level(pytester, "error")
+    result = pytester.runpytest("-v")
+    result.assert_outcomes(passed=1, failed=1)
+    result.stdout.fnmatch_lines(
+        [
+            "*features/calc.md::varar:diagnostic:example-without-sensor FAILED*",
+            "features/calc.md:3:1: This example has no sensor, so it checks nothing but*",
+        ]
+    )
+
+
+def test_an_example_without_a_sensor_is_not_reported_when_configured_off_or_warn(pytester):
+    _project(pytester, "# Calc\n\nI add 2.\n")
+    for level in ("off", "warn"):
+        _with_level(pytester, level)
+        result = pytester.runpytest("-v")
+        result.assert_outcomes(passed=1)
+        assert "varar:diagnostic" not in result.stdout.str()

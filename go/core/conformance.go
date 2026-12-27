@@ -325,18 +325,26 @@ func RunConformance(doc Doc, registry Registry, stateFactory func() any, workspa
 // the step file whose fresh state is wanted (a registration's
 // ExpressionSourceFile), exactly as ExecutePorts.CreateContext does.
 func RunConformancePerStepFile(doc Doc, registry Registry, createContext func(stepFile string) any, workspace OathWorkspace) BundleArtifacts {
-	return runConformance(doc, registry, ExecutePorts{CreateContext: createContext}, workspace)
+	return runConformance(doc, registry, ExecutePorts{CreateContext: createContext}, workspace, nil)
 }
 
 // RunConformanceWithStates is RunConformance for step files whose states are
 // also released (ADR 0021): states begins each example's run, exactly as
 // ExecutePorts.States does.
 func RunConformanceWithStates(doc Doc, registry Registry, states func() ExampleStates, workspace OathWorkspace) BundleArtifacts {
-	return runConformance(doc, registry, ExecutePorts{States: states}, workspace)
+	return runConformance(doc, registry, ExecutePorts{States: states}, workspace, nil)
 }
 
-func runConformance(doc Doc, registry Registry, contexts ExecutePorts, workspace OathWorkspace) BundleArtifacts {
-	execution := Plan(doc, registry, workspace)
+// RunConformanceWithLevels is the general form the others narrow: contexts
+// supplies CreateContext or States, and levels is the bundle's
+// `diagnostics.json`, when it has one — the level of each configurable
+// diagnostic, as varar.config.json's `diagnostics` gives it (nil for none).
+func RunConformanceWithLevels(doc Doc, registry Registry, contexts ExecutePorts, workspace OathWorkspace, levels DiagnosticLevels) BundleArtifacts {
+	return runConformance(doc, registry, contexts, workspace, levels)
+}
+
+func runConformance(doc Doc, registry Registry, contexts ExecutePorts, workspace OathWorkspace, levels DiagnosticLevels) BundleArtifacts {
+	execution := PlanWithLevels(doc, registry, workspace, levels)
 
 	observed := map[int][]StepObservation{}
 	ports := ExecutePorts{
@@ -596,6 +604,8 @@ func diagnosticCodeString(code DiagnosticCode) string {
 		return "tag-merges-into-example"
 	case CodeOathWithoutExamples:
 		return "oath-without-examples"
+	case CodeExampleWithoutSensor:
+		return "example-without-sensor"
 	}
 	return ""
 }

@@ -23,8 +23,10 @@ module Varar
 
     module_function
 
-    def plan_oath(path, source, registry, workspace)
-      Core::Plan.plan(Core::Parse.parse(path, source), registry, workspace)
+    # +levels+ is the config's `diagnostics`: the level per configurable
+    # diagnostic, which decides whether one fails the run.
+    def plan_oath(path, source, registry, workspace, levels = {})
+      Core::Plan.plan(Core::Parse.parse(path, source), registry, workspace, levels)
     end
 
     # Plan every discovered oath — whatever group the run picked: planning,
@@ -32,11 +34,11 @@ module Varar
     # `path`, not the basename: doc.path is an oath's identity in every port,
     # so a relative reference resolves alike and two same-named oaths in
     # different directories stay distinct (ADR 0016).
-    def plan_oaths(oath_files, root, registry, workspace)
+    def plan_oaths(oath_files, root, registry, workspace, levels = {})
       oath_files.map do |file|
         path = rel_posix(file, root)
         source = File.read(file, encoding: 'UTF-8')
-        PlannedOath.new(path: path, source: source, plan: plan_oath(path, source, registry, workspace))
+        PlannedOath.new(path: path, source: source, plan: plan_oath(path, source, registry, workspace, levels))
       end
     end
 

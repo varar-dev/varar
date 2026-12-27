@@ -1,5 +1,6 @@
 {
   "docs": { "include": null, "exclude": null },
   "steps": null,
-  "snippets": null
+  "snippets": null,
+  "diagnostics": null
 }

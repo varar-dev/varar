@@ -23,6 +23,9 @@ the worst failure mode this file has.
   "snippets": {},
   "groups": {
     "smoke": { "select": "tag", "tags": ["smoke"] }
+  },
+  "diagnostics": {
+    "example-without-sensor": "error"
   }
 }
 ```
@@ -164,6 +167,35 @@ Each example's state factory receives the group on its run context, as
 `group` (absent when none was picked), so one switch can choose both which
 examples run and which driver they run against. See
 [Run the same oaths at several levels](/how-to/run-oaths-at-several-levels/).
+
+## `diagnostics`
+
+The level of each configurable [diagnostic](/reference/diagnostics/), by code.
+
+```json
+"diagnostics": {
+  "example-without-sensor": "error"
+}
+```
+
+| Level | In the editor and the MCP server | In a run |
+| --- | --- | --- |
+| `off` | Not reported. | Ignored. |
+| `warn` | A warning. | Ignored. |
+| `error` | An error. | Fails, as on any other error diagnostic. |
+
+One code is configurable:
+
+| Code | Default | What it reports |
+| --- | --- | --- |
+| [`example-without-sensor`](/reference/diagnostics/#codes) | `warn` | An example in which every step is a stimulus. |
+
+- `diagnostics` defaults to `{}`: every code has its default level.
+- A code that is not in the table, or a level other than the three, is an
+  error.
+- The level is the same in every port: at `error`, the test command fails
+  with one failing test named `varar:diagnostic:example-without-sensor` per
+  example, located at the example.
 
 ## `$schema`
 

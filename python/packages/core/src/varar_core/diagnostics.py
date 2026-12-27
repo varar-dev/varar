@@ -8,6 +8,7 @@ Only the subset needed by the planner is ported here:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Literal
 
 from varar_core.span import Span
@@ -24,7 +25,22 @@ DiagnosticCode = Literal[
     "tag-attaches-to-nothing",
     "tag-merges-into-example",
     "oath-without-examples",
+    "example-without-sensor",
 ]
+
+# How loudly a configurable diagnostic is reported: not at all, as a warning
+# (authoring tools show it, a run ignores it), or as an error (a run fails on
+# it, as on any plan error).
+DiagnosticLevel = Literal["off", "warn", "error"]
+
+# The level of each configurable diagnostic, by code: the `diagnostics` object
+# of varar.config.json. Sparse — a code left out has its default level.
+DiagnosticLevels = Mapping[str, DiagnosticLevel]
+
+# The codes `diagnostics` may name, and the level each has when left out.
+DEFAULT_DIAGNOSTIC_LEVELS: DiagnosticLevels = {
+    "example-without-sensor": "warn",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +113,26 @@ def oath_without_examples(span: Span) -> Diagnostic:
         message=(
             "This oath has no example: no sentence in it matches a step. Write the "
             "steps, or leave the file out of the `docs` globs in varar.config.json."
+        ),
+        span=span,
+    )
+
+
+def example_without_sensor(span: Span, severity: Severity) -> Diagnostic:
+    """Mirror exampleWithoutSensor() from diagnostics.ts.
+
+    An example in which every step is a stimulus (#220). It checks nothing but
+    that its steps don't throw; usually the sentence that states the outcome
+    matches no step, so it is prose and the example passes while asserting less
+    than it says. A warning or an error, as varar.config.json's `diagnostics`
+    says (a warning when it says nothing).
+    """
+    return Diagnostic(
+        severity=severity,
+        code="example-without-sensor",
+        message=(
+            "This example has no sensor, so it checks nothing but that its steps "
+            "don't throw. Write a sensor for the outcome it describes."
         ),
         span=span,
     )

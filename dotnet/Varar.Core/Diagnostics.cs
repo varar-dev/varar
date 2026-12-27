@@ -29,6 +29,20 @@ public enum DiagnosticCode
 
     /// <summary>An oath that plans no example (#220).</summary>
     OathWithoutExamples,
+
+    /// <summary>An example in which every step is a stimulus (#220). Its level is configurable.</summary>
+    ExampleWithoutSensor,
+}
+
+/// <summary>
+/// How loudly a configurable diagnostic is reported: not at all, as a warning (authoring tools show
+/// it, a run ignores it), or as an error (a run fails on it, as on any plan error).
+/// </summary>
+public enum DiagnosticLevel
+{
+    Off,
+    Warn,
+    Error,
 }
 
 /// <summary>A diagnostic on the shared rail. Port of <c>diagnostics.ts</c>.</summary>
@@ -57,8 +71,62 @@ public static class Diagnostics
         DiagnosticCode.TagAttachesToNothing => "tag-attaches-to-nothing",
         DiagnosticCode.TagMergesIntoExample => "tag-merges-into-example",
         DiagnosticCode.OathWithoutExamples => "oath-without-examples",
+        DiagnosticCode.ExampleWithoutSensor => "example-without-sensor",
         _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
     };
+
+    public static string ToWire(this DiagnosticLevel level) => level switch
+    {
+        DiagnosticLevel.Off => "off",
+        DiagnosticLevel.Warn => "warn",
+        DiagnosticLevel.Error => "error",
+        _ => throw new ArgumentOutOfRangeException(nameof(level), level, null),
+    };
+
+    /// <summary>
+    /// The codes <c>diagnostics</c> in varar.config.json may name, and the level each has when left
+    /// out. The one place a default level is written down.
+    /// </summary>
+    public static readonly ImmutableDictionary<DiagnosticCode, DiagnosticLevel> DefaultLevels =
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>.Empty
+            .Add(DiagnosticCode.ExampleWithoutSensor, DiagnosticLevel.Warn);
+
+    /// <summary>No level configured: every configurable diagnostic at its default.</summary>
+    public static readonly ImmutableDictionary<DiagnosticCode, DiagnosticLevel> NoLevels =
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>.Empty;
+
+    /// <summary>
+    /// The level of a configurable diagnostic: what <paramref name="levels"/> (varar.config.json's
+    /// <c>diagnostics</c>, sparse) says, else the code's default.
+    /// </summary>
+    public static DiagnosticLevel LevelOf(
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>? levels, DiagnosticCode code) =>
+        levels is not null && levels.TryGetValue(code, out var level) ? level : DefaultLevels[code];
+
+    /// <summary>
+    /// Reads one entry of a <c>diagnostics</c> object: a configurable code and its level, as
+    /// written. Null when the code is not configurable or the level is not one of the three.
+    /// </summary>
+    public static (DiagnosticCode Code, DiagnosticLevel Level)? LevelFromWire(string code, string level)
+    {
+        foreach (var known in DefaultLevels.Keys)
+        {
+            if (known.ToWire() != code)
+            {
+                continue;
+            }
+
+            foreach (var candidate in Enum.GetValues<DiagnosticLevel>())
+            {
+                if (candidate.ToWire() == level)
+                {
+                    return (known, candidate);
+                }
+            }
+        }
+
+        return null;
+    }
 
     public static Diagnostic AmbiguousMatch(string text, Span span, ImmutableArray<Candidate> candidates)
     {
@@ -88,6 +156,19 @@ public static class Diagnostics
         DiagnosticCode.OathWithoutExamples,
         "This oath has no example: no sentence in it matches a step. Write the steps, or leave the " +
         "file out of the `docs` globs in varar.config.json.",
+        span);
+
+    /// <summary>
+    /// An example in which every step is a stimulus (#220). It checks nothing but that its steps
+    /// don't throw; usually the sentence that states the outcome matches no step, so it is prose and
+    /// the example passes while asserting less than it says. A warning or an error, as
+    /// varar.config.json's <c>diagnostics</c> says (a warning when it says nothing).
+    /// </summary>
+    public static Diagnostic ExampleWithoutSensor(Span span, Severity severity) => new(
+        severity,
+        DiagnosticCode.ExampleWithoutSensor,
+        "This example has no sensor, so it checks nothing but that its steps don't throw. Write a " +
+        "sensor for the outcome it describes.",
         span);
 
     /// <summary>

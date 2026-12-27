@@ -6,7 +6,8 @@
 use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table, TagTarget};
 use crate::cell_diff::RowCheck;
 use crate::diagnostics::{
-    Candidate, Diagnostic, Severity, ambiguous_anchor, ambiguous_match, error_fence_without_step,
+    Candidate, Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticLevels, Severity,
+    ambiguous_anchor, ambiguous_match, error_fence_without_step, example_without_sensor,
     oath_without_examples, reference_cycle, reference_empty, reference_not_found,
     tag_attaches_to_nothing, tag_covers_no_example, tag_merges_into_example,
 };
@@ -19,10 +20,11 @@ use crate::registry::{FormatFn, Registry, StepRegistration};
 use crate::sentences::{block_offset, collapse_soft_breaks, split_sentences};
 use crate::span::{SourceIndex, Span};
 use crate::step_index::{StepIndex, create_step_index};
+use crate::step_kind::StepKind;
 use crate::value::Value;
 use regex::Regex;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::LazyLock;
 
@@ -91,8 +93,21 @@ pub struct PlannedStep {
 static WHITESPACE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
 static WORD_CHAR_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[\p{L}\p{N}_]$").unwrap());
 
-/// Plans `doc` against `registry`. Port of `plan()`.
+/// Plans `doc` against `registry`, with every configurable diagnostic at its
+/// default level. Port of `plan()` without its `levels` argument.
 pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> ExecutionPlan {
+    plan_with_levels(doc, registry, workspace, &DiagnosticLevels::default())
+}
+
+/// Plans `doc` against `registry`. `levels` is the `diagnostics` object of
+/// varar.config.json: the level of each configurable diagnostic it names. Port
+/// of `plan()`.
+pub fn plan_with_levels(
+    doc: &Doc,
+    registry: &Registry,
+    workspace: &OathWorkspace,
+    levels: &DiagnosticLevels,
+) -> ExecutionPlan {
     let mut diagnostics = Vec::new();
     let ctx = PlanContext::new(registry);
     let index = ctx.index_of(doc);
@@ -261,9 +276,13 @@ pub fn plan(doc: &Doc, registry: &Registry, workspace: &OathWorkspace) -> Execut
         diagnostics.push(oath_without_examples(anchor_span(doc)));
     }
 
+    let examples = name_examples(examples);
+    let without_sensor = examples_without_sensor(&examples, &diagnostics, levels);
+    diagnostics.extend(without_sensor);
+
     ExecutionPlan {
         doc: doc.clone(),
-        examples: name_examples(examples),
+        examples,
         diagnostics,
         consumed: doc
             .examples
@@ -290,6 +309,50 @@ fn section_range(doc: &Doc, offset: usize) -> (usize, usize) {
         .find(|h| h.level <= heading.level)
         .map_or(usize::MAX, |h| h.span.start_offset);
     (heading.span.start_offset, end)
+}
+
+/// An example in which every step is a stimulus checks nothing but that its
+/// steps don't throw (#220): `example-without-sensor`, at the configured
+/// level. Not reported for an expected-to-fail example, whose failure is the
+/// outcome, or while the oath has an error: an ambiguous sentence is not
+/// planned, and it may be the sensor. A step with no role settles nothing, so
+/// an example holding one is left alone. The rows of a header-bound table share
+/// one diagnostic, at their binding paragraph.
+fn examples_without_sensor(
+    examples: &[PlannedExample],
+    diagnostics: &[Diagnostic],
+    levels: &DiagnosticLevels,
+) -> Vec<Diagnostic> {
+    let severity = match levels.level_of(DiagnosticCode::ExampleWithoutSensor) {
+        DiagnosticLevel::Off => return Vec::new(),
+        DiagnosticLevel::Warn => Severity::Warning,
+        DiagnosticLevel::Error => Severity::Error,
+    };
+    if diagnostics.iter().any(|d| d.severity == Severity::Error) {
+        return Vec::new();
+    }
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for ex in examples {
+        if ex.expected_outcome.as_deref() == Some("fail") {
+            continue;
+        }
+        if !ex
+            .steps
+            .iter()
+            .all(|step| step.step_def.kind == Some(StepKind::Stimulus))
+        {
+            continue;
+        }
+        let span = ex
+            .header_binding
+            .as_ref()
+            .map_or(ex.span, |binding| binding.match_span);
+        if seen.insert(span.start_offset) {
+            out.push(example_without_sensor(span, severity));
+        }
+    }
+    out
 }
 
 /// Where a diagnostic about the whole oath points: its first heading, else its

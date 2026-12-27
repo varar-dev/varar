@@ -22,6 +22,23 @@ export type DiagnosticCode =
   | 'tag-attaches-to-nothing'
   | 'tag-merges-into-example'
   | 'oath-without-examples'
+  | 'example-without-sensor'
+
+// How loudly a configurable diagnostic is reported: not at all, as a warning
+// (authoring tools show it, a run ignores it), or as an error (a run fails on
+// it, as on any plan error).
+export type DiagnosticLevel = 'off' | 'warn' | 'error'
+
+// The level of each configurable diagnostic, by code: the `diagnostics` object
+// of varar.config.json. Sparse — a code left out has its default level.
+export type DiagnosticLevels = {
+  readonly 'example-without-sensor'?: DiagnosticLevel
+}
+
+// The codes `diagnostics` may name, and the level each has when left out.
+export const DEFAULT_DIAGNOSTIC_LEVELS: Required<DiagnosticLevels> = {
+  'example-without-sensor': 'warn',
+}
 
 export type Candidate = {
   readonly expression: string
@@ -46,6 +63,24 @@ export function oathWithoutExamples(input: { readonly span: Span }): Diagnostic 
     code: 'oath-without-examples',
     message:
       'This oath has no example: no sentence in it matches a step. Write the steps, or leave the file out of the `docs` globs in varar.config.json.',
+    span: input.span,
+  }
+}
+
+// An example in which every step is a stimulus (#220). It checks nothing but
+// that its steps don't throw; usually the sentence that states the outcome
+// matches no step, so it is prose and the example passes while asserting less
+// than it says. A warning or an error, as varar.config.json's `diagnostics`
+// says (a warning when it says nothing).
+export function exampleWithoutSensor(input: {
+  readonly span: Span
+  readonly severity: Severity
+}): Diagnostic {
+  return {
+    severity: input.severity,
+    code: 'example-without-sensor',
+    message:
+      "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
     span: input.span,
   }
 }

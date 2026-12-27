@@ -4,6 +4,9 @@ import { plan } from '../src/plan.ts'
 import { emptyWorkspace } from '../src/reference.ts'
 import { addStep, createRegistry } from '../src/registry.ts'
 
+// For a test about something else, whose example has no sensor.
+const NO_SENSOR_CHECK = { 'example-without-sensor': 'off' } as const
+
 function reg() {
   let r = createRegistry()
   r = addStep(r, {
@@ -37,7 +40,7 @@ test('plan produces a PlannedExample with steps in document order', () => {
   const source =
     '# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should have 60 left.'
   const doc = parse('w.md', source)
-  const result = plan(doc, reg(), emptyWorkspace())
+  const result = plan(doc, reg(), emptyWorkspace(), NO_SENSOR_CHECK)
   expect(result.diagnostics).toHaveLength(0)
   expect(result.examples).toHaveLength(1)
   const ex = result.examples[0]
@@ -293,7 +296,7 @@ each row lists the dice, the category and the score:
 | ------------- | ---------- | ----- |
 | 3, 3, 3, 4, 4 | full house | 17    |
 | 3, 3, 3, 3, 3 | Yahtzee    | 50    |`
-  const result = plan(parse('y.md', source), r, emptyWorkspace())
+  const result = plan(parse('y.md', source), r, emptyWorkspace(), NO_SENSOR_CHECK)
   expect(result.diagnostics).toHaveLength(0)
   // One example per data row (the header row is the binding, not an example).
   expect(result.examples).toHaveLength(2)
@@ -462,7 +465,7 @@ Some interrupting prose paragraph.
 | name | age |
 |------|-----|
 | Bob  | 30  |`
-  const result = plan(parse('o.md', source), r, emptyWorkspace())
+  const result = plan(parse('o.md', source), r, emptyWorkspace(), NO_SENSOR_CHECK)
   expect(result.diagnostics).toHaveLength(0)
 })
 
@@ -685,4 +688,110 @@ test('an oath with no heading is reported at its first paragraph, an empty one a
     ])
   expect(at('\nJust prose.')).toEqual([['oath-without-examples', 2, 12]])
   expect(at('')).toEqual([['oath-without-examples', 1, 0]])
+})
+
+// #220: an example in which every step is a stimulus checks nothing but that
+// its steps don't throw.
+function bank() {
+  const step = (
+    r: ReturnType<typeof createRegistry>,
+    expression: string,
+    kind?: 'stimulus' | 'sensor',
+  ) =>
+    addStep(r, {
+      expression,
+      expressionSourceFile: 'bank.steps.ts',
+      expressionSourceLine: 1,
+      handler: () => {},
+      ...(kind ? { kind } : {}),
+    })
+  let r = createRegistry()
+  r = step(r, '{word} deposits {int}', 'stimulus')
+  r = step(r, '{word} withdraws {int}', 'stimulus')
+  r = step(r, "{word}'s balance is {int}", 'sensor')
+  r = step(r, '{word} closes the account')
+  r = step(r, 'debtor owes creditor', 'sensor')
+  r = step(r, 'debtor pays creditor', 'stimulus')
+  return r
+}
+
+function withoutSensor(source: string, levels?: Parameters<typeof plan>[3], registry = bank()) {
+  return plan(parse('bank.md', source), registry, emptyWorkspace(), levels).diagnostics.filter(
+    (d) => d.code === 'example-without-sensor',
+  )
+}
+
+test('an example in which every step is a stimulus is a warning over the whole example', () => {
+  const found = withoutSensor('# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n')
+  expect(found).toHaveLength(1)
+  expect(found[0]).toMatchObject({
+    severity: 'warning',
+    code: 'example-without-sensor',
+    message:
+      "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
+    span: { startLine: 3, startCol: 1, endLine: 4, endCol: 20 },
+  })
+})
+
+test('the level decides: off reports nothing, warn a warning, error an error', () => {
+  const source = 'Alice deposits 100.\n'
+  const at = (level: 'off' | 'warn' | 'error') =>
+    withoutSensor(source, { 'example-without-sensor': level }).map((d) => d.severity)
+  expect(at('off')).toEqual([])
+  expect(at('warn')).toEqual(['warning'])
+  expect(at('error')).toEqual(['error'])
+  expect(withoutSensor(source, {}).map((d) => d.severity)).toEqual(['warning'])
+})
+
+test('an example with a sensor is not reported, wherever the sensor sits', () => {
+  expect(withoutSensor("Alice deposits 100.\nAlice's balance is 70.\n")).toEqual([])
+  expect(withoutSensor("Alice's balance is 70.\nAlice deposits 100.\n")).toEqual([])
+})
+
+test('each example without a sensor is reported on its own, in document order', () => {
+  const source =
+    "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\nCarol withdraws 1.\n"
+  expect(withoutSensor(source).map((d) => d.span.startLine)).toEqual([1, 10])
+})
+
+test('an expected-to-fail example needs no sensor: its failure is the outcome', () => {
+  expect(withoutSensor('Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n')).toEqual([])
+})
+
+// A step registered without a role settles nothing either way.
+test('an example holding a step with no role is not reported', () => {
+  expect(withoutSensor('Alice deposits 100.\nAlice closes the account.\n')).toEqual([])
+})
+
+// The ambiguous sentence is not planned, and it may be the sensor.
+test('no example is reported while the oath has an error, at any level', () => {
+  const registry = addStep(bank(), {
+    expression: "Alice's balance is 70",
+    expressionSourceFile: 'more.steps.ts',
+    expressionSourceLine: 1,
+    handler: () => {},
+    kind: 'sensor',
+  })
+  const source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n"
+  const result = plan(parse('bank.md', source), registry, emptyWorkspace(), {
+    'example-without-sensor': 'error',
+  })
+  expect(result.diagnostics.map((d) => d.code)).toEqual(['ambiguous-match'])
+})
+
+test('it is reported after every other diagnostic of the oath', () => {
+  const source = 'Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n'
+  const result = plan(parse('bank.md', source), bank(), emptyWorkspace())
+  expect(result.diagnostics.map((d) => d.code)).toEqual([
+    'tag-merges-into-example',
+    'example-without-sensor',
+  ])
+})
+
+test('a header-bound table is reported once, at its binding paragraph', () => {
+  const table = '\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n'
+  expect(withoutSensor(`debtor owes creditor${table}`)).toEqual([])
+  expect(withoutSensor(`debtor pays creditor${table}`).map((d) => d.span)).toMatchObject([
+    { startLine: 1, startCol: 1, endLine: 1, endCol: 21 },
+  ])
 })
