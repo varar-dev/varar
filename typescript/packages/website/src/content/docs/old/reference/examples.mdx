@@ -1,0 +1,702 @@
+---
+pagefind: false
+banner:
+  content: This page is from the old docs. It is being replaced.
+title: Examples
+description: How Varar identifies an example in a Markdown oath — where one begins and ends, how tables, doc strings, headings, and prose fit in, and how drift is detected when an example stops being one.
+---
+
+import LibraryEditor from '$components/examples/LibraryEditor.astro';
+
+In Varar the Markdown *is* the test. An [oath](/old/explanation/oaths/) is ordinary Markdown — prose,
+headings, lists, tables, code blocks — and Varar runs the parts of it that match
+your step definitions. This page is the reference for the unit it runs: the
+**example**. It covers exactly what becomes an example, where one begins and
+ends, how tables and doc strings attach, what role headings play, and how Varar
+notices when something that used to be an example no longer is.
+
+## What is an oath
+
+A file is an oath if — and only if — its path matches the `docs` globs in
+`varar.config.json`. That config is the single source of truth, consulted by the
+runner, the LSP, and the vitest plugin alike:
+
+```json
+{
+  "docs": {
+    "include": ["**/*.md"],
+    "exclude": ["README.md", "not-implemented/**"]
+  }
+}
+```
+
+Both `include` and `exclude` are plain globs (no `!` prefix). `include` has no
+default — an empty list discovers nothing; `exclude` removes matches from it.
+There is no special file extension: a plain `.md` file is an oath purely because
+the globs select it. Any Markdown file the globs don't select is invisible to
+Varar.
+
+## What is an example
+
+Within an oath, the candidate unit is a **paragraph** — or a list item, or a
+blockquote. Varar splits each candidate into sentences and matches those sentences
+against your registered [stimuli](/old/reference/stimuli/) and
+[sensors](/old/reference/sensors/).
+
+- **At least one sentence matches a step** → the paragraph is an **example**. Its
+  matching sentences run as steps, in order.
+- **No sentence matches** → the paragraph is **prose**. Varar reads past it: no
+  example, no failure.
+
+This is what lets a single file interleave narrative explanation with executable
+examples. A heading, an introductory paragraph, an aside — all sit happily
+beside the paragraphs that actually drive the system. Only the matching ones
+run.
+
+A paragraph that matches at least one step but not every sentence is still one
+example. The unmatched sentences are narration that travels *with* the example —
+they even become part of its name (see [Naming](#naming)). Varar never guesses
+that an unmatched sentence "should have" been a step; there is no keyword
+sniffing, no "missing step" inference from sentence shape.
+
+## How a sentence matches
+
+Once a paragraph has been split into sentences (see
+[Sentences, emphasis, and formatting](#sentences-emphasis-and-formatting)), each
+sentence is matched by **scanning it for the expression as a substring**. The
+compiled [Cucumber Expression](/old/reference/custom-parameters/) is anchored to the
+whole string; Varar strips those anchors and looks for the pattern anywhere in
+the sentence. Three consequences follow, and between them they explain most of
+what the matcher does.
+
+**Narration around a step is free.** The text before and after the match is
+simply skipped, so a step can carry as much of your own prose as you like:
+
+```markdown
+Unable to choose between them, the visitor puts these shares in the basket:
+```
+
+The expression is `puts these shares in the basket:` — the leading clause is
+text the matcher scans past. This is why an oath can read as documentation
+rather than as a list of imperatives.
+
+**One sentence can run several steps.** Every *non-overlapping* match in a
+sentence becomes a step, and they run left to right:
+
+```markdown
+Ben checks out the basket, "ben@example.com" completes the payment, and the
+process order workflow is done.
+```
+
+Three steps, one sentence, in that order. This is worth reaching for
+deliberately: it is the difference between an oath that reads like prose and one
+that reads like Gherkin with the keywords filed off.
+
+**Matching is case-sensitive.** The pattern must appear with exactly the
+capitalisation the expression declares. Since expressions are conventionally
+written lowercase, and English capitalises the first word of a sentence, the
+first word is the one position where a lowercase expression cannot sit:
+
+```markdown
+The visitor checks out the basket.       <- no match
+Then the visitor checks out the basket.  <- matches
+```
+
+There is nothing special about sentence openings here — it is only the capital
+letter. To open a sentence with a step, say so in the expression, using an
+**alternation** for the first word:
+
+```ts
+stimulus('The/the visitor checks out the basket', (state) => checkout(state))
+```
+
+That compiles to `(?:The|the) visitor checks out the basket` and matches both
+sentences above. Alternatively, write the expression verb-first and without the
+leading article — `reserves the whole of {string}` rather than `the visitor
+reserves the whole of {string}` — so the document supplies the subject and the
+step naturally sits mid-sentence.
+
+Getting this wrong is quiet rather than loud: a sentence that fails to match is
+prose, and prose is a delimiter, so the example it belonged to
+[splits in two](#where-an-example-begins-and-ends). The surviving half can still
+pass while asserting less. So the authoring tools look for exactly this: a
+sentence that would match a step if its first letter weren't capitalised is a
+[`near-miss` warning](/old/reference/diagnostics/) in the
+[editor](/old/reference/editor-support/), which offers to add the alternation for
+you.
+
+The rule runs in the other direction too: an ordinary paragraph of explanation
+that happens to contain a step's literal words **becomes an example** and runs
+that step with no setup behind it. The shorter and more natural your expressions
+are, the likelier this is — `the payment is captured` is both a good sensor name
+and an ordinary English clause. Rewording the prose (or the expression) settles
+it.
+
+## Where an example begins and ends
+
+An example is everything between two **delimiters**. There are exactly three:
+
+- a **heading** (`#`, `##`, …),
+- a **thematic break** (`---`, a horizontal rule), and
+- a **paragraph that matches no step** (prose).
+
+Everything between two delimiters that has at least one matching paragraph is a
+single example. Consecutive matching paragraphs — with the tables and doc
+strings attached to them — merge into that one example, **sharing state across
+every step**:
+
+```markdown
+I deposit 100.
+
+I withdraw 30.
+
+The balance is 70.
+```
+
+Three paragraphs, no delimiter between them → one example, three steps, one
+accumulating state. Keeping the sentences in a single paragraph does the same
+thing; a blank line between two matching paragraphs no longer starts a new
+example.
+
+Because prose is a delimiter, narration separates examples with no special
+syntax — an introductory paragraph before an example, or an aside between two of
+them, ends whatever precedes it just by not matching a step.
+
+To keep two **step-only** examples apart — matching paragraphs with nothing but
+blank lines between them — put a delimiter between them, or they run as one
+shared-state example:
+
+```markdown
+I deposit 100. The balance is 100.
+
+---
+
+I deposit 5. The balance is 5.
+```
+
+Two examples, each starting from fresh state.
+
+One edge to know: a prose paragraph placed **between the steps of one example**
+ends it — the steps after the prose start a fresh example and do not see the
+earlier state. Keep narration before or after an example, not in the middle of
+it.
+
+An **HTML comment** (`<!-- … -->` starting a line) is none of these: it is not
+prose and not a delimiter, and it never becomes part of the paragraph next to
+it. Two matching paragraphs with only a comment between them are one example.
+To separate them, use a `---` or a heading.
+
+## Reference blocks
+
+There is a fourth kind of block, beside an example, prose, and an attachment: a
+block whose **entire content is a single Markdown link to an oath section** is a
+**reference block**. It splices that section's steps in at its own position,
+sharing the example's state:
+
+```markdown
+[An overdue loan](./shared/an-overdue-loan.md#an-overdue-loan)
+
+When she asks to borrow *Beloved* on June 10, 2026, the library refuses.
+```
+
+A paragraph, a blockquote or a list item all spell it. The target is either a
+`#fragment` (a section of the same oath), a relative `.md` path with a fragment
+(a section of another oath), or a relative `.md` path alone (that whole oath).
+Anchors are GFM heading slugs — the anchors GitHub itself generates. A link-only
+block with any other target (`https://…`, a `.ts` file) is prose, as before.
+
+Reference blocks are **not delimiters**: a matching paragraph after one continues
+the same example. Because the splice happens at the block's own position, a
+reference also works in the middle of an example (a shared act) and at its end
+(shared assertions) — see
+[Share setup between examples](/old/how-to/share-setup-between-examples/).
+
+Six rules follow:
+
+- **A referenced section stops being a standalone example.** It runs where it is
+  referenced, once per referencing example.
+- **The referring example keeps its own name and headings** — named from its
+  own heading and first matching paragraph, and in its own place in the
+  document outline. The referenced
+  section's heading serves only as the anchor and the link text; its own
+  heading chain is not carried into the report.
+- **Spliced steps read as if written in place.** A report lists them in the
+  referencing example, flat, in the order they ran. What records where a step
+  came from is the [run result](/old/reference/run-results/): a failure inside a
+  shared section names the document it was written in.
+- **The same section referenced twice runs twice.** Two references are two
+  splices — "the nightly batch runs" twice is a real case, not a mistake.
+- **A whole-file reference means the whole file.** `[Setup](./shared/setup.md)`
+  splices every section in that oath, so its meaning changes when the file
+  grows a second section. Link to an anchor when the file has more than one.
+- **References nest to any depth.** Depth is a style question Varar does not
+  enforce; a cycle is an error.
+
+### What becomes of a referenced section's baseline
+
+A section that becomes referenced stops running where it is written, so the
+[baseline](#the-baseline-file) no longer records it as a live example there —
+and the two shapes of reference behave differently:
+
+- **A whole file that is referenced from elsewhere** plans no examples of its
+  own, so its baseline records none. Nothing drifts.
+- **A section referenced from within the same file** sits in a document that
+  still plans the referring examples. The consumed section overlaps none of
+  them, so its paragraphs are no longer live, and converting them into shared
+  setup **reports drift** — even though the steps still run, just spliced in
+  somewhere else.
+
+The second case is the common one, because setup usually belongs beside the
+examples that use it. Accept it once, the way you would accept any deliberate
+restructuring:
+
+```bash
+VARAR_UPDATE=1 npx vitest run
+```
+
+Four authoring mistakes fail the run rather than degrading to prose:
+
+| Code | Means |
+| ---- | ----- |
+| `reference-not-found` | The target is not an oath in this workspace (wrong path, or not matched by the `docs` globs). |
+| `reference-empty` | The document exists but the section contributes no steps — a mistyped anchor, or a section that is pure prose. |
+| `reference-cycle` | A chain of references reaches a section already on it. Reported with the whole chain. |
+| `ambiguous-anchor` | The anchor names two or more headings in the target file (`## Setup` twice — GitHub would call the second `#setup-1`). Reported with the headings' line numbers; give each heading an anchor of its own. Nothing is spliced in until it is. |
+
+All four sit on the reference block, in the oath that made it, so they surface
+in the [editor](/old/reference/editor-support/) and in the MCP
+[`diagnostics`](/old/reference/diagnostics/) tool exactly where the fix goes.
+
+A dangling reference is deliberately *not* [drift](#drift-detection): drift is
+"this used to match and now reads as prose", which needs an acknowledgment
+because prose is a legitimate destination. A link-only block that resolves to
+nothing has no legitimate reading.
+
+## Tags
+
+A tag puts examples in a [group](/old/reference/configuration/#groups) by name.
+It is written as an HTML comment whose whole content is `@name` tokens, so it
+is invisible wherever the Markdown is rendered:
+
+```markdown
+<!-- @library -->
+# The library
+
+<!-- @browser @smoke -->
+## Borrowing
+
+<!-- @slow -->
+Maya borrowed *Emma*, due back on June 1, 2026.
+```
+
+A tag comment tags what comes right after it:
+
+- above the oath's **first heading**: every example in the oath;
+- above a **heading**: that section, including its subsections;
+- above a **paragraph** that is an example: that example.
+
+An example carries its own tags plus those of every section around it and of
+the oath. Every row of a [header-bound table](#header-bound-tables) carries the
+tags of the paragraph that binds it. A [reference block](#reference-blocks)
+lends its section's steps, not its tags.
+
+A tag name is lower-case letters, digits and hyphens, not starting with a
+hyphen. A comment with anything else in it is an ordinary comment and tags
+nothing. Tags are never part of an example's name or key, so adding or
+removing one is not drift.
+
+Two mistakes are reported:
+
+- **`tag-attaches-to-nothing`** (error): the comment sits above a table, a
+  fence, a `---`, prose, or the end of the file. So does a comment above a
+  heading whose section holds no example, counting its subsections. A section
+  that another example references still counts, because it runs there.
+- **`tag-merges-into-example`** (warning): the tagged paragraph continues the
+  example before it, because a comment does not separate examples. The tags
+  then apply to that whole example. Put a `---` or a heading above the comment
+  if you meant to start a new one.
+
+## Tables and doc strings
+
+A table or a fenced code block (a **doc string**) is not an example on its own.
+It **attaches** to the example immediately above it and is handed to that
+example's last matched step:
+
+````markdown
+Greet Bob:
+
+```text
+Hello, Bob!
+```
+````
+
+The paragraph `Greet Bob:` is the example; the fenced block is the doc string
+its sensor compares against. A table attaches the same way:
+
+```markdown
+These are the accounts:
+
+| owner | balance |
+| ----- | ------: |
+| Alice |     100 |
+| Bob   |      50 |
+```
+
+Attachment is positional and adjacency-based:
+
+- The table/fence must **directly follow** the step-bearing block — nothing (no
+  heading, thematic break, or other paragraph) between them.
+- It attaches to the **last matched step** of the block above it (so a paragraph
+  with several steps hands the table to the final one).
+- A table or fence that has no step-bearing block above it is just Markdown
+  content — not an error, not an example.
+
+A single example can carry a whole Given → table → When → doc string flow.
+Consecutive matching paragraphs merge into one example (see
+[Where an example begins and ends](#where-an-example-begins-and-ends)), and each
+paragraph's table or doc string attaches to it — so an arrange-with-a-table,
+act-with-a-doc-string sequence stays one example. Separate the paragraphs with
+blank lines, exactly as ordinary Markdown (and every formatter) expects:
+
+````markdown
+Given the following users have been imported:
+
+| email | name |
+| ----- | ---- |
+| a@b.c | Ada  |
+
+And the following assets have been imported:
+
+| name  |
+| ----- |
+| Moose |
+````
+
+Both tables belong to the one example, and the file renders correctly on GitHub
+and survives `prettier`.
+
+### What a cell contains
+
+**Every cell is trimmed.** The whitespace that aligns a Markdown table is
+formatting, not data, so the step receives `Ada`, never `  Ada   `. That also
+means leading and trailing spaces cannot be expressed by writing them:
+
+```markdown
+| value  | length |
+| ------ | ------ |
+|   ab   | 2      |
+```
+
+The cell is the two-character string `ab`, whatever the column width suggests.
+When the surrounding whitespace *is* the point, quote the cell and strip the
+quotes in your step:
+
+```markdown
+| value      | length |
+| ---------- | ------ |
+| '  ab  '   | 6      |
+```
+
+Varar does not strip those quotes — unlike `{string}` in a sentence, which
+consumes its own delimiters, a cell is handed to the step exactly as written
+(after trimming). The step decides what the notation means.
+
+Otherwise cells are plain text: no type conversion, no escaping rules of
+Varar's own. A cell that should be a number is a number because your step
+parses it.
+
+For the return-value rules — how a step reproduces a table cell-by-cell, or a
+doc string including its trailing newline — see
+[Check tables and doc strings](/old/how-to/tables-and-doc-strings/) and the
+[sensors reference](/old/reference/sensors/).
+
+## Header-bound tables
+
+There is one case where a table produces examples *by itself*: when the
+paragraph above it names **every** column of the table (each header cell appears
+as a whole word in the sentence). Then the table is **header-bound** — it
+iterates row by row, and **each data row becomes its own example**:
+
+```markdown
+Each row gives a decimal and a roman number:
+
+| decimal | roman |
+| ------: | :---- |
+|       3 | III   |
+|       9 | IX    |
+|      40 | XL    |
+```
+
+The bound step runs once per data row, receiving the row as an object keyed by
+the header, and each row is named after its cells (`3 / III`, `9 / IX`, …). This
+is the data-driven shape covered in
+[Check tables and doc strings](/old/how-to/tables-and-doc-strings/#check-a-table-row-by-row).
+
+## Headings
+
+Headings never delimit an example, but they do [name](#naming) one. They are
+**scope markers**. The chain of headings above an example — outer to inner — becomes a
+stack of `describe(...)` groups around the test at runtime:
+
+```markdown
+# Account
+
+## Withdrawals
+
+I deposit 100. I withdraw 30. The balance is 70.
+```
+
+runs the example nested under `Account → Withdrawals`. Deeper or equal-level
+headings pop the stack the way document outlines do. A heading also closes any
+open example, so an example never spans a heading.
+
+## Naming
+
+An example's name is what a test report shows. It comes from the heading
+above the example:
+
+| Where the example sits | Its name |
+| --- | --- |
+| Alone under its heading | The heading: `Withdrawals` |
+| Under a heading it shares with other examples | The heading and the example's first sentence: `Withdrawals › I deposit 100` |
+| Under no heading at all | Its first sentence: `I deposit 100` |
+| A row of a [header-bound table](#header-bound-tables) | Its cells: `3 / III` |
+
+"Shares a heading" means the same chain of headings, outer to inner, so two
+`## Withdrawals` sections under different parents don't share. The first
+sentence is taken from the example's first matching paragraph, split the way
+steps are split, without its trailing `.`, `!` or `?`.
+
+If two examples in one oath still end up with the same name, the second is
+numbered ` (2)`, the third ` (3)`, and so on, in document order.
+
+A name is for reading, not for identity. What identifies an example — in the
+[drift baseline](#drift-detection), for instance — is its first matching
+paragraph's text in full: every run of whitespace, line breaks included,
+collapsed to a single space, and a
+single trailing `.`, `!` or `?` stripped. So renaming a heading renames examples,
+but it is never drift.
+
+## Sentences, emphasis, and formatting
+
+Varar splits a paragraph into sentences on `.`, `!`, `?`, and hard line breaks,
+with a few guards so real prose doesn't fragment:
+
+- A **soft line break** — a plain line break inside a paragraph — is not a
+  boundary. Markdown renders it as a space, and so does Varar: the line break
+  and the spaces around it read as one space, so a step expression can span a
+  wrapped line, and a `{string}` that wraps captures its words joined by one
+  space.
+- A **hard line break** is: a line that ends in a backslash (`\`) or in two or
+  more spaces, or that is followed by a blank line. The backslash is markup,
+  not part of the sentence.
+
+- Terminators **inside backtick code spans or double-quoted strings** don't
+  split — `The message is "Hello, world!"` stays one sentence, so a `{string}`
+  parameter captures it whole.
+- A `.` inside a number (`3.14`), a known abbreviation (`e.g.`, `i.e.`, `etc.`,
+  `cf.`, `vs.`), or before a lowercase letter is not a boundary.
+
+Matching runs against the **raw text** of the sentence — inline markup and
+all. `I withdraw *30*` is four characters longer than `I withdraw 30` and
+matches only an expression that says so. Block markers are different: they
+are structure, not text, so a list item's `- ` bullet and a blockquote's `> `
+prefix never reach the matcher. If a marked-up run is data, make it a
+[custom parameter](/old/reference/custom-parameters/) whose regexp includes the
+markers and whose `parse` strips them — markup is notation, and Varar never
+edits your prose behind your back.
+
+## Expected-to-fail examples
+
+A fenced block tagged `error` marks its example as **expected to fail** — the
+runner inverts the outcome, so the example passes only if a step actually fails.
+The block's text, if any, is a substring the failure message must contain:
+
+````markdown
+I withdraw 200 from my empty account.
+
+```error
+insufficient funds
+```
+````
+
+An `error` fence is consumed by this rule — it is never treated as a doc string.
+If an example has an `error` fence but no runnable step to produce the failure,
+that is flagged as an authoring mistake.
+
+## Drift detection
+
+"No match means prose" has a dangerous edge. A paragraph that **was** an example
+can stop matching — you rename a step, delete a step definition, or a typo
+creeps into the Markdown — and it silently reverts to prose. The suite stays
+green while testing *less* than it did: coverage decaying without a single
+failing test.
+
+Varar treats this transition — **was an example, now matches nothing** — as
+**drift**, and refuses to let it pass unnoticed.
+
+To recognise it, Varar records every paragraph that produced an example in a
+baseline file, **`varar.lock`**, at the root of your project. When a recorded
+paragraph no longer matches any step, Varar finds it again in the current source
+by its words — so moving it, or rewording up to about half of it, keeps its
+identity — and reports it as drifted, by its text and line. Every Varar runtime
+reads and writes the same file the same way, so drift is recognised identically
+whatever language you run in.
+
+Drift is never resolved silently. Varar will not drop the example for you (losing
+coverage), and it will not let the run pass as if nothing happened. The run
+**fails** until you **explicitly acknowledge** the drift — confirming that yes,
+this paragraph is *intentionally* no longer an example — much as you accept an
+updated snapshot. Acknowledging records the new baseline and the run goes green.
+
+The distinction is deliberate:
+
+- A paragraph that **never** matched is **prose** — ignored, no ceremony.
+- A paragraph that **stops** matching is **drift** — surfaced, and held until you
+  explicitly accept it.
+
+### An oath must hold an example
+
+Prose is free inside an oath, but an oath made of nothing else is a mistake. A
+file the [`docs` globs](/old/reference/configuration/) match is declared an oath,
+so one in which no sentence matches a step fails, with
+`oath-without-examples`, in the editor and in every test run. It is reported
+once, at the oath's first heading, and says nothing about any one sentence.
+
+It usually means one of two things. The oath was written before its steps:
+write them. Or the file is documentation that the globs caught by accident:
+leave it out with `exclude`.
+
+Two oaths with no example of their own are not reported. One whose paragraphs
+a [reference](#reference-blocks) runs elsewhere is in use. One that already
+has an error, such as an ambiguous match, has that error to explain it.
+
+Accepting drift does not exempt an oath. If its last example turns into prose
+and you accept that, the oath has no example left and fails for this reason
+instead.
+
+One asymmetry is worth knowing. A section that a
+[reference](#reference-blocks) consumes — from another oath, or from elsewhere
+in the same one — plans no example where it is written, so its paragraphs are
+not in the baseline at all. A whole file that is referenced records only that
+it was discovered. If a step definition stops matching a shared paragraph, the
+run still fails — as `reference-empty`, once, at the reference that depends on
+it — rather than as drift at the section. That is the intended signal, and it
+has two consequences:
+
+- **Turning setup into a shared section is not drift.** Move a paragraph out of
+  an example into a section the example links to, and its old baseline entry
+  now finds it in a consumed section: it still runs, where it is referenced, so
+  nothing is reported.
+- **Un-sharing a section starts its history afresh.** Delete every reference to
+  a section and it becomes an ordinary example again with no baseline history,
+  so it is treated as new, not restored.
+
+To see drift happen, cycle the version button to **Reword (drift)**. The *Ben*
+paragraph no longer matches any step, so Varar marks it and offers **Accept as
+prose**:
+
+<LibraryEditor />
+
+### Recording a paragraph before its step exists
+
+A paragraph that never matched is prose, so an oath written ahead of its
+implementation fails nothing while its steps are missing. To hold a paragraph
+to its promise, record it in the baseline with the
+[`add_to_lock`](/old/reference/mcp/#tools) MCP tool. It takes the oath's path and a
+line inside the paragraph:
+
+```json
+{ "path": "varar/banking.md", "line": 12 }
+```
+
+This writes the line for the paragraph at line 12 to `varar.lock`, as if it had
+been an example. From then on it is drift: the run fails, and the editor
+underlines the paragraph, until a step matches it. Each call records one
+paragraph. A paragraph that already is an example is refused, since a run
+records it anyway. So is a paragraph in a section that another example
+references, since it runs there.
+
+If `varar.lock` has no entry for the oath yet, the tool records the oath's
+current examples too, so the next run does not report them as new.
+
+To take the promise back, accept the drift as you would any other.
+
+### The baseline file
+
+`varar.lock` is written and updated by your test runner, in the directory it
+runs in. **Commit it.** Drift detection needs history to tell intentional prose
+from a regression, and having the baseline in version control is what makes an
+acknowledgment visible in review instead of swallowed.
+
+It lists one paragraph per line, so git merges two branches' changes line by
+line. Let git merge it by keeping both sides' lines:
+
+```text title=".gitattributes"
+varar.lock merge=union
+```
+
+A line kept from the losing side is
+harmless: a recorded paragraph that is no longer in the oath counts as removed,
+not drifted, and the next run drops it. The one exception is deliberate: if one
+branch turned an example into prose and the other branch still lists it, the
+merged result reports that drift once, for you to accept.
+
+A project still on `varar.lock.json` (the format before Varar 0.9) is migrated
+by its next run: the runner reads the old file, writes `varar.lock`, and deletes
+`varar.lock.json`. Commit both changes.
+
+### Accepting drift
+
+Acknowledging drift re-records the baseline, much as you accept an updated
+snapshot:
+
+| Runner | Accept drift with |
+| ------ | ----------------- |
+| vitest | `VARAR_UPDATE=1` |
+| pytest | `--varar-update`, or `VARAR_UPDATE=1` |
+| unittest, minitest, RSpec, `go test`, `cargo test`, `dotnet test`, `dart test`, `flutter test` | `VARAR_UPDATE=1` |
+| JUnit, Kotest | `-Dvarar.update=true`, or `VARAR_UPDATE=1` |
+
+`VARAR_UPDATE` accepts `1` or `true`.
+
+Every runner records the baseline on a clean run, and `VARAR_UPDATE=1` both
+lets a drifted run go green and re-records it. Commit the result. Editors can
+also accept a single drifted example — see
+[Accept as prose](/old/reference/editor-support/).
+
+An unacknowledged drift never rewrites the baseline: the old entry stays, so the
+run keeps failing until you accept it or restore the step.
+
+### New examples
+
+The opposite also happens: a paragraph that was prose **starts** matching a step
+— most often because a step was renamed, or a new one added, and an ordinary
+sentence of explanation happens to contain its words. That is not drift and
+never fails the run; when the runner rewrites the baseline, it names each such
+paragraph instead:
+
+```text
+varar: varar/transfer.md:3 became an example: "A buyer pays once. When the payment is captured, …" — if that sentence is explanation, reword it so it matches no step
+```
+
+You see the same line for an example you meant to write — once, on the run that
+records it. The [editor](/old/reference/editor-support/#cross-file-rename) also warns
+before a rename does this.
+
+### Why it's important
+
+The whole promise of Varar is that the Markdown is the test. If an example could
+quietly stop being an example, that promise leaks: a document that reads like a
+passing specification would actually be verifying nothing, and no one would
+know. Silent coverage loss is the worst failure mode a test system has, because
+it looks exactly like success — a green suite testing less than it claims.
+
+A plain "missing step" warning in an editor doesn't close the gap: a developer
+who never opens the editor never sees it, and CI never gates on it. Drift
+detection lives in the runner, so the same `vitest` / `pytest` / `go test` that
+proves your examples pass also proves that your examples are *still examples*.
+Distinguishing intentional prose (never matched) from a regression (stopped
+matching) needs history, which is exactly what the fingerprinted baseline
+provides — and requiring an explicit acknowledgment makes the change visible in
+review rather than swallowed.

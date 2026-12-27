@@ -43,17 +43,10 @@ const restorePrefs = () => ({
 // https://astro.build/config
 export default defineConfig({
   site: 'https://varar.dev',
-  // The project was renamed var → varar, and "spec" became "oath"; these pages
-  // carried the old names in their URL. Keep the published links working.
-  redirects: {
-    '/tutorials/try-var': '/tutorials/try-varar',
-    '/tutorials/first-spec': '/tutorials/first-oath',
-    '/explanation/var-overview': '/explanation/varar-overview',
-    '/explanation/var-for-cucumber-users': '/explanation/varar-for-cucumber-users',
-  },
   integrations: [
     restorePrefs(),
-    sitemap(),
+    // The old docs stay reachable while the new ones are written, but unlisted.
+    sitemap({ filter: (page) => !page.includes('/old/') }),
     starlight({
       title: 'Varar',
       tableOfContents: true,
@@ -64,6 +57,7 @@ export default defineConfig({
         // fetch the whole corpus instead of scraping rendered HTML.
         starlightLlmsTxt({
           projectName: 'Varar',
+          exclude: ['old/**'],
           description:
             'Varar turns Markdown documents into executable tests: the prose IS ' +
             'the source of truth. Steps are matched to two role functions — ' +
@@ -109,50 +103,32 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start here',
-          items: ['tutorials/try-varar', 'tutorials/get-started', 'tutorials/first-oath'],
+          items: ['tutorials/try-varar', 'tutorials/get-started'],
         },
         {
-          label: 'How-to guides',
+          label: 'Guides',
           items: [
-            'how-to/tables-and-doc-strings',
-            'how-to/run-with-vitest',
-            'how-to/run-oaths-at-several-levels',
-            'how-to/agent-instructions',
-            'how-to/drive-a-feature-with-an-agent',
             'how-to/connect-a-coding-agent',
+            'how-to/build-a-feature-oath-first',
+            'how-to/change-an-oath-without-code',
           ],
         },
         {
           label: 'Reference',
           items: [
-            'reference/glossary',
             'reference/examples',
+            'reference/steps',
             'reference/configuration',
-            'reference/stimuli',
-            'reference/sensors',
-            'reference/custom-parameters',
             'reference/editor-support',
-            'reference/run-results',
-            'reference/diagnostics',
-            'reference/rename',
-            'reference/mcp',
-            'reference/example-projects',
+            'reference/glossary',
           ],
         },
         {
-          label: 'Understanding Varar',
-          items: [
-            'explanation/varar-overview',
-            'explanation/oaths',
-            'explanation/test-anatomy',
-            'explanation/thin-steps',
-            'explanation/one-oath-many-levels',
-            'explanation/markup-is-yours',
-            'explanation/no-theatre',
-            'explanation/where-a-team-meets',
-            'explanation/varar-for-cucumber-users',
-          ],
+          label: 'Why Varar',
+          items: ['explanation/why-varar', 'explanation/how-varar-works'],
         },
+        // Temporary: the previous site, kept while the new pages are written by hand.
+        { label: 'Old docs', collapsed: true, items: [{ autogenerate: { directory: 'old' } }] },
       ],
       editLink: {
         baseUrl: 'https://github.com/varar-dev/varar/edit/main/typescript/packages/website/',

@@ -1,0 +1,338 @@
+---
+pagefind: false
+banner:
+  content: This page is from the old docs. It is being replaced.
+title: Custom Parameters
+description: Declare domain-specific parameter types — regexp, parse and format — and how parameter mismatches are rendered.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A custom parameter lets your prose speak your domain's notation — `£2.55`,
+`June 6, 2026`, `LHR` — while your steps receive real domain values. You declare it
+once, and every step expression in the project can use it as a `{name}`
+placeholder (see [Scope](#scope)).
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    const { stimulus, sensor } = steps(() => ({ fee: GBP(0) })).param(
+      'money',
+      /£\d+\.\d{2}/,
+      (raw) => GBP(Number.parseFloat(raw.slice(1))),
+      (m) => `£${m.value.toFixed(2)}`,
+    )
+
+    sensor('owes a {money} late fee', (state) => state.fee)
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    // inside register(Steps<Ctx> s)
+    s.state(Ctx::new);
+    s.param(
+            "money",
+            Pattern.compile("£\\d+\\.\\d{2}"),
+            groups -> GBP.of(new BigDecimal(groups[0].substring(1))),
+            money -> "£" + money.value().setScale(2));
+
+    s.sensor("owes a {money} late fee", (Ctx ctx, Money expected) -> ctx.fee());
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    val steps = steps(::Ctx) {
+        param(
+            "money",
+            Regex("""£\d+\.\d{2}"""),
+            format = { "£%.2f".format(it.value) },
+        ) { groups -> Money.gbp(groups[0].substring(1).toBigDecimal()) }
+
+        sensor("owes a {money} late fee") { _: Money -> fee }
+    }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    param, stimulus, sensor = steps(lambda: {"fee": gbp(0)})
+    param(
+        "money",
+        r"£\d+\.\d{2}",
+        parse=lambda raw: gbp(Decimal(raw[1:])),
+        format=lambda m: f"£{m.value:.2f}",
+    )
+
+
+    @sensor("owes a {money} late fee")
+    def _(state, expected):
+        return state["fee"]
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    steps(-> { { fee: gbp(0) } }) do
+      param(
+        'money',
+        '£\d+\.\d{2}',
+        parse: ->(raw) { gbp(raw[1..].to_f) },
+        format: ->(m) { format('£%.2f', m.value) },
+      )
+
+      sensor('owes a {money} late fee') { |state, _expected| state[:fee] }
+    end
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    let parse: ParseFn = Rc::new(|g: &[&str]| {
+        Value::Float(g[0].strip_prefix('£').unwrap_or(g[0]).parse().unwrap_or(0.0))
+    });
+    let format: FormatFn = Rc::new(|v: &Value| match v {
+        Value::Float(pounds) => Some(format!("£{pounds:.2}")),
+        _ => None,
+    });
+    s.param("money", r"£\d+\.\d{2}", parse, Some(format));
+
+    s.sensor(
+        "owes a {money} late fee",
+        file!(),
+        line!() as usize,
+        Handler::sync1(|state, _expected| Ok(smap(&state).get("fee").cloned())),
+    );
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    s.State(() => VMap(("fee", Value.Of(0.0))));
+
+    s.Param(
+        "money",
+        @"£\d+\.\d{2}",
+        groups => Value.Of(double.Parse(groups[0]!.TrimStart('£'))),
+        value => $"£{((VFloat)value).Float:F2}");
+
+    s.Sensor("owes a {money} late fee", (state, expected) => state["fee"]);
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    s.Param("money", `£\d+\.\d{2}`,
+    	func(g []string) varar.Value {
+    		pounds, _ := strconv.ParseFloat(strings.TrimPrefix(g[0], "£"), 64)
+    		return varar.FloatValue(pounds)
+    	},
+    	func(v varar.Value) (string, bool) {
+    		if pounds, ok := v.AsFloat(); ok {
+    			return fmt.Sprintf("£%.2f", pounds), true
+    		}
+    		return "", false
+    	})
+
+    s.Sensor("owes a {money} late fee", func(state varar.Value, args []varar.Value) (*varar.Value, error) {
+    	return varar.Ptr(state.CloneMap()["fee"]), nil
+    })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    typedef Ctx = ({Money fee});
+
+    final library = steps<Ctx>(() => (fee: gbp(0)))
+      ..param(
+        'money',
+        RegExp(r'£\d+\.\d{2}'),
+        (String raw) => gbp(double.parse(raw.substring(1))),
+        (Money m) => '£${m.value.toStringAsFixed(2)}',
+      )
+      ..sensor('owes a {money} late fee', (Ctx state) => state.fee);
+    ```
+  </TabItem>
+</Tabs>
+
+This page is the reference for the three fields of a custom parameter type and
+for how a parameter mismatch is rendered. The rules are identical in every port.
+
+## The three fields
+
+| Field         | Direction         | Role                                                        |
+| ------------- | ----------------- | ----------------------------------------------------------- |
+| `regexp`      | —                 | which spans of prose this parameter matches                 |
+| `parse` | document → value  | turn the matched text into the value your handlers receive  |
+| `format`      | value → document  | turn a value back into the document's notation (mismatch display) |
+
+### `regexp`
+
+The pattern that recognizes the parameter inside a sentence.
+
+- **Capture the value.** Wrap the part of the match that is the value in the
+  first capture group — that is what your handler receives and the exact span an
+  editor highlights. With no capture group the whole match is the value (that is
+  when you reach for `parse`). Use non-capturing groups — `(?:st|nd|rd|th)` — for
+  alternation or repetition you don't want captured.
+- Matching runs against the raw sentence text — markup and all. `#urgent`
+  reaches your regexp as `#urgent`, so when a notation run *is* your parameter,
+  put the markers in the pattern and a capture group around the data inside:
+
+  ```ts
+  param('tag', /#(\w+)/)
+  ```
+
+  The `#` stays notation; the group `urgent` is the value, no `parse` needed.
+  Markdown emphasis is common enough that it ships built-in as `{emph}` (see
+  [Built-in parameter types](#built-in-parameter-types)) — you don't hand-roll
+  it. The recipe above is for any *other* notation that is really data: a
+  hashtag, a ticket id, a wiki link. Markup is notation, exactly like `£2.50`.
+- The pattern participates in step matching, so keep it anchored to real
+  notation. A pattern that matches everywhere makes every sentence a step
+  candidate.
+
+### `parse`
+
+Turns the matched text into the value your step handlers receive — a number, a
+date, a domain object. It is a varargs function over the capture groups — or
+over the whole matched text, when the pattern has none. TypeScript, Python,
+Ruby, C#, Dart and Java's two-argument `param` let you omit it, and the value is then
+that first capture group or whole match. Kotlin, Rust and Go always take a
+`parse`.
+
+In TypeScript, the parse function's return type flows into the handlers: with the
+`money` type above, a handler for `'owes a {money} late fee'` receives a typed
+`Money` argument with no annotation needed.
+
+The transformed value — not the raw text — is what a
+[sensor's](/old/reference/sensors/) return is deep-compared against.
+
+### `format`
+
+The inverse of `parse`: turns a value back into the document's notation.
+It has exactly one job — rendering the **actual** value when a sensor's return
+doesn't match the document.
+
+Without `format`, a failure has to fall back to a generic rendering of your
+domain object:
+
+```text
+CellMismatchError: cell 1: expected £2.55 but was {"currency":"GBP","value":2.6}
+```
+
+With `format`, both sides of the diff speak the document's language:
+
+```text
+CellMismatchError: cell 1: expected £2.55 but was £2.60
+```
+
+`format` never affects whether a comparison passes — the verdict is always
+deep equality on the transformed values. It only affects how a failure reads.
+
+## How a mismatch is rendered
+
+When a sensor's returned value differs from a transformed parameter, the
+failure carries one span-anchored diff per parameter. The **expected** side is
+always the document's own text at the parameter's span. The **actual** side is
+rendered by the first rule that applies:
+
+1. the parameter type's `format`, when it defines one — the document's
+   notation, identical in every port;
+2. a string value is used as-is;
+3. any other primitive (number, boolean, …) is stringified;
+4. anything else falls back to the port's native rendering —
+   `JSON.stringify` in TypeScript, `repr()` in Python, `toString()` on the
+   JVM. This keeps the message informative, but it is port-specific: if you
+   care how a domain object reads in a failure, give its parameter type a
+   `format`.
+
+Because every diff is anchored to a source span, editors highlight the exact
+failing characters in the Markdown and show the rendered actual value in
+place. Test frameworks that support an expected/actual pair (vitest, for
+example) receive the `format`-rendered strings, so their diff also reads
+`£2.55` vs `£2.60`; only when no `format` exists do they receive the raw
+values instead, so an object mismatch still gets the framework's structural
+`- Expected / + Received` diff rather than two JSON strings.
+
+## Built-in parameter types
+
+The [Cucumber Expressions](https://github.com/cucumber/cucumber-expressions)
+built-ins are always available and need no declaration: `{int}`, `{float}`,
+`{double}`, `{byte}`, `{short}`, `{long}`, `{biginteger}`, `{bigdecimal}`,
+`{word}`, `{string}` and the anonymous `{}`. Each produces the obvious value
+in its port: `{int}` is a `number` in TypeScript, an `Integer` in Java, an
+`Int` in Kotlin, an `int` in Python, an `Integer` in Ruby, an `i64` in Rust, a
+`Value` whose `AsInt()` is a `long` in C#, an `int64` (or whichever integer
+type your handler declares) in Go, and an `int` in Dart. Their values are primitives or strings,
+so mismatch rendering never needs a `format` for them.
+
+On top of those, Varar adds one built-in of its own: **`{emph}`**, Markdown
+emphasis in any of its uniform forms — `*x*`, `_x_`, `**x**`, `__x__`,
+`***x***`, `___x___`. Only the inner text reaches your handler (`*Emma*` →
+`Emma`; only the outermost delimiter pair is stripped, so `**_Emma_**` →
+`_Emma_`), and editors highlight just that value, not the markers. It carries
+a `format` that renders a mismatch back as `*value*`.
+
+## Scope
+
+Custom parameter types are declared in a step file with `param`, alongside
+`steps`: a chained `.param()` (TypeScript), the returned `param` function
+(Python), the binder's `param` (Java), a `param` call inside the `steps` block
+(Kotlin and Ruby), `param`/`Param` on the steps builder (Rust, C#, Go), or a
+`..param()` cascade on the `steps` value (Dart).
+
+A project has one set of parameter types, in every language:
+
+- A type declared in one step file is available by name to the expressions in
+  every step file.
+- Order does not matter. A type may be declared after the steps that use it,
+  in the same file or in a file that loads later. Expressions are compiled once
+  every step file has registered.
+- A name is declared once. Declaring it a second time, in the same file or in
+  another, is an error that names both declarations.
+- A custom type cannot take the name of a
+  [built-in](#built-in-parameter-types) such as `int` or `emph`.
+- An expression naming a type that no step file declares is an error. It names
+  the type, the step expression and where that step is defined.
+
+These errors are reported when the steps are loaded, once every step file has
+registered, not at the line that declares the type or the step.
+
+In Rust and Go your own `build_registry` / `BuildRegistry` function decides
+which step files take part, so a type is shared among the files it registers.
+
+A type must be declared in a file the [`steps` globs](/old/reference/configuration/#steps)
+match. A type declared in a helper module that step files merely import works
+at run time but is invisible to the editor, and under vitest the run fails with
+`varar:steps-outside-globs`. Give a shared type a step file of its own, such as
+`date.steps.ts`.
+
+### Typed arguments in TypeScript
+
+TypeScript infers a handler's argument types from the expression. For a type
+declared inline with `.param(name, regexp, parse, format)`, that inference
+covers the file that declares it. In any other file `{name}` still matches and
+parses, but the argument is typed `any`.
+
+To have the type in several files, declare it with the top-level `param`
+function, which returns the definition as a value, and pass that value to
+`.param()` in each file that uses it:
+
+```ts
+// people.steps.ts
+import { param } from '@varar/varar'
+
+export const person = param('person', /[A-Z][a-z]+/, (name) => personNamed(name))
+```
+
+```ts
+// jobs.steps.ts
+import { steps } from '@varar/varar'
+import { person } from './people.steps.ts'
+
+const { stimulus } = steps(() => ({ jobs: [] })).param(person)
+
+stimulus('{person} starts a job', (state, owner) => {
+  // owner is a Person
+})
+```
+
+The top-level `param` takes the same arguments as the inline form and declares
+the type for the whole project. Passing the definition to `.param()` declares
+nothing further: it types `{person}` in that file's handlers. The same
+definition may be passed in any number of files.
