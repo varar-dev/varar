@@ -161,14 +161,12 @@ def strip(e1, c1, e2, c2):
 X = FLARE / 2            # centre of a left stave
 BAR = FLARE / 2          # a bar this far inside cap height / baseline touches the line with its flared ends
 BARTOP, BARBOT = H - BAR, BAR
-EDGE = WAIST / 2 + 6     # the same for the unflared part of a bar: S and the digits
-HI, LO = H - EDGE, EDGE
 
 class Line(NamedTuple):
     pts: tuple
     ends: str = 'ff'
     clip: object = None    # keep only what is inside this shape
-    reach: float = None    # elbow: how far the bar runs past the stave's centre, if its end there is plain
+    reach: float = None    # elbow: how far the bar runs past the stave's centre, if not to its outer edge
 
 class Ring(NamedTuple):
     pts: tuple
@@ -190,19 +188,20 @@ def near(p, q):
     return abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6
 
 def end_at(lines, me, p):
-    """The end of another line at p, as (is it flared, does that line run up and down there)."""
+    """The end of another line at p, as (is it flared, does that line run up and down there,
+    the next point on that line)."""
     for o in lines:
         if o is me or isinstance(o, Ring):
             continue
         for i, j, k in ((0, 1, 0), (-1, -2, 1)):
             if near(o.pts[i], p):
                 n = o.pts[j]
-                return o.ends[k] == 'f', abs(n[1] - p[1]) > abs(n[0] - p[0])
+                return o.ends[k] == 'f', abs(n[1] - p[1]) > abs(n[0] - p[0]), n
     raise ValueError(f'no line ends at {p}')
 
 def corner(lines, me, e, toward):
     """The corner of the flared end at e that lies nearest toward."""
-    flared, upright = end_at(lines, me, e)
+    flared, upright, _ = end_at(lines, me, e)
     if not flared:
         raise ValueError(f'the end at {e} is not flared, so it has no corner to run into')
     if upright:
@@ -214,6 +213,17 @@ def into(lines, me, e, a):
     c = corner(lines, me, e, a)
     cross = (c[0] - a[0]) * (e[1] - a[1]) - (c[1] - a[1]) * (e[0] - a[0])
     return aim(a, c, -1 if cross > 0 else 1)
+
+def beyond(lines, me, e, a):
+    """Where a stroke that comes from a and runs into the flared end at e must not show, near e:
+    past the end's face, and past its centre line."""
+    n = end_at(lines, me, e)[2]
+    d = hypot(e[0] - n[0], e[1] - n[1])
+    ux, uy = (e[0] - n[0]) / d * 250, (e[1] - n[1]) / d * 250   # out through the face
+    vx, vy = (-uy, ux) if (a[0] - e[0]) * -uy + (a[1] - e[1]) * ux < 0 else (uy, -ux)   # away from a
+    past = Polygon([(e[0] - uy, e[1] + ux), (e[0] + uy, e[1] - ux), (e[0] + uy + ux, e[1] - ux + uy), (e[0] - uy + ux, e[1] + ux + uy)])
+    far = Polygon([(e[0] - ux, e[1] - uy), (e[0] + ux, e[1] + uy), (e[0] + ux + vx, e[1] + uy + vy), (e[0] - ux + vx, e[1] - uy + vy)])
+    return past.union(far)
 
 def stroke(ln, lines):
     """Outline of one line that is no elbow."""
@@ -232,6 +242,9 @@ def stroke(ln, lines):
         if b == 'i':
             pts[-1] = into(lines, ln, ln.pts[-1], ln.pts[-2])
         s = P(*pts, a=a == 'f', b=b == 'f')
+        for end, e, nxt in ((a, ln.pts[0], ln.pts[1]), (b, ln.pts[-1], ln.pts[-2])):
+            if end == 'i':
+                s = s.difference(beyond(lines, ln, e, nxt))
     return s if ln.clip is None else s.intersection(ln.clip)
 
 def elbow(ln, lines, body):
@@ -242,11 +255,9 @@ def elbow(ln, lines, body):
     if ln.ends[0] != 'e' or y != y1 or y not in (BARTOP, BARBOT):
         raise ValueError(f'an elbow starts a level bar at BARTOP or BARBOT, not {ln.pts}')
     top = y == BARTOP
-    flared, _ = end_at(lines, ln, (x, H if top else 0))
-    if ln.reach is None and not flared:
-        raise ValueError(f'the stave end at {x} is plain: say how far the bar reaches')
+    flared = end_at(lines, ln, (x, H if top else 0))[0]
     right = x1 > x
-    reach = BAR if ln.reach is None else ln.reach
+    reach = ln.reach if ln.reach is not None else BAR if flared else WAIST / 2   # to the stave's outer edge
     x0 = x - reach if right else x + reach
     bar = L((x0, y), (x1, y), 1, ln.ends[1] == 'f')
     ahead = box(x, 0, 3000, H) if right else box(-3000, 0, x, H)
@@ -298,7 +309,8 @@ glyph('O', O, l=18, r=18)
 glyph('P', stave(X), line((X, H), (330, 490), (X, 300), ends='ip'), r=OPEN - 14)
 glyph('Q', O, line((225, 215), (365, 0), ends='pf'), l=18, r=14)
 glyph('R', stave(X), line((X, H), (330, 505), (X, 335), ends='ip'), line((165, 385), (338, 0), ends='pf'), r=DIAG)
-glyph('S', line((330, HI), (62, HI), (62, 452), (318, 262), (318, LO), (40, LO)), l=28, r=30)
+glyph('S', line((62, BARTOP), (330, BARTOP), ends='ef'), line((62, H), (62, 452), (318, 262), (318, 0), ends='pp'),
+      line((318, BARBOT), (40, BARBOT), ends='ef'), l=28, r=30)
 glyph('T', stave(185, 0, BARTOP, ends='fp'), line((0, BARTOP), (370, BARTOP)), l=12, r=12)
 glyph('U', line((X, H), (X, 210), (202, 38), (345, 210), (345, H)))
 glyph('V', line((55, H), (210, 0), ends='fp'), line((365, H), (210, 0), ends='fp'), l=DIAG, r=DIAG)
@@ -338,12 +350,12 @@ def digit(name, *lines):
     centred(name, outline(lines))
 digit('zero', ring((180, 20), (54, 200), (54, 500), (180, 680), (306, 500), (306, 200)))
 digit('one', stave(230), line((235, 640), (60, 500), ends='pf'))
-digit('two', line((35, 545), (175, 645), (308, 505), (75, 60), ends='fp'), line((25, LO), (345, LO), ends='pf'))
-digit('three', line((25, HI), (290, HI), (140, 410), (312, 235), (30, 25), ends='fp'))
+digit('two', line((35, 545), (175, 645), (308, 505), (25, BARBOT), ends='fi'), line((25, BARBOT), (345, BARBOT)))
+digit('three', line((25, BARTOP), (376, BARTOP)), line((376, BARTOP), (140, 410), (312, 235), (30, 25), ends='ip'))
 digit('four', line((235, H), (62, 215), ends='fp'), line((15, 215), (365, 215), ends='pf'), stave(262, 0, 420))
-digit('five', line((325, HI), (68, HI), (68, 415), (312, 245), (30, 25), ends='fp'))
+digit('five', line((68, BARTOP), (325, BARTOP), ends='ef'), line((68, H), (68, 415), (312, 245), (30, 25), ends='pp'))
 digit('six', diamond(182, 215, 126, 178), line((58, 215), (262, H), ends='pf'))
-digit('seven', line((10, HI), (345, HI), ends='fp'), line((292, H - 30), (110, 0), ends='pf'))
+digit('seven', line((10, BARTOP), (345, BARTOP)), line((345, BARTOP), (110, 0), ends='if'))
 digit('eight', diamond(180, 535, 106, 140), diamond(180, 200, 126, 165))
 centred('nine', rotate(G['six'][0], 180, origin=(180, H / 2)))
 
