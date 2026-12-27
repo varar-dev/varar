@@ -409,8 +409,6 @@ are listed only as places to look up facts). Files are under
   series. Deep Thought may stay for explaining sensors.
 - **Interactive editor:** use `<Editor>` where it helps, discreetly: the
   browser tutorial, the sensors section of *Steps*, the non-developer guide.
-  There is no store editor yet (`src/components/examples/` has Deep Thought,
-  Library and Roman numerals).
 - **Stimuli and sensors** are sections of *Steps*, not pages of their own.
 
 ### Scaffolding
@@ -421,7 +419,9 @@ are listed only as places to look up facts). Files are under
 - [x] Sidebar replaced; old redirects removed; `Old docs` group added.
 - [x] Front page links repointed.
 - [x] `language-coverage.test.ts` reads `old/reference/example-projects.mdx`.
-- [ ] Build a store example for `<Editor>`.
+- [x] Store example: `discounts.md`, `store` and `discounts.steps` in every
+  `examples/` project except `typescript-vitest-levels`; `StoreEditor.astro`
+  shows it, placed on `tutorials/try-varar`.
 - [ ] Links to varar.dev from outside the website (`agents/` skills, READMEs,
   ADRs) still name old slugs. Fix each when its new page exists.
 - [ ] When a page is written, delete its old sources from `old/`. When `old/`

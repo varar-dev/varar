@@ -1,6 +1,6 @@
 // Package example is a standalone Varar sample: it runs the Markdown oaths in
 // varar/ as `go test` tests via the gotest adapter. The domain files
-// (yahtzee.go, roman.go, library.go) are the code under test; the *.steps.go
+// (yahtzee.go, roman.go, library.go, store.go) are the code under test; the *.steps.go
 // files hold the step definitions, one per oath, each named after it.
 package example
 
@@ -20,6 +20,7 @@ func BuildRegistry() core.Registry {
 	registerYahtzee(s)
 	registerRomanNumerals(s)
 	registerLibrary(s)
+	registerDiscounts(s)
 	return s.Registry()
 }
 
@@ -27,5 +28,5 @@ func BuildRegistry() core.Registry {
 // factory TypeScript passes to steps(). varcore keys state per step file, so
 // oaths never see each other's.
 func Context(file string) any {
-	return Ctx{Fee: GBP(0)}
+	return Ctx{Fee: GBP(0), Store: NewStore()}
 }

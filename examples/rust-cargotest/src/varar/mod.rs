@@ -18,6 +18,8 @@ use ::varar::{Registry, Steps};
 // module resolver does not derive from the module name — hence `#[path]`.
 #[path = "deep_thought.steps.rs"]
 pub mod deep_thought;
+#[path = "discounts.steps.rs"]
+pub mod discounts;
 #[path = "hello_varar.steps.rs"]
 pub mod hello_varar;
 #[path = "library.steps.rs"]
@@ -30,6 +32,7 @@ pub mod tables_and_docstrings;
 pub mod yahtzee;
 
 use crate::library::{Loan, Money};
+use crate::store::Store;
 
 /// This project's step state. `varar-core` keys it per step file, so each oath
 /// starts from `Ctx::default()`.
@@ -42,6 +45,10 @@ pub struct Ctx {
     pub loans: Vec<Loan>,
     pub fee: Money,
     pub granted: bool,
+    // discounts
+    pub store: Store,
+    pub code: String,
+    pub outcome: String,
 }
 
 /// The combined registry for all oaths.
@@ -53,6 +60,7 @@ pub fn build_registry() -> Registry {
     yahtzee::register(&mut s);
     roman_numerals::register(&mut s);
     library::register(&mut s);
+    discounts::register(&mut s);
     s.into_registry()
 }
 

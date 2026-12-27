@@ -1,0 +1,94 @@
+---
+import Editor from '$components/Editor.astro'
+import File from '$components/File.astro'
+import Version from '$components/Version.astro'
+import storeLogicCsharp from '$examples/csharp-vstest/src/Store.cs?raw'
+import storeStepsCsharp from '$examples/csharp-vstest/steps/discounts.steps.cs?raw'
+import storeLogicDart from '$examples/dart-test/lib/store.dart?raw'
+import storeStepsDart from '$examples/dart-test/test/varar/discounts.steps.dart?raw'
+import storeStepsGo from '$examples/go-gotest/discounts.steps.go?raw'
+import storeLogicGo from '$examples/go-gotest/store.go?raw'
+import storeLogicJava from '$examples/java-junit-maven/src/main/java/examples/Store.java?raw'
+import storeStepsJava from '$examples/java-junit-maven/src/test/java/varar/DiscountsSteps.java?raw'
+import storeLogicKotlin from '$examples/kotlin-junit/src/main/kotlin/examples/Store.kt?raw'
+import storeStepsKotlin from '$examples/kotlin-junit/src/test/kotlin/varar/discounts.steps.kt?raw'
+import storeLogicPython from '$examples/python-pytest/src/store_example/__init__.py?raw'
+import storeStepsPython from '$examples/python-pytest/tests/varar/discounts.steps.py?raw'
+import storeLogicRuby from '$examples/ruby-rspec/lib/store.rb?raw'
+import storeStepsRuby from '$examples/ruby-rspec/spec/varar/discounts.steps.rb?raw'
+import storeLogicRust from '$examples/rust-cargotest/src/store.rs?raw'
+import storeStepsRust from '$examples/rust-cargotest/src/varar/discounts.steps.rs?raw'
+import storeLogicTypeScript from '$examples/typescript-vitest/src/store.ts?raw'
+import storeStepsTypeScript from '$examples/typescript-vitest/src/varar/discounts.steps.ts?raw'
+import discountsSource from '$examples/typescript-vitest/varar/discounts.md?raw'
+
+interface Props {
+  // 'kept' (default): codes are single use, in the oath and in the code.
+  // 'flawed': both agree that cancelling gives the code back. The oath is
+  // kept, but the rule it states has a hole, and the reader has to spot it.
+  start?: 'kept' | 'flawed'
+}
+const { start = 'kept' } = Astro.props
+
+function replaceOrThrow(source: string, from: string, to: string): string {
+  if (!source.includes(from)) {
+    throw new Error(`StoreEditor: the example no longer contains "${from}".`)
+  }
+  return source.replace(from, to)
+}
+
+// The other design: cancelling gives the code back. Each button names what
+// the next version does, not which design is right: that is the reader's call.
+const cancel = 'this.#orders.delete(code)'
+const codeComesBack = replaceOrThrow(
+  storeLogicTypeScript,
+  cancel,
+  `${cancel}\n    this.#usedCodes.delete(code)`,
+)
+const oathLetsCodeComeBack = replaceOrThrow(
+  replaceOrThrow(
+    discountsSource,
+    'Cancelling an order\ndoes not give the code back. Otherwise anyone could order, cancel and\nreuse a code forever.',
+    'Cancelling an order\ngives the code back, so it can be used on another order.',
+  ),
+  'the code is rejected.',
+  'the code is accepted.',
+)
+
+function order<T>(kept: T, flawed: T): ReadonlyArray<T> {
+  return start === 'flawed' ? [flawed, kept] : [kept, flawed]
+}
+const oathVersions = order(
+  { label: 'Codes are single use', doc: discountsSource },
+  { label: 'Codes come back on cancel', doc: oathLetsCodeComeBack },
+)
+const storeVersions = order(
+  { label: 'Keep the code used', doc: storeLogicTypeScript },
+  { label: 'Give the code back', doc: codeComesBack },
+)
+---
+<Editor>
+  <File uri="file:///discounts.md">
+    {oathVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///src/varar/discounts.steps.ts">{storeStepsTypeScript}</File>
+  <File uri="file:///src/store.ts">
+    {storeVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///discounts.steps.cs">{storeStepsCsharp}</File>
+  <File uri="file:///Store.cs">{storeLogicCsharp}</File>
+  <File uri="file:///discounts.steps.dart">{storeStepsDart}</File>
+  <File uri="file:///store.dart">{storeLogicDart}</File>
+  <File uri="file:///discounts.steps.go">{storeStepsGo}</File>
+  <File uri="file:///store.go">{storeLogicGo}</File>
+  <File uri="file:///DiscountsSteps.java">{storeStepsJava}</File>
+  <File uri="file:///Store.java">{storeLogicJava}</File>
+  <File uri="file:///discounts.steps.kt">{storeStepsKotlin}</File>
+  <File uri="file:///Store.kt">{storeLogicKotlin}</File>
+  <File uri="file:///discounts.steps.py">{storeStepsPython}</File>
+  <File uri="file:///store_example.py">{storeLogicPython}</File>
+  <File uri="file:///discounts.steps.rb">{storeStepsRuby}</File>
+  <File uri="file:///store.rb">{storeLogicRuby}</File>
+  <File uri="file:///discounts.steps.rs">{storeStepsRust}</File>
+  <File uri="file:///store.rs">{storeLogicRust}</File>
+</Editor>

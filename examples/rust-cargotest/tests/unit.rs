@@ -24,6 +24,7 @@ fn discovery_matches_config() {
         .collect();
     for oath in [
         "deep-thought.md",
+        "discounts.md",
         "hello-varar.md",
         "library.md",
         "roman-numerals.md",

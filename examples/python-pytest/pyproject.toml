@@ -23,7 +23,7 @@ varar-config = { path = "../../python/packages/config", editable = true }
 varar-runner = { path = "../../python/packages/runner", editable = true }
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/library_example", "src/roman_numerals_example", "src/yahtzee_example"]
+packages = ["src/library_example", "src/roman_numerals_example", "src/store_example", "src/yahtzee_example"]
 
 [tool.pytest.ini_options]
 addopts = "--rootdir=."

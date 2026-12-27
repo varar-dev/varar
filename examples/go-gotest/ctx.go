@@ -15,4 +15,9 @@ type Ctx struct {
 	Loans   []Loan
 	Fee     Money
 	Granted bool
+
+	// discounts
+	Store   *Store
+	Code    string
+	Outcome string
 }

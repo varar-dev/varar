@@ -1,6 +1,6 @@
 //! Standalone sample: run Markdown oaths as `cargo test` tests with Varar.
 //!
-//! - the domain modules (`library`, `roman_numerals`, `yahtzee`) are the code
+//! - the domain modules (`library`, `roman_numerals`, `store`, `yahtzee`) are the code
 //!   under test;
 //! - `varar` holds the step definitions plus the registry/context glue.
 //!
@@ -11,5 +11,6 @@
 
 pub mod library;
 pub mod roman_numerals;
+pub mod store;
 pub mod varar;
 pub mod yahtzee;

@@ -3,6 +3,7 @@ import 'package:varar_test/varar_test.dart';
 
 import 'varar/counter.steps.dart';
 import 'varar/deep_thought.steps.dart';
+import 'varar/discounts.steps.dart';
 import 'varar/hello_varar.steps.dart';
 import 'varar/library.steps.dart';
 import 'varar/roman_numerals.steps.dart';
@@ -20,6 +21,7 @@ import 'varar/yahtzee.steps.dart';
 void main() => runVarar([
   counter,
   deepThought,
+  discounts,
   helloVarar,
   library,
   romanNumerals,
