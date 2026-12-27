@@ -1,0 +1,513 @@
+{
+  "diagnostics": [
+    {
+      "code": "example-without-sensor",
+      "severity": "error",
+      "span": {
+        "endCol": 18,
+        "endLine": 10,
+        "endOffset": 332,
+        "startCol": 1,
+        "startLine": 10,
+        "startOffset": 315
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "error",
+      "span": {
+        "endCol": 9,
+        "endLine": 26,
+        "endOffset": 545,
+        "startCol": 1,
+        "startLine": 26,
+        "startOffset": 537
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "error",
+      "span": {
+        "endCol": 9,
+        "endLine": 34,
+        "endOffset": 591,
+        "startCol": 1,
+        "startLine": 34,
+        "startOffset": 583
+      }
+    }
+  ],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 2. I add 3",
+      "name": "Every step is a stimulus",
+      "scopeStack": [
+        "An example needs a sensor",
+        "Every step is a stimulus"
+      ],
+      "span": {
+        "endCol": 18,
+        "endLine": 10,
+        "endOffset": 332,
+        "startCol": 1,
+        "startLine": 10,
+        "startOffset": 315
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 10,
+            "endOffset": 322,
+            "startCol": 1,
+            "startLine": 10,
+            "startOffset": 315
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 10,
+              "endOffset": 322,
+              "startCol": 7,
+              "startLine": 10,
+              "startOffset": 321
+            }
+          ],
+          "text": "I add 2"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 17,
+            "endLine": 10,
+            "endOffset": 331,
+            "startCol": 10,
+            "startLine": 10,
+            "startOffset": 324
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 17,
+              "endLine": 10,
+              "endOffset": 331,
+              "startCol": 16,
+              "startLine": 10,
+              "startOffset": 330
+            }
+          ],
+          "text": "I add 3"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 2. The total is 2. I add 3",
+      "name": "One sensor is enough, wherever it sits",
+      "scopeStack": [
+        "An example needs a sensor",
+        "One sensor is enough, wherever it sits"
+      ],
+      "span": {
+        "endCol": 34,
+        "endLine": 14,
+        "endOffset": 410,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 377
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 14,
+            "endOffset": 384,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 377
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 14,
+              "endOffset": 384,
+              "startCol": 7,
+              "startLine": 14,
+              "startOffset": 383
+            }
+          ],
+          "text": "I add 2"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "2"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 14,
+            "endOffset": 400,
+            "startCol": 10,
+            "startLine": 14,
+            "startOffset": 386
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 14,
+              "endOffset": 400,
+              "startCol": 23,
+              "startLine": 14,
+              "startOffset": 399
+            }
+          ],
+          "text": "The total is 2"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 33,
+            "endLine": 14,
+            "endOffset": 409,
+            "startCol": 26,
+            "startLine": 14,
+            "startOffset": 402
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 33,
+              "endLine": 14,
+              "endOffset": 409,
+              "startCol": 32,
+              "startLine": 14,
+              "startOffset": 408
+            }
+          ],
+          "text": "I add 3"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedErrorMessage": "1000 is too much",
+      "expectedOutcome": "fail",
+      "key": "I add 1000",
+      "name": "An expected failure is its own outcome",
+      "scopeStack": [
+        "An example needs a sensor",
+        "An expected failure is its own outcome"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 22,
+        "endOffset": 497,
+        "startCol": 1,
+        "startLine": 18,
+        "startOffset": 455
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1000"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 11,
+            "endLine": 18,
+            "endOffset": 465,
+            "startCol": 1,
+            "startLine": 18,
+            "startOffset": 455
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 11,
+              "endLine": 18,
+              "endOffset": 465,
+              "startCol": 7,
+              "startLine": 18,
+              "startOffset": 461
+            }
+          ],
+          "text": "I add 1000"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 1",
+      "name": "Each example is judged on its own › I add 1",
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 9,
+        "endLine": 26,
+        "endOffset": 545,
+        "startCol": 1,
+        "startLine": 26,
+        "startOffset": 537
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 26,
+            "endOffset": 544,
+            "startCol": 1,
+            "startLine": 26,
+            "startOffset": 537
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 26,
+              "endOffset": 544,
+              "startCol": 7,
+              "startLine": 26,
+              "startOffset": 543
+            }
+          ],
+          "text": "I add 1"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 4. The total is 4",
+      "name": "Each example is judged on its own › I add 4",
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 30,
+        "endOffset": 576,
+        "startCol": 1,
+        "startLine": 30,
+        "startOffset": 552
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 30,
+            "endOffset": 559,
+            "startCol": 1,
+            "startLine": 30,
+            "startOffset": 552
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 30,
+              "endOffset": 559,
+              "startCol": 7,
+              "startLine": 30,
+              "startOffset": 558
+            }
+          ],
+          "text": "I add 4"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "4"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 30,
+            "endOffset": 575,
+            "startCol": 10,
+            "startLine": 30,
+            "startOffset": 561
+          },
+          "matchedExpression": "The total is {int}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 30,
+              "endOffset": 575,
+              "startCol": 23,
+              "startLine": 30,
+              "startOffset": 574
+            }
+          ],
+          "text": "The total is 4"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I add 5",
+      "name": "Each example is judged on its own › I add 5",
+      "scopeStack": [
+        "An example needs a sensor",
+        "Each example is judged on its own"
+      ],
+      "span": {
+        "endCol": 9,
+        "endLine": 34,
+        "endOffset": 591,
+        "startCol": 1,
+        "startLine": 34,
+        "startOffset": 583
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "5"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 8,
+            "endLine": 34,
+            "endOffset": 590,
+            "startCol": 1,
+            "startLine": 34,
+            "startOffset": 583
+          },
+          "matchedExpression": "I add {int}",
+          "paramSpans": [
+            {
+              "endCol": 8,
+              "endLine": 34,
+              "endOffset": 590,
+              "startCol": 7,
+              "startLine": 34,
+              "startOffset": 589
+            }
+          ],
+          "text": "I add 5"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "1 / 1",
+      "name": "1 / 1",
+      "scopeStack": [
+        "An example needs a sensor",
+        "A table bound by its header runs a sensor per row",
+        "I add amount and expect total"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 42,
+        "endOffset": 735,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 717
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 19,
+            "endLine": 42,
+            "endOffset": 735,
+            "startCol": 1,
+            "startLine": 42,
+            "startOffset": 717
+          },
+          "matchedExpression": "I add amount and expect total",
+          "paramSpans": [],
+          "text": "I add amount and expect total"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "2 / 2",
+      "name": "2 / 2",
+      "scopeStack": [
+        "An example needs a sensor",
+        "A table bound by its header runs a sensor per row",
+        "I add amount and expect total"
+      ],
+      "span": {
+        "endCol": 19,
+        "endLine": 43,
+        "endOffset": 754,
+        "startCol": 1,
+        "startLine": 43,
+        "startOffset": 736
+      },
+      "steps": [
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 19,
+            "endLine": 43,
+            "endOffset": 754,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 736
+          },
+          "matchedExpression": "I add amount and expect total",
+          "paramSpans": [],
+          "text": "I add amount and expect total"
+        }
+      ],
+      "tags": []
+    }
+  ]
+}

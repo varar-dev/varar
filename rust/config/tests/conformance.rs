@@ -17,7 +17,7 @@ fn list(strings: &[String]) -> Value {
     Value::List(strings.iter().map(|s| Value::from(s.as_str())).collect())
 }
 
-/// Project to `{ docs: { include, exclude }, steps, snippets, groups }`.
+/// Project to `{ docs: { include, exclude }, steps, snippets, groups, diagnostics }`.
 fn artifact(config: &Config) -> Value {
     let docs = Value::map(vec![
         ("include".to_string(), list(&config.docs_include)),
@@ -35,11 +35,19 @@ fn artifact(config: &Config) -> Value {
             .iter()
             .map(|(name, selector)| (name.clone(), selector_artifact(selector))),
     );
+    // Sparse, as the file names them: no default is filled in.
+    let diagnostics = Value::map(
+        config
+            .diagnostics
+            .iter()
+            .map(|(code, level)| (code.as_str().to_string(), Value::from(level.as_str()))),
+    );
     Value::map(vec![
         ("docs".to_string(), docs),
         ("steps".to_string(), list(&config.steps)),
         ("snippets".to_string(), snippets),
         ("groups".to_string(), groups),
+        ("diagnostics".to_string(), diagnostics),
     ])
 }
 

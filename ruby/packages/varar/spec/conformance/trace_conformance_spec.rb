@@ -28,6 +28,13 @@ module Varar
       end
     end
 
+    # A bundle may set the level of a configurable diagnostic, in the shape of
+    # varar.config.json's `diagnostics`. No file: every code keeps its default.
+    def bundle_levels(dir)
+      path = File.join(dir, 'diagnostics.json')
+      File.exist?(path) ? JSON.parse(File.read(path, encoding: 'UTF-8')) : {}
+    end
+
     Dir.children(corpus).sort.each do |bundle|
       golden = File.join(corpus, bundle, 'golden', 'trace.json')
       # A bundle may carry several step files (29-shared-parameter-type); they
@@ -46,7 +53,8 @@ module Varar
         doc = docs.find { |d| d.path == 'example.md' }
         artifacts = Core::Conformance.run_conformance(
           doc, registry, contexts.create_context, RegistryGlue.custom_parameter_types,
-          Core::Reference.build_workspace(docs), release_context: contexts.release_context
+          Core::Reference.build_workspace(docs), release_context: contexts.release_context,
+                                                 levels: bundle_levels(File.join(corpus, bundle))
         )
         actual = artifacts[:trace]
         expect(actual).to eq(JSON.parse(File.read(golden, encoding: 'UTF-8')))

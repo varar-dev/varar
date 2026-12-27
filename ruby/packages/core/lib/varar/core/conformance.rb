@@ -238,9 +238,11 @@ module Varar
 
       # Run all examples and return the four-artifact bundle. Port of runConformance.
       # +release_context+ releases what each example's state acquired (ADR 0021).
+      # +levels+ is the bundle's diagnostics.json, if it has one: the level per
+      # configurable diagnostic, as Plan.plan takes it.
       def run_conformance(doc, registry, create_context, parameter_types = [], workspace = nil,
-                          release_context: nil)
-        execution = Plan.plan(doc, registry, workspace || Reference.empty_workspace)
+                          release_context: nil, levels: {})
+        execution = Plan.plan(doc, registry, workspace || Reference.empty_workspace, levels)
         observed = Hash.new { |h, k| h[k] = [] }
         observer = ->(o) { observed[o.example_index] << o }
         queue = Execute.collect_examples(execution, create_context: create_context,

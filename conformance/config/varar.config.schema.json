@@ -111,6 +111,22 @@
           }
         ]
       }
+    },
+    "diagnostics": {
+      "description": "The level of each configurable diagnostic, by code. off: not reported. warn: reported by the editor and the MCP server, ignored by a run. error: also fails the run.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "example-without-sensor": {
+          "description": "An example in which every step is a stimulus, so it checks nothing but that its steps don't throw. Default: warn.",
+          "enum": [
+            "off",
+            "warn",
+            "error"
+          ],
+          "default": "warn"
+        }
+      }
     }
   }
 }

@@ -15,12 +15,15 @@ from typing import Literal
 from varar_core.ast import Block, Example, Fence, SegmentOffset, Table, Doc
 from varar_core.cell_diff import RowCheck
 from varar_core.diagnostics import (
+    DEFAULT_DIAGNOSTIC_LEVELS,
     AmbiguousInput,
     Candidate,
     Diagnostic,
+    DiagnosticLevels,
     ambiguous_anchor,
     ambiguous_match,
     error_fence_without_step,
+    example_without_sensor,
     reference_cycle,
     reference_empty,
     reference_not_found,
@@ -513,7 +516,14 @@ def _finish_merged(open_ex: _MergedExample, source_index: SourceIndex) -> Planne
     )
 
 
-def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPlan:
+def plan(
+    doc: Doc,
+    registry: Registry,
+    workspace: OathWorkspace,
+    # The level of each configurable diagnostic: varar.config.json's
+    # `diagnostics`. A code left out has its default level.
+    levels: DiagnosticLevels | None = None,
+) -> ExecutionPlan:
     """Mirror plan() from plan.ts.
 
     Phase 1 plans each candidate paragraph independently into a "unit"; phase 2
@@ -645,12 +655,44 @@ def plan(doc: Doc, registry: Registry, workspace: OathWorkspace) -> ExecutionPla
     ):
         diagnostics.append(oath_without_examples(_anchor_span(doc)))
 
+    diagnostics.extend(_examples_without_sensor(examples, diagnostics, levels or {}))
+
     return ExecutionPlan(
         doc=doc,
         examples=_name_examples(tuple(examples)),
         diagnostics=tuple(diagnostics),
         consumed=tuple(ex.span for ex in doc.examples if consumed(ex)),
     )
+
+
+def _examples_without_sensor(
+    examples: list[PlannedExample],
+    diagnostics: list[Diagnostic],
+    levels: DiagnosticLevels,
+) -> list[Diagnostic]:
+    """Every example in which each step is a stimulus (#220), at the configured
+    level. Not reported for an expected-to-fail example, whose failure is the
+    outcome, or while the oath has an error: an ambiguous sentence is not
+    planned, and it may be the sensor. A step with no role settles nothing, so
+    an example holding one is left alone. The rows of a header-bound table share
+    one diagnostic, at their binding paragraph."""
+    code = "example-without-sensor"
+    level = levels.get(code, DEFAULT_DIAGNOSTIC_LEVELS[code])
+    if level == "off" or any(d.severity == "error" for d in diagnostics):
+        return []
+    out: list[Diagnostic] = []
+    seen: set[int] = set()
+    for ex in examples:
+        if ex.expected_outcome == "fail":
+            continue
+        if not all(step.step_def.kind == "stimulus" for step in ex.steps):
+            continue
+        span = ex.header_binding.match_span if ex.header_binding is not None else ex.span
+        if span.start_offset in seen:
+            continue
+        seen.add(span.start_offset)
+        out.append(example_without_sensor(span, "error" if level == "error" else "warning"))
+    return out
 
 
 def _section_range(doc: Doc, offset: int) -> tuple[int, int | None]:

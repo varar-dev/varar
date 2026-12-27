@@ -19,6 +19,16 @@ describe('isVararOathId', () => {
 })
 
 describe('generateVirtualModule', () => {
+  test("inlines the config's diagnostic levels for the runtime plan", () => {
+    const out = generateVirtualModule({
+      oathPath: '/abs/foo.md',
+      stepImports: [],
+      source: 'I open the vault.\n',
+      diagnostics: { 'example-without-sensor': 'error' },
+    })
+    expect(out).toContain('diagnostics: {"example-without-sensor":"error"}')
+  })
+
   test('squeezes all imports and setup onto line 1 and places each test call on its example line', () => {
     const out = generateVirtualModule({
       oathPath: '/abs/foo.md',

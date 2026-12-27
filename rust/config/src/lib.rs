@@ -1,7 +1,7 @@
 //! `varar-config` — the strict, fail-loud reader for `varar.config.json`.
 //!
 //! Port of `@varar/config` / Python `var_config`. The canonical shape is
-//! `{ docs: { include, exclude }, steps, snippets, groups }`; every key
+//! `{ docs: { include, exclude }, steps, snippets, groups, diagnostics }`; every key
 //! is optional and defaults to empty. A missing file yields the empty config
 //! (tools no-op); malformed JSON, wrong types, or unknown keys fail loudly with
 //! the file path. Proven by the shared corpus at `conformance/config/cases/`.
@@ -9,7 +9,16 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const KNOWN_KEYS: &[&str] = &["$schema", "docs", "steps", "snippets", "groups"];
+use varar_core::diagnostics::{DEFAULT_DIAGNOSTIC_LEVELS, DiagnosticLevel, DiagnosticLevels};
+
+const KNOWN_KEYS: &[&str] = &[
+    "$schema",
+    "docs",
+    "steps",
+    "snippets",
+    "groups",
+    "diagnostics",
+];
 const KNOWN_DOCS_KEYS: &[&str] = &["include", "exclude"];
 
 /// The parsed configuration. All fields default to empty.
@@ -21,6 +30,9 @@ pub struct Config {
     pub snippets: BTreeMap<String, String>,
     /// Named groups (ADR 0020), each a selector over the planned examples.
     pub groups: BTreeMap<String, Selector>,
+    /// The level of each configurable diagnostic, by code. Sparse: a code the
+    /// config does not name is absent, and the planner gives it its default.
+    pub diagnostics: DiagnosticLevels,
 }
 
 /// A group's selector, as declared (ADR 0020). `Glob` has the `docs` shape;
@@ -104,7 +116,46 @@ pub fn parse_config(text: &str, source: &str) -> Result<Config, String> {
         steps: string_array(obj.get("steps"), "steps", &loc)?,
         snippets: string_map(obj.get("snippets"), &loc)?,
         groups: parse_groups(obj.get("groups"), loc)?,
+        diagnostics: parse_diagnostics(obj.get("diagnostics"), loc)?,
     })
+}
+
+/// `diagnostics` maps a configurable diagnostic's code to its level. A code
+/// that is not configurable, or a level that is not one of the three, fails:
+/// a typo here would otherwise leave the default in force unnoticed.
+fn parse_diagnostics(
+    value: Option<&serde_json::Value>,
+    loc: &str,
+) -> Result<DiagnosticLevels, String> {
+    let entries = match value {
+        None | Some(serde_json::Value::Null) => return Ok(DiagnosticLevels::default()),
+        Some(serde_json::Value::Object(entries)) => entries,
+        Some(_) => return Err(format!("{loc}: \"diagnostics\" must be an object")),
+    };
+    let mut levels = DiagnosticLevels::default();
+    for (name, raw) in entries {
+        let Some((code, _)) = DEFAULT_DIAGNOSTIC_LEVELS
+            .iter()
+            .find(|(code, _)| code.as_str() == name)
+        else {
+            let known: Vec<&str> = DEFAULT_DIAGNOSTIC_LEVELS
+                .iter()
+                .map(|(code, _)| code.as_str())
+                .collect();
+            return Err(format!(
+                "{loc}: unknown key \"diagnostics.{name}\" (known: {})",
+                known.join(", ")
+            ));
+        };
+        let Some(level) = raw.as_str().and_then(DiagnosticLevel::parse) else {
+            let all: Vec<&str> = DiagnosticLevel::ALL.iter().map(|l| l.as_str()).collect();
+            return Err(format!("{loc}: \"diagnostics.{name}\" must be one of {}", all.join(", ")));
+        };
+        levels = levels
+            .with(*code, level)
+            .map_err(|e| format!("{loc}: {e}"))?;
+    }
+    Ok(levels)
 }
 
 /// A group name and a tag name share one spelling (ADR 0020):

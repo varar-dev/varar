@@ -51,6 +51,7 @@ import 'bundles/32-tag-comments/total.steps.dart' as b32;
 import 'bundles/33-oath-without-examples/total.steps.dart' as b33;
 import 'bundles/34-tagged-empty-oath/total.steps.dart' as b34;
 import 'bundles/35-soft-line-breaks/coach.steps.dart' as b35;
+import 'bundles/36-example-without-sensor/total.steps.dart' as b36;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
 // top-level initializer, which must run when the bundle is asked for. A bundle
@@ -91,6 +92,7 @@ final fixtures = <String, List<Steps<Object?>> Function()>{
   '33-oath-without-examples': () => [b33.fixture],
   '34-tagged-empty-oath': () => [b34.fixture],
   '35-soft-line-breaks': () => [b35.fixture],
+  '36-example-without-sensor': () => [b36.fixture],
 };
 
 final bundlesDir = Directory('test/bundles');
@@ -112,6 +114,18 @@ Object? golden(String bundle, String artifact) =>
   ]..sort((a, b) => a.path.compareTo(b.path));
   final docs = [for (final f in files) parse(f.uri.pathSegments.last, f.readAsStringSync())];
   return (docs.firstWhere((d) => d.path == 'example.md'), buildWorkspace(docs));
+}
+
+// A bundle may set the level of a configurable diagnostic, as
+// varar.config.json's `diagnostics` does: `diagnostics.json`.
+DiagnosticLevels bundleLevels(String bundle) {
+  final file = File('${bundlesDir.path}/$bundle/diagnostics.json');
+  if (!file.existsSync()) return const {};
+  final levels = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+  return {
+    for (final MapEntry(:key, :value) in levels.entries)
+      key: DiagnosticLevel.values.byName(value! as String),
+  };
 }
 
 void expectGolden(Map<String, Object?> artifact, Object? golden) {
@@ -141,7 +155,7 @@ void main() {
       test('plan.json', () {
         final (doc, workspace) = bundleDocs(bundle);
         expectGolden(
-          toPlanArtifact(plan(doc, loaded.registry, workspace)),
+          toPlanArtifact(plan(doc, loaded.registry, workspace, bundleLevels(bundle))),
           golden(bundle, 'plan.json'),
         );
       });
@@ -154,6 +168,7 @@ void main() {
           loaded.createContext,
           releaseContext: loaded.releaseContext,
           workspace: workspace,
+          levels: bundleLevels(bundle),
         );
         expectGolden(artifacts.trace, golden(bundle, 'trace.json'));
       });

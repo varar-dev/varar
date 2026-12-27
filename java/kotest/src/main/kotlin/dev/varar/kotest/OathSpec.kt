@@ -115,7 +115,7 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
         for (oathPath in oaths) {
             val rel = relOf(root, oathPath)
             val source = Files.readString(oathPath)
-            val plan = Run.planOath(rel, source, loaded.registry(), workspace)
+            val plan = Run.planOath(rel, source, loaded.registry(), workspace, config.diagnostics())
             // The source of every oath this plan's steps were spliced in from (ADR 0016); their
             // hashes go in the run record, so a consumer can tell a stale failure from a live one.
             val referenced =

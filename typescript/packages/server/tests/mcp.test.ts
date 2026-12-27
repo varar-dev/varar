@@ -106,6 +106,14 @@ test('diagnostics reports a near miss, and sees files changed since the server s
     response?.result as { structuredContent: { diagnostics: unknown[] } } | undefined
   )?.structuredContent.diagnostics
   expect(diagnostics).toEqual([
+    // The sentence the near miss left as prose was the example's only sensor.
+    expect.objectContaining({
+      path: 'a.md',
+      line: 3,
+      col: 1,
+      code: 'example-without-sensor',
+      severity: 'warning',
+    }),
     expect.objectContaining({
       path: 'a.md',
       line: 5,

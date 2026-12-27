@@ -143,7 +143,9 @@ func CollectGroupTo[F varar.Factory](root string, build BuildRegistry, ctx F, up
 		// `rel` (workspace-relative, POSIX), not the basename: doc.path is an
 		// oath's identity in every port, and a basename cannot tell two
 		// same-named oaths apart or anchor a relative reference (ADR 0016).
-		plan := runner.PlanOath(rel, source, build(), workspace)
+		// The config's `diagnostics` decides whether a configurable diagnostic
+		// is an error, and so whether it fails the run below.
+		plan := runner.PlanOathWithLevels(rel, source, build(), workspace, cfg.Diagnostics)
 		// One failing case per error-severity plan diagnostic, named and worded
 		// the same in every port (collectVararExamples in @varar/vitest).
 		for _, d := range plan.Diagnostics {

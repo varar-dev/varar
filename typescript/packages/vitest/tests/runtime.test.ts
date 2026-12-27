@@ -73,6 +73,27 @@ test('the drift gate stays quiet when the baseline example still matches', () =>
   expect(diags.map((d) => d.code)).not.toContain('drift')
 })
 
+// #220: varar.config.json's `diagnostics`, inlined by the plugin, sets the
+// level of `example-without-sensor`. The default reporter fails the run on
+// errors only, so a warning passes and an error is a failing test.
+test('an example without a sensor is a warning, or an error when the config says so', () => {
+  const { stimulus } = steps(() => ({}))
+  stimulus('I open the vault', () => {})
+  const found = (diagnostics?: { 'example-without-sensor': 'off' | 'warn' | 'error' }) => {
+    const { reporter, diags } = capturingReporter()
+    collectVararExamples('vault.md', 'I open the vault.', {
+      reporter,
+      ...(diagnostics ? { diagnostics } : {}),
+    })
+    return diags.map((d) => [d.code, d.severity])
+  }
+  expect(found()).toEqual([['example-without-sensor', 'warning']])
+  expect(found({ 'example-without-sensor': 'error' })).toEqual([
+    ['example-without-sensor', 'error'],
+  ])
+  expect(found({ 'example-without-sensor': 'off' })).toEqual([])
+})
+
 test('VARAR_UPDATE skips the drift gate', () => {
   process.env.VARAR_UPDATE = '1'
   const baseline: OathBaseline = { paragraphs: ['The vault is sealed'] }

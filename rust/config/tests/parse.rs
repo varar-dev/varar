@@ -5,6 +5,7 @@
 //! corpus in tests/conformance.rs.
 
 use varar_config::{Config, parse_config, read_config};
+use varar_core::diagnostics::{DiagnosticCode, DiagnosticLevel, DiagnosticLevels};
 
 #[test]
 fn parse_reads_every_key_without_touching_the_filesystem() {
@@ -54,4 +55,33 @@ fn read_delegates_to_parse_and_labels_errors_with_the_path() {
     assert!(err.contains("varar.config.json"), "unexpected error: {err}");
 
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn diagnostics_a_level_per_configurable_code_an_unknown_code_or_level_fails() {
+    let read = |diagnostics: &str| {
+        parse_config(&format!(r#"{{ "diagnostics": {diagnostics} }}"#), "varar.config.json")
+            .map(|config| config.diagnostics)
+    };
+    let named = read(r#"{ "example-without-sensor": "error" }"#).unwrap();
+    assert_eq!(
+        named.iter().collect::<Vec<_>>(),
+        vec![(DiagnosticCode::ExampleWithoutSensor, DiagnosticLevel::Error)]
+    );
+    // Sparse: nothing named, nothing held — the planner owns the default.
+    assert_eq!(read("{}").unwrap(), DiagnosticLevels::default());
+    assert_eq!(read("null").unwrap(), DiagnosticLevels::default());
+    assert!(read("{}").unwrap().is_empty());
+    assert_eq!(
+        read(r#"{ "example-without-sensors": "error" }"#).unwrap_err(),
+        "varar.config.json: unknown key \"diagnostics.example-without-sensors\" (known: example-without-sensor)"
+    );
+    assert_eq!(
+        read(r#"{ "example-without-sensor": "strict" }"#).unwrap_err(),
+        "varar.config.json: \"diagnostics.example-without-sensor\" must be one of off, warn, error"
+    );
+    assert_eq!(
+        read(r#"["example-without-sensor"]"#).unwrap_err(),
+        "varar.config.json: \"diagnostics\" must be an object"
+    );
 }

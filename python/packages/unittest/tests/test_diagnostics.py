@@ -57,3 +57,42 @@ def test_an_oath_without_diagnostics_yields_no_diagnostic_method(harness):
     assert result.wasSuccessful()
     assert result.testsRun == 1
     assert "varar:diagnostic" not in output
+
+
+# #220: an example in which every step is a stimulus. A warning by default,
+# which a run ignores; `diagnostics` in varar.config.json can make it an error.
+def _with_level(harness, level: str) -> None:
+    harness.write(
+        "varar.config.json",
+        VAR_CONFIG.rstrip()[:-1] + f', "diagnostics": {{"example-without-sensor": "{level}"}}}}',
+    )
+
+
+def test_an_example_without_a_sensor_passes_by_default(harness):
+    _project(harness, "# Calc\n\nI add 2.\n")
+    result, output = harness.generate_and_run()
+    assert result.wasSuccessful()
+    assert result.testsRun == 1
+    assert "varar:diagnostic" not in output
+
+
+def test_an_example_without_a_sensor_fails_the_run_when_configured_as_an_error(harness):
+    _project(harness, "# Calc\n\nI add 2.\n")
+    _with_level(harness, "error")
+    result, output = harness.generate_and_run()
+    assert not result.wasSuccessful()
+    assert result.testsRun == 2
+    [(name, text)] = _failures(result)
+    assert name == "varar:diagnostic:example-without-sensor"
+    assert (
+        "AssertionError: features/calc.md:3:1: This example has no sensor, "
+        "so it checks nothing but that its steps don't throw."
+    ) in text
+
+
+def test_an_example_without_a_sensor_is_not_reported_when_configured_off(harness):
+    _project(harness, "# Calc\n\nI add 2.\n")
+    _with_level(harness, "off")
+    result, output = harness.generate_and_run()
+    assert result.wasSuccessful()
+    assert "varar:diagnostic" not in output

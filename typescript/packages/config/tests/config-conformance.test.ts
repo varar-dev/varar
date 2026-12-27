@@ -9,7 +9,13 @@ import { parseConfig } from '../src/config.ts'
 // not __dirname — this is an ESM package and vitest runs test files as ESM.)
 const CASES_DIR = fileURLToPath(new URL('../../../../conformance/config/cases', import.meta.url))
 
-const EMPTY = { docs: { include: [], exclude: [] }, steps: [], snippets: {}, groups: {} }
+const EMPTY = {
+  docs: { include: [], exclude: [] },
+  steps: [],
+  snippets: {},
+  groups: {},
+  diagnostics: {},
+}
 
 for (const name of readdirSync(CASES_DIR).sort()) {
   const dir = join(CASES_DIR, name)
@@ -28,6 +34,7 @@ for (const name of readdirSync(CASES_DIR).sort()) {
         steps: parsed.steps,
         snippets: parsed.snippets,
         groups: parsed.groups,
+        diagnostics: parsed.diagnostics,
       })
       expect(actual).toBe(readFileSync(join(dir, 'golden.json'), 'utf8'))
     })

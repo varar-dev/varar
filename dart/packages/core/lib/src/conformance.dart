@@ -1,4 +1,5 @@
 import 'ast.dart';
+import 'diagnostics.dart';
 import 'errors.dart';
 import 'execute.dart';
 import 'failure_anchor.dart';
@@ -132,14 +133,17 @@ final class BundleArtifacts {
 /// Plan and run one bundle, projecting all four artifacts. `workspace` holds
 /// the other oaths in the bundle, for one whose oath references them.
 /// [releaseContext] releases what each example's state acquired (ADR 0021).
+/// [levels] is the bundle's `diagnostics.json`, when it has one: the level of
+/// each configurable diagnostic, as varar.config.json's `diagnostics` gives it.
 Future<BundleArtifacts> runConformance(
   Doc doc,
   Registry registry,
   CreateContext createContext, {
   ReleaseContext? releaseContext,
   OathWorkspace? workspace,
+  DiagnosticLevels levels = const {},
 }) async {
-  final execution = plan(doc, registry, workspace ?? emptyWorkspace());
+  final execution = plan(doc, registry, workspace ?? emptyWorkspace(), levels);
   final observed = <int, List<StepObservation>>{};
   final queue = collectExamples(
     execution,

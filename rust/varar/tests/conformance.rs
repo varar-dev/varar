@@ -22,10 +22,13 @@ use std::any::Any;
 use std::rc::Rc;
 
 use varar::{Registry, RunContext, Steps};
-use varar_core::conformance::{run_conformance, to_plan_artifact, to_registry_artifact};
+use varar_core::conformance::{
+    run_conformance_with_levels, to_plan_artifact, to_registry_artifact,
+};
+use varar_core::diagnostics::{DEFAULT_DIAGNOSTIC_LEVELS, DiagnosticLevel, DiagnosticLevels};
 use varar_core::json_value::parse_json_value;
 use varar_core::parse::parse;
-use varar_core::plan::plan;
+use varar_core::plan::plan_with_levels;
 use varar_core::value::Value;
 
 // Fixtures live in the shared corpus (siblings of every `*.steps.ts`), pulled
@@ -103,6 +106,8 @@ mod b33;
 mod b34;
 #[path = "../../../conformance/bundles/35-soft-line-breaks/coach.steps.rs"]
 mod b35;
+#[path = "../../../conformance/bundles/36-example-without-sensor/total.steps.rs"]
+mod b36;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -209,6 +214,7 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "33-oath-without-examples" => bundle!(b33),
         "34-tagged-empty-oath" => bundle!(b34),
         "35-soft-line-breaks" => bundle!(b35),
+        "36-example-without-sensor" => bundle!(b36),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }
@@ -271,6 +277,33 @@ fn inexpressible_in_rust(bundle: &Path) -> bool {
     }
 }
 
+/// A bundle may set the level of a configurable diagnostic, as
+/// varar.config.json's `diagnostics` does: `diagnostics.json`, an object from
+/// code to level. No file, no levels: every default.
+fn bundle_levels(bundle: &Path) -> DiagnosticLevels {
+    let Ok(text) = fs::read_to_string(bundle.join("diagnostics.json")) else {
+        return DiagnosticLevels::default();
+    };
+    let Value::Map(entries) = parse_json_value(&text).expect("diagnostics.json is valid JSON")
+    else {
+        panic!("diagnostics.json must be an object");
+    };
+    entries
+        .iter()
+        .fold(DiagnosticLevels::default(), |levels, (name, level)| {
+            let (code, _) = DEFAULT_DIAGNOSTIC_LEVELS
+                .iter()
+                .find(|(code, _)| code.as_str() == name)
+                .unwrap_or_else(|| panic!("diagnostics.json: unknown code {name}"));
+            let level = match level {
+                Value::String(level) => DiagnosticLevel::parse(level),
+                _ => None,
+            }
+            .unwrap_or_else(|| panic!("diagnostics.json: bad level for {name}"));
+            levels.with(*code, level).expect("a configurable code")
+        })
+}
+
 fn name_of(dir: &Path) -> String {
     dir.file_name().unwrap().to_string_lossy().into_owned()
 }
@@ -302,7 +335,7 @@ fn plan_matches_golden() {
         let name = name_of(&dir);
         let (registry, _) = fixture(&name);
         let (doc, workspace) = bundle_docs(&dir);
-        let execution = plan(&doc, &registry, &workspace);
+        let execution = plan_with_levels(&doc, &registry, &workspace, &bundle_levels(&dir));
         // By CONTENT, not bytes — see the note in core's doc gate.
         let expected = parse_json_value(&golden(&dir, "plan.json")).expect("golden is valid JSON");
         if to_plan_artifact(&execution) != expected {
@@ -319,7 +352,8 @@ fn trace_matches_golden() {
         let name = name_of(&dir);
         let (registry, state) = fixture(&name);
         let (doc, workspace) = bundle_docs(&dir);
-        let artifacts = run_conformance(&doc, &registry, &state, &workspace);
+        let artifacts =
+            run_conformance_with_levels(&doc, &registry, &state, &workspace, &bundle_levels(&dir));
         // By CONTENT, not bytes — see the note in core's doc gate.
         let expected = parse_json_value(&golden(&dir, "trace.json")).expect("golden is valid JSON");
         if artifacts.trace != expected {

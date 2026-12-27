@@ -6,10 +6,10 @@ use crate::ast::{
     Block, Blockquote, Comment, Doc, Example, Fence, Heading, ListItem, Paragraph, Row,
     SegmentOffset, Table, TableOrFence, TagComment, TagTarget, ThematicBreak,
 };
-use crate::diagnostics::{Diagnostic, Severity};
+use crate::diagnostics::{Diagnostic, DiagnosticLevels, Severity};
 use crate::error::{StepError, StepFailure};
 use crate::execute::{ExecutePorts, StepObservation, StepOutcome, collect_examples};
-use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep, plan};
+use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep, plan_with_levels};
 use crate::reference::OathWorkspace;
 use crate::registry::Registry;
 use crate::release::RunContext;
@@ -446,7 +446,26 @@ pub fn run_conformance(
     // (ADR 0016). A single-document bundle passes `&empty_workspace()`.
     workspace: &OathWorkspace,
 ) -> BundleArtifacts {
-    let execution = plan(doc, registry, workspace);
+    run_conformance_with_levels(
+        doc,
+        registry,
+        context_factory,
+        workspace,
+        &DiagnosticLevels::default(),
+    )
+}
+
+/// As [`run_conformance`], for a bundle that has a `diagnostics.json`: the
+/// level of each configurable diagnostic, as varar.config.json's `diagnostics`
+/// gives it.
+pub fn run_conformance_with_levels(
+    doc: &Doc,
+    registry: &Registry,
+    context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
+    workspace: &OathWorkspace,
+    levels: &DiagnosticLevels,
+) -> BundleArtifacts {
+    let execution = plan_with_levels(doc, registry, workspace, levels);
 
     let observed: Rc<RefCell<HashMap<usize, Vec<StepObservation>>>> =
         Rc::new(RefCell::new(HashMap::new()));

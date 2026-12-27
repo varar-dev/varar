@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Linq;
 using Varar.Core;
 using Xunit;
@@ -24,13 +25,17 @@ public class ReferenceTests
         return r;
     }
 
+    // These tests are about references; their examples need no sensor.
+    private static readonly ImmutableDictionary<DiagnosticCode, DiagnosticLevel> NoSensorCheck =
+        Diagnostics.NoLevels.Add(DiagnosticCode.ExampleWithoutSensor, DiagnosticLevel.Off);
+
     // Plan fees.md against a workspace holding it and shared.md.
     private static ExecutionPlan PlanWith(string main)
     {
         var mainDoc = Parse.Run("fees.md", main);
         var sharedDoc = Parse.Run("shared.md", Shared);
         var workspace = Reference_.BuildWorkspace([mainDoc, sharedDoc]);
-        return Plan.Run(mainDoc, Reg(), workspace);
+        return Plan.Run(mainDoc, Reg(), workspace, NoSensorCheck);
     }
 
     [Fact]
@@ -87,5 +92,22 @@ public class ReferenceTests
         Assert.Equal("../shared/b.md", Reference_.References(doc)[0].Path);
         var deeper = Parse.Run("../outside/a.md", "[Up](../b.md)\n");
         Assert.Equal("../b.md", Reference_.References(deeper)[0].Path);
+    }
+
+    [Fact]
+    public void ASensorThatAReferenceSplicesInCountsForTheExampleItJoins()
+    {
+        var registry = Registry.AddStep(
+            Reg(), new StepInput("She owes {string}", "steps.cs", 3, (_, _) => null, StepKind.Sensor));
+        var docs = new[]
+        {
+            Parse.Run("varar/fees.md", "# Fees\n\nMaya borrows \"Emma\".\n\n[Owing](./owing.md)\n"),
+            Parse.Run("varar/owing.md", "# Owing\n\nShe owes \"£2.50\".\n"),
+        };
+        var plan = Plan.Run(docs[0], registry, Reference_.BuildWorkspace(docs));
+        Assert.Equal(
+            new StepKind?[] { StepKind.Stimulus, StepKind.Sensor },
+            plan.Examples[0].Steps.Select(s => s.StepDef.Kind).ToArray());
+        Assert.Empty(plan.Diagnostics);
     }
 }

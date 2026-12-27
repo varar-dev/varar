@@ -11,9 +11,16 @@ public static class Runner
     /// Plans one oath. <paramref name="workspace"/> carries every other oath in the project plus the
     /// sections a reference block consumes (ADR 0016); it is required because an adapter that
     /// omitted it would run consumed sections as standalone examples, which is green and wrong.
+    /// <paramref name="levels"/> is varar.config.json's <c>diagnostics</c>: the level of each
+    /// configurable diagnostic. An adapter passes what its config declares.
     /// </summary>
-    public static ExecutionPlan PlanOath(string name, string source, Registry registry, OathWorkspace workspace) =>
-        Plan.Run(Parse.Run(name, source), registry, workspace);
+    public static ExecutionPlan PlanOath(
+        string name,
+        string source,
+        Registry registry,
+        OathWorkspace workspace,
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>? levels = null) =>
+        Plan.Run(Parse.Run(name, source), registry, workspace, levels);
 
     /// <summary>
     /// Per-example display names: each example's planned name (ADR 0017 — flat reporters show the

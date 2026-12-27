@@ -1,7 +1,7 @@
 import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber-expressions'
 import type { Doc, Fence, Heading, Table, TagComment } from './ast.ts'
 import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
-import type { DiagnosticCode, Severity } from './diagnostics.ts'
+import type { DiagnosticCode, DiagnosticLevels, Severity } from './diagnostics.ts'
 import {
   collectExamples,
   type ExecutePorts,
@@ -289,8 +289,11 @@ export async function runConformance(
   // The other oaths in the bundle, for a bundle whose oath references them
   // (ADR 0016). A single-document bundle passes nothing.
   workspace: OathWorkspace = emptyWorkspace(),
+  // The bundle's `diagnostics.json`, when it has one: the level of each
+  // configurable diagnostic, as varar.config.json's `diagnostics` gives it.
+  levels: DiagnosticLevels = {},
 ): Promise<BundleArtifacts> {
-  const execution = buildPlan(doc, registry, workspace)
+  const execution = buildPlan(doc, registry, workspace, levels)
 
   const observed = new Map<number, StepObservation[]>()
   const queue = collectExamples(execution, {

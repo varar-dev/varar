@@ -6,7 +6,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal, Mapping, Union
 
-_KNOWN_KEYS = {"$schema", "docs", "steps", "snippets", "groups"}
+from varar_core.diagnostics import DEFAULT_DIAGNOSTIC_LEVELS, DiagnosticLevel
+
+_KNOWN_KEYS = {"$schema", "docs", "steps", "snippets", "groups", "diagnostics"}
 _KNOWN_DOCS_KEYS = {"include", "exclude"}
 
 # A group name and a tag name share one spelling (ADR 0020).
@@ -55,6 +57,9 @@ class Config:
     steps: tuple[str, ...] = ()
     snippets: Mapping[str, str] = field(default_factory=dict)
     groups: Mapping[str, Selector] = field(default_factory=dict)
+    # The level of each configurable diagnostic, by code. Sparse: only the
+    # codes the file names — the planner knows each one's default.
+    diagnostics: Mapping[str, DiagnosticLevel] = field(default_factory=dict)
 
 
 def _string_tuple(value: object, key: str, source: str) -> tuple[str, ...]:
@@ -120,6 +125,30 @@ def _parse_groups(value: object, source: str) -> dict[str, Selector]:
     return groups
 
 
+_LEVELS: tuple[DiagnosticLevel, ...] = ("off", "warn", "error")
+
+
+def _parse_diagnostics(value: object, source: str) -> dict[str, DiagnosticLevel]:
+    """``diagnostics`` maps a configurable diagnostic's code to its level. A
+    code that is not configurable, or a level that is not one of the three,
+    fails: a typo here would otherwise leave the default in force unnoticed."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f'{source}: "diagnostics" must be an object')
+    levels: dict[str, DiagnosticLevel] = {}
+    for code, level in value.items():
+        if code not in DEFAULT_DIAGNOSTIC_LEVELS:
+            raise ValueError(
+                f'{source}: unknown key "diagnostics.{code}" '
+                f"(known: {', '.join(DEFAULT_DIAGNOSTIC_LEVELS)})"
+            )
+        if not isinstance(level, str) or level not in _LEVELS:
+            raise ValueError(f'{source}: "diagnostics.{code}" must be one of off, warn, error')
+        levels[code] = level  # type: ignore[assignment]
+    return levels
+
+
 def parse_config(text: str, source: str) -> Config:
     """Parse ``varar.config.json`` TEXT. Pure — no filesystem.
 
@@ -144,7 +173,7 @@ def parse_config(text: str, source: str) -> Config:
     if unknown:
         raise ValueError(
             f"{path}: unknown key(s): {', '.join(sorted(unknown))} "
-            "(known keys: docs, steps, snippets, groups)"
+            "(known keys: docs, steps, snippets, groups, diagnostics)"
         )
     docs = data.get("docs")
     if docs is None:
@@ -167,6 +196,7 @@ def parse_config(text: str, source: str) -> Config:
         steps=_string_tuple(data.get("steps"), "steps", path),
         snippets=dict(snippets),
         groups=_parse_groups(data.get("groups"), path),
+        diagnostics=_parse_diagnostics(data.get("diagnostics"), path),
     )
 
 

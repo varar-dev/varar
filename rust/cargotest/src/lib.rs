@@ -29,7 +29,7 @@ use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
-use varar_core::diagnostics::Severity;
+use varar_core::diagnostics::{DiagnosticLevels, Severity};
 use varar_core::drift::{self, prune_baselines, reconcile_drift};
 use varar_core::failure::to_example_failures;
 use varar_core::parse::parse;
@@ -41,7 +41,7 @@ use varar_core::result::{ExampleResult, Status};
 use varar_core::select::{ResolvedSelector, SelectableExample, select_examples};
 use varar_runner::{
     FileBaselineStore, Results, example_names, find_oaths, group_from_env, plan_oath,
-    render_failure, resolve_group, run_example, run_example_in_group,
+    plan_oath_with_levels, render_failure, resolve_group, run_example, run_example_in_group,
 };
 
 /// Build a registry (`fn`, not a closure — must be `Send + Copy`).
@@ -108,11 +108,19 @@ pub fn run_one<M>(
         .map_err(|failure| render_failure(&failure, source, rel))
 }
 
+/// What every oath of one run is planned with, read once on the main thread:
+/// the project's other oaths (ADR 0016), and the level of each configurable
+/// diagnostic, as the config's `diagnostics` gives it.
+struct Planning {
+    workspace: Arc<OathWorkspace>,
+    levels: DiagnosticLevels,
+}
+
 /// One oath's plan, as a test thread made it, with what it was made from.
 struct PlannedOath {
     build_registry: BuildRegistry,
     source: Arc<str>,
-    workspace: Arc<OathWorkspace>,
+    planning: Arc<Planning>,
     execution: Rc<varar_core::plan::ExecutionPlan>,
 }
 
@@ -126,7 +134,7 @@ thread_local! {
 }
 
 /// Run example `index` of `oath_file`, planning the oath at most once per
-/// thread. A cached plan is reused only for the very same source, workspace and
+/// thread. A cached plan is reused only for the very same source, planning and
 /// registry builder; the cache holds the `Arc`s it compares, so their addresses
 /// cannot be reused by anything else while it does. Yields the structural
 /// failure rather than its rendered text — the run-result payload needs the
@@ -138,25 +146,31 @@ fn cached_run<M>(
     build_registry: BuildRegistry,
     context: impl StateFactory<M>,
     index: usize,
-    workspace: &Arc<OathWorkspace>,
+    planning: &Arc<Planning>,
     group: Option<&str>,
 ) -> Result<(), varar_core::error::StepFailure> {
     let execution = PLANS.with(|plans| {
         if let Some(cached) = plans.borrow().get(oath_file)
             && std::ptr::fn_addr_eq(cached.build_registry, build_registry)
             && Arc::ptr_eq(&cached.source, source)
-            && Arc::ptr_eq(&cached.workspace, workspace)
+            && Arc::ptr_eq(&cached.planning, planning)
         {
             return Rc::clone(&cached.execution);
         }
         let registry = build_registry();
-        let execution = Rc::new(plan_oath(oath_file, source, &registry, workspace));
+        let execution = Rc::new(plan_oath_with_levels(
+            oath_file,
+            source,
+            &registry,
+            &planning.workspace,
+            &planning.levels,
+        ));
         plans.borrow_mut().insert(
             Arc::clone(oath_file),
             PlannedOath {
                 build_registry,
                 source: Arc::clone(source),
-                workspace: Arc::clone(workspace),
+                planning: Arc::clone(planning),
                 execution: Rc::clone(&execution),
             },
         );
@@ -284,6 +298,14 @@ fn trials_recording<M>(
     // config globs — the full set, for the same reason baseline pruning is.
     let workspace = Arc::new(project_workspace(&oaths, root));
 
+    // The level of each configurable diagnostic, as the config's `diagnostics`
+    // gives it: at `error`, an example with no sensor is a plan error, and
+    // fails the run like any other (`diagnostic_failures`).
+    let planning = Arc::new(Planning {
+        workspace: Arc::clone(&workspace),
+        levels: config.diagnostics.clone(),
+    });
+
     // Every oath is planned before any trial is made, so the group selects
     // from the whole project at once — and a selection that fails, fails the
     // run before any example runs. An oath's identity is its workspace-relative
@@ -296,7 +318,8 @@ fn trials_recording<M>(
         .map(|(oath_path, rel)| {
             let source = std::fs::read_to_string(oath_path).unwrap_or_default();
             let registry = build_registry();
-            let execution = plan_oath(rel, &source, &registry, &workspace);
+            let execution =
+                plan_oath_with_levels(rel, &source, &registry, &workspace, &planning.levels);
             (rel.clone(), source, execution)
         })
         .collect();
@@ -362,11 +385,18 @@ fn trials_recording<M>(
                 continue;
             }
             let recorder = Arc::clone(results);
-            let ws = Arc::clone(&workspace);
+            let planning = Arc::clone(&planning);
             let group = group.clone();
             trials.push(Trial::test(trial_name, move || {
-                let outcome =
-                    cached_run(&path, &src, build_registry, context, index, &ws, group.as_deref());
+                let outcome = cached_run(
+                    &path,
+                    &src,
+                    build_registry,
+                    context,
+                    index,
+                    &planning,
+                    group.as_deref(),
+                );
                 let recorded = match &outcome {
                     Ok(()) => ExampleResult {
                         name: name.clone(),

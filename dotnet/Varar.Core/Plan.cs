@@ -73,7 +73,15 @@ public sealed record ExecutionPlan(
 /// <summary>Matching + planning. Port of <c>plan.ts</c>.</summary>
 public static class Plan
 {
-    public static ExecutionPlan Run(Doc doc, Registry registry, OathWorkspace workspace)
+    /// <param name="levels">
+    /// The level of each configurable diagnostic: varar.config.json's <c>diagnostics</c>. A code
+    /// left out — or no map at all — has its default level.
+    /// </param>
+    public static ExecutionPlan Run(
+        Doc doc,
+        Registry registry,
+        OathWorkspace workspace,
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>? levels = null)
     {
         var diagnostics = ImmutableArray.CreateBuilder<Diagnostic>();
         var ctx = new PlanContext(registry);
@@ -244,6 +252,8 @@ public static class Plan
             diagnostics.Add(Varar.Core.Diagnostics.OathWithoutExamples(AnchorSpan(doc)));
         }
 
+        diagnostics.AddRange(ExamplesWithoutSensor(examples, diagnostics, levels));
+
         // A table or fence that doesn't attach to a step is just Markdown content, not a mistake —
         // it produces no diagnostic.
         return new ExecutionPlan(
@@ -270,6 +280,42 @@ public static class Plan
         }
 
         return (offset, offset);
+    }
+
+    // Every example in which each step is a stimulus (#220), at the configured level. Not reported
+    // for an expected-to-fail example, whose failure is the outcome, or while the oath has an error:
+    // an ambiguous sentence is not planned, and it may be the sensor. A step with no role settles
+    // nothing, so an example holding one is left alone. The rows of a header-bound table share one
+    // diagnostic, at their binding paragraph.
+    private static List<Diagnostic> ExamplesWithoutSensor(
+        IReadOnlyList<PlannedExample> examples,
+        IReadOnlyList<Diagnostic> diagnostics,
+        ImmutableDictionary<DiagnosticCode, DiagnosticLevel>? levels)
+    {
+        var found = new List<Diagnostic>();
+        var level = Varar.Core.Diagnostics.LevelOf(levels, DiagnosticCode.ExampleWithoutSensor);
+        if (level == DiagnosticLevel.Off || diagnostics.Any(d => d.Severity == Severity.Error))
+        {
+            return found;
+        }
+
+        var severity = level == DiagnosticLevel.Error ? Severity.Error : Severity.Warning;
+        var seen = new HashSet<int>();
+        foreach (var ex in examples)
+        {
+            if (ex.ExpectedFail || !ex.Steps.All(step => step.StepDef.Kind == StepKind.Stimulus))
+            {
+                continue;
+            }
+
+            var span = ex.HeaderBinding?.MatchSpan ?? ex.Span;
+            if (seen.Add(span.StartOffset))
+            {
+                found.Add(Varar.Core.Diagnostics.ExampleWithoutSensor(span, severity));
+            }
+        }
+
+        return found;
     }
 
     // Where a diagnostic about the whole oath points: its first heading, else its first paragraph,

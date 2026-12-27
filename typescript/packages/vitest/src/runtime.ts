@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import {
   buildWorkspace,
   type CellDiff,
+  type DiagnosticLevels,
   deriveOathBaseline,
   detectDrift,
   driftDiagnostics,
@@ -55,6 +56,10 @@ export type CollectPorts = {
   // registered steps or parameter types that plan never knew about (#124).
   readonly stepFiles?: ReadonlyArray<string>
   readonly stepGlobs?: ReadonlyArray<string>
+  // varar.config.json's `diagnostics`, inlined by the plugin: the level of
+  // each configurable diagnostic. At `error` it fails the run like any other
+  // plan error.
+  readonly diagnostics?: DiagnosticLevels
   // Whether this run accepts drift (VARAR_UPDATE), decided by the plugin in
   // the main Node process and inlined. This process may be a sandbox that never
   // sees the shell's environment (#121), so the plugin's answer wins; only a
@@ -126,17 +131,21 @@ export function collectVararExamples(
   ports: CollectPorts,
 ): ReadonlyArray<CollectedExample> {
   const reporter: Reporter = ports.reporter ?? {
-    diagnostic: (d) =>
+    diagnostic: (d) => {
+      // A warning is for the authoring tools. A run fails on errors only, as
+      // in every port.
+      if (d.severity !== 'error') return
       // Located, so a runner's output says where the mistake is: one failing test
       // per diagnostic, named and worded the same in every port (ADR 0016).
       test(`varar:diagnostic:${d.code}`, () => {
         throw new Error(`${path}:${d.span.startLine}:${d.span.startCol}: ${d.message}`)
-      }),
+      })
+    },
   }
   if (ports.stepFiles) reportStepsOutsideGlobs(path, ports.stepFiles, ports.stepGlobs ?? [])
   const registry = buildRegistry()
   const workspace = runtimeWorkspace(path, source, ports)
-  const p = planOath(path, source, registry, workspace)
+  const p = planOath(path, source, registry, workspace, ports.diagnostics ?? {})
   // Hashes for the documents this oath spliced steps in from go in the run
   // result, so a consumer can tell a stale failure from a live one.
   const spliced = new Set(

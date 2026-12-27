@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -14,6 +15,10 @@ import org.junit.jupiter.api.Test;
 class PlanTest {
 
     private static final Object NOOP_HANDLER = (Runnable) () -> {};
+
+    /** For a test about something else, whose example has no sensor. */
+    private static final Map<String, Diagnostics.DiagnosticLevel> NO_SENSOR_CHECK =
+            Map.of(Diagnostics.EXAMPLE_WITHOUT_SENSOR, Diagnostics.DiagnosticLevel.OFF);
 
     private static Registry reg() {
         Registry r = Registry.createRegistry();
@@ -30,7 +35,7 @@ class PlanTest {
         String source =
                 "# Withdrawing\n\nGiven I have 100 in my account. When I withdraw 40. Then I should" + " have 60 left.";
         Ast.Doc doc = Parse.parse("w.md", source);
-        Plan.ExecutionPlan result = Plan.plan(doc, reg(), Reference.emptyWorkspace());
+        Plan.ExecutionPlan result = Plan.plan(doc, reg(), Reference.emptyWorkspace(), NO_SENSOR_CHECK);
         assertEquals(0, result.diagnostics().size());
         assertEquals(1, result.examples().size());
         Plan.PlannedExample ex = result.examples().get(0);
@@ -258,7 +263,8 @@ class PlanTest {
                 | ------------- | ---------- | ----- |
                 | 3, 3, 3, 4, 4 | full house | 17    |
                 | 3, 3, 3, 3, 3 | Yahtzee    | 50    |""";
-        Plan.ExecutionPlan result = Plan.plan(Parse.parse("y.md", source), r, Reference.emptyWorkspace());
+        Plan.ExecutionPlan result =
+                Plan.plan(Parse.parse("y.md", source), r, Reference.emptyWorkspace(), NO_SENSOR_CHECK);
         assertEquals(0, result.diagnostics().size());
         // One example per data row (the header row is the binding, not an example).
         assertEquals(2, result.examples().size());
@@ -361,7 +367,8 @@ class PlanTest {
                 | name | age |
                 |------|-----|
                 | Bob  | 30  |""";
-        Plan.ExecutionPlan result = Plan.plan(Parse.parse("o.md", source), r, Reference.emptyWorkspace());
+        Plan.ExecutionPlan result =
+                Plan.plan(Parse.parse("o.md", source), r, Reference.emptyWorkspace(), NO_SENSOR_CHECK);
         assertEquals(0, result.diagnostics().size());
     }
 
@@ -589,5 +596,138 @@ class PlanTest {
                 .map(d -> List.<Object>of(
                         d.code().name(), d.span().startLine(), d.span().endOffset()))
                 .toList();
+    }
+
+    // #220: an example in which every step is a stimulus checks nothing but that its steps don't
+    // throw.
+    private static Registry bank() {
+        Registry r = Registry.createRegistry();
+        r = Registry.addStep(r, "{word} deposits {int}", "bank.steps.ts", 1, NOOP_HANDLER, StepKind.STIMULUS);
+        r = Registry.addStep(r, "{word} withdraws {int}", "bank.steps.ts", 1, NOOP_HANDLER, StepKind.STIMULUS);
+        r = Registry.addStep(r, "{word}'s balance is {int}", "bank.steps.ts", 1, NOOP_HANDLER, StepKind.SENSOR);
+        r = Registry.addStep(r, "{word} closes the account", "bank.steps.ts", 1, NOOP_HANDLER, null);
+        r = Registry.addStep(r, "debtor owes creditor", "bank.steps.ts", 1, NOOP_HANDLER, StepKind.SENSOR);
+        r = Registry.addStep(r, "debtor pays creditor", "bank.steps.ts", 1, NOOP_HANDLER, StepKind.STIMULUS);
+        return r;
+    }
+
+    private static List<Diagnostics.Diagnostic> withoutSensor(String source) {
+        return withoutSensor(source, Map.of());
+    }
+
+    private static List<Diagnostics.Diagnostic> withoutSensor(
+            String source, Map<String, Diagnostics.DiagnosticLevel> levels) {
+        return Plan.plan(Parse.parse("bank.md", source), bank(), Reference.emptyWorkspace(), levels)
+                .diagnostics()
+                .stream()
+                .filter(d -> d.code() == Diagnostics.DiagnosticCode.EXAMPLE_WITHOUT_SENSOR)
+                .toList();
+    }
+
+    @Test
+    void anExampleInWhichEveryStepIsAStimulusIsAWarningOverTheWholeExample() {
+        List<Diagnostics.Diagnostic> found = withoutSensor("# Bank\n\nAlice deposits 100.\nAlice withdraws 30.\n");
+        assertEquals(1, found.size());
+        Diagnostics.Diagnostic diagnostic = found.get(0);
+        assertEquals(Diagnostics.Severity.WARNING, diagnostic.severity());
+        assertEquals(
+                "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for "
+                        + "the outcome it describes.",
+                diagnostic.message());
+        Span span = diagnostic.span();
+        assertEquals(List.of(3, 1, 4, 20), List.of(span.startLine(), span.startCol(), span.endLine(), span.endCol()));
+    }
+
+    @Test
+    void theLevelDecidesOffReportsNothingWarnAWarningErrorAnError() {
+        String source = "Alice deposits 100.\n";
+        assertEquals(List.of(), severitiesAt(source, Diagnostics.DiagnosticLevel.OFF));
+        assertEquals(List.of(Diagnostics.Severity.WARNING), severitiesAt(source, Diagnostics.DiagnosticLevel.WARN));
+        assertEquals(List.of(Diagnostics.Severity.ERROR), severitiesAt(source, Diagnostics.DiagnosticLevel.ERROR));
+        // Left out of the levels, and with no levels at all, it has its default.
+        assertEquals(
+                List.of(Diagnostics.Severity.WARNING),
+                withoutSensor(source, Map.of()).stream()
+                        .map(Diagnostics.Diagnostic::severity)
+                        .toList());
+        assertEquals(
+                List.of(Diagnostics.Severity.WARNING),
+                Plan.plan(Parse.parse("bank.md", source), bank(), Reference.emptyWorkspace()).diagnostics().stream()
+                        .map(Diagnostics.Diagnostic::severity)
+                        .toList());
+    }
+
+    private static List<Diagnostics.Severity> severitiesAt(String source, Diagnostics.DiagnosticLevel level) {
+        return withoutSensor(source, Map.of(Diagnostics.EXAMPLE_WITHOUT_SENSOR, level)).stream()
+                .map(Diagnostics.Diagnostic::severity)
+                .toList();
+    }
+
+    @Test
+    void anExampleWithASensorIsNotReportedWhereverTheSensorSits() {
+        assertEquals(List.of(), withoutSensor("Alice deposits 100.\nAlice's balance is 70.\n"));
+        assertEquals(List.of(), withoutSensor("Alice's balance is 70.\nAlice deposits 100.\n"));
+    }
+
+    @Test
+    void eachExampleWithoutASensorIsReportedOnItsOwnInDocumentOrder() {
+        String source = "Alice deposits 100.\n\n---\n\nBob deposits 5.\nBob's balance is 70.\n\n---\n\n"
+                + "Carol withdraws 1.\n";
+        assertEquals(
+                List.of(1, 10),
+                withoutSensor(source).stream().map(d -> d.span().startLine()).toList());
+    }
+
+    @Test
+    void anExpectedToFailExampleNeedsNoSensorItsFailureIsTheOutcome() {
+        assertEquals(List.of(), withoutSensor("Alice withdraws 30.\n\n```error\nInsufficient funds\n```\n"));
+    }
+
+    // A step registered without a role settles nothing either way.
+    @Test
+    void anExampleHoldingAStepWithNoRoleIsNotReported() {
+        assertEquals(List.of(), withoutSensor("Alice deposits 100.\nAlice closes the account.\n"));
+    }
+
+    // The ambiguous sentence is not planned, and it may be the sensor.
+    @Test
+    void noExampleIsReportedWhileTheOathHasAnErrorAtAnyLevel() {
+        Registry registry =
+                Registry.addStep(bank(), "Alice's balance is 70", "more.steps.ts", 1, NOOP_HANDLER, StepKind.SENSOR);
+        String source = "Alice deposits 100.\nAlice's balance is 70.\n\n---\n\nBob deposits 5.\n";
+        Plan.ExecutionPlan result = Plan.plan(
+                Parse.parse("bank.md", source),
+                registry,
+                Reference.emptyWorkspace(),
+                Map.of(Diagnostics.EXAMPLE_WITHOUT_SENSOR, Diagnostics.DiagnosticLevel.ERROR));
+        assertEquals(
+                List.of(Diagnostics.DiagnosticCode.AMBIGUOUS_MATCH),
+                result.diagnostics().stream().map(Diagnostics.Diagnostic::code).toList());
+    }
+
+    @Test
+    void itIsReportedAfterEveryOtherDiagnosticOfTheOath() {
+        String source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+        Plan.ExecutionPlan result = Plan.plan(Parse.parse("bank.md", source), bank(), Reference.emptyWorkspace());
+        assertEquals(
+                List.of(
+                        Diagnostics.DiagnosticCode.TAG_MERGES_INTO_EXAMPLE,
+                        Diagnostics.DiagnosticCode.EXAMPLE_WITHOUT_SENSOR),
+                result.diagnostics().stream().map(Diagnostics.Diagnostic::code).toList());
+    }
+
+    @Test
+    void aHeaderBoundTableIsReportedOnceAtItsBindingParagraph() {
+        String table = "\n\n| debtor | creditor |\n| --- | --- |\n| Alice | Bob |\n| Bob | Carol |\n";
+        assertEquals(List.of(), withoutSensor("debtor owes creditor" + table));
+        assertEquals(
+                List.of(List.of(1, 1, 1, 21)),
+                withoutSensor("debtor pays creditor" + table).stream()
+                        .map(d -> List.of(
+                                d.span().startLine(),
+                                d.span().startCol(),
+                                d.span().endLine(),
+                                d.span().endCol()))
+                        .toList());
     }
 }

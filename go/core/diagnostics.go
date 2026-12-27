@@ -39,7 +39,52 @@ const (
 	CodeTagMergesIntoExample
 	// An oath that plans no example at all (#220).
 	CodeOathWithoutExamples
+	// An example in which every step is a stimulus (#220). Configurable: see
+	// DiagnosticLevels.
+	CodeExampleWithoutSensor
 )
+
+// DiagnosticLevel is how loudly a configurable diagnostic is reported: not at
+// all, as a warning (authoring tools show it, a run ignores it), or as an error
+// (a run fails on it, as on any plan error).
+type DiagnosticLevel string
+
+const (
+	LevelOff   DiagnosticLevel = "off"
+	LevelWarn  DiagnosticLevel = "warn"
+	LevelError DiagnosticLevel = "error"
+)
+
+// DiagnosticLevels is the level of each configurable diagnostic, by the code's
+// wire name: the `diagnostics` object of varar.config.json. Sparse — a code
+// left out (and so a nil map) has its default level.
+type DiagnosticLevels map[string]DiagnosticLevel
+
+// defaultDiagnosticLevels holds the codes `diagnostics` may name, and the level
+// each has when left out. The one place a default level is written down.
+var defaultDiagnosticLevels = DiagnosticLevels{
+	"example-without-sensor": LevelWarn,
+}
+
+// DefaultDiagnosticLevels is the codes `diagnostics` may name and the level
+// each has when left out. A fresh map: the caller may keep or change it.
+func DefaultDiagnosticLevels() DiagnosticLevels {
+	out := make(DiagnosticLevels, len(defaultDiagnosticLevels))
+	for code, level := range defaultDiagnosticLevels {
+		out[code] = level
+	}
+	return out
+}
+
+// levelOf is the configured level of code, or its default when levels leaves
+// it out.
+func (levels DiagnosticLevels) levelOf(code DiagnosticCode) DiagnosticLevel {
+	name := code.String()
+	if level, ok := levels[name]; ok {
+		return level
+	}
+	return defaultDiagnosticLevels[name]
+}
 
 // Diagnostic is one diagnostic: its code, severity, the human-readable message
 // (worded as in diagnostics.ts, so a failing run reads the same in every port)
@@ -162,6 +207,19 @@ func oathWithoutExamples(span Span) Diagnostic {
 		Code: CodeOathWithoutExamples, Severity: SeverityError, Span: span,
 		Message: "This oath has no example: no sentence in it matches a step. " +
 			"Write the steps, or leave the file out of the `docs` globs in varar.config.json.",
+	}
+}
+
+// exampleWithoutSensor: an example in which every step is a stimulus (#220). It
+// checks nothing but that its steps don't throw; usually the sentence that
+// states the outcome matches no step, so it is prose and the example passes
+// while asserting less than it says. A warning or an error, as
+// varar.config.json's `diagnostics` says (a warning when it says nothing).
+func exampleWithoutSensor(span Span, severity Severity) Diagnostic {
+	return Diagnostic{
+		Code: CodeExampleWithoutSensor, Severity: severity, Span: span,
+		Message: "This example has no sensor, so it checks nothing but that its steps don't throw. " +
+			"Write a sensor for the outcome it describes.",
 	}
 }
 

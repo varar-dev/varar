@@ -15,8 +15,9 @@
   <name>varar-config (Java) — varar.config.json reader</name>
   <description>
     Reads varar.config.json, the shared config file for all Varar tools (see
-    conformance/config/README.md). Zero runtime dependencies: JSON parsing is
-    hand-rolled, mirroring varar-core's hand-rolled JSON reader.
+    conformance/config/README.md). Depends on varar-core alone, for the
+    configurable diagnostics and their levels: JSON parsing is hand-rolled,
+    mirroring varar-core's hand-rolled JSON reader.
   </description>
 
   <dependencies>
@@ -24,7 +25,6 @@
       <groupId>dev.varar</groupId>
       <artifactId>core</artifactId>
       <version>${project.version}</version>
-      <scope>test</scope>
     </dependency>
   </dependencies>
 </project>

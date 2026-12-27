@@ -54,6 +54,9 @@ class ConfigConformanceTest {
         Map<String, Object> groups = new LinkedHashMap<>();
         config.groups().forEach((name, selector) -> groups.put(name, project(selector)));
         artifact.put("groups", groups);
+        Map<String, Object> diagnostics = new LinkedHashMap<>();
+        config.diagnostics().forEach((code, level) -> diagnostics.put(code, level.wire()));
+        artifact.put("diagnostics", diagnostics);
         Object actual = JsonValue.normalize(artifact);
         Object expected = JsonValue.normalize(
                 JsonValue.parse(Files.readString(caseDir.resolve("golden.json"), StandardCharsets.UTF_8)));

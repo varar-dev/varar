@@ -92,3 +92,26 @@ def test_read_delegates_to_parse_and_labels_errors_with_the_path(tmp_path):
     root = _write(tmp_path, "{oops")
     with pytest.raises(ValueError, match="varar.config.json"):
         read_config(root)
+
+
+def test_diagnostics_a_level_per_configurable_code_an_unknown_code_or_level_raises():
+    def read(diagnostics: str):
+        return parse_config(f'{{ "diagnostics": {diagnostics} }}', "varar.config.json").diagnostics
+
+    assert read('{ "example-without-sensor": "error" }') == {"example-without-sensor": "error"}
+    assert read("{}") == {}
+    assert read("null") == {}
+    assert parse_config("{}", "varar.config.json").diagnostics == {}
+    with pytest.raises(
+        ValueError,
+        match=r'unknown key "diagnostics\.example-without-sensors" \(known: example-without-sensor\)',
+    ):
+        read('{ "example-without-sensors": "error" }')
+    with pytest.raises(
+        ValueError, match=r'"diagnostics\.example-without-sensor" must be one of off, warn, error'
+    ):
+        read('{ "example-without-sensor": "strict" }')
+    with pytest.raises(ValueError, match=r'"diagnostics" must be an object'):
+        read('["example-without-sensor"]')
+    with pytest.raises(ValueError, match="known keys: docs, steps, snippets, groups, diagnostics"):
+        parse_config('{ "diagnostic": {} }', "varar.config.json")

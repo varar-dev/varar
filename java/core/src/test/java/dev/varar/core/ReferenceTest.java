@@ -123,4 +123,21 @@ class ReferenceTest {
         assertEquals("shared/b.md", Reference.joinPosix("varar/x", "../../shared/b.md"));
         assertEquals("b.md", Reference.joinPosix("", "b.md"));
     }
+
+    @Test
+    void aSensorThatAReferenceSplicesInCountsForTheExampleItJoins() {
+        Plan.ExecutionPlan planned = planWith("""
+                # Fees
+
+                Maya borrows "Emma".
+
+                [A stocked library](./shared.md#a-stocked-library)
+                """);
+        assertEquals(
+                List.of(StepKind.STIMULUS, StepKind.STIMULUS, StepKind.SENSOR),
+                planned.examples().get(0).steps().stream()
+                        .map(step -> step.stepDef().kind())
+                        .toList());
+        assertEquals(List.of(), planned.diagnostics());
+    }
 }

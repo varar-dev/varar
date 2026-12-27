@@ -243,7 +243,41 @@ public final class Conformance {
      */
     public static BundleArtifacts runConformance(
             Ast.Doc doc, Registry registry, Execute.StateContexts contexts, Reference.OathWorkspace workspace) {
-        Plan.ExecutionPlan execution = Plan.plan(doc, registry, workspace);
+        return runConformance(doc, registry, contexts, workspace, Map.of());
+    }
+
+    /**
+     * Reads the text of a bundle's {@code diagnostics.json}: an object mapping a configurable
+     * diagnostic's code to its level, the same shape as varar.config.json's {@code diagnostics}.
+     * A bundle with no such file has no levels — pass {@code Map.of()}.
+     */
+    public static Map<String, Diagnostics.DiagnosticLevel> diagnosticLevels(String json) {
+        if (!(JsonValue.parse(json) instanceof Map<?, ?> raw)) {
+            throw new IllegalArgumentException("diagnostics.json must be an object");
+        }
+        Map<String, Diagnostics.DiagnosticLevel> levels = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : raw.entrySet()) {
+            Diagnostics.DiagnosticLevel level = Diagnostics.DiagnosticLevel.fromWire(entry.getValue());
+            if (level == null || !Diagnostics.DEFAULT_DIAGNOSTIC_LEVELS.containsKey(entry.getKey())) {
+                throw new IllegalArgumentException("diagnostics.json: unknown code or level: " + entry);
+            }
+            levels.put((String) entry.getKey(), level);
+        }
+        return levels;
+    }
+
+    /**
+     * As {@link #runConformance(Ast.Doc, Registry, Execute.StateContexts, Reference.OathWorkspace)},
+     * with the bundle's {@code diagnostics.json} when it has one: the level of each configurable
+     * diagnostic, as varar.config.json's {@code diagnostics} gives it.
+     */
+    public static BundleArtifacts runConformance(
+            Ast.Doc doc,
+            Registry registry,
+            Execute.StateContexts contexts,
+            Reference.OathWorkspace workspace,
+            Map<String, Diagnostics.DiagnosticLevel> levels) {
+        Plan.ExecutionPlan execution = Plan.plan(doc, registry, workspace, levels);
 
         Map<Integer, List<Execute.StepObservation>> observed = new HashMap<>();
         Execute.ExecutePorts ports = new Execute.ExecutePorts(
@@ -444,6 +478,7 @@ public final class Conformance {
             case TAG_ATTACHES_TO_NOTHING -> "tag-attaches-to-nothing";
             case TAG_MERGES_INTO_EXAMPLE -> "tag-merges-into-example";
             case OATH_WITHOUT_EXAMPLES -> "oath-without-examples";
+            case EXAMPLE_WITHOUT_SENSOR -> Diagnostics.EXAMPLE_WITHOUT_SENSOR;
             case ERROR_FENCE_WITHOUT_STEP -> "error-fence-without-step";
             case DRIFT -> "drift";
         };

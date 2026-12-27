@@ -171,9 +171,9 @@ module Varar
         ::RSpec.world.example_groups.replace(registered)
       end
 
-      def project(tmp, oath)
+      def project(tmp, oath, diagnostics)
         File.write(File.join(tmp, 'varar.config.json'),
-                   '{"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"]}')
+                   %({"docs":{"include":["*.md"]},"steps":["steps/*.steps.rb"],"diagnostics":#{diagnostics}}))
         File.write(File.join(tmp, 'd.md'), oath)
         Dir.mkdir(File.join(tmp, 'steps'))
         File.write(File.join(tmp, 'steps', 'd.steps.rb'), <<~RUBY)
@@ -183,14 +183,15 @@ module Varar
             stimulus('the {word} is ambiguous') { |_s, _w| nil }
             stimulus('{word} answer is ambiguous') { |_s, _w| nil }
             sensor('the answer is {int}') { 42 }
+            stimulus('I press the button') { |_s| nil }
           end
         RUBY
       end
 
       # The oath's group as generate defines it, run in isolation; each example's
       # description paired with its failure message (nil when it passed).
-      def outcomes(tmp, oath)
-        project(tmp, oath)
+      def outcomes(tmp, oath, diagnostics: '{}')
+        project(tmp, oath, diagnostics)
         existing = ::RSpec.world.example_groups.dup
         described_class.generate(root: tmp)
         group = (::RSpec.world.example_groups - existing).find { |g| g.description == 'd.md' }
@@ -220,6 +221,28 @@ module Varar
           result = outcomes(tmp, "# Notes\n\nJust prose.\n")
           expect(result.keys).to eq(['varar:diagnostic:oath-without-examples at line 1'])
           expect(result.values.first).to start_with('d.md:1:1: This oath has no example')
+        end
+      end
+
+      # The level in varar.config.json's `diagnostics` decides (#220): `error`
+      # fails the run, the default (`warn`) does not.
+      it 'fails an example without a sensor as varar:diagnostic:example-without-sensor at the error level' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "# Probe\n\nI press the button.\n",
+                            diagnostics: '{"example-without-sensor":"error"}')
+          expect(result.keys).to eq(['Probe', 'varar:diagnostic:example-without-sensor at line 3'])
+          expect(result['Probe']).to be_nil
+          expect(result.values.last).to eq(
+            "d.md:3:1: This example has no sensor, so it checks nothing but that its steps don't throw. " \
+            'Write a sensor for the outcome it describes.'
+          )
+        end
+      end
+
+      it 'passes an example without a sensor at the default level' do
+        Dir.mktmpdir do |tmp|
+          result = outcomes(tmp, "# Probe\n\nI press the button.\n")
+          expect(result).to eq({ 'Probe' => nil })
         end
       end
 

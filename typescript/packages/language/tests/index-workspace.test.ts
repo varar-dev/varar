@@ -208,3 +208,23 @@ test('a reference whose anchor names two headings in its file surfaces as an amb
   expect(anchors[0]?.range.start.line).toBe(3)
   expect(anchors[0]?.message).toContain('"/abs/varar/shared.md" has 2 headings')
 })
+
+// #220: the level of `example-without-sensor` is the config's to set.
+test('the index plans with the configured diagnostic levels', () => {
+  const input = {
+    stepFiles: [
+      { path: '/abs/bank.steps.ts', source: "stimulus('I deposit {int}', (ctx, n) => {})\n" },
+    ],
+    oathFiles: [{ path: '/abs/bank.md', source: '# Bank\n\nI deposit 100.\n' }],
+  }
+  const found = (levels?: WorkspaceInput['diagnostics']) =>
+    build({ ...input, ...(levels ? { diagnostics: levels } : {}) }).diagnostics.map((d) => [
+      d.code,
+      d.severity,
+    ])
+  expect(found()).toEqual([['example-without-sensor', 'warning']])
+  expect(found({ 'example-without-sensor': 'error' })).toEqual([
+    ['example-without-sensor', 'error'],
+  ])
+  expect(found({ 'example-without-sensor': 'off' })).toEqual([])
+})

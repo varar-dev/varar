@@ -29,6 +29,7 @@ from varar_core.ast import (
     Doc,
 )
 from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
+from varar_core.diagnostics import DiagnosticLevels
 from varar_core.execute import (
     CollectPorts,
     CreateContext,
@@ -346,12 +347,15 @@ def run_conformance(
     workspace: OathWorkspace | None = None,
     # Releases what each example's state acquired (ADR 0021).
     release_context: ReleaseContext | None = None,
+    # The bundle's `diagnostics.json`, when it has one: the level of each
+    # configurable diagnostic, as varar.config.json's `diagnostics` gives it.
+    levels: DiagnosticLevels | None = None,
 ) -> BundleArtifacts:
     """Run all examples and return the four-artifact bundle as a typed BundleArtifacts.
 
     Port of ``runConformance`` from conformance.ts.
     """
-    execution = build_plan(doc, registry, workspace or empty_workspace())
+    execution = build_plan(doc, registry, workspace or empty_workspace(), levels)
 
     # Accumulate step observations keyed by example index.
     observed: dict[int, list[StepObservation]] = {}

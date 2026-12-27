@@ -1,0 +1,1 @@
+a diagnostic level must be one of off, warn, error.

@@ -2,6 +2,7 @@ import {
   addStep,
   buildWorkspace,
   createRegistry,
+  type DiagnosticLevels,
   type Doc,
   defineParameterType,
   type ExecutionPlan,
@@ -59,6 +60,9 @@ export type WorkspaceInput = {
   // (createTreeSitterScanner); callers build it at their async shell edge with
   // an environment-specific GrammarLoader and pass the resolved instance here.
   readonly scanner: StepDefScanner
+  // varar.config.json's `diagnostics`: the level of each configurable
+  // diagnostic. Left out, each has its default.
+  readonly diagnostics?: DiagnosticLevels
 }
 
 export type MatchRef = {
@@ -250,11 +254,14 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
     ].join('\n'),
   )
 
+  const levels = input.diagnostics ?? {}
+  const levelsKey = JSON.stringify(levels)
+
   for (const { file, docKey, doc } of docs) {
     // Parse is pure in the source, so it is cached by content alone; the plan
     // and everything derived from it also depend on the registry and on the
     // project's reference topology.
-    const planKey = `${docKey}\u0000${registryKey}\u0000${workspaceKey}`
+    const planKey = `${docKey}\u0000${registryKey}\u0000${workspaceKey}\u0000${levelsKey}`
     const cached = cache?.plans.get(planKey)
     if (cached) {
       oaths.set(file.path, cached)
@@ -262,7 +269,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
       diagnostics.push(...cached.diagnostics)
       continue
     }
-    const result = plan(doc, registry, workspace)
+    const result = plan(doc, registry, workspace, levels)
     const fileMatches: MatchRef[] = []
     const fileDiagnostics: DiagnosticRef[] = []
     // Header-bound tables expand to one example per row, all sharing the same

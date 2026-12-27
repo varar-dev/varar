@@ -376,7 +376,8 @@ final class OathFileSelectorResolver implements SelectorResolver {
         }
         UniqueId uniqueId = parent.getUniqueId().append(OathFileDescriptor.SEGMENT_TYPE, oathPath);
         String content = readContent(source);
-        Plan.ExecutionPlan plan = Run.planOath(oathPath, content, loadedSteps.registry(), workspace());
+        Plan.ExecutionPlan plan =
+                Run.planOath(oathPath, content, loadedSteps.registry(), workspace(), config.diagnostics());
         // Which of this oath's examples the group selects (ADR 0020); null when the run picked no
         // group. A selection file line of this oath that selects nothing fails the oath with one
         // varar:selection leaf, and none of its examples run: the selection must not shrink

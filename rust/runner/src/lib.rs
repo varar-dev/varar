@@ -22,4 +22,4 @@ pub use discovery::{find_files, find_oaths, match_oath, oath_path};
 pub use group::{group_from, group_from_env, resolve_group, unknown_group_message};
 pub use render::render_failure;
 pub use results::{Results, result_file_path, write_oath_results};
-pub use run::{example_names, plan_oath, run_example, run_example_in_group};
+pub use run::{example_names, plan_oath, plan_oath_with_levels, run_example, run_example_in_group};
