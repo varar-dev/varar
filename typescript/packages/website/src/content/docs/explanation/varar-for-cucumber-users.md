@@ -48,7 +48,7 @@ What to expect in the translated result:
   sharing state, under a heading. Its steps become `stimulus` / `sensor` calls.
 - **A `Scenario Outline` with an `Examples:` table becomes a
   [header-bound table](/reference/examples/#header-bound-tables)** — a single
-  step whose parameters name the columns, with each row running as its own test.
+  step whose parameters name the columns, with each row running as its own example.
 - **`Background:` becomes a linked section.** Write the shared world state once
   under its own heading and link to it from each example that needs it — see
   [Share setup between examples](/how-to/share-setup-between-examples/). If the

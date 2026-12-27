@@ -1,5 +1,5 @@
 ---
-title: Why the same oath passes at every level
+title: Why the same oath is kept at every level
 description: A driver is the inverse of the adaptor it talks to. That is what lets one oath run against the domain, an API or a browser, and what a failure at only one level tells you.
 ---
 
@@ -58,12 +58,12 @@ empty.
 
 ## What follows from this
 
-**The same oath must pass at every level.** If each driver really is the
+**The same oath must be kept at every level.** If each driver really is the
 inverse of its adaptor, every level is the same application seen through a pair
 of functions that cancel out. An oath is a statement about the application, so
 its verdict cannot depend on the level.
 
-**A failure at only one level points at that level's pair.** When an oath
+**A failure at only one level points at that level's pair.** When an example
 passes directly and fails through HTTP, the business rule is fine. The driver
 and the adaptor are not inverses of each other somewhere: a route that maps to
 the wrong call, a date that comes back as a string, a field that got dropped.

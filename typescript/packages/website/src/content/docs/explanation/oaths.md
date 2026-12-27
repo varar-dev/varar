@@ -1,11 +1,34 @@
 ---
 title: Oaths
-description: A markdown document with checkable claims.
+description: An oath is a promise about your software, written as a Markdown document and kept by its examples.
 ---
 
-An *oath* is a Markdown document with one or more tests.
+An *oath* is a promise about your software, written as a Markdown document.
 
-A Markdown document is an oath if it's linked to your code through [sensors](/reference/sensors) and [stimuli](/reference/stimuli).
+The document says what the software does, in prose, and backs each claim with
+one or more [examples](/reference/examples/): concrete cases that run against
+the code through [stimuli](/reference/stimuli) and [sensors](/reference/sensors).
 
-It's tedious to talk about "executable markdown", "executable specifications", "executable documentation",
-"markdown tests" etc, so we've chosen this simple term to distinguish from regular Markdown documents *without* tests.
+An oath is **kept** when every example in it passes, and **broken** when one
+fails. Examples pass or fail; oaths are kept or broken.
+
+## Why a word of its own
+
+It's tedious to talk about "executable markdown", "executable specifications",
+"executable documentation" or "markdown tests". *Oath* is one word for a
+document that makes promises and can be held to them, as distinct from a
+Markdown document that only describes.
+
+The word is about what the document does, not where it is stored. An oath
+lives in one Markdown file, and a file is an oath when the
+[`docs` globs](/reference/configuration/#docs) of `varar.config.json` match it.
+
+## An oath is not an example
+
+The two words are not interchangeable. An oath is the whole promise: its
+headings, its explanation, its rules. An example is one piece of evidence for
+it. A short oath may hold a single example and a long one dozens, alongside
+paragraphs that only explain.
+
+See the [glossary](/reference/glossary/) for the exact meaning of each word
+Varar uses.

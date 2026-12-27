@@ -104,6 +104,7 @@ export default defineConfig({
         {
           label: 'Reference',
           items: [
+            'reference/glossary',
             'reference/examples',
             'reference/configuration',
             'reference/stimuli',

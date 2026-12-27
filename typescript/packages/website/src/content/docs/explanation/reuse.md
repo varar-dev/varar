@@ -57,7 +57,7 @@ Three things fall out of that choice.
 
 **It reads before it runs.** A reader who does not know what "an overdue loan"
 assumes clicks the link and finds out. A `Background:` block, by contrast, is
-invisible from inside the scenario that depends on it.
+invisible from inside the example that depends on it.
 
 **It works anywhere, not just at the top.** Because the reference splices at its
 own position, the same construct gives you a shared *act* in the middle of an
@@ -77,7 +77,7 @@ nowhere else. The alternative — running it standalone as well — would duplic
 every shared section across the report, double its cost, and show one failure
 N+1 times.
 
-This has a consequence worth knowing: whether a section is a test depends on
+This has a consequence worth knowing: whether a section is an example depends on
 whether anything else in the project links to it. That is why Varar builds a
 project-wide view before planning any oath, and why a filtered run
 (`vitest one.md`, `pytest one_dir/`) still discovers every oath first. A test's
