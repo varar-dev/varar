@@ -12,7 +12,7 @@ and the tools.
 | --- | --- |
 | **oath** | A promise about your software, written as one Markdown document: every file the [`docs` globs](/reference/configuration/#docs) match. Never a part of a document. |
 | **kept**, **broken** | An oath is kept when every example in it passes, and broken when one fails. |
-| **example** | The unit that runs: one or more adjacent matching paragraphs, with the tables and doc strings attached to them. It passes or fails. See [Examples](/reference/examples/). |
+| **example** | The unit that runs: one or more adjacent matching paragraphs, with the tables and doc strings attached to them. It passes or fails. Most people would call this a test. Varar calls it an example, because it is a concrete case that illustrates what the oath promises. See [Examples](/reference/examples/). |
 | **paragraph** | A block of the Markdown document. A paragraph in which a sentence matches a step belongs to an example. Any other paragraph is prose. |
 | **prose** | A paragraph in which no sentence matches a step. It explains, and never runs. |
 | **sentence** | The unit that is matched against step expressions. |
@@ -31,6 +31,6 @@ and the tools.
 
 | Word | How Varar uses it |
 | --- | --- |
-| **test** | What your test framework runs and reports. Each example becomes one test there. It is not another word for an oath or an example. |
+| **test** | What your test runner runs and reports. Each example becomes one test in the test runner, named after the example, so its report shows one passing or failing test per example. |
 | **scenario** | Cucumber's word for an example. Used only when comparing Varar with Cucumber. |
 | **keyword** | `Given`, `When` and `Then` are ordinary words in a sentence. Varar never matches on them. |
