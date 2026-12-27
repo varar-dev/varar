@@ -25,6 +25,7 @@ Two tools report the result, from the same engine:
 | `tag-attaches-to-nothing` | error | A tag comment that tags nothing: it is not directly above a heading or an example, or it is above a heading whose section, subsections included, holds no example. |
 | `tag-merges-into-example` | warning | A tag comment above a paragraph that continues the example before it. It tags that whole example. Add a `---` or a heading above the comment to start a new one. |
 | `near-miss` | warning | A sentence that would match a step if its first letter weren't capitalised. [Matching is case-sensitive](/reference/examples/#how-a-sentence-matches), so it is prose, usually by accident. The message gives the fix: the expression with the capitalised word added as an alternation, such as `The/the visitor checks out the basket`. |
+| `example-without-sensor` | warning | An example in which every matching step is a stimulus. It checks nothing but that its steps don't throw, usually because the sentence that states the outcome matches no step and is prose. An example with an [`error` fence](/reference/examples/#expected-to-fail-examples) is exempt, because its failure is the outcome. A table bound by its header is reported once, at the paragraph above it. It is held back while the oath has an error, because an ambiguous sentence is not planned and may be the sensor. |
 | `orphan-step` | warning | A step definition that no sentence in any oath matches. It is dead code, often the half of a rename that was left behind. It is the one diagnostic reported in a step file, at the expression. It is held back while any error is reported, because an ambiguous sentence leaves all its candidate steps unmatched. |
 | `drift` | warning | A paragraph that `varar.lock` records as an example no longer matches any step. See [drift detection](/reference/examples/#drift-detection). A run fails on drift; here it is a warning. |
 
@@ -38,11 +39,13 @@ point: an oath is a document that happens to be executable, so most of its
 sentences are documentation. There is no "undefined step" list, on purpose. See
 [Varar for Cucumber users](/explanation/varar-for-cucumber-users/).
 
-Three things come close, and all are in the table above. A `near-miss` is a
+Four things come close, and all are in the table above. A `near-miss` is a
 sentence that misses a step only by its capital first letter. `drift` is a
-sentence that used to be an example and stopped matching. And an oath in which
+sentence that used to be an example and stopped matching. An oath in which
 *no* sentence matches is reported once, as `oath-without-examples`, for the
-oath and not for any sentence.
+oath and not for any sentence. And an example in which no sentence matches a
+sensor is reported as `example-without-sensor`, for the example and not for
+the sentence that was meant to be one.
 
 ## What a diagnostic holds
 

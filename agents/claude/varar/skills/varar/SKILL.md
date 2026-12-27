@@ -31,7 +31,7 @@ If the `varar` MCP tools are available, use them:
 | --- | --- |
 | Set Varar up in a project that has no `varar.config.json` | `init` |
 | Which steps exist, and how often each is used | `list_steps` |
-| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, steps no sentence uses) | `diagnostics` |
+| What's wrong across the oaths and steps (drift, ambiguity, broken references, near misses, examples with no sensor, steps no sentence uses) | `diagnostics` |
 | Which paragraphs run and which are only prose | `list_prose` |
 | A step definition drafted for a sentence | `draft_step` |
 | Preview a rename | `plan_rename` |
@@ -63,6 +63,8 @@ old wording.
   A paragraph that never matched a step is prose and fails nothing. Account for
   every paragraph it lists: it is explanation, or it still needs a step. A
   section meant to hold an example that shows `examples: 0` is not done.
+  Neither is an example that `diagnostics` reports as `example-without-sensor`:
+  its outcome sentence matches no step, so it checks nothing.
 - **After editing oaths or steps, check diagnostics.** In Claude Code, the
   language server also reports them on `.md` files after each edit.
 

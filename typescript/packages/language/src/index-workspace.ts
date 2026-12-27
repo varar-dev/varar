@@ -10,6 +10,7 @@ import {
   type NearMiss,
   nearMiss,
   type OathWorkspace,
+  type PlannedExample,
   parse,
   plan,
   type Registry,
@@ -123,6 +124,40 @@ function orphanSteps(
       message: `No sentence in any oath matches this step: "${d.expression}".`,
       range: d.expressionRange,
     }))
+}
+
+// An example in which every step is a stimulus checks nothing but that its
+// steps don't throw (#220). Usually the sentence that states the outcome never
+// matched a step, so it is prose and the example passes while asserting less
+// than it says.
+//
+// Not reported for an example with an `error` fence, whose failure is the
+// outcome, or while the oath has an error: an ambiguous sentence is not
+// planned, and it may be the sensor. A header-bound table is reported once, at
+// its binding paragraph, not once per row.
+function examplesWithoutSensor(
+  oathPath: string,
+  result: ExecutionPlan,
+): ReadonlyArray<DiagnosticRef> {
+  if (result.diagnostics.some((d) => d.severity === 'error')) return []
+  const out = new Map<string, DiagnosticRef>()
+  for (const ex of result.examples) {
+    if (ex.expectedOutcome === 'fail' || hasSensor(ex)) continue
+    const span = ex.headerBinding?.matchSpan ?? ex.span
+    out.set(`${span.startOffset}:${span.endOffset}`, {
+      oathPath,
+      code: 'example-without-sensor',
+      severity: 'warning',
+      message:
+        "This example has no sensor, so it checks nothing but that its steps don't throw. Write a sensor for the outcome it describes.",
+      range: toRange(span),
+    })
+  }
+  return [...out.values()]
+}
+
+function hasSensor(ex: PlannedExample): boolean {
+  return ex.steps.some((step) => step.stepDef.kind === 'sensor')
 }
 
 export type WorkspaceIndex = {
@@ -335,6 +370,7 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
         ...(fix ? { fix } : {}),
       })
     }
+    fileDiagnostics.push(...examplesWithoutSensor(file.path, result))
     const planned: PlannedOath = {
       doc,
       plan: result,

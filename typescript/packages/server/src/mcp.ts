@@ -75,7 +75,7 @@ const TOOLS = [
   {
     name: 'diagnostics',
     description:
-      'Problems across all oaths, without running the tests: drift (a paragraph that used to be an example and is now prose), ambiguous matches, broken references, and near misses (a sentence that would match a step but for its capital first letter).',
+      'Problems across all oaths, without running the tests: drift (a paragraph that used to be an example and is now prose), ambiguous matches, broken references, near misses (a sentence that would match a step but for its capital first letter), examples with no sensor, and steps no sentence matches.',
     inputSchema: {
       type: 'object',
       properties: {
