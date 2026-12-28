@@ -4,8 +4,6 @@ import {
   factsOf,
   type HintSpec,
   holds,
-  PHASES,
-  phaseAt,
   type RunState,
   type SaySpec,
 } from '../lib/editor-state.ts'
@@ -23,12 +21,10 @@ export type PairHost = {
   uriOf(name: string | undefined): string | undefined
   nameOf(uri: string): string
   activeUri(): string
-  // Whether the file has a tab in the language on display.
-  isVisible(uri: string): boolean
+  // The tab that stands for the file in the language on display.
+  shownUri(uri: string): string
   // Type the version with that label into the file.
   apply(uri: string, label: string): void
-  // Mark these pieces of text, per file uri, and nothing else.
-  mark(marks: ReadonlyMap<string, ReadonlyArray<string>>): void
   // Draw attention to that file's tab; to none when undefined.
   pointAt(uri: string | undefined): void
   // Put every file back as the page had it.
@@ -71,16 +67,10 @@ function readSays(editorEl: HTMLElement, host: PairHost): Say[] {
   })
 }
 
-const PHASE_WORDS: Readonly<Record<string, string>> = {
-  use: 'Use',
-  modify: 'Modify',
-  create: 'Create',
-}
-
 // What the help button offers next, from what the next <Hint> does.
 function helpLabel(hint: HintSpec): string {
   if (hint.apply !== undefined) return 'Type it for me'
-  return hint.mark !== undefined ? 'Show me where' : 'Give me a hint'
+  return 'Give me a hint'
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -99,19 +89,9 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
   const first = says[0]
   if (!first) return undefined
 
-  // The chrome around the script: who is talking and where the lesson is,
-  // then the words, then what the reader can press.
+  // The chrome around the script: the words, then what the reader can press.
   const panel = el('section', 'fe-pair')
   panel.setAttribute('aria-label', 'Your pair')
-  const head = el('div', 'fe-pair-head')
-  head.append(el('strong', 'fe-pair-who', 'Your pair'))
-  const chips = says.some((s) => s.phase !== undefined)
-    ? PHASES.map((phase) => {
-        const chip = el('span', 'fe-pair-phase', PHASE_WORDS[phase])
-        head.append(chip)
-        return { phase, chip }
-      })
-    : []
   // Polite: a screen reader hears the pair without the caret leaving the code.
   const words = el('div', 'fe-pair-words')
   words.setAttribute('aria-live', 'polite')
@@ -119,13 +99,15 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
   first.el.before(panel)
   words.append(...says.map((s) => s.el))
   const foot = el('div', 'fe-pair-foot')
+  // For a screen reader: the flag above the tab is only drawn.
   const where = el('span', 'fe-pair-where')
+  where.setAttribute('role', 'status')
   const helpBtn = el('button', 'fe-pair-help')
   helpBtn.type = 'button'
   const againBtn = el('button', 'fe-pair-again', 'Start over')
   againBtn.type = 'button'
-  foot.append(where, helpBtn, againBtn)
-  panel.append(head, words, foot)
+  foot.append(helpBtn)
+  panel.append(words, where, foot, againBtn)
   // From here on the script shows one <Say> at a time, not as a list.
   editorEl.dataset.guided = ''
 
@@ -149,29 +131,21 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
     say.hintEls.forEach((h, i) => {
       h.toggleAttribute('data-given', i === rungs - 1)
     })
-    const phase = phaseAt(says, index)
-    for (const { phase: p, chip } of chips) {
-      if (p === phase) chip.setAttribute('aria-current', 'step')
-      else chip.removeAttribute('aria-current')
-    }
 
     const next = say.hints[rungs]
     helpBtn.hidden = next === undefined
     if (next) helpBtn.textContent = helpLabel(next)
     againBtn.hidden = index === 0 && Object.keys(answers).length === 0
 
-    const marks = [say.mark, ...say.hints.slice(0, rungs).map((h) => h.mark)].filter(
-      (m): m is string => m !== undefined,
-    )
-    host.mark(new Map(say.uri ? [[say.uri, marks]] : []))
-    // The work is in another tab: say so, and point at it. Not when that
-    // tab is hidden because the reader chose another language.
-    const elsewhere =
-      say.uri !== undefined && say.uri !== host.activeUri() && host.isVisible(say.uri)
+    // The work is in another tab: say so, and point at it. In another
+    // language that is the tab standing for the file.
+    const tab = say.uri === undefined ? undefined : host.shownUri(say.uri)
     const waiting = say.ask === undefined && say.until !== undefined
-    const point = elsewhere && (waiting || marks.length > 0)
-    host.pointAt(point ? say.uri : undefined)
-    where.textContent = point && say.uri ? `Open ${host.nameOf(say.uri)}` : ''
+    const point = tab !== undefined && tab !== host.activeUri() && waiting ? tab : undefined
+    host.pointAt(point)
+    where.textContent = point ? `Open ${host.nameOf(point)}` : ''
+    // "Start over" shares the last row of buttons. With no buttons it gets its own.
+    panel.toggleAttribute('data-bare', say.answers.length === 0 && !next)
   }
 
   for (const say of says) {

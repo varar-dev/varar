@@ -6,7 +6,6 @@ import { hashSource } from '@varar/core'
 import { basicSetup, EditorView, minimalSetup } from 'codemirror'
 import { flashExtension, type GenerateSnippet, stepGenAffordance } from '../lib/cm-generate-step.ts'
 import { CM_LANGUAGE, markdownHighlight } from '../lib/cm-languages.ts'
-import { marksExtension, setMarks } from '../lib/cm-marks.ts'
 import { setDrift, setRunResults, varRunExtension } from '../lib/cm-run.ts'
 import { semanticTokens } from '../lib/cm-semantic-tokens.ts'
 import { varEditorThemeExt } from '../lib/cm-var-theme.ts'
@@ -245,6 +244,17 @@ function mountEditor(editorEl: HTMLElement): void {
   const fileVisible = (uri: string): boolean => {
     const lang = langOfPath(uri)
     return lang === undefined || lang === effectiveLang()
+  }
+
+  // The tab that stands for a file in the language on display: the file
+  // itself, or the one at the same position among that language's files
+  // (pharmacy.ts is Pharmacy.java to a Java reader).
+  const shownUri = (uri: string): string => {
+    if (fileVisible(uri)) return uri
+    const lang = langOfPath(uri)
+    const own = files.filter((f) => langOfPath(f.uri) === lang)
+    const shown = files.filter((f) => langOfPath(f.uri) === effectiveLang())
+    return shown[own.findIndex((f) => f.uri === uri)]?.uri ?? uri
   }
 
   // Debounced run across this editor's own files — each <Editor> instance is
@@ -492,7 +502,6 @@ function mountEditor(editorEl: HTMLElement): void {
         ? basicSetup
         : [minimalSetup, wantLineNumbers ? lineNumbers() : [], wantFolding ? foldGutter() : []]
     const ext = [setup, language, varEditorThemeExt(), varTokenTheme, autoRun, flashExtension()]
-    if (guided) ext.push(marksExtension())
     if (fileLang === undefined || fileLang === 'ts') {
       // Oaths and TypeScript get the language server (diagnostics, semantic
       // tokens). The other languages are read-only showcases of the same
@@ -543,6 +552,23 @@ function mountEditor(editorEl: HTMLElement): void {
 
   mount.appendChild(versionBtn)
   mount.appendChild(driftBtn)
+  // What the pair points at a tab with: a flag above it. The tab itself keeps
+  // its look, so it never passes for the open one.
+  const flag = document.createElement('div')
+  flag.className = 'fe-flag'
+  flag.textContent = 'Open this file'
+  flag.setAttribute('aria-hidden', 'true') // the pair says it in words too
+  flag.hidden = true
+  tabsEl.appendChild(flag)
+  let pointed: string | undefined
+  const placeFlag = (): void => {
+    const btn = pointed === undefined ? undefined : tabButtons.get(pointed)
+    flag.hidden = btn === undefined
+    if (!btn) return
+    flag.style.left = `${btn.offsetLeft + btn.offsetWidth / 2}px`
+    flag.style.top = `${btn.offsetTop}px`
+  }
+  if (guided) window.addEventListener('resize', placeFlag)
   // The <Say> children: a pair under the editor that talks the reader through
   // a tutorial (scripts/editor-pair.ts). It needs these few things done here.
   pair = mountPair(editorEl, {
@@ -552,20 +578,19 @@ function mountEditor(editorEl: HTMLElement): void {
         : files.find((f) => filenameOf(f.uri) === name)?.uri,
     nameOf: filenameOf,
     activeUri: () => activeUri,
-    isVisible: fileVisible,
+    shownUri,
     apply(uri, label) {
       const file = files.find((f) => f.uri === uri)
       const view = views.get(uri)
       const doc = file?.versions?.find((v) => v.label === label)?.doc
       if (!view || doc === undefined) return
-      if (fileVisible(uri)) showFile(uri, false)
+      const shown = shownUri(uri)
+      if (fileVisible(shown)) showFile(shown, false)
       void replayTo(view, doc, delayMs)
     },
-    mark(marks) {
-      for (const [uri, view] of views) view.dispatch({ effects: setMarks.of(marks.get(uri) ?? []) })
-    },
     pointAt(uri) {
-      for (const [u, btn] of tabButtons) btn.classList.toggle('fe-ring', u === uri)
+      pointed = uri
+      placeFlag()
     },
     // Every file back to how the page had it, and the first tab open.
     reset() {

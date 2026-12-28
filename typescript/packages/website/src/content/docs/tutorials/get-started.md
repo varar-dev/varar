@@ -7,7 +7,7 @@ Placeholder. To cover:
 - Prerequisites per language (`<LangPrerequisites>`)
 - Install (`<LangCommand>`)
 - `varar.config.json` (`<LangConfigure>`)
-- Write a three-sentence oath about the store
+- Write a three-sentence oath about the pharmacy
 - Run it with your own test framework and see it fail on purpose
 - Write one stimulus and one sensor
 - See the oath kept

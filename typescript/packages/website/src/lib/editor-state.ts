@@ -17,7 +17,7 @@ export type RunState = {
 export const EDITOR_STATE_EVENT = 'varar:editor-state'
 
 // The name a page uses for a file: `oath` for the Markdown oath, otherwise the
-// file name without its extensions (`src/store.ts` is `store`).
+// file name without its extensions (`src/pharmacy.ts` is `pharmacy`).
 export function fileKey(uri: string): string {
   const name = uri.replace(/^.*\//, '')
   return name.endsWith('.md') ? 'oath' : name.replace(/\..*$/, '')
@@ -37,8 +37,8 @@ export function matchingVersion(
 //
 //   result   `kept` or `broken`: what the last run made of the oath
 //   drift    `true` or `false`: whether the last run reported drift
-//   tab      the name of the open file (`store.ts`)
-//   oath, store, …   the label of the <Version> a versioned file's text equals
+//   tab      the name of the open file (`pharmacy.ts`)
+//   oath, pharmacy, …   the label of the <Version> a versioned file's text equals
 //   and every answer the reader gave, under the name its <Say ask="…"> chose.
 export type Facts = Readonly<Record<string, string>>
 
@@ -67,8 +67,6 @@ export function holds(facts: Facts, condition: Condition): boolean {
 
 // One rung of help. Each press of the help button gives the next one.
 export type HintSpec = {
-  // Text in the step's file to mark.
-  readonly mark?: string
   // The label of a version of the step's file to type in for the reader.
   readonly apply?: string
 }
@@ -77,20 +75,15 @@ export type HintSpec = {
 // With `ask` it is done when the reader picks an <Answer>; with `until`, when
 // the editor is in that state. With neither it is never done: the last word.
 export type SaySpec = {
-  readonly phase?: string
   readonly ask?: string
-  // A file name (`store.ts`); left out, the oath. Its tab is pointed out
+  // A file name (`pharmacy.ts`); left out, the oath. Its tab is pointed out
   // while another is open.
   readonly file?: string
-  // Text in that file to mark for as long as this is the current <Say>.
-  readonly mark?: string
   readonly until?: Condition
   readonly answers: ReadonlyArray<string>
   readonly whens: ReadonlyArray<Condition>
   readonly hints: ReadonlyArray<HintSpec>
 }
-
-export const PHASES = ['use', 'modify', 'create'] as const
 
 export function isDone(say: SaySpec, facts: Facts): boolean {
   if (say.ask !== undefined) return facts[say.ask] !== undefined
@@ -105,16 +98,9 @@ export function currentSay(says: ReadonlyArray<SaySpec>, from: number, facts: Fa
   return i
 }
 
-// The phase showing at `index`: a <Say> without one is in the phase before it.
-export function phaseAt(says: ReadonlyArray<SaySpec>, index: number): string | undefined {
-  return says.slice(0, index + 1).findLast((s) => s.phase !== undefined)?.phase
-}
-
 export type EditorFile = {
   readonly name: string
   readonly isOath: boolean
-  // Text of every version of the file (one entry when it has no versions).
-  readonly docs: ReadonlyArray<string>
   readonly labels: ReadonlyArray<string>
 }
 
@@ -151,19 +137,10 @@ export function scriptProblems(
   return says.flatMap((say, i) => {
     const problems: string[] = []
     const file = files.find((f) => (say.file === undefined ? f.isOath : f.name === say.file))
-    const marked = (text: string): void => {
-      if (file && !file.docs.some((d) => d.includes(text))) {
-        problems.push(`no version of ${file.name} contains "${text}"`)
-      }
-    }
     if (!file) {
       const have = files.map((f) => f.name).join(', ')
       problems.push(`no file "${say.file ?? 'oath'}" (have: ${have})`)
     }
-    if (say.phase !== undefined && !(PHASES as ReadonlyArray<string>).includes(say.phase)) {
-      problems.push(`phase "${say.phase}" is none of: ${PHASES.join(', ')}`)
-    }
-    if (say.mark !== undefined) marked(say.mark)
     if (say.ask !== undefined) {
       if (say.until !== undefined) problems.push('has both ask and until: choose one')
       if (say.answers.length < 2) problems.push(`asks "${say.ask}" with fewer than two <Answer>s`)
@@ -187,7 +164,6 @@ export function scriptProblems(
     }
     for (const when of say.whens) problems.push(...conditionProblems('<When>', when))
     for (const hint of say.hints) {
-      if (hint.mark !== undefined) marked(hint.mark)
       if (
         hint.apply !== undefined &&
         file &&

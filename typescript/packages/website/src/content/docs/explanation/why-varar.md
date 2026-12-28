@@ -4,7 +4,7 @@ title: Why Varar
 
 Placeholder. To cover:
 
-- Code shows what, never why: the bug that is not a bug (cancelling an order keeps the discount code used)
+- Code shows what, never why: the bug that is not a bug (returned medicine is refunded but never restocked)
 - Docs know why, but go stale
 - What an agent does first in a codebase, and what it has to guess
 - Problem and solution: code is a lossy record of the problem

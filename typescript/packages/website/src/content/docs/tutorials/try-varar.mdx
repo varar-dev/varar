@@ -1,82 +1,64 @@
 ---
-title: Try Varar in your browser
+title: Try Varar
 ---
 
-import StoreEditor from '$components/examples/StoreEditor.astro'
+import PharmacyEditor from '$components/examples/PharmacyEditor.astro'
 import Answer from '$components/Answer.astro'
 import Hint from '$components/Hint.astro'
 import Say from '$components/Say.astro'
 import When from '$components/When.astro'
 
-Imagine you're in a team building an online store. As any good store, you have discount codes to attract customers.
-But someone has figured out that they can reuse discount codes indefinitely. Maybe nobody in the team thought about this,
-or perhaps it slipped through the cracks.
+You work for a pharmacy. The `returns.md` file below describes how returned medicine is handled.
 
-Our documentation for discounts (`discounts.md`) says that once a discount code is used needs to be updated to capture the new insight that codes must be single use.
+<PharmacyEditor start="flawed">
+  <Say ask="flaw">
+    What do you think? Should the pharmacy have 10 boxes now?
 
-Click the button in the editor to change the documentation.
-
-<StoreEditor start="flawed">
-  <Say phase="use" ask="flaw">
-    Placeholder: the oath is kept. Ask whether "cancel, then reuse the code" is a rule you want.
-
-    <Answer value="no">No, she can reuse it forever</Answer>
-    <Answer value="yes">Yes, that is fine</Answer>
+    <Answer value="no">No</Answer>
+    <Answer value="yes">Yes</Answer>
   </Say>
 
-  <Say phase="modify" ask="prediction">
-    <When flaw="yes">Placeholder: look again (order, cancel, order: one code works forever).</When>
-    <When flaw="no">Placeholder: confirm what they saw.</When>
+  <Say until={{ result: 'broken' }}>
+    <When flaw="yes">Nope, we can't restock it.</When>
+    <When flaw="no">Good call!</When>
+    Nobody knows how the returned medicine was stored. We'd be breaking the law if we restocked it.
 
-    Placeholder: we are about to make the oath say "rejected"; the code stays as it is. Ask what will happen.
+    Change 10 to 9 in the last sentence.
 
-    <Answer value="broken">The oath is broken</Answer>
-    <Answer value="kept">The oath stays kept</Answer>
-    <Answer value="fixed">The code gets fixed for me</Answer>
-  </Say>
-
-  <Say mark="accepted" until={{ result: 'broken' }}>
-    Placeholder: change "accepted" to "rejected". Full help: the word is marked and typing it is on offer.
-
-    <Hint apply="Codes are single use" />
+    <Hint apply="Returns are never restocked" />
   </Say>
 
   <Say ask="fix">
-    <When prediction="broken">Placeholder: broken, as predicted.</When>
-    <When prediction="kept">Placeholder: broken; they expected kept.</When>
-    <When prediction="fixed">Placeholder: broken; nothing fixed the code.</When>
+    Now that you changed the oath, it's broken. How should we fix it?
 
-    Placeholder: Varar can say the docs and the code disagree, not which one is right. Ask which one to fix.
-
-    <Answer value="code">The code</Answer>
-    <Answer value="oath">The oath</Answer>
+    <Answer value="oath">Revert the oath to 10</Answer>
+    <Answer value="code">Change the code</Answer>
   </Say>
 
-  <Say file="store.ts" until={{ result: 'kept' }}>
-    <When fix="code">Placeholder: yes, the oath states the rule we want and the code is behind.</When>
-    <When fix="oath">Placeholder: putting the oath back brings the hole back; here it is the code.</When>
+  <Say file="pharmacy.ts" until={{ result: 'kept' }}>
+    <When fix="code">Correct! The oath states the rule we want and the code must change.</When>
+    <When fix="oath">Incorrect. We'd be breaking the law. We have to change the code.</When>
 
-    Placeholder: find the line that gives the code back and delete it. Faded help: nothing is marked.
+    Placeholder: find the line that restocks a return and delete it.
 
-    <Hint>Placeholder: it happens when an order is cancelled.</Hint>
-    <Hint mark="this.#usedCodes.delete(code)">Placeholder: it is the marked line.</Hint>
-    <Hint apply="Keep the code used" />
+    <Hint>Placeholder: it happens when an order is returned.</Hint>
+    <Hint apply="Never restock a return" />
   </Say>
 
-  <Say phase="create">
-    <When store="Keep the code used">Placeholder: kept again, and the code changed to match the oath.</When>
-    <When oath="Codes come back on cancel">Placeholder: kept again, because the oath was put back. The hole is back too.</When>
+  <Say>
+    <When pharmacy="Never restock a return">Placeholder: kept again, and the code changed to match the oath.</When>
+    <When oath="Unopened returns are restocked">Placeholder: kept again, because the oath was put back. The wrong rule is back too.</When>
 
     Placeholder: recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
   </Say>
-</StoreEditor>
+</PharmacyEditor>
 
 Placeholder. To cover:
 
 - Goal 1: get a feel for how Varar works
 - Goal 2: see that sometimes a human has to decide which is right, the code or the docs
-- The editor starts green: the oath says cancelling gives the code back, and the code does that
-- Exercise 1: recognise the flaw in the design (order, cancel, reuse the code forever) and change the oath
+- The editor starts green: the oath says an unopened return goes back in stock, and the code does that
+- Exercise 1: recognise the flaw in the design (nobody knows how returned medicine was stored) and change the oath
 - The oath is now broken: read the failure where it lands, on the sentence
 - Exercise 2: make the oath kept again. The reader chooses which file to change
 - The tool can tell you the docs and the code disagree, not which one is right

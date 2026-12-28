@@ -405,8 +405,8 @@ are listed only as places to look up facts). Files are under
 
 - **Old pages** are public under `/old/`, bannered, out of search, the sitemap
   and `llms-small.txt`. Breaking old links is accepted: there are no redirects.
-- **Running example:** the online store with discount codes, as in the video
-  series. Deep Thought may stay for explaining sensors.
+- **Running example:** the online pharmacy, as in the video series: it starts
+  with returned medicine that is never restocked. Deep Thought may stay for explaining sensors.
 - **Interactive editor:** use `<Editor>` where it helps, discreetly: the
   browser tutorial, the sensors section of *Steps*, the non-developer guide.
 - **Stimuli and sensors** are sections of *Steps*, not pages of their own.
@@ -419,8 +419,8 @@ are listed only as places to look up facts). Files are under
 - [x] Sidebar replaced; old redirects removed; `Old docs` group added.
 - [x] Front page links repointed.
 - [x] `language-coverage.test.ts` reads `old/reference/example-projects.mdx`.
-- [x] Store example: `discounts.md`, `store` and `discounts.steps` in every
-  `examples/` project except `typescript-vitest-levels`; `StoreEditor.astro`
+- [x] Pharmacy example: `returns.md`, `pharmacy` and `returns.steps` in every
+  `examples/` project except `typescript-vitest-levels`; `PharmacyEditor.astro`
   shows it, placed on `tutorials/try-varar`.
 - [ ] Links to varar.dev from outside the website (`agents/` skills, READMEs,
   ADRs) still name old slugs. Fix each when its new page exists.

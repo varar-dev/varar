@@ -16,8 +16,8 @@ type Ctx struct {
 	Fee     Money
 	Granted bool
 
-	// discounts
-	Store   *Store
-	Code    string
-	Outcome string
+	// returns
+	Pharmacy *Pharmacy
+	Item     string
+	Order    Order
 }

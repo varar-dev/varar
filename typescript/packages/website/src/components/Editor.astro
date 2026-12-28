@@ -49,7 +49,7 @@ if (missing.length > 0) {
   )
 }
 
-// A <Say> script that names a file, a version, an answer or a piece of text
+// A <Say> script that names a file, a version or an answer
 // the editor does not have would leave the pair stuck or pointing at nothing,
 // in the browser, with nothing failing here. Fail the build instead.
 const fileBlocks = slotHtml
@@ -62,7 +62,6 @@ const editorFiles: ReadonlyArray<EditorFile> = fileBlocks.map((block) => {
   return {
     name: uri.replace(/^.*\//, ''),
     isOath: uri.endsWith('.md'),
-    docs: [...block.matchAll(/data-doc="([^"]*)"/g)].map((m) => decodeEntities(m[1])),
     // Versions the reader can reach: a file in another language than
     // TypeScript is a read-only showcase that follows the one that runs.
     labels:
@@ -181,28 +180,37 @@ if (unresolved.length > 0) {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 11rem;
-    padding: 14px 18px 16px;
+    position: relative;
+    padding: 14px 18px;
     background: var(--ink);
     color: var(--surface);
   }
-  .fe-pair-head, .fe-pair-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .fe-pair-head { font-family: var(--sl-font-mono); font-size: 12px; }
-  .fe-pair-who { margin-right: 8px; }
-  .fe-pair-phase { padding: 1px 8px; border: 1px solid currentColor; opacity: 0.55; }
-  .fe-pair-phase[aria-current] { background: var(--surface); color: var(--ink); opacity: 1; font-weight: 700; }
+  .fe-pair-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  /* Nothing to press and no tab to open: no empty row. */
+  .fe-pair-foot:not(:has(button:not([hidden]))) { display: none; }
   .fe-pair-words { font-size: 16px; }
   .fe-pair-words:focus { outline: none; }
   .fe-pair .fe-say { margin-top: 0; }
   .fe-pair .fe-say:not([data-current]) { display: none; }
   .fe-pair .fe-when-if { display: none; }
+  /* A <When> runs on into the line after it. Only a blank line in the page
+     starts a new paragraph. */
+  .fe-pair .fe-when:not([hidden]), .fe-pair .fe-when + p { display: inline; }
+  .fe-pair .fe-when:not([hidden])::after { content: ' '; }
   .fe-pair .fe-hint:not([data-given]) { display: none; }
   .fe-pair .fe-hint { padding-left: 10px; border-left: 3px solid currentColor; }
   .fe-pair .fe-answer { border-color: var(--surface); background: var(--surface); color: var(--ink); }
   .fe-pair .fe-answer:hover { opacity: 0.85; }
   .fe-pair-foot { margin-top: auto; font-size: 14px; }
-  .fe-pair-where { font-family: var(--sl-font-mono); font-weight: 700; }
-  .fe-pair-where:not(:empty)::before { content: '\2191\00a0'; }
+  /* Heard, not seen: the flag above the tab says it to the eye. */
+  .fe-pair-where {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .fe-pair-help, .fe-pair-again {
     min-height: 40px;
     border-radius: 0;
@@ -212,26 +220,54 @@ if (unresolved.length > 0) {
     cursor: pointer;
   }
   .fe-pair-help { padding: 0 14px; border: 1px solid currentColor; }
-  .fe-pair-again { margin-left: auto; padding: 0 4px; border: 0; text-decoration: underline; }
+  .fe-pair-again {
+    position: absolute;
+    right: 18px;
+    bottom: 14px;
+    padding: 0 4px;
+    border: 0;
+    font-size: 14px;
+    text-decoration: underline;
+  }
+  .fe-pair[data-bare] .fe-pair-again { position: static; align-self: flex-end; }
   .fe-pair button:focus-visible { outline: 2px solid var(--surface); outline-offset: 2px; }
   @media print {
     .fe-pair .fe-say:not([data-current]), .fe-pair .fe-when-if { display: revert; }
     .fe-pair .fe-hint:not([data-given]) { display: block; }
+    .fe-pair .fe-when:not([hidden]), .fe-pair .fe-when + p { display: block; }
   }
 
-  /* What the pair points at: a piece of text, or a tab to open. */
-  .file-editor .cm-pair-mark, .file-editor .fe-ring {
-    outline: 2px solid var(--ed-text);
-    outline-offset: 2px;
-    animation: fe-point 900ms ease-out 3;
+  /* What the pair points at: a flag above the tab to open, in the pair's own
+     colours. It bobs three times, then rests. */
+  .file-editor[data-guided] { margin-top: 2.75rem; }
+  .file-editor[data-guided] .fe-tabs { position: relative; }
+  .fe-flag {
+    position: absolute;
+    z-index: 5;
+    padding: 5px 8px;
+    transform: translate(-50%, calc(-100% - 8px));
+    background: var(--ink);
+    color: var(--surface);
+    font: 700 12px/1 var(--sl-font-mono);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: fe-bob 700ms ease-in-out 3;
   }
-  .file-editor .fe-ring { opacity: 1; outline-offset: -2px; }
-  @keyframes fe-point {
-    from { box-shadow: 0 0 0 0 var(--ed-text); }
-    to { box-shadow: 0 0 0 8px transparent; }
+  .fe-flag::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top-color: var(--ink);
+    border-bottom: 0;
+  }
+  @keyframes fe-bob {
+    50% { transform: translate(-50%, calc(-100% - 14px)); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .file-editor .cm-pair-mark, .file-editor .fe-ring { animation: none; }
+    .fe-flag { animation: none; }
   }
 </style>
 <script>

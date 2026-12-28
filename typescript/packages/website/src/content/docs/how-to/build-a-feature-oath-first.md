@@ -4,7 +4,7 @@ title: Build a feature oath-first
 
 Placeholder. To cover:
 
-- Store example: discount codes expire after 30 days
+- Pharmacy example: discount codes expire after 30 days
 - Describe the rule and its reason
 - Write the oath, or review the one the agent wrote
 - Let the agent run it and code until it is kept

@@ -1,17 +1,14 @@
 ---
 // One rung of help inside a <Say>. The pair has one help button; each press
 // gives the next <Hint>, in the order they are written. So the help a reader
-// gets is as much as they ask for, and a lesson fades by writing fewer or
-// weaker rungs.
+// gets is as much as they ask for.
 //
 //   <Hint>…a nudge…</Hint>                  "Give me a hint"
-//   <Hint mark="some text">…</Hint>          "Show me where": marks that text
-//   <Hint apply="Keep the code used" />      "Type it for me": types in that
+//   <Hint apply="Never restock a return" />      "Type it for me": types in that
 //                                            version of the <Say>'s file
 interface Props {
-  mark?: string
   apply?: string
 }
-const { mark, apply } = Astro.props
+const { apply } = Astro.props
 ---
-<div class="fe-hint" data-hint={JSON.stringify({ mark, apply })}><slot /></div>
+<div class="fe-hint" data-hint={JSON.stringify({ apply })}><slot /></div>

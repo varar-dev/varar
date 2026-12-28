@@ -1,0 +1,171 @@
+---
+import Editor from '$components/Editor.astro'
+import File from '$components/File.astro'
+import Version from '$components/Version.astro'
+import pharmacyLogicCsharp from '$examples/csharp-vstest/src/Pharmacy.cs?raw'
+import pharmacyStepsCsharp from '$examples/csharp-vstest/steps/returns.steps.cs?raw'
+import pharmacyLogicDart from '$examples/dart-test/lib/pharmacy.dart?raw'
+import pharmacyStepsDart from '$examples/dart-test/test/varar/returns.steps.dart?raw'
+import pharmacyLogicGo from '$examples/go-gotest/pharmacy.go?raw'
+import pharmacyStepsGo from '$examples/go-gotest/returns.steps.go?raw'
+import pharmacyLogicJava from '$examples/java-junit-maven/src/main/java/examples/Pharmacy.java?raw'
+import pharmacyStepsJava from '$examples/java-junit-maven/src/test/java/varar/ReturnsSteps.java?raw'
+import pharmacyLogicKotlin from '$examples/kotlin-junit/src/main/kotlin/examples/Pharmacy.kt?raw'
+import pharmacyStepsKotlin from '$examples/kotlin-junit/src/test/kotlin/varar/returns.steps.kt?raw'
+import pharmacyLogicPython from '$examples/python-pytest/src/pharmacy_example/__init__.py?raw'
+import pharmacyStepsPython from '$examples/python-pytest/tests/varar/returns.steps.py?raw'
+import pharmacyLogicRuby from '$examples/ruby-rspec/lib/pharmacy.rb?raw'
+import pharmacyStepsRuby from '$examples/ruby-rspec/spec/varar/returns.steps.rb?raw'
+import pharmacyLogicRust from '$examples/rust-cargotest/src/pharmacy.rs?raw'
+import pharmacyStepsRust from '$examples/rust-cargotest/src/varar/returns.steps.rs?raw'
+import pharmacyLogicTypeScript from '$examples/typescript-vitest/src/pharmacy.ts?raw'
+import pharmacyStepsTypeScript from '$examples/typescript-vitest/src/varar/returns.steps.ts?raw'
+import returnsSource from '$examples/typescript-vitest/varar/returns.md?raw'
+
+interface Props {
+  // 'kept' (default): returned medicine is never restocked, in the oath and
+  // in the code.
+  // 'flawed': both agree that an unopened return goes back in stock. The oath
+  // is kept, but the rule it states is wrong, and the reader has to spot it.
+  start?: 'kept' | 'flawed'
+}
+const { start = 'kept' } = Astro.props
+
+function replaceOrThrow(source: string, from: string, to: string): string {
+  if (!source.includes(from)) {
+    throw new Error(`PharmacyEditor: the example no longer contains "${from}".`)
+  }
+  return source.replace(from, to)
+}
+
+// `source` with `added` as a new line under the line that is `statement`,
+// indented like it.
+function withLineUnder(source: string, statement: string, added: string): string {
+  const line = source.split('\n').find((l) => l.trim() === statement)
+  if (line === undefined) {
+    throw new Error(`PharmacyEditor: the example no longer has the line "${statement}".`)
+  }
+  const indent = line.slice(0, line.length - line.trimStart().length)
+  return source.replace(line, `${line}\n${indent}${added}`)
+}
+
+// The other design: a return goes back in stock. Each button names what the
+// next version does, not which design is right: that is the reader's call.
+// Every language gets both versions, so the tabs of a reader who picked
+// another language say the same as the TypeScript that runs.
+const destroyLabel = 'Never restock a return'
+const restockLabel = 'Restock a return'
+function pharmacyVersions(source: string, refunds: string, restocks: string) {
+  return order(
+    { label: destroyLabel, doc: source },
+    { label: restockLabel, doc: withLineUnder(source, refunds, restocks) },
+  )
+}
+const oathRestocksReturns = replaceOrThrow(
+  replaceOrThrow(
+    returnsSource,
+    "Returned medicine never goes back in stock, even unopened. Once it has\nleft the pharmacy, we can't know how it was stored.",
+    'Returned medicine goes back in stock when it comes back unopened.',
+  ),
+  'the pharmacy has 9 boxes left.',
+  'the pharmacy has 10 boxes left.',
+)
+
+function order<T>(kept: T, flawed: T): ReadonlyArray<T> {
+  return start === 'flawed' ? [flawed, kept] : [kept, flawed]
+}
+const oathVersions = order(
+  { label: 'Returns are never restocked', doc: returnsSource },
+  { label: 'Unopened returns are restocked', doc: oathRestocksReturns },
+)
+const pharmacy = {
+  ts: pharmacyVersions(
+    pharmacyLogicTypeScript,
+    'this.#refunded.add(order)',
+    'this.addStock(order.item, order.quantity)',
+  ),
+  csharp: pharmacyVersions(
+    pharmacyLogicCsharp,
+    '_refunded.Add(order);',
+    'AddStock(order.Item, order.Quantity);',
+  ),
+  dart: pharmacyVersions(
+    pharmacyLogicDart,
+    '_refunded.add(order);',
+    'addStock(order.item, order.quantity);',
+  ),
+  go: pharmacyVersions(
+    pharmacyLogicGo,
+    'p.refunded[order] = true',
+    'p.AddStock(order.Item, order.Quantity)',
+  ),
+  java: pharmacyVersions(
+    pharmacyLogicJava,
+    'refunded.add(order);',
+    'addStock(order.item(), order.quantity());',
+  ),
+  kotlin: pharmacyVersions(
+    pharmacyLogicKotlin,
+    'refunded.add(order)',
+    'addStock(order.item, order.quantity)',
+  ),
+  python: pharmacyVersions(
+    pharmacyLogicPython,
+    'self._refunded.add(order)',
+    'self.add_stock(order.item, order.quantity)',
+  ),
+  ruby: pharmacyVersions(
+    pharmacyLogicRuby,
+    '@refunded << order',
+    'add_stock(order.item, order.quantity)',
+  ),
+  rust: pharmacyVersions(
+    pharmacyLogicRust,
+    'self.refunded.insert(order.clone());',
+    'self.add_stock(&order.item, order.quantity);',
+  ),
+}
+---
+<Editor replayMs={1}>
+  <File uri="file:///returns.md">
+    {oathVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///src/varar/returns.steps.ts">{pharmacyStepsTypeScript}</File>
+  <File uri="file:///src/pharmacy.ts">
+    {pharmacy.ts.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.cs">{pharmacyStepsCsharp}</File>
+  <File uri="file:///Pharmacy.cs">
+    {pharmacy.csharp.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.dart">{pharmacyStepsDart}</File>
+  <File uri="file:///pharmacy.dart">
+    {pharmacy.dart.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.go">{pharmacyStepsGo}</File>
+  <File uri="file:///pharmacy.go">
+    {pharmacy.go.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///ReturnsSteps.java">{pharmacyStepsJava}</File>
+  <File uri="file:///Pharmacy.java">
+    {pharmacy.java.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.kt">{pharmacyStepsKotlin}</File>
+  <File uri="file:///Pharmacy.kt">
+    {pharmacy.kotlin.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.py">{pharmacyStepsPython}</File>
+  <File uri="file:///pharmacy_example.py">
+    {pharmacy.python.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.rb">{pharmacyStepsRuby}</File>
+  <File uri="file:///pharmacy.rb">
+    {pharmacy.ruby.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///returns.steps.rs">{pharmacyStepsRust}</File>
+  <File uri="file:///pharmacy.rs">
+    {pharmacy.rust.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <!-- <Say> children: the script of the pair under the editor. -->
+  <slot />
+</Editor>

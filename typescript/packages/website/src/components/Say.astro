@@ -5,19 +5,19 @@ import type { Condition } from '../lib/editor-state.ts'
 // at a time; a tutorial is a list of <Say>s, written as children of the
 // editor, in the order they are said:
 //
-//   <StoreEditor>
-//     <Say phase="use" ask="flaw">
+//   <PharmacyEditor>
+//     <Say ask="flaw">
 //       …a question…
 //       <Answer value="no">…</Answer>
 //       <Answer value="yes">…</Answer>
 //     </Say>
-//     <Say phase="modify" mark="accepted" until={{ result: 'broken' }}>
+//     <Say until={{ result: 'broken' }}>
 //       <When flaw="yes">…</When>
 //       …what to do…
 //       <Hint apply="Codes are single use" />
 //     </Say>
-//     <Say phase="create">…the last word…</Say>
-//   </StoreEditor>
+//     <Say>…the last word…</Say>
+//   </PharmacyEditor>
 //
 // The pair moves on when a <Say> is done, never on a Next button:
 //
@@ -25,20 +25,16 @@ import type { Condition } from '../lib/editor-state.ts'
 //           The answer is remembered under that name, for a later <When>.
 //   until   a state of the editor. Done when the editor is in it. Keys:
 //           `result` ('kept' | 'broken'), `drift` (true | false), `tab` (the
-//           open file, 'store.ts'), and a versioned file by name with the
-//           label its text must equal (`oath` is the Markdown oath; `store`
-//           is store.ts).
+//           open file, 'pharmacy.ts'), and a versioned file by name with the
+//           label its text must equal (`oath` is the Markdown oath; `pharmacy`
+//           is pharmacy.ts).
 //   neither  never done. Only the last <Say> may be like that.
 //
 // A <Say> that is already done when its turn comes is skipped, and the pair
 // never goes back.
 //
-//   file    the file this is about ('store.ts'); left out, the oath. While
+//   file    the file this is about ('pharmacy.ts'); left out, the oath. While
 //           another tab is open, the pair points at this one.
-//   mark    text in that file to mark while this is being said. Leave it out
-//           and put it on a <Hint> to make the reader look first.
-//   phase   'use' | 'modify' | 'create': where the reader is in the lesson.
-//           It lasts until a later <Say> names another.
 //
 // Inside go the words, and <Answer>, <When> and <Hint>. <Editor> fails the
 // build on a script that would get stuck or points at nothing. Without
@@ -47,11 +43,9 @@ interface Props {
   ask?: string
   until?: Readonly<Record<string, string | boolean>>
   file?: string
-  mark?: string
-  phase?: string
 }
-const { ask, until, file, mark, phase } = Astro.props
+const { ask, until, file } = Astro.props
 const condition: Condition | undefined =
   until && Object.fromEntries(Object.entries(until).map(([k, v]) => [k, String(v)]))
 ---
-<div class="fe-say" data-say={JSON.stringify({ ask, until: condition, file, mark, phase })}><slot /></div>
+<div class="fe-say" data-say={JSON.stringify({ ask, until: condition, file })}><slot /></div>
