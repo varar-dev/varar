@@ -14,7 +14,7 @@ public final class DiscountsSteps implements StepDefinitions<DiscountsSteps.Ctx>
         s.state(() -> new Ctx(new Store(), "", ""));
 
         s.stimulus("orders with {word}", (Ctx ctx, String code) -> new Ctx(ctx.store(), code, ctx.store().order(code)));
-        s.stimulus("cancels", (Ctx ctx) -> {
+        s.stimulus("cancels the order", (Ctx ctx) -> {
             ctx.store().cancel(ctx.code());
             return ctx;
         });

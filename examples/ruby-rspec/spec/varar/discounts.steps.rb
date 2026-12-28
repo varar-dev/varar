@@ -8,7 +8,7 @@ steps(-> { { store: Store.new, code: '', outcome: '' } }) do
     state.merge(code: code, outcome: state[:store].order(code))
   end
 
-  stimulus('cancels') do |state|
+  stimulus('cancels the order') do |state|
     state[:store].cancel(state[:code])
     state
   end

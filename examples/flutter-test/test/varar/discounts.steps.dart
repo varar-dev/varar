@@ -13,7 +13,7 @@ final discounts =
           outcome: state.store.order(code),
         ),
       )
-      ..stimulus('cancels', (Ctx state) {
+      ..stimulus('cancels the order', (Ctx state) {
         state.store.cancel(state.code);
         return state;
       })

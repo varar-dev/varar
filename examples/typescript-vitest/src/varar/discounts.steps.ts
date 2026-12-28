@@ -9,7 +9,7 @@ stimulus('orders with {word}', (state, code) => ({
   outcome: state.store.order(code),
 }))
 
-stimulus('cancels', (state) => {
+stimulus('cancels the order', (state) => {
   state.store.cancel(state.code)
   return state
 })

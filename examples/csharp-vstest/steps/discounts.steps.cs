@@ -17,7 +17,7 @@ public static class DiscountsSteps
             return ctx with { Code = code.AsString(), Outcome = ctx.Store.Order(code.AsString()) };
         });
 
-        s.Stimulus("cancels", state =>
+        s.Stimulus("cancels the order", state =>
         {
             var ctx = (Ctx)state;
             ctx.Store.Cancel(ctx.Code);

@@ -9,7 +9,7 @@ func registerDiscounts(s *varar.Steps[Ctx]) {
 		return ctx, nil
 	})
 
-	s.Stimulus("cancels", func(ctx Ctx) (Ctx, error) {
+	s.Stimulus("cancels the order", func(ctx Ctx) (Ctx, error) {
 		ctx.Store.Cancel(ctx.Code)
 		return ctx, nil
 	})

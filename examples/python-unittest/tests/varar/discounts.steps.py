@@ -9,7 +9,7 @@ def _(state, code):
     return {**state, "code": code, "outcome": state["store"].order(code)}
 
 
-@stimulus("cancels")
+@stimulus("cancels the order")
 def _(state):
     state["store"].cancel(state["code"])
     return state

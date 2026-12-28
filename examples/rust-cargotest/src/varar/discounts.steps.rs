@@ -8,7 +8,7 @@ pub fn register(s: &mut Steps<Ctx>) {
         Ok(ctx)
     });
 
-    s.stimulus("cancels", |mut ctx: Ctx| {
+    s.stimulus("cancels the order", |mut ctx: Ctx| {
         ctx.store.cancel(&ctx.code);
         Ok(ctx)
     });

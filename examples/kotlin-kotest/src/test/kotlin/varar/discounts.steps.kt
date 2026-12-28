@@ -12,7 +12,7 @@ data class DiscountsCtx(val store: Store = Store(), val code: String = "", val o
 val discountsSteps =
     steps(::DiscountsCtx) {
         stimulus("orders with {word}") { code: String -> copy(code = code, outcome = store.order(code)) }
-        stimulus("cancels") {
+        stimulus("cancels the order") {
             store.cancel(code)
             this
         }
