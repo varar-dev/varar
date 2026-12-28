@@ -3,8 +3,73 @@ title: Try Varar in your browser
 ---
 
 import StoreEditor from '$components/examples/StoreEditor.astro'
+import Answer from '$components/Answer.astro'
+import Hint from '$components/Hint.astro'
+import Say from '$components/Say.astro'
+import When from '$components/When.astro'
 
-<StoreEditor start="flawed" />
+Imagine you're in a team building an online store. As any good store, you have discount codes to attract customers.
+But someone has figured out that they can reuse discount codes indefinitely. Maybe nobody in the team thought about this,
+or perhaps it slipped through the cracks.
+
+Our documentation for discounts (`discounts.md`) says that once a discount code is used needs to be updated to capture the new insight that codes must be single use.
+
+Click the button in the editor to change the documentation.
+
+<StoreEditor start="flawed">
+  <Say phase="use" ask="flaw">
+    Placeholder: the oath is kept. Ask whether "cancel, then reuse the code" is a rule you want.
+
+    <Answer value="no">No, she can reuse it forever</Answer>
+    <Answer value="yes">Yes, that is fine</Answer>
+  </Say>
+
+  <Say phase="modify" ask="prediction">
+    <When flaw="yes">Placeholder: look again (order, cancel, order: one code works forever).</When>
+    <When flaw="no">Placeholder: confirm what they saw.</When>
+
+    Placeholder: we are about to make the oath say "rejected"; the code stays as it is. Ask what will happen.
+
+    <Answer value="broken">The oath is broken</Answer>
+    <Answer value="kept">The oath stays kept</Answer>
+    <Answer value="fixed">The code gets fixed for me</Answer>
+  </Say>
+
+  <Say mark="accepted" until={{ result: 'broken' }}>
+    Placeholder: change "accepted" to "rejected". Full help: the word is marked and typing it is on offer.
+
+    <Hint apply="Codes are single use" />
+  </Say>
+
+  <Say ask="fix">
+    <When prediction="broken">Placeholder: broken, as predicted.</When>
+    <When prediction="kept">Placeholder: broken; they expected kept.</When>
+    <When prediction="fixed">Placeholder: broken; nothing fixed the code.</When>
+
+    Placeholder: Varar can say the docs and the code disagree, not which one is right. Ask which one to fix.
+
+    <Answer value="code">The code</Answer>
+    <Answer value="oath">The oath</Answer>
+  </Say>
+
+  <Say file="store.ts" until={{ result: 'kept' }}>
+    <When fix="code">Placeholder: yes, the oath states the rule we want and the code is behind.</When>
+    <When fix="oath">Placeholder: putting the oath back brings the hole back; here it is the code.</When>
+
+    Placeholder: find the line that gives the code back and delete it. Faded help: nothing is marked.
+
+    <Hint>Placeholder: it happens when an order is cancelled.</Hint>
+    <Hint mark="this.#usedCodes.delete(code)">Placeholder: it is the marked line.</Hint>
+    <Hint apply="Keep the code used" />
+  </Say>
+
+  <Say phase="create">
+    <When store="Keep the code used">Placeholder: kept again, and the code changed to match the oath.</When>
+    <When oath="Codes come back on cancel">Placeholder: kept again, because the oath was put back. The hole is back too.</When>
+
+    Placeholder: recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
+  </Say>
+</StoreEditor>
 
 Placeholder. To cover:
 
@@ -13,7 +78,7 @@ Placeholder. To cover:
 - The editor starts green: the oath says cancelling gives the code back, and the code does that
 - Exercise 1: recognise the flaw in the design (order, cancel, reuse the code forever) and change the oath
 - The oath is now broken: read the failure where it lands, on the sentence
-- Exercise 2: change `store.ts` so the oath is kept again
+- Exercise 2: make the oath kept again. The reader chooses which file to change
 - The tool can tell you the docs and the code disagree, not which one is right
 - One line on what just happened
 - Next: Your first oath, Why Varar

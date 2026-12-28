@@ -17,5 +17,8 @@ public sealed class Store
         return "accepted";
     }
 
-    public void Cancel(string code) => _orders.Remove(code);
+    public void Cancel(string code)
+    {
+        _orders.Remove(code);
+    }
 }

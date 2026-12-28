@@ -1,4 +1,5 @@
 ---
+import { type EditorFile, type SaySpec, scriptProblems } from '../lib/editor-state.ts'
 import { unresolvedRelativeImports } from '../lib/module-resolution.ts'
 import { langOfPath, SITE_LANGS, type SiteLang } from '../lib/site-lang'
 import { decodeEntities } from '../lib/step-highlight.js'
@@ -48,13 +49,53 @@ if (missing.length > 0) {
   )
 }
 
+// A <Say> script that names a file, a version, an answer or a piece of text
+// the editor does not have would leave the pair stuck or pointing at nothing,
+// in the browser, with nothing failing here. Fail the build instead.
+const fileBlocks = slotHtml
+  .split('<div data-var-file')
+  .slice(1)
+  // What is written after the last file is the script, not part of that file.
+  .map((block) => block.split('class="fe-say"')[0] ?? '')
+const editorFiles: ReadonlyArray<EditorFile> = fileBlocks.map((block) => {
+  const uri = block.match(/data-uri="([^"]*)"/)?.[1] ?? ''
+  return {
+    name: uri.replace(/^.*\//, ''),
+    isOath: uri.endsWith('.md'),
+    docs: [...block.matchAll(/data-doc="([^"]*)"/g)].map((m) => decodeEntities(m[1])),
+    // Versions the reader can reach: a file in another language than
+    // TypeScript is a read-only showcase that follows the one that runs.
+    labels:
+      (langOfPath(uri) ?? 'ts') === 'ts'
+        ? [...block.matchAll(/data-label="([^"]*)"/g)].map((m) => decodeEntities(m[1]))
+        : [],
+  }
+})
+// The script, read off the rendered HTML in the order it is written: an
+// <Answer>, <When> or <Hint> belongs to the <Say> before it.
+const says: SaySpec[] = []
+for (const m of slotHtml.matchAll(/data-(say|answer|when|hint)="([^"]*)"/g)) {
+  const value = decodeEntities(m[2])
+  const say = says.at(-1)
+  if (m[1] === 'say') says.push({ ...JSON.parse(value), answers: [], whens: [], hints: [] })
+  else if (!say) throw new Error('<Editor>: <Answer>, <When> and <Hint> go inside a <Say>.')
+  else if (m[1] === 'answer') says[says.length - 1] = { ...say, answers: [...say.answers, value] }
+  else if (m[1] === 'when')
+    says[says.length - 1] = { ...say, whens: [...say.whens, JSON.parse(value)] }
+  else says[says.length - 1] = { ...say, hints: [...say.hints, JSON.parse(value)] }
+}
+const problems = scriptProblems(says, editorFiles)
+if (problems.length > 0) {
+  throw new Error(`<Editor> has a script the pair cannot follow:\n${problems.join('\n')}`)
+}
+
 // The TypeScript tabs are the ones the browser runner actually executes, and a
 // relative import between them resolves against the *mounted* uris — not the
 // paths the files have in examples/. Mount a steps file one directory off and
 // its `import … from '../library.ts'` dies at run time, in the browser, with
 // nothing failing here. So check it here: every relative import in a mounted
 // .ts file must resolve to another mounted tab.
-const tsFiles = [...slotHtml.split('<div data-var-file').slice(1)]
+const tsFiles = fileBlocks
   .map((block) => ({
     path: (block.match(/data-uri="([^"]*)"/)?.[1] ?? '').replace(/^file:\/\/\/?/, ''),
     // Both shapes carry the document in a data-doc attribute: the plain <File>
@@ -90,7 +131,12 @@ if (unresolved.length > 0) {
     data-define={String(define)}
     data-replay-ms={String(replayMs)}
   ></div>
-  <div hidden set:html={slotHtml} />
+  <!--
+    The files are hidden one by one. The <Say> script is not: without
+    JavaScript (and for search, agents and llms.txt) it reads as a list under
+    the editor. Once mounted, the pair shows one <Say> at a time.
+  -->
+  <div class="fe-script" set:html={slotHtml} />
 </figure>
 <style>
   /*
@@ -105,6 +151,88 @@ if (unresolved.length > 0) {
    */
   .cm-mount :global(.cm-editor) { font-size: 15px; line-height: normal; }
   .cm-mount :global(.cm-editor.cm-focused) { outline: none; }
+</style>
+<style is:global>
+  /*
+   * The pair: the <Say> script under the editor. Its colours are the page's
+   * ink and surface swapped, so it stands apart from the code in both themes.
+   */
+  .fe-script { font-size: 15px; line-height: 1.5; }
+  .fe-say { margin-top: 0.75rem; }
+  .fe-say > * { margin: 0; }
+  .fe-say > * + * { margin-top: 0.4em; }
+  .fe-say ul, .fe-say ol { padding-left: 1.2em; list-style: revert; }
+  .fe-say code { font-family: var(--sl-font-mono); font-size: 0.92em; }
+  .fe-answer {
+    min-height: 40px;
+    margin: 0.4em 0.5em 0 0;
+    padding: 0 14px;
+    border: 1px solid currentColor;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .fe-hint:empty { display: none; }
+
+  .fe-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 11rem;
+    padding: 14px 18px 16px;
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .fe-pair-head, .fe-pair-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .fe-pair-head { font-family: var(--sl-font-mono); font-size: 12px; }
+  .fe-pair-who { margin-right: 8px; }
+  .fe-pair-phase { padding: 1px 8px; border: 1px solid currentColor; opacity: 0.55; }
+  .fe-pair-phase[aria-current] { background: var(--surface); color: var(--ink); opacity: 1; font-weight: 700; }
+  .fe-pair-words { font-size: 16px; }
+  .fe-pair-words:focus { outline: none; }
+  .fe-pair .fe-say { margin-top: 0; }
+  .fe-pair .fe-say:not([data-current]) { display: none; }
+  .fe-pair .fe-when-if { display: none; }
+  .fe-pair .fe-hint:not([data-given]) { display: none; }
+  .fe-pair .fe-hint { padding-left: 10px; border-left: 3px solid currentColor; }
+  .fe-pair .fe-answer { border-color: var(--surface); background: var(--surface); color: var(--ink); }
+  .fe-pair .fe-answer:hover { opacity: 0.85; }
+  .fe-pair-foot { margin-top: auto; font-size: 14px; }
+  .fe-pair-where { font-family: var(--sl-font-mono); font-weight: 700; }
+  .fe-pair-where:not(:empty)::before { content: '\2191\00a0'; }
+  .fe-pair-help, .fe-pair-again {
+    min-height: 40px;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .fe-pair-help { padding: 0 14px; border: 1px solid currentColor; }
+  .fe-pair-again { margin-left: auto; padding: 0 4px; border: 0; text-decoration: underline; }
+  .fe-pair button:focus-visible { outline: 2px solid var(--surface); outline-offset: 2px; }
+  @media print {
+    .fe-pair .fe-say:not([data-current]), .fe-pair .fe-when-if { display: revert; }
+    .fe-pair .fe-hint:not([data-given]) { display: block; }
+  }
+
+  /* What the pair points at: a piece of text, or a tab to open. */
+  .file-editor .cm-pair-mark, .file-editor .fe-ring {
+    outline: 2px solid var(--ed-text);
+    outline-offset: 2px;
+    animation: fe-point 900ms ease-out 3;
+  }
+  .file-editor .fe-ring { opacity: 1; outline-offset: -2px; }
+  @keyframes fe-point {
+    from { box-shadow: 0 0 0 0 var(--ed-text); }
+    to { box-shadow: 0 0 0 8px transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .file-editor .cm-pair-mark, .file-editor .fe-ring { animation: none; }
+  }
 </style>
 <script>
   import '../scripts/editor-mount.ts'

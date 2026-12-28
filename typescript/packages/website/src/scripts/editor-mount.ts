@@ -6,9 +6,12 @@ import { hashSource } from '@varar/core'
 import { basicSetup, EditorView, minimalSetup } from 'codemirror'
 import { flashExtension, type GenerateSnippet, stepGenAffordance } from '../lib/cm-generate-step.ts'
 import { CM_LANGUAGE, markdownHighlight } from '../lib/cm-languages.ts'
+import { marksExtension, setMarks } from '../lib/cm-marks.ts'
 import { setDrift, setRunResults, varRunExtension } from '../lib/cm-run.ts'
 import { semanticTokens } from '../lib/cm-semantic-tokens.ts'
 import { varEditorThemeExt } from '../lib/cm-var-theme.ts'
+import { EDITOR_STATE_EVENT, fileKey, matchingVersion, type RunState } from '../lib/editor-state.ts'
+import { type OathStatus, oathStatus } from '../lib/oath-status.ts'
 import { planReplay, type ReplayOp } from '../lib/replay-plan.ts'
 import { runOath } from '../lib/run-client.ts'
 import { groupRunInputs } from '../lib/run-grouping.ts'
@@ -16,6 +19,7 @@ import { currentLang, langOfPath, onLangChange, type SiteLang } from '../lib/sit
 import { joinStepParamTokens } from '../lib/var-capsule-tokens.ts'
 import { varTokenTheme } from '../lib/var-token-theme.ts'
 import { workerTransport } from '../lib/worker-transport.ts'
+import { mountPair, type Pair } from './editor-pair.ts'
 
 // One shared LSP client (one worker) for the whole page.
 let sharedClient: LSPClient | null = null
@@ -216,6 +220,11 @@ function mountEditor(editorEl: HTMLElement): void {
   const parsedMs = Number(mount.dataset.replayMs)
   const delayMs = Number.isFinite(parsedMs) && parsedMs > 0 ? parsedMs : REPLAY_MS
 
+  // An editor with a <Say> script is guided: the pair offers each version when
+  // the lesson calls for it, so the free-for-all version button stays away.
+  const guided = editorEl.querySelector('.fe-say') !== null
+  let pair: Pair | undefined
+
   const client = lspClient()
   const views = new Map<string, EditorView>()
   const panes = new Map<string, HTMLElement>() // uri -> wrapper div hosting that file's view
@@ -249,6 +258,47 @@ function mountEditor(editorEl: HTMLElement): void {
   let driftCount = 0
   // `update: true` accepts the current drift (snapshot-update semantics): the
   // run re-records the baseline instead of reporting drift.
+  // Tell the page where this editor stands after a run — what the run made of
+  // the oath, and which named version each versioned file now equals — so
+  // content around the editor can follow along.
+  // Only the oath and the TypeScript files run. A versioned file in another
+  // language is a read-only showcase: it follows the running file that has
+  // the same version labels, so every language's tabs tell the same story.
+  const runs = (uri: string): boolean => {
+    const lang = langOfPath(uri)
+    return lang === undefined || lang === 'ts'
+  }
+  const versioned = files.filter((f) => f.versions && runs(f.uri))
+  const labelsOf = (f: FileData): string => JSON.stringify(f.versions?.map((v) => v.label).sort())
+  const leadOf = (f: FileData): FileData | undefined =>
+    f.versions && !runs(f.uri) ? versioned.find((v) => labelsOf(v) === labelsOf(f)) : undefined
+  const followLeads = (): void => {
+    for (const f of files) {
+      const lead = leadOf(f)
+      const view = views.get(f.uri)
+      const leadText = lead && views.get(lead.uri)?.state.doc.toString()
+      if (!lead || !view || leadText === undefined) continue
+      const label = matchingVersion(lead.versions ?? [], leadText)
+      const doc = f.versions?.find((v) => v.label === label)?.doc
+      if (doc === undefined || doc === view.state.doc.toString()) continue
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
+    }
+  }
+  editorEl.dataset.versions = JSON.stringify(
+    Object.fromEntries(versioned.map((f) => [fileKey(f.uri), f.versions?.map((v) => v.label)])),
+  )
+  const announce = (result: OathStatus | undefined): void => {
+    const versions: Record<string, string> = {}
+    for (const f of versioned) {
+      const label = matchingVersion(f.versions ?? [], views.get(f.uri)?.state.doc.toString() ?? '')
+      if (label !== undefined) versions[fileKey(f.uri)] = label
+    }
+    const state: RunState = { result, drift: driftCount > 0, versions }
+    editorEl.dataset.state = JSON.stringify(state)
+    editorEl.dispatchEvent(new CustomEvent(EDITOR_STATE_EVENT, { detail: state, bubbles: true }))
+    pair?.follow(state)
+  }
+
   const runNow = async (update = false): Promise<void> => {
     const mdEntry = [...views.entries()].find(([u]) => u.endsWith('.md'))
     if (!mdEntry) return
@@ -270,6 +320,7 @@ function mountEditor(editorEl: HTMLElement): void {
       mdView.dispatch({ effects: [setRunResults.of(results), setDrift.of(drifts)] })
       driftCount = drifts.length
       renderDriftBtn()
+      announce(oathStatus(results))
     } catch (err) {
       mdView.dispatch({
         effects: [
@@ -291,6 +342,7 @@ function mountEditor(editorEl: HTMLElement): void {
       })
       driftCount = 0
       renderDriftBtn()
+      announce('broken')
     }
   }
 
@@ -306,19 +358,25 @@ function mountEditor(editorEl: HTMLElement): void {
   versionBtn.type = 'button'
   versionBtn.className =
     'fe-version-btn absolute top-2 right-2 z-10 px-2 py-0.5 font-mono text-[12px] rounded-none border border-line bg-surface text-ink cursor-pointer hover:bg-raised disabled:opacity-60 disabled:cursor-default disabled:hover:bg-surface'
+  // The file the version button types into: the open one, or the running file
+  // a showcase follows.
+  const versionUri = (): string => {
+    const active = files.find((f) => f.uri === activeUri)
+    return (active && leadOf(active)?.uri) ?? activeUri
+  }
   const activeVersions = (): ReadonlyArray<VersionData> | undefined =>
-    files.find((f) => f.uri === activeUri)?.versions
+    files.find((f) => f.uri === versionUri())?.versions
 
   function renderVersionBtn(): void {
-    const versions = activeVersions()
+    const versions = guided ? undefined : activeVersions()
     if (!versions) {
       versionBtn.style.display = 'none'
       return
     }
     versionBtn.style.display = ''
-    const busy = busyUri === activeUri
+    const busy = busyUri === versionUri()
     versionBtn.disabled = busy
-    const cur = versionIndex.get(activeUri) ?? 0
+    const cur = versionIndex.get(versionUri()) ?? 0
     // Busy: the version being typed (already stored in versionIndex).
     // Idle: the next one, wrapping.
     const label = versions[busy ? cur : (cur + 1) % versions.length]?.label ?? ''
@@ -336,9 +394,9 @@ function mountEditor(editorEl: HTMLElement): void {
 
   versionBtn.addEventListener('click', () => {
     const versions = activeVersions()
-    const view = views.get(activeUri)
-    if (!versions || !view || busyUri === activeUri) return
-    const uri = activeUri
+    const uri = versionUri()
+    const view = views.get(uri)
+    if (!versions || !view || busyUri === uri) return
     const next = ((versionIndex.get(uri) ?? 0) + 1) % versions.length
     versionIndex.set(uri, next)
     busyUri = uri
@@ -376,6 +434,7 @@ function mountEditor(editorEl: HTMLElement): void {
     for (const [u, pane] of panes) pane.style.display = u === uri ? '' : 'none'
     for (const [u, btn] of tabButtons) btn.setAttribute('aria-selected', String(u === uri))
     renderVersionBtn()
+    pair?.refresh()
     if (focus) views.get(uri)?.focus()
   }
 
@@ -399,6 +458,7 @@ function mountEditor(editorEl: HTMLElement): void {
       const next = newGroup[Math.min(index, newGroup.length - 1)] ?? files[0]
       if (next) showFile(next.uri, false)
     }
+    pair?.refresh()
   }
 
   // Re-run (debounced) on every edit — shared across every file in this
@@ -409,6 +469,7 @@ function mountEditor(editorEl: HTMLElement): void {
     if (!u.docChanged) return
     const isReplay = u.transactions.some((tr) => tr.annotation(replayTxn))
     if (!isReplay) cancelReplay(u.view)
+    followLeads()
     scheduleRun()
   })
 
@@ -431,6 +492,7 @@ function mountEditor(editorEl: HTMLElement): void {
         ? basicSetup
         : [minimalSetup, wantLineNumbers ? lineNumbers() : [], wantFolding ? foldGutter() : []]
     const ext = [setup, language, varEditorThemeExt(), varTokenTheme, autoRun, flashExtension()]
+    if (guided) ext.push(marksExtension())
     if (fileLang === undefined || fileLang === 'ts') {
       // Oaths and TypeScript get the language server (diagnostics, semantic
       // tokens). The other languages are read-only showcases of the same
@@ -481,6 +543,42 @@ function mountEditor(editorEl: HTMLElement): void {
 
   mount.appendChild(versionBtn)
   mount.appendChild(driftBtn)
+  // The <Say> children: a pair under the editor that talks the reader through
+  // a tutorial (scripts/editor-pair.ts). It needs these few things done here.
+  pair = mountPair(editorEl, {
+    uriOf: (name) =>
+      name === undefined
+        ? files.find((f) => f.uri.endsWith('.md'))?.uri
+        : files.find((f) => filenameOf(f.uri) === name)?.uri,
+    nameOf: filenameOf,
+    activeUri: () => activeUri,
+    isVisible: fileVisible,
+    apply(uri, label) {
+      const file = files.find((f) => f.uri === uri)
+      const view = views.get(uri)
+      const doc = file?.versions?.find((v) => v.label === label)?.doc
+      if (!view || doc === undefined) return
+      if (fileVisible(uri)) showFile(uri, false)
+      void replayTo(view, doc, delayMs)
+    },
+    mark(marks) {
+      for (const [uri, view] of views) view.dispatch({ effects: setMarks.of(marks.get(uri) ?? []) })
+    },
+    pointAt(uri) {
+      for (const [u, btn] of tabButtons) btn.classList.toggle('fe-ring', u === uri)
+    },
+    // Every file back to how the page had it, and the first tab open.
+    reset() {
+      for (const file of files) {
+        const view = views.get(file.uri)
+        if (!view) continue
+        cancelReplay(view)
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: file.doc } })
+      }
+      const first = files.find((f) => fileVisible(f.uri))
+      if (first) showFile(first.uri, false)
+    },
+  })
   renderVersionBtn()
   applySiteLang()
   onLangChange(applySiteLang)

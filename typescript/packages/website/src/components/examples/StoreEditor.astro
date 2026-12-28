@@ -37,14 +37,29 @@ function replaceOrThrow(source: string, from: string, to: string): string {
   return source.replace(from, to)
 }
 
+// `source` with `added` as a new line under the line that is `statement`,
+// indented like it.
+function withLineUnder(source: string, statement: string, added: string): string {
+  const line = source.split('\n').find((l) => l.trim() === statement)
+  if (line === undefined) {
+    throw new Error(`StoreEditor: the example no longer has the line "${statement}".`)
+  }
+  const indent = line.slice(0, line.length - line.trimStart().length)
+  return source.replace(line, `${line}\n${indent}${added}`)
+}
+
 // The other design: cancelling gives the code back. Each button names what
 // the next version does, not which design is right: that is the reader's call.
-const cancel = 'this.#orders.delete(code)'
-const codeComesBack = replaceOrThrow(
-  storeLogicTypeScript,
-  cancel,
-  `${cancel}\n    this.#usedCodes.delete(code)`,
-)
+// Every language gets both versions, so the tabs of a reader who picked
+// another language say the same as the TypeScript that runs.
+const keepLabel = 'Keep the code used'
+const giveBackLabel = 'Give the code back'
+function storeVersions(source: string, cancels: string, givesBack: string) {
+  return order(
+    { label: keepLabel, doc: source },
+    { label: giveBackLabel, doc: withLineUnder(source, cancels, givesBack) },
+  )
+}
 const oathLetsCodeComeBack = replaceOrThrow(
   replaceOrThrow(
     discountsSource,
@@ -62,33 +77,66 @@ const oathVersions = order(
   { label: 'Codes are single use', doc: discountsSource },
   { label: 'Codes come back on cancel', doc: oathLetsCodeComeBack },
 )
-const storeVersions = order(
-  { label: 'Keep the code used', doc: storeLogicTypeScript },
-  { label: 'Give the code back', doc: codeComesBack },
-)
+const store = {
+  ts: storeVersions(
+    storeLogicTypeScript,
+    'this.#orders.delete(code)',
+    'this.#usedCodes.delete(code)',
+  ),
+  csharp: storeVersions(storeLogicCsharp, '_orders.Remove(code);', '_usedCodes.Remove(code);'),
+  dart: storeVersions(storeLogicDart, '_orders.remove(code);', '_usedCodes.remove(code);'),
+  go: storeVersions(storeLogicGo, 'delete(s.orders, code)', 'delete(s.usedCodes, code)'),
+  java: storeVersions(storeLogicJava, 'orders.remove(code);', 'usedCodes.remove(code);'),
+  kotlin: storeVersions(storeLogicKotlin, 'orders.remove(code)', 'usedCodes.remove(code)'),
+  python: storeVersions(
+    storeLogicPython,
+    'self._orders.discard(code)',
+    'self._used_codes.discard(code)',
+  ),
+  ruby: storeVersions(storeLogicRuby, '@orders.delete(code)', '@used_codes.delete(code)'),
+  rust: storeVersions(storeLogicRust, 'self.orders.remove(code);', 'self.used_codes.remove(code);'),
+}
 ---
-<Editor>
+<Editor replayMs={1}>
   <File uri="file:///discounts.md">
     {oathVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///src/varar/discounts.steps.ts">{storeStepsTypeScript}</File>
   <File uri="file:///src/store.ts">
-    {storeVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {store.ts.map((v) => <Version label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///discounts.steps.cs">{storeStepsCsharp}</File>
-  <File uri="file:///Store.cs">{storeLogicCsharp}</File>
+  <File uri="file:///Store.cs">
+    {store.csharp.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.dart">{storeStepsDart}</File>
-  <File uri="file:///store.dart">{storeLogicDart}</File>
+  <File uri="file:///store.dart">
+    {store.dart.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.go">{storeStepsGo}</File>
-  <File uri="file:///store.go">{storeLogicGo}</File>
+  <File uri="file:///store.go">
+    {store.go.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///DiscountsSteps.java">{storeStepsJava}</File>
-  <File uri="file:///Store.java">{storeLogicJava}</File>
+  <File uri="file:///Store.java">
+    {store.java.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.kt">{storeStepsKotlin}</File>
-  <File uri="file:///Store.kt">{storeLogicKotlin}</File>
+  <File uri="file:///Store.kt">
+    {store.kotlin.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.py">{storeStepsPython}</File>
-  <File uri="file:///store_example.py">{storeLogicPython}</File>
+  <File uri="file:///store_example.py">
+    {store.python.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.rb">{storeStepsRuby}</File>
-  <File uri="file:///store.rb">{storeLogicRuby}</File>
+  <File uri="file:///store.rb">
+    {store.ruby.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
   <File uri="file:///discounts.steps.rs">{storeStepsRust}</File>
-  <File uri="file:///store.rs">{storeLogicRust}</File>
+  <File uri="file:///store.rs">
+    {store.rust.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+  </File>
+  <!-- <Say> children: the script of the pair under the editor. -->
+  <slot />
 </Editor>
