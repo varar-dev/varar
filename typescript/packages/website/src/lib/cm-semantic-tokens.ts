@@ -49,6 +49,15 @@ const tokenField = StateField.define<DecorationSet>({
 // can refresh every open editor.
 const refreshers = new Set<() => void>()
 
+// For anything else that shows what the server's index says: called on every
+// `var/didIndex`. Returns the way to stop.
+export function onDidIndex(refresh: () => void): () => void {
+  refreshers.add(refresh)
+  return () => {
+    refreshers.delete(refresh)
+  }
+}
+
 // Generic, server-agnostic semantic-tokens extension for @codemirror/lsp-client.
 // Renders `cm-token-<type>` mark decorations; theme the classes separately.
 export function semanticTokens(options: {

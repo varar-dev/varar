@@ -102,6 +102,12 @@ export type GenerateSnippetResult = {
   readonly language: string
 }
 
+// Output of `var/examples`: where each example of an oath starts and ends, in
+// document order. Lines only: `start` is the first line of the example, `end`
+// its last. An editor draws the boundaries, so a reader sees which paragraphs
+// run together as one example (ADR 0012).
+export type ExampleRange = { readonly range: Range }
+
 export type RenderTextResult =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly error: string }

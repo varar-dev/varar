@@ -4,6 +4,7 @@ import { Annotation, EditorSelection, EditorState, type Extension } from '@codem
 import { lineNumbers } from '@codemirror/view'
 import { hashSource } from '@varar/core'
 import { basicSetup, EditorView, minimalSetup } from 'codemirror'
+import { exampleBoundaries } from '../lib/cm-example-boundaries.ts'
 import {
   flashExtension,
   flashRange,
@@ -647,7 +648,7 @@ function mountEditor(editorEl: HTMLElement): void {
       ext.push(EditorState.readOnly.of(true), EditorView.editable.of(false))
     }
     if (fileLang === undefined) {
-      ext.push(wantSoftWrap ? softWrap() : [], varRunExtension())
+      ext.push(wantSoftWrap ? softWrap() : [], varRunExtension(), exampleBoundaries())
       if (wantDefine) {
         const generate: GenerateSnippet = (text, position) =>
           client.request('var/generateSnippet', { text, uri: file.uri, position }) as Promise<{
