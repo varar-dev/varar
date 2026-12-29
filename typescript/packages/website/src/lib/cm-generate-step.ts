@@ -1,12 +1,12 @@
 import {
-  type ChangeOath,
+  type ChangeSpec,
   EditorSelection,
   type EditorState,
   type Extension,
   Prec,
   StateEffect,
   StateField,
-  type TransactionOath,
+  type TransactionSpec,
 } from '@codemirror/state'
 import {
   Decoration,
@@ -26,7 +26,7 @@ import {
 export function appendStepDef(
   stepsDoc: string,
   fullCode: string,
-): { changes: ChangeOath; from: number; to: number } {
+): { changes: ChangeSpec; from: number; to: number } {
   const block = fullCode.trim()
   const body = stepsDoc.replace(/\s*$/, '') // existing content without trailing whitespace
   if (body.length === 0) {
@@ -49,7 +49,7 @@ export function appendStepDef(
 // driven headlessly (an EditorState plus a capturing dispatch) in node tests.
 export type EditorLike = {
   state: EditorState
-  dispatch: (tr: TransactionOath) => void
+  dispatch: (tr: TransactionSpec) => void
   focus?: () => void
 }
 

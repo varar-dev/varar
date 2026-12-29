@@ -6,6 +6,8 @@ import type { OathStatus } from './oath-status.ts'
 // something of their own) has no entry.
 export type RunState = {
   readonly result: OathStatus | undefined
+  // How many examples the last run ran.
+  readonly examples: number
   // Whether the last run reported a drifted paragraph.
   readonly drift: boolean
   readonly versions: Readonly<Record<string, string>>
@@ -36,6 +38,7 @@ export function matchingVersion(
 // Everything a tutorial script can ask about, as one flat record:
 //
 //   result   `kept` or `broken`: what the last run made of the oath
+//   examples `0`, `1`, …: how many examples the last run ran
 //   drift    `true` or `false`: whether the last run reported drift
 //   tab      the name of the open file (`pharmacy.ts`)
 //   oath, pharmacy, …   the id of the <Version> a versioned file's text equals
@@ -45,7 +48,7 @@ export type Facts = Readonly<Record<string, string>>
 // Everything it names must hold; what it leaves out may be anything.
 export type Condition = Readonly<Record<string, string>>
 
-export const RESERVED_FACTS = ['result', 'drift', 'tab'] as const
+export const RESERVED_FACTS = ['result', 'examples', 'drift', 'tab'] as const
 
 export function factsOf(
   state: RunState | undefined,
@@ -54,7 +57,7 @@ export function factsOf(
 ): Facts {
   return {
     ...(state?.result ? { result: state.result } : {}),
-    ...(state ? { drift: String(state.drift) } : {}),
+    ...(state ? { examples: String(state.examples), drift: String(state.drift) } : {}),
     ...state?.versions,
     tab,
     ...answers,
@@ -209,6 +212,9 @@ export function scriptProblems(
   }
   const conditionProblems = (what: string, condition: Condition): string[] =>
     Object.entries(condition).flatMap(([key, value]) => {
+      if (key === 'examples') {
+        return /^\d+$/.test(value) ? [] : [`${what}: "examples" is a number, not "${value}"`]
+      }
       const values = allowed(key)
       if (!values) {
         const known = [...RESERVED_FACTS, ...Object.keys(versioned), ...Object.keys(asks)]

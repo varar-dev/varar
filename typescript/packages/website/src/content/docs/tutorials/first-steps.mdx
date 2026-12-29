@@ -12,9 +12,11 @@ In this tutorial you'll learn about *steps*, which are functions that link the s
 To illustrate this we'll use a famous passage from [The Hitchhiker's Guide to the Galaxy](https://en.wikipedia.org/wiki/The_Hitchhiker%27s_Guide_to_the_Galaxy_(novel)) by Douglas Adams.
 
 <DeepThoughtEditor start={{ oath: 'todo', 'deep-thought': 'scaffold' }}>
-  <Say id="define" until={{ result: 'broken' }}>
-    Varar doesn't know how to recognise the sentence about 42 yet.
-    Select the sentence about 42 and choose "Define step definition".
+  <Say id="define" until={{ examples: '1' }}>
+    The `@todo` tag is a hint to Varar that the paragraph below is an example.
+    Varar is complaining because it doesn't recognise any of the sentences in the paragraph yet.
+
+    Let's fix that. Select the sentence about 42 and choose "Define step definition".
 
     <Hint>Drag over the whole sentence (or parts of it), or click it three times.</Hint>
     <Hint apply="defined" file="deep-thought.steps.ts" />

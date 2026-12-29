@@ -12,6 +12,8 @@ export type RunInput = {
 export type RunOutcome = {
   results: OathResults
   drifts: ReadonlyArray<Drift>
+  // How many errors the oath has as written (see run-oath.ts).
+  errors: number
 }
 
 // The worker is shared across every editor group on the page (one worker,
@@ -20,7 +22,12 @@ export type RunOutcome = {
 // (e.g. two examples on the same page both scheduling a run on load), and
 // responses are not guaranteed to arrive in call order.
 type WorkerRequest = RunInput & { requestId: number }
-type WorkerResponse = { requestId: number; results: OathResults; drifts: ReadonlyArray<Drift> }
+type WorkerResponse = {
+  requestId: number
+  results: OathResults
+  drifts: ReadonlyArray<Drift>
+  errors?: number
+}
 
 let worker: Worker | null = null
 let nextRequestId = 0
@@ -37,7 +44,7 @@ export function runOath(input: RunInput, timeoutMs = 5000): Promise<RunOutcome> 
     const onMessage = (e: MessageEvent<WorkerResponse>) => {
       if (e.data.requestId !== requestId) return // another call's response
       cleanup()
-      resolve({ results: e.data.results, drifts: e.data.drifts ?? [] })
+      resolve({ results: e.data.results, drifts: e.data.drifts ?? [], errors: e.data.errors ?? 0 })
     }
     const onError = (e: ErrorEvent) => {
       cleanup()

@@ -9,6 +9,11 @@ const results = (...statuses: ReadonlyArray<ExampleResult['status']>): OathResul
   examples: statuses.map((status) => ({ name: 'example', status, lines: [1] })),
 })
 
+test('an oath with an error in how it is written is broken, whatever ran', () => {
+  expect(oathStatus(results('passed'), 1)).toBe('broken')
+  expect(oathStatus(results(), 1)).toBe('broken')
+})
+
 test('an oath is kept when every example passes', () => {
   expect(oathStatus(results('passed', 'passed'))).toBe('kept')
 })

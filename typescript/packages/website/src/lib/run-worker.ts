@@ -4,7 +4,7 @@ import * as varRuntime from '@varar/varar'
 import { _resetBuilder } from '@varar/varar/registry'
 // typescript 6, not the workspace's 7 — `transpileModule` runs in-process in
 // the browser and TypeScript 7 has no such API. See ts-diagnostics.ts.
-import * as ts from 'typescript'
+import ts from 'typescript'
 import { createMemoryBaselineStore } from './memory-baseline-store.ts'
 import { resolveRelative } from './module-resolution.ts'
 import { runRegisteredOath } from './run-oath.ts'
@@ -81,6 +81,7 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
   const { requestId, ...input } = e.data
   let results: OathResults
   let drifts: ReadonlyArray<Drift> = []
+  let errors = 0
   try {
     _resetBuilder()
     const loader = createModuleLoader(input.stepFiles)
@@ -94,10 +95,11 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     })
     results = outcome.results
     drifts = outcome.drifts
+    errors = outcome.errors.length
   } catch (err) {
     const e2 = err as Error
     results = {
-      version: 2,
+      version: 3,
       oathPath: input.oathPath,
       sourceHash: hashSource(input.varSource),
       examples: [
@@ -114,5 +116,5 @@ self.onmessage = async (e: MessageEvent<WorkerRequest>) => {
       ],
     }
   }
-  ;(self as unknown as Worker).postMessage({ requestId, results, drifts })
+  ;(self as unknown as Worker).postMessage({ requestId, results, drifts, errors })
 }

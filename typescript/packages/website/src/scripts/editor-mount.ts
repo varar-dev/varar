@@ -138,7 +138,7 @@ const keepInView = (pos: number) => EditorView.scrollIntoView(pos, { y: 'nearest
 // Always diffs from the *current* doc, so manual edits (before or mid-replay)
 // are respected. The returned promise settles when the replay reaches the
 // target OR is cancelled/superseded — it never rejects.
-function replayTo(view: EditorView, target: string, delayMs: number): Promise<void> {
+async function replayTo(view: EditorView, target: string, delayMs: number): Promise<void> {
   cancelReplay(view)
   // Clicking the version button moved focus off the editor, which hides the
   // caret. Return focus so the moving cursor stays visible during replay.
@@ -191,13 +191,12 @@ function replayTo(view: EditorView, target: string, delayMs: number): Promise<vo
     }
     cur.timer = setTimeout(step, delayMs)
   }
-  return new Promise<void>((resolve) => {
+  await new Promise<void>((resolve) => {
     r.settle = resolve
     step()
-  }).then(() => {
-    // Over, finished or not: unless another replay took over, the caret goes.
-    if (!isReplaying(view)) view.dispatch({ effects: setReplayCaret.of(null) })
   })
+  // Over, finished or not: unless another replay took over, the caret goes.
+  if (!isReplaying(view)) view.dispatch({ effects: setReplayCaret.of(null) })
 }
 
 // `id` is what a page calls the version; `label` is what its button says.
@@ -418,14 +417,14 @@ function mountEditor(editorEl: HTMLElement): void {
   editorEl.dataset.versions = JSON.stringify(
     Object.fromEntries(versioned.map((f) => [fileKey(f.uri), f.versions?.map((v) => v.id)])),
   )
-  const announce = (result: OathStatus | undefined): void => {
+  const announce = (result: OathStatus | undefined, examples: number): void => {
     oathBadge?.show(result)
     const versions: Record<string, string> = {}
     for (const f of versioned) {
       const label = matchingVersion(f.versions ?? [], views.get(f.uri)?.state.doc.toString() ?? '')
       if (label !== undefined) versions[fileKey(f.uri)] = label
     }
-    const state: RunState = { result, drift: driftCount > 0, versions }
+    const state: RunState = { result, examples, drift: driftCount > 0, versions }
     editorEl.dataset.state = JSON.stringify(state)
     editorEl.dispatchEvent(new CustomEvent(EDITOR_STATE_EVENT, { detail: state, bubbles: true }))
     pair?.follow(state)
@@ -443,7 +442,7 @@ function mountEditor(editorEl: HTMLElement): void {
     const [input] = groupRunInputs(editors, new Map([['editor', []]]))
     if (!input) return
     try {
-      const { results, drifts } = await runOath({
+      const { results, drifts, errors } = await runOath({
         oathPath: input.oathPath,
         varSource: input.varSource,
         stepFiles: input.stepFiles,
@@ -452,12 +451,12 @@ function mountEditor(editorEl: HTMLElement): void {
       mdView.dispatch({ effects: [setRunResults.of(results), setDrift.of(drifts)] })
       driftCount = drifts.length
       renderDriftBtn()
-      announce(oathStatus(results))
+      announce(oathStatus(results, errors), results.examples.length)
     } catch (err) {
       mdView.dispatch({
         effects: [
           setRunResults.of({
-            version: 1,
+            version: 3,
             oathPath: input.oathPath,
             sourceHash: hashSource(input.varSource),
             examples: [
@@ -474,7 +473,7 @@ function mountEditor(editorEl: HTMLElement): void {
       })
       driftCount = 0
       renderDriftBtn()
-      announce('broken')
+      announce('broken', 0)
     }
   }
 
@@ -654,11 +653,16 @@ function mountEditor(editorEl: HTMLElement): void {
         const stepsView = () => (stepsFile && views.get(stepsFile.uri)) ?? null
         // A reader of another language looks at a read-only copy, and a
         // generated step is TypeScript. Where the steps file has a version
-        // named `defined`, that reader gets it, typed into their copy.
+        // named `defined`, that reader gets it: all at once, as a generated
+        // step arrives, and their copy follows and flashes what is new.
         const instead = (): boolean => {
           if (effectiveLang() === 'ts') return false
-          if (stepsFile?.versions?.some((v) => v.id === 'defined')) {
-            applyVersion(stepsFile.uri, 'defined')
+          const lead = stepsFile && views.get(stepsFile.uri)
+          const doc = stepsFile?.versions?.find((v) => v.id === 'defined')?.doc
+          if (stepsFile && lead && doc !== undefined) {
+            lead.dispatch({ changes: { from: 0, to: lead.state.doc.length, insert: doc } })
+            followLeads()
+            showFile(shownUri(stepsFile.uri))
           }
           return true
         }

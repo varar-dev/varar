@@ -31,11 +31,17 @@ test('text equal to a version, trailing whitespace aside, is that version', () =
   expect(matchingVersion(versions, 'a b')).toBeUndefined()
 })
 
-const state = { result: 'kept', drift: false, versions: { oath: 'single use' } } as const
+const state = {
+  result: 'kept',
+  examples: 2,
+  drift: false,
+  versions: { oath: 'single use' },
+} as const
 
 test('the run, the open tab and the answers are one flat record', () => {
   expect(factsOf(state, 'store.ts', { prediction: 'broken' })).toEqual({
     result: 'kept',
+    examples: '2',
     drift: 'false',
     oath: 'single use',
     tab: 'store.ts',
@@ -137,7 +143,7 @@ test('a script that would get stuck or point at nothing is reported', () => {
     '<Say> 2: has neither ask nor until, so the pair would never get past it',
     '<Say> 3: has <Answer>s but no ask',
     '<Say> 3: until: "oath" is never "typo" (it can be: a, b)',
-    '<Say> 3: until asks about "shop", which is none of: result, drift, tab, oath, tab, q',
+    '<Say> 3: until asks about "shop", which is none of: result, examples, drift, tab, oath, tab, q',
     '<Say> 3: waits for an edit, so its last <Hint> must have apply ("type it for me")',
     '<Say> 4: <Hint apply="a">: steps.ts has no such version',
     '<Say> 5: has both ask and until: choose one',

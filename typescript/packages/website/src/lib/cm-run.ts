@@ -79,16 +79,20 @@ const decoField = StateField.define<DecorationSet>({
     if (results === undefined) return deco.map(tr.changes)
     if (results === null) return Decoration.none
     const builder = new RangeSetBuilder<Decoration>()
-    const cls = (s: 'passed' | 'failed') => (s === 'passed' ? 'cm-run-pass' : 'cm-run-fail')
+    // An example that was skipped did not run: its lines get no colour.
+    const cls = { passed: 'cm-run-pass', failed: 'cm-run-fail', skipped: undefined } as const
     const lines = results.examples
-      .flatMap((ex) => ex.lines.map((ln) => ({ ln, status: ex.status })))
+      .flatMap((ex) => {
+        const cl = cls[ex.status]
+        return cl === undefined ? [] : ex.lines.map((ln) => ({ ln, cl }))
+      })
       .sort((a, b) => a.ln - b.ln)
-    for (const { ln, status } of lines) {
+    for (const { ln, cl } of lines) {
       if (ln >= 1 && ln <= tr.state.doc.lines) {
         builder.add(
           tr.state.doc.line(ln).from,
           tr.state.doc.line(ln).from,
-          Decoration.line({ class: cls(status) }),
+          Decoration.line({ class: cl }),
         )
       }
     }
