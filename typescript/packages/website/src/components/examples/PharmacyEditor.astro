@@ -21,6 +21,7 @@ import pharmacyStepsRust from '$examples/rust-cargotest/src/varar/returns.steps.
 import pharmacyLogicTypeScript from '$examples/typescript-vitest/src/pharmacy.ts?raw'
 import pharmacyStepsTypeScript from '$examples/typescript-vitest/src/varar/returns.steps.ts?raw'
 import returnsSource from '$examples/typescript-vitest/varar/returns.md?raw'
+import { replaceOrThrow } from '../../lib/replace-or-throw.ts'
 
 // The two designs the oath and the code can each hold. `never-restock`:
 // returned medicine is never restocked. `restock`: an unopened return goes
@@ -39,13 +40,6 @@ interface Props {
   >
 }
 const { start } = Astro.props
-
-function replaceOrThrow(source: string, from: string, to: string): string {
-  if (!source.includes(from)) {
-    throw new Error(`PharmacyEditor: the example no longer contains "${from}".`)
-  }
-  return source.replace(from, to)
-}
 
 // `source` with `added` as a new line under the line that is `statement`,
 // indented like it.
@@ -74,7 +68,9 @@ function pharmacyVersions(
   ]
 }
 const oathRestocksReturns = replaceOrThrow(
+  'PharmacyEditor',
   replaceOrThrow(
+    'PharmacyEditor',
     returnsSource,
     "Returned medicine never goes back in stock, even unopened. Once it has\nleft the pharmacy, we can't know how it was stored.",
     'Returned medicine goes back in stock when it comes back unopened.',

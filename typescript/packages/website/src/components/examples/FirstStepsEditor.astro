@@ -3,6 +3,7 @@ import Editor from '$components/Editor.astro'
 import File from '$components/File.astro'
 import Version from '$components/Version.astro'
 import deepThoughtSource from '$examples/typescript-vitest/varar/deep-thought.md?raw'
+import { replaceOrThrow } from '../../lib/replace-or-throw.ts'
 
 // The editor of the "Write your first steps" tutorial: the Deep Thought oath,
 // and a steps file the reader fills in. One sentence gets two steps: a sensor
@@ -38,19 +39,17 @@ interface Props {
 }
 const { start } = Astro.props
 
-function replaceOrThrow(source: string, from: string, to: string): string {
-  if (!source.includes(from)) {
-    throw new Error(`FirstStepsEditor: the example no longer contains "${from}".`)
-  }
-  return source.replace(from, to)
-}
-
 type Named<Id> = { readonly id: Id; readonly label: string; readonly doc: string }
 
 const SENTENCE = 'The answer to the great question of life, the universe and everything is 42.'
 // The tag says the sentence is meant to run. With no step to run it, that is
 // an error, so the oath starts broken.
-const todo = replaceOrThrow(deepThoughtSource, SENTENCE, `<!-- @todo -->\n${SENTENCE}`)
+const todo = replaceOrThrow(
+  'FirstStepsEditor',
+  deepThoughtSource,
+  SENTENCE,
+  `<!-- @todo -->\n${SENTENCE}`,
+)
 const WEIRD = 'The answer to the weird question of life, the universe and everything is 77.'
 const oathVersions: ReadonlyArray<Named<Oath>> = [
   { id: 'todo', label: 'The great question', doc: todo },
