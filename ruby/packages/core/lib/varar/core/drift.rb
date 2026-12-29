@@ -52,7 +52,7 @@ module Varar
       # delimiter, splitting any example it was part of), so drift catches it.
       # Overlap, not containment: a header-bound row sits inside its binding
       # paragraph, while a merged example's span covers each candidate it
-      # absorbed (ADR 0012).
+      # absorbed (ADR 0012, ADR 0022).
       #
       # Computed for all candidates at once rather than by scanning every
       # planned example per candidate (#168): sort the planned spans by start

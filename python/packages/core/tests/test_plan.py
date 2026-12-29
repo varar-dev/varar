@@ -379,22 +379,72 @@ def test_doc_string_step_carries_fence_body_span() -> None:
     assert source[ds.span.start_offset:ds.span.end_offset] == '{ "ok": true }\n'
 
 
-# ---- Example delimiters (ADR 0012) ----------------------------------------
+# ---- Example boundaries (ADR 0012, ADR 0022) -------------------------------
 
 
-def test_consecutive_matching_paragraphs_with_no_delimiter_merge_into_one_example() -> None:
+def _step_texts(result) -> list[list[str]]:
+    return [[s.text for s in e.steps] for e in result.examples]
+
+
+def test_consecutive_matching_paragraphs_are_an_example_each() -> None:
     source = "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left."
     result = plan(parse("m.md", source), _reg(), empty_workspace())
-    assert len(result.examples) == 1
-    assert [s.text for s in result.examples[0].steps] == [
+    assert _step_texts(result) == [
+        ["I have 100 in my account"],
+        ["I withdraw 40"],
+        ["I should have 60 left"],
+    ]
+    assert [e.name for e in result.examples] == [
         "I have 100 in my account",
         "I withdraw 40",
         "I should have 60 left",
     ]
-    # The key is the first matching paragraph's text; with no heading, the
-    # name is its first sentence.
+
+
+def test_the_items_of_a_list_are_the_steps_of_one_example() -> None:
+    source = "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left."
+    result = plan(parse("m.md", source), _reg(), empty_workspace())
+    assert _step_texts(result) == [
+        ["I have 100 in my account", "I withdraw 40", "I should have 60 left"]
+    ]
+    # The key is the first matching item's text; with no heading, the name is
+    # its first sentence.
     assert result.examples[0].key == "I have 100 in my account"
     assert result.examples[0].name == "I have 100 in my account"
+
+
+def test_a_list_after_a_paragraph_starts_a_new_example_and_so_does_a_paragraph_after_a_list() -> (
+    None
+):
+    source = (
+        "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40."
+    )
+    result = plan(parse("m.md", source), _reg(), empty_workspace())
+    assert _step_texts(result) == [
+        ["I have 100 in my account"],
+        ["I withdraw 40", "I should have 60 left"],
+        ["I withdraw 40"],
+    ]
+
+
+def test_a_matching_paragraph_after_a_table_or_a_doc_string_continues_the_example() -> None:
+    table = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40."
+    fence = "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40."
+    for source in (table, fence):
+        result = plan(parse("m.md", source), _reg(), empty_workspace())
+        assert _step_texts(result) == [["I have 100 in my account", "I withdraw 40"]]
+
+
+def test_only_the_paragraph_straight_after_a_table_continues_the_example() -> None:
+    source = (
+        "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\n"
+        "I withdraw 40.\n\nI should have 60 left."
+    )
+    result = plan(parse("m.md", source), _reg(), empty_workspace())
+    assert _step_texts(result) == [
+        ["I have 100 in my account", "I withdraw 40"],
+        ["I should have 60 left"],
+    ]
 
 
 def test_thematic_break_between_matching_paragraphs_splits_them() -> None:
@@ -683,7 +733,7 @@ def test_no_example_is_reported_while_the_oath_has_an_error_at_any_level() -> No
 
 
 def test_it_is_reported_after_every_other_diagnostic_of_the_oath() -> None:
-    source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n"
+    source = "- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n"
     result = plan(parse("bank.md", source), _bank(), empty_workspace())
     assert [d.code for d in result.diagnostics] == [
         "tag-merges-into-example",

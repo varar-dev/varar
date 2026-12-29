@@ -292,13 +292,27 @@ class DriftTest {
     }
 
     @Test
-    void twoParagraphsThatMergeIntoOneExampleAreEachRecordedAsALiveBaselineEntry() {
+    void twoListItemsThatMergeIntoOneExampleAreEachRecordedAsALiveBaselineEntry() {
+        String source = "- I deposit 100.\n- I withdraw 40.";
+        Ast.Doc doc = Parse.parse("w.md", source);
+        Plan.ExecutionPlan plan = Plan.plan(doc, depositWithdrawReg(true), Reference.emptyWorkspace());
+        // One planned example (the two items merged), but two live entries.
+        assertEquals(1, plan.examples().size());
+        assertEquals(List.of("I deposit 100", "I withdraw 40"), Drift.liveExamples(doc, plan));
+    }
+
+    // ADR 0022: the baseline lists paragraphs, not examples, so it is the same whether two
+    // paragraphs are one example or two.
+    @Test
+    void twoParagraphsThatAreTwoExamplesLeaveTheSameBaselineAsWhenTheyWereOne() {
         String source = "I deposit 100.\n\nI withdraw 40.";
         Ast.Doc doc = Parse.parse("w.md", source);
         Plan.ExecutionPlan plan = Plan.plan(doc, depositWithdrawReg(true), Reference.emptyWorkspace());
-        // One planned example (the two paragraphs merged), but two live entries.
-        assertEquals(1, plan.examples().size());
+        assertEquals(2, plan.examples().size());
         assertEquals(List.of("I deposit 100", "I withdraw 40"), Drift.liveExamples(doc, plan));
+        Drift.OathBaseline merged = new Drift.OathBaseline(List.of("I deposit 100", "I withdraw 40"));
+        assertEquals(List.of(), Drift.detectDrift(merged, doc, plan));
+        assertEquals(List.of(), Drift.newExamples(merged, doc, plan));
     }
 
     @Test

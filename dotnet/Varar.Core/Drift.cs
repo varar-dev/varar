@@ -386,7 +386,7 @@ public static class DriftDetection
     // renamed or deleted — overlaps none (it became a delimiter, splitting any example it was part
     // of), so drift catches it. Overlap, not containment: a header-bound row sits *inside* its
     // binding paragraph, while a merged example's span *covers* each of the candidates it absorbed
-    // (ADR 0012).
+    // (ADR 0012, ADR 0022).
     //
     // Computed for all candidates at once rather than by scanning every planned example per
     // candidate (#168): sort the planned spans by start and keep the running maximum end. The

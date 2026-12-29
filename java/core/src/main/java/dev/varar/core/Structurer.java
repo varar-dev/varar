@@ -20,8 +20,9 @@ import java.util.regex.Pattern;
  *
  * <p>This is pure syntax — it does NOT decide where one example ends and the next begins. Instead
  * each candidate records {@link Ast.Example#precededByDelimiter} (a heading or {@code ---} sits
- * before it), and the planner groups adjacent matching candidates into examples using that flag
- * plus which candidates match a step. See ADR 0012.
+ * before it), and the planner groups adjacent matching candidates into examples using that flag,
+ * which candidates match a step, and what each candidate is and ends with. See ADR 0012 and ADR
+ * 0022.
  */
 public final class Structurer {
 

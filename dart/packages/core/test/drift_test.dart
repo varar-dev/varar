@@ -297,13 +297,25 @@ void main() {
     expect(bare(drift), [('I withdraw 40', 1), ('I withdraw 40', 1)]);
   });
 
-  // ---- Merged examples keep per-paragraph drift granularity (ADR 0012) ----
+  // ---- Merged examples keep per-paragraph drift granularity (ADR 0012, ADR 0022) ----
 
-  test('two paragraphs that merge into one example are each a live baseline entry', () {
-    final doc = parse('w.md', 'I deposit 100.\n\nI withdraw 40.');
+  test('two list items that merge into one example are each a live baseline entry', () {
+    final doc = parse('w.md', '- I deposit 100.\n- I withdraw 40.');
     final merged = planOf(doc, depositWithdrawReg());
     expect(merged.examples, hasLength(1));
     expect(liveExamples(doc, merged), ['I deposit 100', 'I withdraw 40']);
+  });
+
+  // ADR 0022: the baseline lists paragraphs, not examples, so it is the same
+  // whether two paragraphs are one example or two.
+  test('two paragraphs that are two examples leave the same baseline as when they were one', () {
+    final doc = parse('w.md', 'I deposit 100.\n\nI withdraw 40.');
+    final split = planOf(doc, depositWithdrawReg());
+    expect(split.examples, hasLength(2));
+    expect(liveExamples(doc, split), ['I deposit 100', 'I withdraw 40']);
+    const merged = OathBaseline(['I deposit 100', 'I withdraw 40']);
+    expect(detectDrift(merged, doc, split), isEmpty);
+    expect(newExamples(merged, doc, split), isEmpty);
   });
 
   test('deleting one step def of a merged example drifts only the now-prose paragraph', () {

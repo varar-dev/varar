@@ -58,12 +58,9 @@
     <kotlin.version>2.5.0</kotlin.version>
     <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
     <kotest.version>6.2.7</kotest.version>
-    <!-- io.cucumber:cucumber-expressions 20.0.0 — confirmed on Maven Central
-         (repo1.maven.org maven-metadata.xml <latest>/<release> both 20.0.0,
-         lastUpdated 2026-06-11) via direct repo query, not the search.maven.org
-         index (which was stale and under-reported 18.0.1). Exact version parity
-         with @cucumber/cucumber-expressions ^20.0.0 (JS) and ==20.0.0 (Python). -->
-    <cucumber-expressions.version>20.2.0</cucumber-expressions.version>
+    <!-- Exact version parity with every other port
+         (release/check-cucumber-expressions.sh). -->
+    <cucumber-expressions.version>20.3.0</cucumber-expressions.version>
     <!-- JUnit 6.1.2 — confirmed on Maven Central (repo1.maven.org maven-metadata.xml
          <latest>/<release> both 6.1.2 for junit-bom/junit-jupiter/junit-platform-engine)
          via direct repo query. JUnit 5.x (the version this was previously pinned to)

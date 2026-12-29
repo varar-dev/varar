@@ -584,10 +584,25 @@ the payload is:
   expect(source.slice(ds.span.startOffset, ds.span.endOffset)).toBe('{ "ok": true }\n')
 })
 
-// ---- Example delimiters (ADR 0012) ----------------------------------------
+// ---- Example boundaries (ADR 0012, ADR 0022) -------------------------------
 
-test('consecutive matching paragraphs with no delimiter merge into one example', () => {
+test('consecutive matching paragraphs are an example each', () => {
   const source = 'I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left.'
+  const result = plan(parse('m.md', source), reg(), emptyWorkspace())
+  expect(result.examples.map((e) => e.steps.map((s) => s.text))).toEqual([
+    ['I have 100 in my account'],
+    ['I withdraw 40'],
+    ['I should have 60 left'],
+  ])
+  expect(result.examples.map((e) => e.name)).toEqual([
+    'I have 100 in my account',
+    'I withdraw 40',
+    'I should have 60 left',
+  ])
+})
+
+test('the items of a list are the steps of one example', () => {
+  const source = '- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left.'
   const result = plan(parse('m.md', source), reg(), emptyWorkspace())
   expect(result.examples).toHaveLength(1)
   expect(result.examples[0]?.steps.map((s) => s.text)).toEqual([
@@ -595,8 +610,40 @@ test('consecutive matching paragraphs with no delimiter merge into one example',
     'I withdraw 40',
     'I should have 60 left',
   ])
-  // The name is the first matching paragraph's text.
+  // The name is the first matching item's text.
   expect(result.examples[0]?.name).toBe('I have 100 in my account')
+})
+
+test('a list after a matching paragraph starts a new example, and so does a paragraph after a list', () => {
+  const source =
+    'I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40.'
+  const result = plan(parse('m.md', source), reg(), emptyWorkspace())
+  expect(result.examples.map((e) => e.steps.map((s) => s.text))).toEqual([
+    ['I have 100 in my account'],
+    ['I withdraw 40', 'I should have 60 left'],
+    ['I withdraw 40'],
+  ])
+})
+
+test('a matching paragraph after a table or a doc string continues the example', () => {
+  const table = 'I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.'
+  const fence = 'I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40.'
+  for (const source of [table, fence]) {
+    const result = plan(parse('m.md', source), reg(), emptyWorkspace())
+    expect(result.examples.map((e) => e.steps.map((s) => s.text))).toEqual([
+      ['I have 100 in my account', 'I withdraw 40'],
+    ])
+  }
+})
+
+test('only the paragraph straight after a table continues the example', () => {
+  const source =
+    'I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left.'
+  const result = plan(parse('m.md', source), reg(), emptyWorkspace())
+  expect(result.examples.map((e) => e.steps.map((s) => s.text))).toEqual([
+    ['I have 100 in my account', 'I withdraw 40'],
+    ['I should have 60 left'],
+  ])
 })
 
 test('a thematic break (---) between matching paragraphs splits them into two examples', () => {
@@ -780,7 +827,7 @@ test('no example is reported while the oath has an error, at any level', () => {
 })
 
 test('it is reported after every other diagnostic of the oath', () => {
-  const source = 'Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n'
+  const source = '- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n'
   const result = plan(parse('bank.md', source), bank(), emptyWorkspace())
   expect(result.diagnostics.map((d) => d.code)).toEqual([
     'tag-merges-into-example',

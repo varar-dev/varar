@@ -83,8 +83,11 @@ module Varar
       # the open example. Its span and scope stack are the referring
       # document's: the example it opens lives here, not in the section.
       ReferenceUnit = Data.define(:reference, :preceded_by_delimiter, :span, :scope_stack, :tags)
+      # list_item: the candidate is a list item — the next item of the list
+      # joins it. attached: a table or doc string follows the candidate's text
+      # — the next matching candidate joins it (ADR 0022).
       StepsUnit = Data.define(:matched, :preceded_by_delimiter, :key, :scope_stack, :span, :steps, :tags,
-                              :expected_outcome, :expected_error_message)
+                              :expected_outcome, :expected_error_message, :list_item, :attached)
 
       # An open, merging example being built up across adjacent matching
       # candidates in Phase 2.
@@ -128,15 +131,27 @@ module Varar
         end
 
         # Phase 2: group adjacent candidates into examples. A matching candidate
-        # continues the open example when no delimiter (heading / `---`) precedes
-        # it; otherwise it starts a new one. A non-matching candidate (prose) is
-        # a delimiter: it closes the open example and is dropped. A header-bound
-        # table candidate is standalone — one example per row. See ADR 0012.
+        # starts a new example, unless the candidate before it leaves the
+        # example open (ADR 0022): one that ends with a table or doc string, a
+        # reference block, or a list item when this one is a list item too. A
+        # reference block itself always joins the open example. A heading or
+        # `---` between two candidates always starts a new one. A non-matching
+        # candidate (prose) is a delimiter: it closes the open example and is
+        # dropped. A header-bound table candidate is standalone — one example
+        # per row.
         examples = []
         open = nil
+        # What the last candidate of the open example lets join it: :any
+        # matching candidate, only a :list item, or :none.
+        carry = :none
         flush = lambda do
           examples << finish_merged(open, ctx.index_of(doc)) if open
           open = nil
+          carry = :none
+        end
+        joins = lambda do |unit|
+          !open.nil? && !unit.preceded_by_delimiter &&
+            (carry == :any || (carry == :list && unit.list_item))
         end
         units.each do |unit, index|
           tag_comment = tagged_by[index]
@@ -175,6 +190,8 @@ module Varar
               # until a later paragraph of the example's own extends it.
               open.end_offset = unit.span.end_offset
             end
+            # An example goes on after a reference block, whatever it spliced in.
+            carry = :any if open
             next
           end
           unless unit.matched
@@ -184,13 +201,20 @@ module Varar
             flush.call
             next
           end
-          if open && !unit.preceded_by_delimiter
+          if open && joins.call(unit)
             merge_into(open, unit)
             diagnostics << Diagnostics.tag_merges_into_example(tag_comment) if tag_comment
           else
             flush.call
             open = start_merged(unit)
           end
+          carry = if unit.attached
+                    :any
+                  elsif unit.list_item
+                    :list
+                  else
+                    :none
+                  end
         end
         flush.call
 
@@ -541,7 +565,9 @@ module Varar
           steps: runnable_steps,
           tags: ex.tags,
           expected_outcome: expected_outcome,
-          expected_error_message: expected_error_message
+          expected_error_message: expected_error_message,
+          list_item: ex.body.first&.kind == 'list_item',
+          attached: ex.body.length > 1
         )
       end
 

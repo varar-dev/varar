@@ -148,12 +148,18 @@ pub fn plan_with_levels(
     }
 
     // Phase 2: group adjacent candidates into examples. A matching candidate
-    // continues the open example when no delimiter (heading / `---`) precedes it;
-    // otherwise it starts a new one. A non-matching candidate (prose) is a
+    // starts a new example, unless the candidate before it leaves the example
+    // open (ADR 0022): one that ends with a table or doc string, a reference
+    // block, or a list item when this one is a list item too. A reference block
+    // itself always joins the open example. A heading or `---` between two
+    // candidates always starts a new one. A non-matching candidate (prose) is a
     // delimiter: it closes the open example and is dropped. A header-bound table
-    // candidate is standalone — it already emits one example per row. See ADR 0012.
+    // candidate is standalone — it already emits one example per row.
     let mut examples: Vec<PlannedExample> = Vec::new();
     let mut open: Option<MergedExample> = None;
+    // What the last candidate of the open example lets join it. `None`
+    // whenever no example is open.
+    let mut carry = Carry::None;
     for (unit_index, unit) in units {
         let tag_comment = tagged_by.get(&unit_index).copied();
         match unit {
@@ -161,6 +167,7 @@ pub fn plan_with_levels(
                 if let Some(m) = open.take() {
                     examples.push(finish_merged(m, &index));
                 }
+                carry = Carry::None;
                 examples.extend(rows);
             }
             CandidateUnit::Reference(unit) => {
@@ -206,6 +213,11 @@ pub fn plan_with_levels(
                     // extends it.
                     current.end_offset = unit.span.end_offset;
                 }
+                // An example goes on after a reference block, whatever it
+                // spliced in.
+                if open.is_some() {
+                    carry = Carry::Any;
+                }
             }
             CandidateUnit::Steps(unit) => {
                 if !unit.matched {
@@ -217,10 +229,24 @@ pub fn plan_with_levels(
                     if let Some(m) = open.take() {
                         examples.push(finish_merged(m, &index));
                     }
+                    carry = Carry::None;
                     continue;
                 }
+                let joins = !unit.preceded_by_delimiter
+                    && match carry {
+                        Carry::Any => true,
+                        Carry::List => unit.list_item,
+                        Carry::None => false,
+                    };
+                carry = if unit.attached {
+                    Carry::Any
+                } else if unit.list_item {
+                    Carry::List
+                } else {
+                    Carry::None
+                };
                 match open.as_mut() {
-                    Some(m) if !unit.preceded_by_delimiter => {
+                    Some(m) if joins => {
                         merge_into(m, unit, false);
                         if let Some(span) = tag_comment {
                             diagnostics.push(tag_merges_into_example(span));
@@ -503,9 +529,23 @@ struct ReferenceUnit {
     tags: Vec<String>,
 }
 
+/// What may join the open example after its last candidate (ADR 0022): any
+/// matching candidate, only a list item, or nothing.
+#[derive(Clone, Copy)]
+enum Carry {
+    Any,
+    List,
+    None,
+}
+
 struct StepsUnit {
     matched: bool,
     preceded_by_delimiter: bool,
+    /// The candidate is a list item: the next item of the list joins it.
+    list_item: bool,
+    /// A table or doc string follows the candidate's text: the next matching
+    /// candidate joins it.
+    attached: bool,
     key: String,
     scope_stack: Vec<String>,
     span: Span,
@@ -900,6 +940,8 @@ fn plan_candidate(
     CandidateUnit::Steps(StepsUnit {
         matched: !runnable_steps.is_empty(),
         preceded_by_delimiter: ex.preceded_by_delimiter,
+        list_item: matches!(ex.body.first(), Some(Block::ListItem(_))),
+        attached: ex.body.len() > 1,
         key: derive_example_key(body),
         scope_stack: ex.scope_stack.clone(),
         span: ex.span,

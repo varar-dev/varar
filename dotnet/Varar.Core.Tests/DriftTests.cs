@@ -320,18 +320,33 @@ public class DriftTests
         Assert.Equal(new[] { ("I withdraw 40", 1), ("I withdraw 40", 1) }, Bare(drift));
     }
 
-    // ---- Merged examples keep per-paragraph drift granularity (ADR 0012) ----
+    // ---- Merged examples keep per-paragraph drift granularity (ADR 0012, ADR 0022) ----
 
     [Fact]
-    public void TwoParagraphsThatMergeIntoOneExampleAreEachRecordedAsALiveBaselineEntry()
+    public void TwoListItemsThatMergeIntoOneExampleAreEachRecordedAsALiveBaselineEntry()
+    {
+        const string source = "- I deposit 100.\n- I withdraw 40.";
+        var doc = Parse.Run("w.md", source);
+        var plan = Plan.Run(doc, DepositWithdrawReg(), Reference_.EmptyWorkspace());
+
+        // One planned example (the two items merged), but two live entries.
+        Assert.Single(plan.Examples);
+        Assert.Equal(["I deposit 100", "I withdraw 40"], DriftDetection.LiveExamples(doc, plan));
+    }
+
+    // ADR 0022: the baseline lists paragraphs, not examples, so it is the same whether two
+    // paragraphs are one example or two.
+    [Fact]
+    public void TwoParagraphsThatAreTwoExamplesLeaveTheSameBaselineAsWhenTheyWereOne()
     {
         const string source = "I deposit 100.\n\nI withdraw 40.";
         var doc = Parse.Run("w.md", source);
         var plan = Plan.Run(doc, DepositWithdrawReg(), Reference_.EmptyWorkspace());
-
-        // One planned example (the two paragraphs merged), but two live entries.
-        Assert.Single(plan.Examples);
+        Assert.Equal(2, plan.Examples.Length);
         Assert.Equal(["I deposit 100", "I withdraw 40"], DriftDetection.LiveExamples(doc, plan));
+        var merged = new OathBaseline(["I deposit 100", "I withdraw 40"]);
+        Assert.Empty(DriftDetection.DetectDrift(merged, doc, plan));
+        Assert.Empty(DriftDetection.NewExamples(merged, doc, plan));
     }
 
     [Fact]

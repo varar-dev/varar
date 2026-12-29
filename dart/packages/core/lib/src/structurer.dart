@@ -31,7 +31,7 @@ List<String> _union(Iterable<List<String>> lists) =>
 ///
 /// Pure syntax — it does NOT decide where one example ends and the next
 /// begins; each candidate records `precededByDelimiter` and the planner groups
-/// them (ADR 0012).
+/// them (ADR 0012, ADR 0022).
 ///
 /// A tag comment (ADR 0020) tags what the block after it opens: the oath above
 /// the first heading, a section before a heading, a candidate before a text

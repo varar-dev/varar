@@ -102,8 +102,7 @@ public class RunnerTests
     public void ExampleNamesAreThePlannedNames()
     {
         // Two examples under the same innermost heading are told apart by the planned name
-        // (ADR 0017). A `---` delimiter keeps them as two examples (ADR 0012 — adjacent matching
-        // paragraphs otherwise merge into one).
+        // (ADR 0017). A `---` delimiter always keeps them as two examples (ADR 0012).
         var plan = Runner.Runner.PlanOath("w.md", "# Withdrawals\n\nI withdraw 40.\n\n---\n\nI withdraw 10.", WithdrawReg(), Reference_.EmptyWorkspace());
         var names = Runner.Runner.ExampleNames(plan);
         Assert.Equal(new[] { "Withdrawals › I withdraw 40", "Withdrawals › I withdraw 10" }, names);

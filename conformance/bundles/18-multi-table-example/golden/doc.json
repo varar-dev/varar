@@ -310,6 +310,628 @@
         "startOffset": 335
       },
       "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 442,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 46,
+            "endLine": 23,
+            "endOffset": 487,
+            "startCol": 1,
+            "startLine": 23,
+            "startOffset": 442
+          },
+          "text": "Given the following users have been imported:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 8,
+                "endLine": 25,
+                "endOffset": 496,
+                "startCol": 3,
+                "startLine": 25,
+                "startOffset": 491
+              },
+              {
+                "endCol": 15,
+                "endLine": 25,
+                "endOffset": 503,
+                "startCol": 11,
+                "startLine": 25,
+                "startOffset": 499
+              }
+            ],
+            "cells": [
+              "email",
+              "name"
+            ],
+            "span": {
+              "endCol": 17,
+              "endLine": 25,
+              "endOffset": 505,
+              "startCol": 1,
+              "startLine": 25,
+              "startOffset": 489
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 27,
+                  "endOffset": 530,
+                  "startCol": 3,
+                  "startLine": 27,
+                  "startOffset": 525
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 27,
+                  "endOffset": 536,
+                  "startCol": 11,
+                  "startLine": 27,
+                  "startOffset": 533
+                }
+              ],
+              "cells": [
+                "a@b.c",
+                "Ada"
+              ],
+              "span": {
+                "endCol": 17,
+                "endLine": 27,
+                "endOffset": 539,
+                "startCol": 1,
+                "startLine": 27,
+                "startOffset": 523
+              }
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 27,
+            "endOffset": 539,
+            "startCol": 1,
+            "startLine": 25,
+            "startOffset": 489
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "Only the paragraph after a table continues the example"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 27,
+        "endOffset": 539,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 442
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 541,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 46,
+            "endLine": 29,
+            "endOffset": 586,
+            "startCol": 1,
+            "startLine": 29,
+            "startOffset": 541
+          },
+          "text": "Then the basket contains 1 user and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "Only the paragraph after a table continues the example"
+      ],
+      "span": {
+        "endCol": 46,
+        "endLine": 29,
+        "endOffset": 586,
+        "startCol": 1,
+        "startLine": 29,
+        "startOffset": 541
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 588,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 31,
+            "endOffset": 634,
+            "startCol": 1,
+            "startLine": 31,
+            "startOffset": 588
+          },
+          "text": "Then the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "Only the paragraph after a table continues the example"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 31,
+        "endOffset": 634,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 588
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 35,
+            "endOffset": 663,
+            "startCol": 1,
+            "startLine": 35,
+            "startOffset": 662
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 664,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 49,
+            "endLine": 35,
+            "endOffset": 710,
+            "startCol": 1,
+            "startLine": 35,
+            "startOffset": 662
+          },
+          "text": "Then the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list is one example"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 35,
+        "endOffset": 710,
+        "startCol": 1,
+        "startLine": 35,
+        "startOffset": 662
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 36,
+            "endOffset": 712,
+            "startCol": 1,
+            "startLine": 36,
+            "startOffset": 711
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 713,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 48,
+            "endLine": 36,
+            "endOffset": 758,
+            "startCol": 1,
+            "startLine": 36,
+            "startOffset": 711
+          },
+          "text": "And the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list is one example"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 36,
+        "endOffset": 758,
+        "startCol": 1,
+        "startLine": 36,
+        "startOffset": 711
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 814,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 40,
+            "endOffset": 860,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 814
+          },
+          "text": "Then the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 40,
+        "endOffset": 860,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 814
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 42,
+            "endOffset": 863,
+            "startCol": 1,
+            "startLine": 42,
+            "startOffset": 862
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 864,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 49,
+            "endLine": 42,
+            "endOffset": 910,
+            "startCol": 1,
+            "startLine": 42,
+            "startOffset": 862
+          },
+          "text": "Then the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 42,
+        "endOffset": 910,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 862
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 43,
+            "endOffset": 912,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 911
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 913,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 48,
+            "endLine": 43,
+            "endOffset": 958,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 911
+          },
+          "text": "And the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 43,
+        "endOffset": 958,
+        "startCol": 1,
+        "startLine": 43,
+        "startOffset": 911
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 960,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 45,
+            "endOffset": 1006,
+            "startCol": 1,
+            "startLine": 45,
+            "startOffset": 960
+          },
+          "text": "Then the basket contains 0 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 45,
+        "endOffset": 1006,
+        "startCol": 1,
+        "startLine": 45,
+        "startOffset": 960
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1055,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 49,
+            "endOffset": 1101,
+            "startCol": 1,
+            "startLine": 49,
+            "startOffset": 1055
+          },
+          "text": "Given the following assets have been imported:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 7,
+                "endLine": 51,
+                "endOffset": 1109,
+                "startCol": 3,
+                "startLine": 51,
+                "startOffset": 1105
+              }
+            ],
+            "cells": [
+              "name"
+            ],
+            "span": {
+              "endCol": 10,
+              "endLine": 51,
+              "endOffset": 1112,
+              "startCol": 1,
+              "startLine": 51,
+              "startOffset": 1103
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 53,
+                  "endOffset": 1130,
+                  "startCol": 3,
+                  "startLine": 53,
+                  "startOffset": 1125
+                }
+              ],
+              "cells": [
+                "Moose"
+              ],
+              "span": {
+                "endCol": 10,
+                "endLine": 53,
+                "endOffset": 1132,
+                "startCol": 1,
+                "startLine": 53,
+                "startOffset": 1123
+              }
+            }
+          ],
+          "span": {
+            "endCol": 10,
+            "endLine": 53,
+            "endOffset": 1132,
+            "startCol": 1,
+            "startLine": 51,
+            "startOffset": 1103
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a table continues the example"
+      ],
+      "span": {
+        "endCol": 10,
+        "endLine": 53,
+        "endOffset": 1132,
+        "startCol": 1,
+        "startLine": 49,
+        "startOffset": 1055
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 55,
+            "endOffset": 1135,
+            "startCol": 1,
+            "startLine": 55,
+            "startOffset": 1134
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 1136,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 48,
+            "endLine": 55,
+            "endOffset": 1181,
+            "startCol": 1,
+            "startLine": 55,
+            "startOffset": 1134
+          },
+          "text": "Then the basket contains 0 users and 1 asset."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a table continues the example"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 55,
+        "endOffset": 1181,
+        "startCol": 1,
+        "startLine": 55,
+        "startOffset": 1134
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "list_item",
+          "markerSpan": {
+            "endCol": 2,
+            "endLine": 56,
+            "endOffset": 1183,
+            "startCol": 1,
+            "startLine": 56,
+            "startOffset": 1182
+          },
+          "ordered": false,
+          "segmentMap": [
+            {
+              "sourceOffset": 1184,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 56,
+            "endOffset": 1228,
+            "startCol": 1,
+            "startLine": 56,
+            "startOffset": 1182
+          },
+          "text": "And the basket contains 0 users and 1 asset."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a table continues the example"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 56,
+        "endOffset": 1228,
+        "startCol": 1,
+        "startLine": 56,
+        "startOffset": 1182
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -325,6 +947,58 @@
         "startOffset": 0
       },
       "text": "A basket imports users and assets"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 58,
+        "endLine": 21,
+        "endOffset": 440,
+        "startCol": 1,
+        "startLine": 21,
+        "startOffset": 383
+      },
+      "text": "Only the paragraph after a table continues the example"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 25,
+        "endLine": 33,
+        "endOffset": 660,
+        "startCol": 1,
+        "startLine": 33,
+        "startOffset": 636
+      },
+      "text": "A list is one example"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 53,
+        "endLine": 38,
+        "endOffset": 812,
+        "startCol": 1,
+        "startLine": 38,
+        "startOffset": 760
+      },
+      "text": "A list after a paragraph is an example of its own"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 46,
+        "endLine": 47,
+        "endOffset": 1053,
+        "startCol": 1,
+        "startLine": 47,
+        "startOffset": 1008
+      },
+      "text": "A list after a table continues the example"
     }
   ],
   "orphanAttachments": [],

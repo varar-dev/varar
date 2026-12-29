@@ -84,13 +84,16 @@ var (
 
 // Plan plans doc against registry. Port of plan().
 //
-// Two phases (ADR 0012). Phase 1 plans each candidate paragraph independently
-// into a "unit" (ambiguity / error-fence diagnostics, header-bound rows,
-// attachments, final steps). Phase 2 groups adjacent candidates into examples: a
-// matching candidate with precededByDelimiter false merges into the open
-// example; a matching candidate after a delimiter (or the first) starts a new
-// one; a non-matching candidate (prose) is a delimiter that closes the open
-// example and is dropped; a header-bound candidate stays standalone.
+// Two phases (ADR 0012, ADR 0022). Phase 1 plans each candidate paragraph
+// independently into a "unit" (ambiguity / error-fence diagnostics,
+// header-bound rows, attachments, final steps). Phase 2 groups adjacent
+// candidates into examples: a matching candidate starts a new example, unless
+// the candidate before it leaves the example open — one that ends with a table
+// or doc string, a reference block, or a list item when this one is a list
+// item too. A reference block itself always joins the open example. A heading
+// or `---` between two candidates always starts a new one; a non-matching
+// candidate (prose) is a delimiter that closes the open example and is
+// dropped; a header-bound candidate stays standalone.
 //
 // Every configurable diagnostic has its default level; PlanWithLevels takes
 // the levels varar.config.json's `diagnostics` gives.
@@ -144,14 +147,24 @@ func PlanWithLevels(doc Doc, registry Registry, workspace OathWorkspace, levels 
 		}
 	}
 
-	// Phase 2: group adjacent candidates into examples.
+	// Phase 2: group adjacent candidates into examples. A matching candidate
+	// starts a new example, unless the candidate before it leaves the example
+	// open (ADR 0022).
 	var examples []PlannedExample
 	var open *mergedExample
+	// What the last candidate of the open example lets join it.
+	carry := carryNone
+	joins := func(unit candidateUnit) bool {
+		return open != nil &&
+			!unit.precededByDelimiter &&
+			(carry == carryAny || (carry == carryList && unit.listItem))
+	}
 	flush := func() {
 		if open != nil {
 			examples = append(examples, finishMerged(open, ctx.indexOf(doc)))
 			open = nil
 		}
+		carry = carryNone
 	}
 	for _, unit := range units {
 		tagSpan, tagged := taggedBy[unit.index]
@@ -197,6 +210,10 @@ func PlanWithLevels(doc Doc, registry Registry, workspace OathWorkspace, levels 
 				// it.
 				current.endOffset = unit.span.EndOffset
 			}
+			// An example goes on after a reference block, whatever it spliced in.
+			if open != nil {
+				carry = carryAny
+			}
 			continue
 		}
 		if !unit.matched {
@@ -208,7 +225,7 @@ func PlanWithLevels(doc Doc, registry Registry, workspace OathWorkspace, levels 
 			flush()
 			continue
 		}
-		if open != nil && !unit.precededByDelimiter {
+		if open != nil && joins(unit) {
 			mergeInto(open, unit, false)
 			if tagged {
 				diagnostics = append(diagnostics, tagMergesIntoExample(tagSpan))
@@ -216,6 +233,14 @@ func PlanWithLevels(doc Doc, registry Registry, workspace OathWorkspace, levels 
 		} else {
 			flush()
 			open = startMerged(unit)
+		}
+		switch {
+		case unit.attached:
+			carry = carryAny
+		case unit.listItem:
+			carry = carryList
+		default:
+			carry = carryNone
 		}
 	}
 	flush()
@@ -458,6 +483,16 @@ type mergedExample struct {
 	keyFromReference bool
 }
 
+// carry is what may join the open example after its last candidate (ADR 0022):
+// any matching candidate, only a list item, or nothing.
+type carry int
+
+const (
+	carryNone carry = iota
+	carryList
+	carryAny
+)
+
 // candidateUnit is one candidate paragraph, planned in isolation. When
 // headerBound is true it carries standalone per-row examples in rows; otherwise
 // it is a steps unit described by the remaining fields.
@@ -475,8 +510,14 @@ type candidateUnit struct {
 	index int
 	tags  []string
 
-	matched              bool
-	precededByDelimiter  bool
+	matched             bool
+	precededByDelimiter bool
+	// listItem: the candidate is a list item — the next item of the list joins
+	// it.
+	listItem bool
+	// attached: a table or doc string follows the candidate's text — the next
+	// matching candidate joins it.
+	attached             bool
 	key                  string
 	scopeStack           []string
 	span                 Span
@@ -824,6 +865,8 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 	return candidateUnit{
 		matched:              len(runnableSteps) > 0,
 		precededByDelimiter:  ex.PrecededByDelimiter,
+		listItem:             isListItem(body),
+		attached:             len(body) > 1,
 		key:                  deriveExampleKey(body),
 		scopeStack:           ex.ScopeStack,
 		span:                 ex.Span,
@@ -1049,4 +1092,13 @@ func liftSegmentOffset(segmentMap []SegmentOffset, textOffset int) int {
 	k := sort.Search(len(segmentMap), func(i int) bool { return segmentMap[i].TextOffset > textOffset })
 	best := segmentMap[max(k-1, 0)]
 	return best.SourceOffset + (textOffset - best.TextOffset)
+}
+
+// isListItem reports whether a candidate's text block is a list item.
+func isListItem(body []Block) bool {
+	if len(body) == 0 {
+		return false
+	}
+	_, ok := body[0].(ListItem)
+	return ok
 }
