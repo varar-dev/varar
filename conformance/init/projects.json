@@ -120,6 +120,7 @@
         "deep_thought.steps.go",
         "hello_varar.steps.go",
         "library.steps.go",
+        "returns.steps.go",
         "roman_numerals.steps.go",
         "tables_and_docstrings.steps.go",
         "yahtzee.steps.go",
