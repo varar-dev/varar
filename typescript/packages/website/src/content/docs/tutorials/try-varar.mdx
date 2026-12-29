@@ -8,10 +8,11 @@ import Hint from '$components/Hint.astro'
 import Say from '$components/Say.astro'
 import When from '$components/When.astro'
 
-In this quick tutorial, you'll learn how sentences of plain text can guide and enforce the behavior of your code.
+In this short tutorial you'll see how Varar detects when your documentation and code disagree.
 
-We'll explore how a pharmacy's inventory system is at odds with the law because the people who built it were not aware of the legal requirements for handling medicine.
+We'll explore how a pharmacy's inventory system handles returned medicine.
 The `returns.md` file below describes how returned medicine is currently handled.
+Markdown documents that are read by Varar are called *oaths*, and they contain one or more *examples* that enforce that oath.
 
 <PharmacyEditor start={{ oath: 'restock', pharmacy: 'restock' }}>
   <Say ask="flaw">
@@ -43,37 +44,26 @@ The `returns.md` file below describes how returned medicine is currently handled
   </Say>
 
   <Say id="change-code" file="pharmacy.ts" until={{ result: 'kept' }}>
-    <When fix="oath">I see. Just swipe it under the rug. We'd be breaking the law if we did that.</When>
-    <When fix="code">Of course! The oath now forces us to change the code.</When>
+    <When fix="oath">No, my friend. We'd be breaking the law if we did that.</When>
+    <When fix="code">Of course!</When>
+    We have updated the oath to reflect the correct handling of returned medicine. Varar is telling us that the code is not doing what it should.
+    It's actually a failing test.
 
     Find the line that restocks a return and delete it.
 
-    <Hint>Placeholder: it happens when an order is returned.</Hint>
+    <Hint>It happens in the function/method that returns the stock for an order.</Hint>
     <Hint apply="never-restock" />
   </Say>
 
   <Say id="open-oath" until={{ tab: 'returns.md' }}>
-    Placeholder: the code is changed. Open the oath to see what it says now.
+    The oath that was previously broken should now be kept. Open it to have a look.
   </Say>
 
   <Say id="done">
-    <When pharmacy="never-restock">Placeholder: kept again, and the code changed to match the oath.</When>
-    <When oath="restock">Placeholder: kept again, because the oath was put back. The wrong rule is back too.</When>
+    Congratulations! You have completed the tutorial. You changed an oath, saw it break, fixed the code and saw the oath kept again.
 
-    Placeholder: congratulations. Recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
+    Did you look at the "steps" file? It contains the functions that link the oath to the code it's describing. 
+    Check out the [Steps](/reference/steps) docs to learn more.
   </Say>
 </PharmacyEditor>
 
-Placeholder. To cover:
-
-- Goal 1: get a feel for how Varar works
-- Goal 2: see that sometimes a human has to decide which is right, the code or the docs
-- The editor starts green: the oath says an unopened return goes back in stock, and the code does that
-- Exercise 1: recognise the flaw in the design (nobody knows how returned medicine was stored) and change the oath
-- The oath is now broken: read the failure where it lands, on the sentence
-- Exercise 2: make the oath kept again. The reader chooses which file to change
-- The tool can tell you the docs and the code disagree, not which one is right
-- One line on what just happened
-- Next: Your first oath, Why Varar
-
-Old pages: [tutorials/try-varar](/old/tutorials/try-varar/)
