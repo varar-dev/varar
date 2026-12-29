@@ -4,8 +4,12 @@ import {
   factsOf,
   type HintSpec,
   holds,
+  pinOf,
   type RunState,
   type SaySpec,
+  type Start,
+  startAnswers,
+  startSay,
 } from '../lib/editor-state.ts'
 
 // The pair: a panel under an <Editor> that talks the reader through a
@@ -29,6 +33,10 @@ export type PairHost = {
   pointAt(uri: string | undefined): void
   // Put every file back as the page had it.
   reset(): void
+  // Where the tutorial was when the page was last loaded, if it was pinned.
+  pinned(): Start | undefined
+  // Where the tutorial stands now, for pinning.
+  pin(at: Start): void
 }
 
 export type Pair = {
@@ -112,8 +120,12 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
   editorEl.dataset.guided = ''
 
   let state: RunState | undefined
-  let answers: Readonly<Record<string, string>> = {}
-  let index = 0
+  // Where the page says to start; "Start over" comes back to it.
+  const start: Start = json(editorEl.dataset.start, {})
+  // The first time, a pin wins over it.
+  const begin = host.pinned() ?? start
+  let answers: Readonly<Record<string, string>> = startAnswers(says, begin)
+  let index = startSay(says, begin)
   let rungs = 0 // how many of the current <Say>'s hints the reader has asked for
 
   function render(): void {
@@ -135,7 +147,10 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
     const next = say.hints[rungs]
     helpBtn.hidden = next === undefined
     if (next) helpBtn.textContent = helpLabel(next)
-    againBtn.hidden = index === 0 && Object.keys(answers).length === 0
+    // Nothing to start over from while the reader is where the page started.
+    againBtn.hidden =
+      index === startSay(says, start) &&
+      Object.keys(answers).length === Object.keys(startAnswers(says, start)).length
 
     // What this is about is in another tab: say so, and point at it. In
     // another language that is the tab standing for the file. That holds for
@@ -148,6 +163,8 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
     where.textContent = point ? `Open ${host.nameOf(point)}` : ''
     // "Start over" shares the last row of buttons. With no buttons it gets its own.
     panel.toggleAttribute('data-bare', say.answers.length === 0 && !next)
+    // Not before the first run: the files are not known to be anything yet.
+    if (state) host.pin(pinOf(say, state.versions, answers, host.nameOf(host.activeUri())))
   }
 
   for (const say of says) {
@@ -173,8 +190,8 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
   })
 
   againBtn.addEventListener('click', () => {
-    answers = {}
-    index = 0
+    answers = startAnswers(says, start)
+    index = startSay(says, start)
     rungs = 0
     // What the editor was doing is over; wait for the run the reset starts.
     state = undefined

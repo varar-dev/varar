@@ -14,7 +14,7 @@ import type { Condition } from '../lib/editor-state.ts'
 //     <Say until={{ result: 'broken' }}>
 //       <When flaw="yes">…</When>
 //       …what to do…
-//       <Hint apply="Codes are single use" />
+//       <Hint apply="never-restock" />
 //     </Say>
 //     <Say>…the last word…</Say>
 //   </PharmacyEditor>
@@ -26,13 +26,16 @@ import type { Condition } from '../lib/editor-state.ts'
 //   until   a state of the editor. Done when the editor is in it. Keys:
 //           `result` ('kept' | 'broken'), `drift` (true | false), `tab` (the
 //           open file, 'pharmacy.ts'), and a versioned file by name with the
-//           label its text must equal (`oath` is the Markdown oath; `pharmacy`
+//           id of the <Version> its text must equal (`oath` is the Markdown
+//           oath; `pharmacy`
 //           is pharmacy.ts).
 //   neither  never done. Only the last <Say> may be like that.
 //
 // A <Say> that is already done when its turn comes is skipped, and the pair
 // never goes back.
 //
+//   id      a name for this <Say>, so that <Editor start={{ say: … }}> can begin
+//           on it. A question is named by its `ask` already.
 //   file    the file this is about ('pharmacy.ts'); left out, the oath. While
 //           another tab is open, the pair points at this one.
 //
@@ -40,12 +43,13 @@ import type { Condition } from '../lib/editor-state.ts'
 // build on a script that would get stuck or points at nothing. Without
 // JavaScript the whole script reads as a list under the editor.
 interface Props {
+  id?: string
   ask?: string
   until?: Readonly<Record<string, string | boolean>>
   file?: string
 }
-const { ask, until, file } = Astro.props
+const { id, ask, until, file } = Astro.props
 const condition: Condition | undefined =
   until && Object.fromEntries(Object.entries(until).map(([k, v]) => [k, String(v)]))
 ---
-<div class="fe-say" data-say={JSON.stringify({ ask, until: condition, file })}><slot /></div>
+<div class="fe-say" data-say={JSON.stringify({ id, ask, until: condition, file })}><slot /></div>

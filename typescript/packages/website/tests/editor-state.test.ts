@@ -3,11 +3,17 @@ import {
   currentSay,
   factsOf,
   fileKey,
+  formatPin,
   holds,
   isDone,
   matchingVersion,
+  parsePin,
+  pinOf,
   type SaySpec,
   scriptProblems,
+  startAnswers,
+  startProblems,
+  startSay,
 } from '../src/lib/editor-state.ts'
 
 test('the oath is called oath, other files go by their name', () => {
@@ -18,8 +24,8 @@ test('the oath is called oath, other files go by their name', () => {
 
 test('text equal to a version, trailing whitespace aside, is that version', () => {
   const versions = [
-    { label: 'one', doc: 'a\n' },
-    { label: 'two', doc: 'b' },
+    { id: 'one', doc: 'a\n' },
+    { id: 'two', doc: 'b' },
   ]
   expect(matchingVersion(versions, 'b\n\n')).toBe('two')
   expect(matchingVersion(versions, 'a b')).toBeUndefined()
@@ -71,8 +77,8 @@ test('the pair stays on the first thing that is not done, and never goes back', 
 })
 
 const files = [
-  { name: 'discounts.md', isOath: true, labels: ['a', 'b'] },
-  { name: 'steps.ts', isOath: false, labels: [] },
+  { name: 'discounts.md', isOath: true, versions: ['a', 'b'] },
+  { name: 'steps.ts', isOath: false, versions: [] },
 ]
 
 test('a script the editor can follow has no problems', () => {
@@ -118,4 +124,53 @@ test('a script that would get stuck or point at nothing is reported', () => {
     '<Say> 5: has both ask and until: choose one',
     '<Say> 5: <When>: "q" is never "z" (it can be: x, y)',
   ])
+})
+
+const named = [
+  say({ ask: 'flaw', answers: ['yes', 'no'] }),
+  say({ id: 'change-oath', until: { result: 'broken' } }),
+  say({ id: 'done' }),
+]
+
+test('a start names the <Say> to begin on by its id or its ask', () => {
+  expect(startSay(named, {})).toBe(0)
+  expect(startSay(named, { say: 'flaw' })).toBe(0)
+  expect(startSay(named, { say: 'change-oath', oath: 'b' })).toBe(1)
+  expect(startSay(named, { say: 'done' })).toBe(2)
+})
+
+test('the answers a start gives are the ones to questions of the script', () => {
+  expect(startAnswers(named, { say: 'done', oath: 'b', flaw: 'no' })).toEqual({ flaw: 'no' })
+})
+
+test('a start that names what the editor does not have is reported', () => {
+  expect(startProblems({ say: 'change-oath', oath: 'b', flaw: 'no' }, named, files)).toEqual([])
+  expect(startProblems({ say: 'nope', oath: 'c', flaw: 'maybe', shop: 'x' }, named, files)).toEqual(
+    [
+      'start: "say" cannot be "nope" (it can be: flaw, change-oath, done)',
+      'start: "oath" cannot be "c" (it can be: a, b)',
+      'start: "flaw" cannot be "maybe" (it can be: yes, no)',
+      'start sets "shop", which is none of: say, oath, flaw',
+    ],
+  )
+})
+
+test('two <Say>s cannot go by the same name', () => {
+  const clash = [say({ id: 'flaw', until: { result: 'kept' } }), ...named, say({ id: 'done' })]
+  expect(scriptProblems(clash, files).filter((p) => p.includes('already'))).toEqual([
+    '<Say> 2: "flaw" is already the name of another <Say>',
+    '<Say> 5: "done" is already the name of another <Say>',
+  ])
+})
+
+test('a pin is where a tutorial stands, written as an address', () => {
+  const pin = pinOf(named[1], { oath: 'b' }, { flaw: 'no' }, 'steps.ts')
+  expect(pin).toEqual({ say: 'change-oath', oath: 'b', flaw: 'no', tab: 'steps.ts' })
+  expect(formatPin(pin)).toBe('say=change-oath&oath=b&flaw=no&tab=steps.ts')
+  expect(parsePin(`#${formatPin(pin)}`)).toEqual(pin)
+})
+
+test('an address without a pin has none', () => {
+  expect(parsePin('')).toBeUndefined()
+  expect(parsePin('#a-heading')).toBeUndefined()
 })

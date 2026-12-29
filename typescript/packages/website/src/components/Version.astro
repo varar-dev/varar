@@ -4,12 +4,20 @@ import { decodeEntities } from '../lib/step-highlight.js'
 interface Props {
   // Shown on the editor's cycle button when this version is the next one to
   // apply (the button always advertises the *next* version, wrapping around).
-  label: string
+  // Left out, the id is shown.
+  label?: string
+  // What a page calls this version: in <Editor start>, a <Say until>, a
+  // <When> and a <Hint apply>. An identifier (`never-restock`), so a page
+  // does not have to repeat a sentence. Left out, the label is the name.
+  id?: string
 }
-const { label } = Astro.props
+const { label, id } = Astro.props
+if (label === undefined && id === undefined) {
+  throw new Error('<Version> needs an id or a label.')
+}
 
 const doc = decodeEntities(
   (await Astro.slots.render('default')).replace(/^\n+/, '').replace(/\n+$/, ''),
 )
 ---
-<div data-var-version data-label={label} data-doc={doc} hidden></div>
+<div data-var-version data-id={id ?? label} data-label={label ?? id} data-doc={doc} hidden></div>

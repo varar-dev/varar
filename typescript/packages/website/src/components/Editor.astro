@@ -1,5 +1,11 @@
 ---
-import { type EditorFile, type SaySpec, scriptProblems } from '../lib/editor-state.ts'
+import {
+  type EditorFile,
+  type SaySpec,
+  type Start,
+  scriptProblems,
+  startProblems,
+} from '../lib/editor-state.ts'
 import { unresolvedRelativeImports } from '../lib/module-resolution.ts'
 import { langOfPath, SITE_LANGS, type SiteLang } from '../lib/site-lang'
 import { decodeEntities } from '../lib/step-highlight.js'
@@ -18,6 +24,16 @@ interface Props {
   // Milliseconds between keystrokes when a version button replays its edits.
   // Lower is faster. Only relevant for a File with ≥2 <Version> children.
   replayMs?: number
+  // Where the editor starts, for a tutorial that begins part-way or while
+  // writing one: `say` names the <Say> to begin on (its id, or its ask), a
+  // versioned file's name gives the <Version> it holds by id, and a
+  // question's name gives the answer already given:
+  //
+  //   start={{ say: 'change-code', oath: 'never-restock', flaw: 'no' }}
+  //
+  // What is left out is as written: the first <Say>, each file's first
+  // version, nothing answered. "Start over" comes back to this.
+  start?: Start
   // The languages this editor must carry a code <File> for. Defaults to every
   // site language, so adding a port to languages.json turns any <Editor> that
   // forgot its files into a build error (see the completeness check below).
@@ -29,6 +45,7 @@ const {
   folding = false,
   define = true,
   softWrap = false,
+  start = {},
   replayMs = 100,
   langs = SITE_LANGS,
 } = Astro.props
@@ -68,9 +85,9 @@ const editorFiles: ReadonlyArray<EditorFile> = fileBlocks.map((block) => {
     isOath: uri.endsWith('.md'),
     // Versions the reader can reach: a file in another language than
     // TypeScript is a read-only showcase that follows the one that runs.
-    labels:
+    versions:
       (langOfPath(uri) ?? 'ts') === 'ts'
-        ? [...block.matchAll(/data-label="([^"]*)"/g)].map((m) => decodeEntities(m[1]))
+        ? [...block.matchAll(/data-id="([^"]*)"/g)].map((m) => decodeEntities(m[1]))
         : [],
   }
 })
@@ -87,7 +104,7 @@ for (const m of slotHtml.matchAll(/data-(say|answer|when|hint)="([^"]*)"/g)) {
     says[says.length - 1] = { ...say, whens: [...say.whens, JSON.parse(value)] }
   else says[says.length - 1] = { ...say, hints: [...say.hints, JSON.parse(value)] }
 }
-const problems = scriptProblems(says, editorFiles)
+const problems = [...scriptProblems(says, editorFiles), ...startProblems(start, says, editorFiles)]
 if (problems.length > 0) {
   throw new Error(`<Editor> has a script the pair cannot follow:\n${problems.join('\n')}`)
 }
@@ -122,7 +139,7 @@ if (unresolved.length > 0) {
   (`.sl-markdown-content :not(…) + :not(…) { margin-top: … }`), which would
   otherwise push every tab after the first down and misalign the tab row.
 -->
-<figure class="file-editor not-content my-6">
+<figure class="file-editor not-content my-6" data-start={JSON.stringify(start)}>
   <figcaption
     class="fe-tabs flex flex-wrap items-center gap-1 px-[6px] pt-[6px] border-b border-line-subtle"
     role="tablist"

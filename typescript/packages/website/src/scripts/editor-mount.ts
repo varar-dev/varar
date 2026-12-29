@@ -16,7 +16,15 @@ import { setDrift, setRunResults, varRunExtension } from '../lib/cm-run.ts'
 import { semanticTokens } from '../lib/cm-semantic-tokens.ts'
 import { softWrap } from '../lib/cm-soft-wrap.ts'
 import { varEditorThemeExt } from '../lib/cm-var-theme.ts'
-import { EDITOR_STATE_EVENT, fileKey, matchingVersion, type RunState } from '../lib/editor-state.ts'
+import {
+  EDITOR_STATE_EVENT,
+  fileKey,
+  formatPin,
+  matchingVersion,
+  parsePin,
+  type RunState,
+  type Start,
+} from '../lib/editor-state.ts'
 import { type OathStatus, oathStatus } from '../lib/oath-status.ts'
 import { planReplay, type ReplayOp } from '../lib/replay-plan.ts'
 import { runOath } from '../lib/run-client.ts'
@@ -193,7 +201,8 @@ function replayTo(view: EditorView, target: string, delayMs: number): Promise<vo
   })
 }
 
-type VersionData = { readonly label: string; readonly doc: string }
+// `id` is what a page calls the version; `label` is what its button says.
+type VersionData = { readonly id: string; readonly label: string; readonly doc: string }
 // The mark on the oath's tab that says how the last run went. Kept and broken
 // differ in shape and sign as well as colour (a tick in a circle, a cross in a
 // square), so they read without colour; the words are for screen readers.
@@ -239,13 +248,43 @@ function readFiles(editorEl: HTMLElement): FileData[] {
     const uri = fileEl.dataset.uri
     if (!uri) continue
     const versions = [...fileEl.querySelectorAll<HTMLElement>('[data-var-version]')].map((v) => ({
+      id: v.dataset.id ?? v.dataset.label ?? '',
       label: v.dataset.label ?? '',
       doc: v.dataset.doc ?? '',
     }))
     const doc = versions.length > 0 ? (versions[0]?.doc ?? '') : (fileEl.dataset.doc ?? '')
     out.push({ uri, doc, versions: versions.length >= 2 ? versions : undefined })
   }
-  return out
+  // Where the page says to start: each versioned file holds the version the
+  // start names for it, and a read-only copy holds the one its lead does.
+  const start: Start = JSON.parse(editorEl.dataset.start ?? '{}')
+  return out.map((f) => {
+    const named = runs(f.uri) ? f : leadOf(out, f)
+    const id = named && start[fileKey(named.uri)]
+    const doc = f.versions?.find((v) => v.id === id)?.doc
+    return doc === undefined ? f : { ...f, doc }
+  })
+}
+
+// Only the oath and the TypeScript files run. A versioned file in another
+// language is a read-only showcase: it follows the running file that has
+// the same version ids, so every language's tabs tell the same story.
+const runs = (uri: string): boolean => {
+  const lang = langOfPath(uri)
+  return lang === undefined || lang === 'ts'
+}
+const idsOf = (f: FileData): string => JSON.stringify(f.versions?.map((v) => v.id).sort())
+// The running file a read-only copy follows: the TypeScript file with the same
+// version ids. Where several have them, the one at the same place among its
+// language's versioned files (the second Java file follows the second
+// TypeScript one).
+const leadOf = (files: ReadonlyArray<FileData>, f: FileData): FileData | undefined => {
+  if (!f.versions || runs(f.uri)) return undefined
+  const versionedIn = (lang: string | undefined): ReadonlyArray<FileData> =>
+    files.filter((v) => v.versions && langOfPath(v.uri) === lang)
+  const leads = versionedIn('ts').filter((v) => idsOf(v) === idsOf(f))
+  const place = versionedIn(langOfPath(f.uri)).indexOf(f)
+  return leads.find((v) => versionedIn('ts').indexOf(v) === place) ?? leads[0]
 }
 
 function filenameOf(uri: string): string {
@@ -320,26 +359,16 @@ function mountEditor(editorEl: HTMLElement): void {
   // Tell the page where this editor stands after a run — what the run made of
   // the oath, and which named version each versioned file now equals — so
   // content around the editor can follow along.
-  // Only the oath and the TypeScript files run. A versioned file in another
-  // language is a read-only showcase: it follows the running file that has
-  // the same version labels, so every language's tabs tell the same story.
-  const runs = (uri: string): boolean => {
-    const lang = langOfPath(uri)
-    return lang === undefined || lang === 'ts'
-  }
   const versioned = files.filter((f) => f.versions && runs(f.uri))
-  const labelsOf = (f: FileData): string => JSON.stringify(f.versions?.map((v) => v.label).sort())
-  const leadOf = (f: FileData): FileData | undefined =>
-    f.versions && !runs(f.uri) ? versioned.find((v) => labelsOf(v) === labelsOf(f)) : undefined
   const followLeads = (): void => {
     for (const f of files) {
-      const lead = leadOf(f)
+      const lead = leadOf(files, f)
       const view = views.get(f.uri)
       const leadText = lead && views.get(lead.uri)?.state.doc.toString()
       // Not a copy that is being typed into: it catches up when that is done.
       if (!lead || !view || leadText === undefined || isReplaying(view)) continue
-      const label = matchingVersion(lead.versions ?? [], leadText)
-      const doc = f.versions?.find((v) => v.label === label)?.doc
+      const id = matchingVersion(lead.versions ?? [], leadText)
+      const doc = f.versions?.find((v) => v.id === id)?.doc
       const old = view.state.doc.toString()
       if (doc === undefined || doc === old) continue
       // Change only what differs, and show it: a read-only file has no caret
@@ -364,7 +393,7 @@ function mountEditor(editorEl: HTMLElement): void {
     }
   }
   editorEl.dataset.versions = JSON.stringify(
-    Object.fromEntries(versioned.map((f) => [fileKey(f.uri), f.versions?.map((v) => v.label)])),
+    Object.fromEntries(versioned.map((f) => [fileKey(f.uri), f.versions?.map((v) => v.id)])),
   )
   const announce = (result: OathStatus | undefined): void => {
     oathBadge?.show(result)
@@ -442,7 +471,7 @@ function mountEditor(editorEl: HTMLElement): void {
   // a showcase follows.
   const versionUri = (): string => {
     const active = files.find((f) => f.uri === activeUri)
-    return (active && leadOf(active)?.uri) ?? activeUri
+    return (active && leadOf(files, active)?.uri) ?? activeUri
   }
   const activeVersions = (): ReadonlyArray<VersionData> | undefined =>
     files.find((f) => f.uri === versionUri())?.versions
@@ -651,6 +680,21 @@ function mountEditor(editorEl: HTMLElement): void {
     flag.style.top = `${btn.offsetTop}px`
   }
   if (guided) window.addEventListener('resize', placeFlag)
+  // On a development server a guided editor is pinned: the address carries
+  // where the tutorial stands, and a reload comes back to it. Put the files
+  // and the tab back here; the pair takes the rest.
+  const pinned = import.meta.env.DEV && guided ? parsePin(location.hash) : undefined
+  if (pinned) {
+    for (const f of versioned) {
+      const doc = f.versions?.find((v) => v.id === pinned[fileKey(f.uri)])?.doc
+      const view = views.get(f.uri)
+      if (view && doc !== undefined && doc !== view.state.doc.toString()) {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
+      }
+    }
+    const tab = files.find((f) => filenameOf(f.uri) === pinned.tab && fileVisible(f.uri))
+    if (tab) showFile(tab.uri, false)
+  }
   // The <Say> children: a pair under the editor that talks the reader through
   // a tutorial (scripts/editor-pair.ts). It needs these few things done here.
   pair = mountPair(editorEl, {
@@ -664,7 +708,7 @@ function mountEditor(editorEl: HTMLElement): void {
     apply(uri, label) {
       const file = files.find((f) => f.uri === uri)
       const view = views.get(uri)
-      const doc = file?.versions?.find((v) => v.label === label)?.doc
+      const doc = file?.versions?.find((v) => v.id === label)?.doc
       if (!view || doc === undefined) return
       const shown = shownUri(uri)
       if (fileVisible(shown)) showFile(shown, false)
@@ -673,7 +717,7 @@ function mountEditor(editorEl: HTMLElement): void {
       // file that runs.
       const copy = shown === uri ? undefined : files.find((f) => f.uri === shown)
       const copyView = copy && views.get(copy.uri)
-      const copyDoc = copy?.versions?.find((v) => v.label === label)?.doc
+      const copyDoc = copy?.versions?.find((v) => v.id === label)?.doc
       if (!copyView || copyDoc === undefined) {
         void replayTo(view, doc, delayMs)
         return
@@ -687,6 +731,10 @@ function mountEditor(editorEl: HTMLElement): void {
     pointAt(uri) {
       pointed = uri
       placeFlag()
+    },
+    pinned: () => pinned,
+    pin(at) {
+      if (import.meta.env.DEV) history.replaceState(null, '', `#${formatPin(at)}`)
     },
     // Every file back to how the page had it, and the first tab open.
     reset() {

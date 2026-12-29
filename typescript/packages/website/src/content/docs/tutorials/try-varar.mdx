@@ -8,50 +8,57 @@ import Hint from '$components/Hint.astro'
 import Say from '$components/Say.astro'
 import When from '$components/When.astro'
 
-You work for a pharmacy. The `returns.md` file below describes how returned medicine is handled.
+In this quick tutorial, you'll learn how sentences of plain text can guide and enforce the behavior of your code.
 
-<PharmacyEditor start="flawed">
+We'll explore how a pharmacy's inventory system is at odds with the law because the people who built it were not aware of the legal requirements for handling medicine.
+The `returns.md` file below describes how returned medicine is currently handled.
+
+<PharmacyEditor start={{ oath: 'restock', pharmacy: 'restock' }}>
   <Say ask="flaw">
-    What do you think? Should the pharmacy have 10 boxes now?
+    The green highlighted text is an example of what happens when someone returns medicine.
+    Read it carefully. Do you agree with what it says?
 
-    <Answer value="no">No</Answer>
     <Answer value="yes">Yes</Answer>
+    <Answer value="no">No</Answer>
   </Say>
 
-  <Say until={{ result: 'broken' }}>
-    <When flaw="yes">Nope, we can't restock it.</When>
-    <When flaw="no">Good call!</When>
-    Nobody knows how the returned medicine was stored. We'd be breaking the law if we restocked it.
+  <Say id="change-oath" until={{ result: 'broken' }}>
+    <When flaw="yes">Actually, it would be illegal to restock the returned medicine.</When>
+    <When flaw="no">Good call! It would be illegal to restock the returned medicine.</When>
+    Nobody knows how the returned medicine was stored. The medicine will have to be destroyed.
 
-    Change 10 to 9 in the last sentence.
+    Software systems are riddled with bugs like this, where assumptions were made based on incomplete or incorrect understanding of the real-world rules.
 
-    <Hint apply="Returns are never restocked" />
+    Change **10** to **9** in the last sentence.
+
+    <Hint apply="never-restock" />
   </Say>
 
   <Say ask="fix">
-    Now that you changed the oath, it's broken. How should we fix it?
+    See what happened there? The example went from green to red. Varar detects when the software and the documentation disagree.
+    When this happens, there are usually two ways to resolve the conflict. Which one would you choose in this case?
 
-    <Answer value="oath">Revert the oath to 10</Answer>
-    <Answer value="code">Change the code</Answer>
+    <Answer value="oath">Revert the change back to 10</Answer>
+    <Answer value="code">Change the code that handles returned medicine</Answer>
   </Say>
 
-  <Say file="pharmacy.ts" until={{ result: 'kept' }}>
-    <When fix="code">Correct! The oath states the rule we want and the code must change.</When>
-    <When fix="oath">Incorrect. We'd be breaking the law. We have to change the code.</When>
+  <Say id="change-code" file="pharmacy.ts" until={{ result: 'kept' }}>
+    <When fix="oath">I see. Just swipe it under the rug. We'd be breaking the law if we did that.</When>
+    <When fix="code">Of course! The oath now forces us to change the code.</When>
 
-    Placeholder: find the line that restocks a return and delete it.
+    Find the line that restocks a return and delete it.
 
     <Hint>Placeholder: it happens when an order is returned.</Hint>
-    <Hint apply="Never restock a return" />
+    <Hint apply="never-restock" />
   </Say>
 
-  <Say until={{ tab: 'returns.md' }}>
+  <Say id="open-oath" until={{ tab: 'returns.md' }}>
     Placeholder: the code is changed. Open the oath to see what it says now.
   </Say>
 
-  <Say>
-    <When pharmacy="Never restock a return">Placeholder: kept again, and the code changed to match the oath.</When>
-    <When oath="Unopened returns are restocked">Placeholder: kept again, because the oath was put back. The wrong rule is back too.</When>
+  <Say id="done">
+    <When pharmacy="never-restock">Placeholder: kept again, and the code changed to match the oath.</When>
+    <When oath="restock">Placeholder: kept again, because the oath was put back. The wrong rule is back too.</When>
 
     Placeholder: congratulations. Recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
   </Say>

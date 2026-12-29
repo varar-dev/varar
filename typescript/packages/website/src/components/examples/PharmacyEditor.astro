@@ -22,14 +22,23 @@ import pharmacyLogicTypeScript from '$examples/typescript-vitest/src/pharmacy.ts
 import pharmacyStepsTypeScript from '$examples/typescript-vitest/src/varar/returns.steps.ts?raw'
 import returnsSource from '$examples/typescript-vitest/varar/returns.md?raw'
 
+// The two designs the oath and the code can each hold. `never-restock`:
+// returned medicine is never restocked. `restock`: an unopened return goes
+// back in stock, which is the wrong rule, and the reader has to spot it.
+type Design = 'never-restock' | 'restock'
+
 interface Props {
-  // 'kept' (default): returned medicine is never restocked, in the oath and
-  // in the code.
-  // 'flawed': both agree that an unopened return goes back in stock. The oath
-  // is kept, but the rule it states is wrong, and the reader has to spot it.
-  start?: 'kept' | 'flawed'
+  // Where the editor starts (see <Editor start>). The oath and the code each
+  // hold one design; left out, `never-restock`. `say` names the <Say> to
+  // begin on, and any other name is the answer to a question of the page's.
+  //
+  //   start={{ oath: 'restock', pharmacy: 'restock' }}
+  //   start={{ say: 'change-code', oath: 'never-restock', pharmacy: 'restock', flaw: 'no' }}
+  start?: { readonly say?: string; readonly oath?: Design; readonly pharmacy?: Design } & Readonly<
+    Record<string, string>
+  >
 }
-const { start = 'kept' } = Astro.props
+const { start } = Astro.props
 
 function replaceOrThrow(source: string, from: string, to: string): string {
   if (!source.includes(from)) {
@@ -49,17 +58,20 @@ function withLineUnder(source: string, statement: string, added: string): string
   return source.replace(line, `${line}\n${indent}${added}`)
 }
 
-// The other design: a return goes back in stock. Each button names what the
-// next version does, not which design is right: that is the reader's call.
-// Every language gets both versions, so the tabs of a reader who picked
-// another language say the same as the TypeScript that runs.
-const destroyLabel = 'Never restock a return'
-const restockLabel = 'Restock a return'
-function pharmacyVersions(source: string, refunds: string, restocks: string) {
-  return order(
-    { label: destroyLabel, doc: source },
-    { label: restockLabel, doc: withLineUnder(source, refunds, restocks) },
-  )
+type DesignVersion = { readonly id: Design; readonly label: string; readonly doc: string }
+
+// Each label names what the version does, not which design is right: that is
+// the reader's call. Every language gets both versions, so the tabs of a
+// reader who picked another language say the same as the TypeScript that runs.
+function pharmacyVersions(
+  source: string,
+  refunds: string,
+  restocks: string,
+): ReadonlyArray<DesignVersion> {
+  return [
+    { id: 'never-restock', label: 'Never restock a return', doc: source },
+    { id: 'restock', label: 'Restock a return', doc: withLineUnder(source, refunds, restocks) },
+  ]
 }
 const oathRestocksReturns = replaceOrThrow(
   replaceOrThrow(
@@ -71,13 +83,10 @@ const oathRestocksReturns = replaceOrThrow(
   'the pharmacy has 10 boxes left.',
 )
 
-function order<T>(kept: T, flawed: T): ReadonlyArray<T> {
-  return start === 'flawed' ? [flawed, kept] : [kept, flawed]
-}
-const oathVersions = order(
-  { label: 'Returns are never restocked', doc: returnsSource },
-  { label: 'Unopened returns are restocked', doc: oathRestocksReturns },
-)
+const oathVersions: ReadonlyArray<DesignVersion> = [
+  { id: 'never-restock', label: 'Returns are never restocked', doc: returnsSource },
+  { id: 'restock', label: 'Unopened returns are restocked', doc: oathRestocksReturns },
+]
 const pharmacy = {
   ts: pharmacyVersions(
     pharmacyLogicTypeScript,
@@ -126,45 +135,45 @@ const pharmacy = {
   ),
 }
 ---
-<Editor>
+<Editor start={start}>
   <File uri="file:///returns.md">
-    {oathVersions.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {oathVersions.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///src/varar/returns.steps.ts">{pharmacyStepsTypeScript}</File>
   <File uri="file:///src/pharmacy.ts">
-    {pharmacy.ts.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.ts.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.cs">{pharmacyStepsCsharp}</File>
   <File uri="file:///Pharmacy.cs">
-    {pharmacy.csharp.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.csharp.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.dart">{pharmacyStepsDart}</File>
   <File uri="file:///pharmacy.dart">
-    {pharmacy.dart.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.dart.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.go">{pharmacyStepsGo}</File>
   <File uri="file:///pharmacy.go">
-    {pharmacy.go.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.go.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///ReturnsSteps.java">{pharmacyStepsJava}</File>
   <File uri="file:///Pharmacy.java">
-    {pharmacy.java.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.java.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.kt">{pharmacyStepsKotlin}</File>
   <File uri="file:///Pharmacy.kt">
-    {pharmacy.kotlin.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.kotlin.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.py">{pharmacyStepsPython}</File>
   <File uri="file:///pharmacy_example.py">
-    {pharmacy.python.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.python.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.rb">{pharmacyStepsRuby}</File>
   <File uri="file:///pharmacy.rb">
-    {pharmacy.ruby.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.ruby.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <File uri="file:///returns.steps.rs">{pharmacyStepsRust}</File>
   <File uri="file:///pharmacy.rs">
-    {pharmacy.rust.map((v) => <Version label={v.label}>{v.doc}</Version>)}
+    {pharmacy.rust.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
   </File>
   <!-- <Say> children: the script of the pair under the editor. -->
   <slot />
