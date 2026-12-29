@@ -31,3 +31,6 @@ release/dist/
 
 # The init smoke contract scaffolds into a copy of each sample project
 examples/.init-*/
+
+# Gradle caches an editor leaves when it opens an init case as a project
+conformance/init/cases/**/.gradle/

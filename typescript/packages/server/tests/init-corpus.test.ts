@@ -17,7 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { applyPlan, nodeChecks, projectAt } from '../src/init/apply.ts'
@@ -29,13 +29,20 @@ const UPDATE = process.env.VARAR_UPDATE_GOLDENS === '1'
 // The version in every golden: a real one would change them at each release.
 const VERSION = '1.2.3'
 
+// What a build tool leaves behind when an editor opens a case as a project
+// (Gradle's cache, with lock files that differ run to run). No project file,
+// and init never writes there.
+const TOOL_CACHES: ReadonlySet<string> = new Set(['.gradle'])
+
 function tree(root: string): Readonly<Record<string, string>> {
   if (!existsSync(root)) return {}
   const files: Record<string, string> = {}
   const walk = (dir: string): void => {
     for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
       const path = dir === '' ? entry.name : `${dir}/${entry.name}`
-      if (entry.isDirectory()) walk(path)
+      if (entry.isDirectory()) {
+        if (!TOOL_CACHES.has(entry.name)) walk(path)
+      }
       // An empty before/ is kept in git by a .gitkeep, which is no project file.
       else if (entry.name !== '.gitkeep') files[path] = readFileSync(join(root, path), 'utf8')
     }
@@ -52,7 +59,11 @@ function run(name: string): {
   const spec = JSON.parse(readFileSync(join(dir, 'case.json'), 'utf8')) as { target?: string }
   const work = mkdtempSync(join(tmpdir(), 'varar-init-'))
   try {
-    if (existsSync(join(dir, 'before'))) cpSync(join(dir, 'before'), work, { recursive: true })
+    if (existsSync(join(dir, 'before')))
+      cpSync(join(dir, 'before'), work, {
+        recursive: true,
+        filter: (source) => !TOOL_CACHES.has(basename(source)),
+      })
     rmSync(join(work, '.gitkeep'), { force: true })
     const outcome = planInit(projectAt(work), nodeChecks, VERSION, spec.target)
     if (!outcome.ok) {
