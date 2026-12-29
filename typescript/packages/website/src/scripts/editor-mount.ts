@@ -348,7 +348,14 @@ function mountEditor(editorEl: HTMLElement): void {
   let runTimer: ReturnType<typeof setTimeout> | undefined
   const scheduleRun = (): void => {
     if (runTimer) clearTimeout(runTimer)
-    runTimer = setTimeout(() => void runNow(), 300)
+    runTimer = setTimeout(() => {
+      // Not while a file is being typed into for the reader: the caret
+      // travelling between two edits is a pause long enough to run a file
+      // that is half way, and the pair would take that result for the
+      // reader's.
+      if ([...views.values()].some(isReplaying)) scheduleRun()
+      else void runNow()
+    }, 300)
   }
   // Number of drifted paragraphs from the last run — drives the Accept button.
   let driftCount = 0

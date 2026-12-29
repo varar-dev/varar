@@ -2,7 +2,7 @@
 title: Write your first steps
 ---
 
-import DeepThoughtEditor from '$components/examples/DeepThoughtEditor.astro'
+import FirstStepsEditor from '$components/examples/FirstStepsEditor.astro'
 import Hint from '$components/Hint.astro'
 import Say from '$components/Say.astro'
 
@@ -11,21 +11,45 @@ In this tutorial you'll learn about *steps*, which are functions that link the s
 
 To illustrate this we'll use a famous passage from [The Hitchhiker's Guide to the Galaxy](https://en.wikipedia.org/wiki/The_Hitchhiker%27s_Guide_to_the_Galaxy_(novel)) by Douglas Adams.
 
-<DeepThoughtEditor start={{ oath: 'todo', 'deep-thought': 'scaffold' }}>
-  <Say id="define" until={{ examples: '1' }}>
+<FirstStepsEditor>
+  <Say id="define-sensor" until={{ examples: '1' }}>
     The `@todo` tag is a hint to Varar that the paragraph below is an example.
     Varar is complaining because it doesn't recognise any of the sentences in the paragraph yet.
 
     Let's fix that. Select the sentence about 42 and choose "Define step definition".
 
     <Hint>Drag over the whole sentence (or parts of it), or click it three times.</Hint>
-    <Hint apply="defined" file="deep-thought.steps.ts" />
+    <Hint apply="sensor-defined" file="deep-thought.steps.ts" />
   </Say>
 
-  <Say id="implement" file="deep-thought.steps.ts" until={{ result: 'kept' }}>
+  <Say id="implement-sensor" file="deep-thought.steps.ts" until={{ result: 'kept' }}>
     The step is now defined, but it throws an error.
     
     Make it return 42.
+
+    <Hint apply="sensor" />
+  </Say>
+
+  <Say id="define-stimulus" until={{ result: 'broken' }}>
+    Placeholder: the oath is kept. Now the first half. Select "The answer to the great question of life" and choose "Define step definition".
+
+    <Hint apply="stimulus-defined" file="deep-thought.steps.ts" />
+  </Say>
+
+  <Say id="implement-stimulus" file="deep-thought.steps.ts" until={{ result: 'kept' }}>
+    Placeholder: this one is a stimulus. Make "great" an input: write `{word}` in its place, and keep the word in the state.
+
+    <Hint apply="stimulus" />
+  </Say>
+
+  <Say id="add-sentence" until={{ result: 'broken' }}>
+    Placeholder: kept again. Add a sentence to the oath, in a paragraph of its own: "The answer to the weird question of life, the universe and everything is 77."
+
+    <Hint apply="weird" />
+  </Say>
+
+  <Say id="answer-by-question" file="deep-thought.steps.ts" until={{ result: 'kept' }}>
+    Placeholder: the new sentence fails: the sensor always returns 42. Have it read the question from the state, and return 42 for "great" and 77 for anything else.
 
     <Hint apply="answer" />
   </Say>
@@ -35,7 +59,7 @@ To illustrate this we'll use a famous passage from [The Hitchhiker's Guide to th
 
     If you change the number in the oath (or in the step), the oath will be broken again.
   </Say>
-</DeepThoughtEditor>
+</FirstStepsEditor>
 
 Placeholder. To cover:
 

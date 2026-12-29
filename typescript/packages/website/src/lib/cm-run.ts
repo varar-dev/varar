@@ -104,12 +104,13 @@ const decoField = StateField.define<DecorationSet>({
 // Pure projection used by the linter and unit-tested directly.
 export function varDiagnostics(results: OathResults | null, docText: string): Diagnostic[] {
   if (!results) return []
-  return runResultDiagnostics(results, docText).map((d) => ({
-    from: d.from,
-    to: d.to,
-    severity: 'error',
-    message: d.message,
-  }))
+  return (
+    runResultDiagnostics(results, docText)
+      // The results can be of a text the reader has since changed: until the
+      // next run, drop what no longer fits in this one.
+      .filter((d) => 0 <= d.from && d.from <= d.to && d.to <= docText.length)
+      .map((d) => ({ from: d.from, to: d.to, severity: 'error', message: d.message }))
+  )
 }
 
 const runLinter = linter(

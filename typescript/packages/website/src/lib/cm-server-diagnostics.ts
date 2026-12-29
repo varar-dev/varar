@@ -19,11 +19,12 @@ const serverDiagnosticsField = StateField.define<ReadonlyArray<Diagnostic>>({
     for (const e of tr.effects) if (e.is(setServerDiagnostics)) return e.value
     if (!tr.docChanged) return value
     // Until the server answers the edit, keep each one on the text it was on.
-    return value.map((d) => ({
-      ...d,
-      from: tr.changes.mapPos(d.from, 1),
-      to: tr.changes.mapPos(d.to, -1),
-    }))
+    const length = tr.startState.doc.length
+    return value.flatMap((d) => {
+      if (d.to > length) return []
+      const from = tr.changes.mapPos(d.from, 1)
+      return [{ ...d, from, to: Math.max(from, tr.changes.mapPos(d.to, -1)) }]
+    })
   },
 })
 
@@ -66,16 +67,27 @@ export function takeServerDiagnostics(client: Client, params: Published): boolea
   if (!view || !plugin || view.state.field(serverDiagnosticsField, false) === undefined) {
     return false
   }
-  const at = (p: Position): number =>
-    plugin.unsyncedChanges.mapPos(plugin.fromPosition(p, plugin.syncedDoc))
+  // A diagnostic that does not fit is of a text the reader has since changed
+  // (TypeScript's come a moment late, with no version): the next ones are on
+  // their way, so it is dropped.
+  const lines = plugin.syncedDoc.lines
+  const length = view.state.doc.length
+  const place = (p: Position): number | undefined => {
+    if (p.line >= lines) return undefined
+    const offset = plugin.fromPosition(p, plugin.syncedDoc)
+    if (offset > plugin.syncedDoc.length) return undefined
+    const at = plugin.unsyncedChanges.mapPos(offset)
+    return at <= length ? at : undefined
+  }
   view.dispatch({
     effects: setServerDiagnostics.of(
-      params.diagnostics.map((d) => ({
-        from: at(d.range.start),
-        to: at(d.range.end),
-        severity: SEVERITY[d.severity ?? 1] ?? 'error',
-        message: d.message,
-      })),
+      params.diagnostics.flatMap((d) => {
+        const from = place(d.range.start)
+        const to = place(d.range.end)
+        if (from === undefined || to === undefined) return []
+        const severity = SEVERITY[d.severity ?? 1] ?? 'error'
+        return [{ from, to: Math.max(from, to), severity, message: d.message }]
+      }),
     ),
   })
   return true

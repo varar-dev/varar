@@ -12,141 +12,24 @@ import deepThoughtStepsRuby from '$examples/ruby-rspec/spec/varar/deep_thought.s
 import deepThoughtStepsRust from '$examples/rust-cargotest/src/varar/deep_thought.steps.rs?raw'
 import deepThoughtStepsTypeScript from '$examples/typescript-vitest/src/varar/deep-thought.steps.ts?raw'
 import deepThoughtSource from '$examples/typescript-vitest/varar/deep-thought.md?raw'
-
-// What the steps file can hold. `answer`: the sensor returns 42. `wrong`: it
-// returns 43. `scaffold`: no step yet. `defined`: the step as the editor
-// generates it from the sentence, not implemented yet.
-type Steps = 'answer' | 'wrong' | 'scaffold' | 'defined'
-// What the oath can say. `todo` has a tag over the sentence, which says it is
-// meant to run: with no step to run it, that is an error.
-type Oath = 'answer' | 'wrong' | 'todo'
-
-interface Props {
-  // Where the editor starts (see <Editor start>). Left out, `answer` for both.
-  //
-  //   start={{ oath: 'todo', 'deep-thought': 'scaffold' }}
-  start?: {
-    readonly say?: string
-    readonly oath?: Oath
-    readonly 'deep-thought'?: Steps
-  } & Readonly<Record<string, string>>
-}
-const { start } = Astro.props
-
-function replaceOrThrow(source: string, from: string, to: string): string {
-  if (!source.includes(from)) {
-    throw new Error(`DeepThoughtEditor: the example no longer contains "${from}".`)
-  }
-  return source.replace(from, to)
-}
-
-type Version<Id> = { readonly id: Id; readonly label: string; readonly doc: string }
-
-const SENTENCE = 'The answer to the great question of life, the universe and everything is 42.'
-const oathVersions: ReadonlyArray<Version<Oath>> = [
-  { id: 'answer', label: 'Fix it', doc: deepThoughtSource },
-  { id: 'wrong', label: 'Break it', doc: replaceOrThrow(deepThoughtSource, '42', '41') },
-  {
-    id: 'todo',
-    label: 'To do',
-    doc: replaceOrThrow(deepThoughtSource, SENTENCE, `<!-- @todo -->\n${SENTENCE}`),
-  },
-]
-
-// Every language gets the same four versions, so the tabs of a reader who
-// picked another language follow the TypeScript that runs. `step` is the
-// source's text that defines the step, `stub` the same step not implemented,
-// and `none` what is left of `step` when there is no step.
-function stepsVersions(
-  source: string,
-  step: string,
-  stub: string,
-  none = '',
-): ReadonlyArray<Version<Steps>> {
-  return [
-    { id: 'answer', label: 'Fix it', doc: source },
-    { id: 'wrong', label: 'Break it', doc: replaceOrThrow(source, '42', '43') },
-    { id: 'scaffold', label: 'No step', doc: replaceOrThrow(source, step, none) },
-    { id: 'defined', label: 'Not implemented', doc: replaceOrThrow(source, step, stub) },
-  ]
-}
-
-const EXPRESSION = 'life, the universe and everything is {int}'
-const steps = {
-  ts: stepsVersions(
-    deepThoughtStepsTypeScript,
-    `sensor('${EXPRESSION}', () => 42)`,
-    `sensor('${EXPRESSION}', () => {\n  throw new Error('not implemented')\n})`,
-  ),
-  csharp: stepsVersions(
-    deepThoughtStepsCsharp,
-    `        s.Sensor("${EXPRESSION}", (state, answer) => Value.Of(42));\n`,
-    `        s.Sensor("${EXPRESSION}", (state, answer) => throw new NotImplementedException());\n`,
-  ),
-  dart: stepsVersions(
-    deepThoughtStepsDart,
-    `final deepThought =\n    steps()..sensor('${EXPRESSION}', () => 42);`,
-    `final deepThought =\n    steps()..sensor('${EXPRESSION}', () => throw UnimplementedError());`,
-    'final deepThought = steps();',
-  ),
-  go: stepsVersions(
-    deepThoughtStepsGo,
-    `\ts.Sensor("${EXPRESSION}", func(ctx Ctx, answer int) (int, error) {\n\t\treturn 42, nil\n\t})\n`,
-    `\ts.Sensor("${EXPRESSION}", func(ctx Ctx, answer int) (int, error) {\n\t\tpanic("not implemented")\n\t})\n`,
-  ),
-  java: stepsVersions(
-    deepThoughtStepsJava,
-    `\n        s.sensor("${EXPRESSION}", (Ctx ctx, Integer answer) -> 42);\n`,
-    `\n        s.sensor("${EXPRESSION}", (Ctx ctx, Integer answer) -> {\n            throw new UnsupportedOperationException("not implemented");\n        });\n`,
-  ),
-  kotlin: stepsVersions(
-    deepThoughtStepsKotlin,
-    `    sensor("${EXPRESSION}") { _: Int -> 42 }\n`,
-    `    sensor("${EXPRESSION}") { _: Int -> TODO("not implemented") }\n`,
-  ),
-  python: stepsVersions(
-    deepThoughtStepsPython,
-    `\n\n@sensor("${EXPRESSION}")\ndef _(state, answer):\n    return 42\n`,
-    `\n\n@sensor("${EXPRESSION}")\ndef _(state, answer):\n    raise NotImplementedError("not implemented")\n`,
-  ),
-  ruby: stepsVersions(
-    deepThoughtStepsRuby,
-    `  sensor('${EXPRESSION}') { 42 }\n`,
-    `  sensor('${EXPRESSION}') { raise NotImplementedError }\n`,
-  ),
-  rust: stepsVersions(
-    deepThoughtStepsRust,
-    `    s.sensor("${EXPRESSION}", |_ctx: Ctx, _answer: i64| Ok(42));\n`,
-    `    s.sensor("${EXPRESSION}", |_ctx: Ctx, _answer: i64| todo!());\n`,
-  ),
-}
-const files = [
-  ['deep-thought.steps.ts', steps.ts],
-  ['deep-thought.steps.cs', steps.csharp],
-  ['deep_thought.steps.dart', steps.dart],
-  ['deepthought.steps.go', steps.go],
-  ['DeepThoughtSteps.java', steps.java],
-  ['deep-thought.steps.kt', steps.kotlin],
-  ['deep_thought.steps.py', steps.python],
-  ['deep_thought.steps.rb', steps.ruby],
-  ['deep_thought.steps.rs', steps.rust],
-] as const
 ---
-<Editor start={start}>
+<Editor>
   <File uri="file:///deep-thought.md">
-    {oathVersions.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
+    <Version label="Fix it">{deepThoughtSource}</Version>
+    <Version label="Break it">{deepThoughtSource.replace('42', '41')}</Version>
   </File>
-  {
-    files.map(([name, versions]) => (
-      <File uri={`file:///${name}`}>
-        {versions.map((v) => (
-          <Version id={v.id} label={v.label}>
-            {v.doc}
-          </Version>
-        ))}
-      </File>
-    ))
-  }
+  <File uri="file:///deep-thought.steps.ts">
+    <Version label="Fix it">{deepThoughtStepsTypeScript}</Version>
+    <Version label="Break it">{deepThoughtStepsTypeScript.replace('42', '43')}</Version>
+  </File>
+  <File uri="file:///deep-thought.steps.cs">{deepThoughtStepsCsharp}</File>
+  <File uri="file:///deep_thought.steps.dart">{deepThoughtStepsDart}</File>
+  <File uri="file:///deepthought.steps.go">{deepThoughtStepsGo}</File>
+  <File uri="file:///DeepThoughtSteps.java">{deepThoughtStepsJava}</File>
+  <File uri="file:///deep-thought.steps.kt">{deepThoughtStepsKotlin}</File>
+  <File uri="file:///deep_thought.steps.py">{deepThoughtStepsPython}</File>
+  <File uri="file:///deep_thought.steps.rb">{deepThoughtStepsRuby}</File>
+  <File uri="file:///deep_thought.steps.rs">{deepThoughtStepsRust}</File>
   <!-- <Say> children: the script of the pair under the editor. -->
   <slot />
 </Editor>
