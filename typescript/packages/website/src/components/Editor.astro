@@ -12,6 +12,9 @@ interface Props {
   // Offer the "Define step definition" affordance on a settled selection in
   // markdown File tabs (default true).
   define?: boolean
+  // Wrap long lines in markdown File tabs at the editor's edge instead of
+  // scrolling sideways; wrapped rows are marked with an arrow (default false).
+  softWrap?: boolean
   // Milliseconds between keystrokes when a version button replays its edits.
   // Lower is faster. Only relevant for a File with ≥2 <Version> children.
   replayMs?: number
@@ -25,6 +28,7 @@ const {
   lineNumbers = false,
   folding = false,
   define = true,
+  softWrap = false,
   replayMs = 100,
   langs = SITE_LANGS,
 } = Astro.props
@@ -128,6 +132,7 @@ if (unresolved.length > 0) {
     data-line-numbers={String(lineNumbers)}
     data-folding={String(folding)}
     data-define={String(define)}
+    data-soft-wrap={String(softWrap)}
     data-replay-ms={String(replayMs)}
   ></div>
   <!--

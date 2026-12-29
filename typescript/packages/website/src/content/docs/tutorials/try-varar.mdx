@@ -45,11 +45,15 @@ You work for a pharmacy. The `returns.md` file below describes how returned medi
     <Hint apply="Never restock a return" />
   </Say>
 
+  <Say until={{ tab: 'returns.md' }}>
+    Placeholder: the code is changed. Open the oath to see what it says now.
+  </Say>
+
   <Say>
     <When pharmacy="Never restock a return">Placeholder: kept again, and the code changed to match the oath.</When>
     <When oath="Unopened returns are restocked">Placeholder: kept again, because the oath was put back. The wrong rule is back too.</When>
 
-    Placeholder: recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
+    Placeholder: congratulations. Recap (ran an oath, changed it, changed the code). Next: write an oath of your own.
   </Say>
 </PharmacyEditor>
 

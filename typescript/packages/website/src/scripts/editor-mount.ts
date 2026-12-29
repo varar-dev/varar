@@ -4,10 +4,17 @@ import { Annotation, EditorSelection, EditorState, type Extension } from '@codem
 import { lineNumbers } from '@codemirror/view'
 import { hashSource } from '@varar/core'
 import { basicSetup, EditorView, minimalSetup } from 'codemirror'
-import { flashExtension, type GenerateSnippet, stepGenAffordance } from '../lib/cm-generate-step.ts'
+import {
+  flashExtension,
+  flashRange,
+  type GenerateSnippet,
+  stepGenAffordance,
+} from '../lib/cm-generate-step.ts'
 import { CM_LANGUAGE, markdownHighlight } from '../lib/cm-languages.ts'
+import { replayCaret, setReplayCaret } from '../lib/cm-replay-caret.ts'
 import { setDrift, setRunResults, varRunExtension } from '../lib/cm-run.ts'
 import { semanticTokens } from '../lib/cm-semantic-tokens.ts'
+import { softWrap } from '../lib/cm-soft-wrap.ts'
 import { varEditorThemeExt } from '../lib/cm-var-theme.ts'
 import { EDITOR_STATE_EVENT, fileKey, matchingVersion, type RunState } from '../lib/editor-state.ts'
 import { type OathStatus, oathStatus } from '../lib/oath-status.ts'
@@ -96,6 +103,8 @@ function cancelReplay(view: EditorView): void {
   }
 }
 
+const isReplaying = (view: EditorView): boolean => replays.get(view)?.settle !== undefined
+
 // One keyboard-sized caret step from `cur` toward `target`: vertical
 // line-by-line with the column carried along and clamped (like holding ↓/↑),
 // then word-boundary hops within the target line (like holding ⌥←/⌥→),
@@ -113,6 +122,10 @@ function nextCaretStep(view: EditorView, cur: number, target: number): number {
   if (hopped === cur) return target // at a document edge — don't stall
   return forward ? Math.min(hopped, target) : Math.max(hopped, target)
 }
+
+// Scroll so that position is on screen with a few lines around it, in the
+// editor and in the page: typing done for the reader is always in sight.
+const keepInView = (pos: number) => EditorView.scrollIntoView(pos, { y: 'nearest', yMargin: 56 })
 
 // Animate the live document into `target`, one keystroke per `delayMs` tick.
 // Always diffs from the *current* doc, so manual edits (before or mid-replay)
@@ -143,9 +156,10 @@ function replayTo(view: EditorView, target: string, delayMs: number): Promise<vo
     const editCaret = op.kind === 'insert' ? op.at : op.at + 1
     const head = view.state.selection.main.head
     if (head !== editCaret) {
+      const next = nextCaretStep(view, head, editCaret)
       view.dispatch({
-        selection: { anchor: nextCaretStep(view, head, editCaret) },
-        scrollIntoView: true,
+        selection: { anchor: next },
+        effects: [keepInView(next), setReplayCaret.of(next)],
         annotations: replayTxn.of(true),
       })
       cur.timer = setTimeout(step, delayMs)
@@ -157,22 +171,25 @@ function replayTo(view: EditorView, target: string, delayMs: number): Promise<vo
       view.dispatch({
         changes: { from: op.at, insert: op.text },
         selection: { anchor: caret },
-        scrollIntoView: true,
+        effects: [keepInView(caret), setReplayCaret.of(caret)],
         annotations: replayTxn.of(true),
       })
     } else {
       view.dispatch({
         changes: { from: op.at, to: op.at + 1 },
         selection: { anchor: op.at },
-        scrollIntoView: true,
+        effects: [keepInView(op.at), setReplayCaret.of(op.at)],
         annotations: replayTxn.of(true),
       })
     }
     cur.timer = setTimeout(step, delayMs)
   }
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     r.settle = resolve
     step()
+  }).then(() => {
+    // Over, finished or not: unless another replay took over, the caret goes.
+    if (!isReplaying(view)) view.dispatch({ effects: setReplayCaret.of(null) })
   })
 }
 
@@ -245,6 +262,7 @@ function mountEditor(editorEl: HTMLElement): void {
 
   const wantLineNumbers = mount.dataset.lineNumbers !== 'false'
   const wantFolding = mount.dataset.folding !== 'false'
+  const wantSoftWrap = mount.dataset.softWrap === 'true'
   const wantDefine = mount.dataset.define !== 'false'
   const parsedMs = Number(mount.dataset.replayMs)
   const delayMs = Number.isFinite(parsedMs) && parsedMs > 0 ? parsedMs : REPLAY_MS
@@ -318,11 +336,31 @@ function mountEditor(editorEl: HTMLElement): void {
       const lead = leadOf(f)
       const view = views.get(f.uri)
       const leadText = lead && views.get(lead.uri)?.state.doc.toString()
-      if (!lead || !view || leadText === undefined) continue
+      // Not a copy that is being typed into: it catches up when that is done.
+      if (!lead || !view || leadText === undefined || isReplaying(view)) continue
       const label = matchingVersion(lead.versions ?? [], leadText)
       const doc = f.versions?.find((v) => v.label === label)?.doc
-      if (doc === undefined || doc === view.state.doc.toString()) continue
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
+      const old = view.state.doc.toString()
+      if (doc === undefined || doc === old) continue
+      // Change only what differs, and show it: a read-only file has no caret
+      // to follow, so the changed text is scrolled into view and flashed.
+      let from = 0
+      while (from < old.length && from < doc.length && old[from] === doc[from]) from++
+      let tail = 0
+      while (
+        tail < old.length - from &&
+        tail < doc.length - from &&
+        old[old.length - 1 - tail] === doc[doc.length - 1 - tail]
+      )
+        tail++
+      const insert = doc.slice(from, doc.length - tail)
+      view.dispatch({
+        changes: { from, to: old.length - tail, insert },
+        effects: [
+          EditorView.scrollIntoView(from, { y: 'center' }),
+          ...(insert.length > 0 ? [flashRange.of({ from, to: from + insert.length })] : []),
+        ],
+      })
     }
   }
   editorEl.dataset.versions = JSON.stringify(
@@ -533,7 +571,15 @@ function mountEditor(editorEl: HTMLElement): void {
       wantLineNumbers && wantFolding
         ? basicSetup
         : [minimalSetup, wantLineNumbers ? lineNumbers() : [], wantFolding ? foldGutter() : []]
-    const ext = [setup, language, varEditorThemeExt(), varTokenTheme, autoRun, flashExtension()]
+    const ext = [
+      setup,
+      language,
+      varEditorThemeExt(),
+      varTokenTheme,
+      autoRun,
+      flashExtension(),
+      replayCaret(),
+    ]
     if (fileLang === undefined || fileLang === 'ts') {
       // Oaths and TypeScript get the language server (diagnostics, semantic
       // tokens). The other languages are read-only showcases of the same
@@ -543,7 +589,7 @@ function mountEditor(editorEl: HTMLElement): void {
       ext.push(EditorState.readOnly.of(true), EditorView.editable.of(false))
     }
     if (fileLang === undefined) {
-      ext.push(varRunExtension())
+      ext.push(wantSoftWrap ? softWrap() : [], varRunExtension())
       if (wantDefine) {
         const generate: GenerateSnippet = (text, position) =>
           client.request('var/generateSnippet', { text, uri: file.uri, position }) as Promise<{
@@ -622,7 +668,21 @@ function mountEditor(editorEl: HTMLElement): void {
       if (!view || doc === undefined) return
       const shown = shownUri(uri)
       if (fileVisible(shown)) showFile(shown, false)
-      void replayTo(view, doc, delayMs)
+      // In another language the reader looks at a read-only copy. Type the
+      // change there, where they can watch it, and only then hand it to the
+      // file that runs.
+      const copy = shown === uri ? undefined : files.find((f) => f.uri === shown)
+      const copyView = copy && views.get(copy.uri)
+      const copyDoc = copy?.versions?.find((v) => v.label === label)?.doc
+      if (!copyView || copyDoc === undefined) {
+        void replayTo(view, doc, delayMs)
+        return
+      }
+      void replayTo(copyView, copyDoc, delayMs).then(() => {
+        // Not when the typing was cut short (the reader started over).
+        if (copyView.state.doc.toString() !== copyDoc) return
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
+      })
     },
     pointAt(uri) {
       pointed = uri
