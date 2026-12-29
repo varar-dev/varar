@@ -110,9 +110,8 @@ three ways, each handled as narrowly as possible:
 
    *Update:* upstream now exports all three
    ([cucumber/cucumber-expressions#503](https://github.com/cucumber/cucumber-expressions/pull/503)).
-   `varar_core` pins 20.2.0, the version upstream main carries, and the `src/`
-   imports are gone. Until 20.2.0 is on pub.dev, the `dart/` workspace and the
-   samples override it with the merge commit from git.
+   `varar_core` pins 20.3.0, the first pub.dev release that carries it, and
+   the `src/` imports are gone.
 
 3. **No group offsets.** Dart's `RegExpMatch` reports where a match starts but
    not where its groups do, so the library's `Group` has no `start`/`end` below

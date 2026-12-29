@@ -13,7 +13,7 @@ Gem::Specification.new do |s|
   s.files = Dir['lib/**/*.rb']
   s.require_paths = ['lib']
 
-  s.add_dependency 'cucumber-cucumber-expressions', '20.2.0'
+  s.add_dependency 'cucumber-cucumber-expressions', '20.3.0'
   s.add_dependency 'varar-core', '0.10.1'
   s.metadata['rubygems_mfa_required'] = 'true'
 end

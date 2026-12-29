@@ -12,7 +12,7 @@ go 1.26
 
 require github.com/varar-dev/varar/go v0.0.0
 
-require github.com/cucumber/cucumber-expressions/go/v20 v20.2.0 // indirect
+require github.com/cucumber/cucumber-expressions/go/v20 v20.3.0 // indirect
 
 // The harness tests the in-repo parent module by path.
 replace github.com/varar-dev/varar/go => ../

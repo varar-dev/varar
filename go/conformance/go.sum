@@ -1,5 +1,5 @@
-github.com/cucumber/cucumber-expressions/go/v20 v20.2.0 h1:Wcd1yzE51NCDsBDFiH+S7rMGaNNC0h56nlwocUpJdEI=
-github.com/cucumber/cucumber-expressions/go/v20 v20.2.0/go.mod h1:a7QvEQ6iQcijmpP3VpSov1fkTcQNXhrlRX29xw8GFUc=
+github.com/cucumber/cucumber-expressions/go/v20 v20.3.0 h1:Y+CFfxxB6Mrv/U+RMy2kiuA98SBonW1sbaWxZTfSya0=
+github.com/cucumber/cucumber-expressions/go/v20 v20.3.0/go.mod h1:a7QvEQ6iQcijmpP3VpSov1fkTcQNXhrlRX29xw8GFUc=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.yaml.in/yaml/v3 v3.0.5 h1:N6y/pJk8buWs9NY5ERU2HSMfm+IuD/OtfdAnq6kESPw=
