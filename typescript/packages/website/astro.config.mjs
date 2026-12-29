@@ -43,6 +43,10 @@ const restorePrefs = () => ({
 // https://astro.build/config
 export default defineConfig({
   site: 'https://varar.dev',
+  // Addresses that READMEs of released packages still link to.
+  redirects: {
+    '/tutorials/get-started': '/how-to/add-varar-to-your-project/',
+  },
   integrations: [
     restorePrefs(),
     // The old docs stay reachable while the new ones are written, but unlisted.
@@ -103,11 +107,12 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start here',
-          items: ['tutorials/try-varar', 'tutorials/get-started'],
+          items: ['tutorials/try-varar', 'tutorials/first-steps'],
         },
         {
           label: 'Guides',
           items: [
+            'how-to/add-varar-to-your-project',
             'how-to/connect-a-coding-agent',
             'how-to/build-a-feature-oath-first',
             'how-to/change-an-oath-without-code',

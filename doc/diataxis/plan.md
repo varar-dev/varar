@@ -169,7 +169,7 @@ Notes for the author, from issue #125 and the two HN threads:
 | Section (sidebar label) | Directory | Purpose | Contains | Excludes |
 |---|---|---|---|---|
 | Home | `src/pages/index.astro` | The pitch, and the way in | One claim, one example, links to Why and Try | Instructions |
-| Start here | `tutorials/` | First success, by doing | Two lessons, read in order | Options, background, completeness |
+| Start here | `tutorials/` | First success, by doing | Two lessons in the browser, read in order | Options, background, completeness |
 | Guides | `how-to/` | Get a specific job done | Steps for a reader who already has Varar running | Teaching, rationale |
 | Reference | `reference/` | Look up facts | Rules, keys, contracts, word meanings | Opinions, walkthroughs |
 | Why Varar | `explanation/` | Understanding | The problem, the model, design reasons | Steps to follow |
@@ -183,10 +183,21 @@ No Contributing, Architecture or Troubleshooting sections on the website.
 2. *Why Varar* (explanation): three minutes, no code to write.
 3. *Try Varar in your browser* (tutorial 1): break an oath, mend it. First win,
    nothing installed.
-4. *Your first oath* (tutorial 2): a kept oath in the reader's own project and
-   language, failing on purpose once.
-5. *How Varar works* (explanation): the model behind what they just did.
-6. From there: Guides for jobs, Reference for lookup.
+4. *Write your first steps* (tutorial 2): still in the browser. A sentence
+   becomes an example when a step matches it; one stimulus, one sensor.
+5. *Add Varar to your project* (guide): a kept oath in the reader's own
+   project, usually set up by their coding agent, failing on purpose once.
+6. *How Varar works* (explanation): the model behind what they just did.
+7. From there: Guides for jobs, Reference for lookup.
+
+Installing is a guide, not a tutorial: it branches by language and test
+framework, and the agent's `varar-setup` skill does most of it. Tutorials
+stay in the browser, where every reader takes the same path.
+
+Each concept gets a first encounter in a tutorial only if the reader has to
+feel it once (stimulus, sensor, a returned value compared with the sentence).
+Techniques a competent reader reaches for with a goal in mind (whole tables,
+single rows, custom parameters) are guides backed by reference.
 
 Tutorials link out to reference instead of explaining options. The
 non-developer path is 1, 2, 3, then the guide *Read and change an oath without
@@ -196,7 +207,7 @@ writing code*.
 
 | Task group | User goal | Guides | Related reference | Related explanation |
 |---|---|---|---|---|
-| Working with an agent | Have the agent set Varar up, write oaths well, and build features oath-first | Connect your coding agent; Build a feature oath-first | Editor and agent tools; Configuration | Why Varar |
+| Working with an agent | Have the agent set Varar up, write oaths well, and build features oath-first | Add Varar to your project; Connect your coding agent; Build a feature oath-first | Editor and agent tools; Configuration | Why Varar |
 | Working as a team | Let people who do not code read, question and change the rules | Read and change an oath without writing code | Oaths and examples; Glossary | Why Varar |
 
 Later groups (not in the first version): checking tables, running at several
@@ -237,11 +248,12 @@ package's `README.md` is still the Starlight starter text.
 ### Proposed architecture against the existing docs
 
 - **Reused slugs** (so links in code, lock files and skills keep working):
-  `tutorials/try-varar`, `tutorials/get-started`,
+  `tutorials/try-varar`,
   `how-to/connect-a-coding-agent`, `reference/examples`,
   `reference/configuration`, `reference/editor-support`, `reference/glossary`.
-- **Merged:** `get-started` + `first-oath` + `run-with-vitest` → *Your first
-  oath*. `stimuli` + `sensors` + `custom-parameters` → *Steps*.
+- **Merged:** `get-started` + `run-with-vitest` → *Add Varar to your project*
+  (a guide; the old address redirects). `first-oath` → *Write your first
+  steps*. `stimuli` + `sensors` + `custom-parameters` → *Steps*.
   `agent-instructions` + `connect-a-coding-agent` → *Connect your coding
   agent*. `editor-support` + `mcp` + `diagnostics` + `rename` → *Editor and
   agent tools*.
@@ -263,8 +275,9 @@ package's `README.md` is still the Starlight starter text.
 Home                                   (src/pages/index.astro, exists)
 Start here
   - Try Varar in your browser          tutorials/try-varar
-  - Your first oath                    tutorials/get-started
+  - Write your first steps             tutorials/first-steps
 Guides
+  - Add Varar to your project          how-to/add-varar-to-your-project
   - Connect your coding agent          how-to/connect-a-coding-agent
   - Build a feature oath-first         how-to/build-a-feature-oath-first
   - Read and change an oath without writing code
@@ -281,7 +294,7 @@ Why Varar
 Old docs (collapsed, temporary)        old/**
 ```
 
-Twelve pages. Backlog, each added only when written: *Varar for Cucumber
+Thirteen pages. Backlog, each added only when written: *Varar for Cucumber
 users*, *Check a table*, *Run the same oaths at several levels*, *Run results*,
 *Diagnostics*, *MCP server*, *Example projects*.
 
@@ -296,18 +309,30 @@ are listed only as places to look up facts). Files are under
 - Purpose: a first win in two minutes with nothing installed.
 - Contents: an oath in the in-page `<Editor>`; change a value and watch it
   break; read the failure at the sentence; mend it; one line on what happened.
-- Depends on: none. Next: Your first oath; Why Varar.
+- Depends on: none. Next: Write your first steps; Why Varar.
 - Old source: `old/tutorials/try-varar`.
 
-**2. Your first oath**
-- File: `tutorials/get-started.mdx` · Tutorial
+**2. Write your first steps**
+- File: `tutorials/first-steps.md` · Tutorial
+- Purpose: see how a sentence in an oath comes to run code, with nothing installed.
+- Contents: the pharmacy in the in-page `<Editor>` with the pair; add a
+  sentence and see it is prose; generate a step from it (the language
+  server's "generate step" action, which the in-page editor also has) and
+  fill in the body: one stimulus, then one sensor that returns a value; change the value and see the oath broken; one line on what
+  happened.
+- Depends on: 1. Next: Add Varar to your project; How Varar works; Steps.
+- Old source: `old/tutorials/first-oath`.
+
+**2a. Add Varar to your project**
+- File: `how-to/add-varar-to-your-project.md` · How-to
 - Purpose: one kept oath in the reader's own project, language and test framework.
-- Contents: prerequisites (`<LangPrerequisites>`); install; `varar.config.json`;
-  write a three-sentence oath; run it and see it fail on purpose; write one
-  stimulus and one sensor; see it kept; commit `varar.lock`.
-- Depends on: 1. Next: How Varar works; Connect your coding agent.
-- Old source: `old/tutorials/get-started`, `old/tutorials/first-oath`,
-  `old/how-to/run-with-vitest`.
+- Contents: with a coding agent (connect it, ask it to set Varar up, what it
+  does); by hand: prerequisites (`<LangPrerequisites>`), install,
+  `varar.config.json`; run with the reader's test framework; break an oath on
+  purpose to check; commit `varar.lock`.
+- Depends on: none. Next: Build a feature oath-first.
+- Old source: `old/tutorials/get-started`, `old/how-to/run-with-vitest`.
+- `/tutorials/get-started/` redirects here (released READMEs link to it).
 
 **3. Connect your coding agent**
 - File: `how-to/connect-a-coding-agent.md` · How-to
@@ -315,7 +340,8 @@ are listed only as places to look up facts). Files are under
   it to work oath-first.
 - Contents: Claude Code plugin; other agents (`npx skills add`); what to add to
   the agent's instruction file; check it worked.
-- Depends on: 2. Next: Build a feature oath-first; Editor and agent tools.
+- Depends on: none. Next: Add Varar to your project; Build a feature oath-first;
+  Editor and agent tools.
 - Old source: `old/how-to/connect-a-coding-agent`, `old/how-to/agent-instructions`.
 
 **4. Build a feature oath-first**
