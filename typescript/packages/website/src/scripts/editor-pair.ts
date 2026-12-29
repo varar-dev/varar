@@ -137,11 +137,13 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
     if (next) helpBtn.textContent = helpLabel(next)
     againBtn.hidden = index === 0 && Object.keys(answers).length === 0
 
-    // The work is in another tab: say so, and point at it. In another
-    // language that is the tab standing for the file.
+    // What this is about is in another tab: say so, and point at it. In
+    // another language that is the tab standing for the file. That holds for
+    // the last thing said too (the reader goes back to see the oath kept),
+    // but not for a question, which is answered right here.
     const tab = say.uri === undefined ? undefined : host.shownUri(say.uri)
-    const waiting = say.ask === undefined && say.until !== undefined
-    const point = tab !== undefined && tab !== host.activeUri() && waiting ? tab : undefined
+    const elsewhere = tab !== undefined && tab !== host.activeUri()
+    const point = elsewhere && say.ask === undefined ? tab : undefined
     host.pointAt(point)
     where.textContent = point ? `Open ${host.nameOf(point)}` : ''
     // "Start over" shares the last row of buttons. With no buttons it gets its own.

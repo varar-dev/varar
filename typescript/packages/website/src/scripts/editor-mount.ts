@@ -177,6 +177,36 @@ function replayTo(view: EditorView, target: string, delayMs: number): Promise<vo
 }
 
 type VersionData = { readonly label: string; readonly doc: string }
+// The mark on the oath's tab that says how the last run went. Kept and broken
+// differ in shape and sign as well as colour (a tick in a circle, a cross in a
+// square), so they read without colour; the words are for screen readers.
+type OathBadge = {
+  readonly el: Element
+  readonly words: HTMLElement
+  show(result: OathStatus | undefined): void
+}
+function makeOathBadge(): OathBadge {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  el.setAttribute('class', 'fe-badge')
+  el.setAttribute('viewBox', '0 0 14 14')
+  el.setAttribute('aria-hidden', 'true')
+  el.innerHTML =
+    '<circle class="fe-badge-wait" cx="7" cy="7" r="5.5"/>' +
+    '<g class="fe-badge-kept"><circle cx="7" cy="7" r="7"/><path d="M3.6 7.3l2.3 2.3 4.5-4.9"/></g>' +
+    '<g class="fe-badge-broken"><rect width="14" height="14"/><path d="M4 4l6 6M10 4l-6 6"/></g>'
+  const words = document.createElement('span')
+  words.className = 'sr-only'
+  return {
+    el,
+    words,
+    show(result) {
+      if (result) el.setAttribute('data-result', result)
+      else el.removeAttribute('data-result')
+      words.textContent = result ? `, ${result}` : ''
+    },
+  }
+}
+
 type FileData = {
   readonly uri: string
   readonly doc: string
@@ -228,6 +258,7 @@ function mountEditor(editorEl: HTMLElement): void {
   const views = new Map<string, EditorView>()
   const panes = new Map<string, HTMLElement>() // uri -> wrapper div hosting that file's view
   const tabButtons = new Map<string, HTMLButtonElement>()
+  let oathBadge: OathBadge | undefined
   let activeUri: string = files[0] ? files[0].uri : ''
 
   // The site-wide language choice decides which code tabs this editor shows.
@@ -298,6 +329,7 @@ function mountEditor(editorEl: HTMLElement): void {
     Object.fromEntries(versioned.map((f) => [fileKey(f.uri), f.versions?.map((v) => v.label)])),
   )
   const announce = (result: OathStatus | undefined): void => {
+    oathBadge?.show(result)
     const versions: Record<string, string> = {}
     for (const f of versioned) {
       const label = matchingVersion(f.versions ?? [], views.get(f.uri)?.state.doc.toString() ?? '')
@@ -541,10 +573,14 @@ function mountEditor(editorEl: HTMLElement): void {
     const tabBtn = document.createElement('button')
     tabBtn.type = 'button'
     tabBtn.className =
-      'fe-tab relative top-px -mb-px px-[14px] py-[7px] font-mono font-semibold text-[13px] leading-none bg-transparent border border-line-subtle rounded-none text-ink opacity-60 cursor-pointer hover:opacity-100 hover:bg-raised aria-selected:opacity-100 aria-selected:bg-[var(--ed-bg)] aria-selected:border-b-[var(--ed-bg)]'
+      'fe-tab relative top-px -mb-px px-[14px] py-[7px] font-mono font-semibold text-[13px] leading-none bg-transparent border border-line-subtle rounded-none text-ink/60 cursor-pointer hover:text-ink hover:bg-raised aria-selected:text-ink aria-selected:bg-[var(--ed-bg)] aria-selected:border-b-[var(--ed-bg)]'
     tabBtn.setAttribute('role', 'tab')
     tabBtn.setAttribute('aria-selected', String(file.uri === activeUri))
     tabBtn.textContent = filenameOf(file.uri)
+    if (file.uri.endsWith('.md') && oathBadge === undefined) {
+      oathBadge = makeOathBadge()
+      tabBtn.append(oathBadge.el, oathBadge.words)
+    }
     tabBtn.addEventListener('click', () => showFile(file.uri))
     tabButtons.set(file.uri, tabBtn)
     tabsEl.appendChild(tabBtn)

@@ -150,6 +150,15 @@ if (unresolved.length > 0) {
    */
   .cm-mount :global(.cm-editor) { font-size: 15px; line-height: normal; }
   .cm-mount :global(.cm-editor.cm-focused) { outline: none; }
+  /* A guided editor keeps one height whatever file is open: a long file
+     scrolls inside it, so the pair underneath stays where it is. */
+  .file-editor[data-guided] .cm-mount { height: 20rem; }
+  .file-editor[data-guided] .cm-mount > :global(div) { height: 100%; }
+  .file-editor[data-guided] .cm-mount :global(.cm-editor) { height: 100%; }
+  .file-editor[data-guided] .cm-mount :global(.cm-scroller) { overflow: auto; }
+  @media print {
+    .file-editor[data-guided] .cm-mount { height: auto; }
+  }
 </style>
 <style is:global>
   /*
@@ -182,6 +191,7 @@ if (unresolved.length > 0) {
     gap: 10px;
     position: relative;
     padding: 14px 18px;
+    line-height: 1.5;
     background: var(--ink);
     color: var(--surface);
   }
@@ -236,6 +246,25 @@ if (unresolved.length > 0) {
     .fe-pair .fe-hint:not([data-given]) { display: block; }
     .fe-pair .fe-when:not([hidden]), .fe-pair .fe-when + p { display: block; }
   }
+
+  /* How the last run went, on the oath's tab: a tick in a green circle when
+     the oath is kept, a cross in a red square when it is broken. Shape and
+     sign carry it without the colour. */
+  .fe-badge {
+    width: 14px;
+    height: 14px;
+    margin-left: 7px;
+    vertical-align: -2px;
+    display: inline-block;
+  }
+  .fe-badge > * { display: none; }
+  .fe-badge path { fill: none; stroke: var(--ed-bg); stroke-width: 1.8; }
+  .fe-badge-wait { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.5; }
+  .fe-badge-kept circle { fill: var(--ed-pass-mark); }
+  .fe-badge-broken rect { fill: var(--ed-fail-mark); }
+  .fe-badge:not([data-result]) .fe-badge-wait,
+  .fe-badge[data-result='kept'] .fe-badge-kept,
+  .fe-badge[data-result='broken'] .fe-badge-broken { display: inline; }
 
   /* What the pair points at: a flag above the tab to open, in the pair's own
      colours. It bobs three times, then rests. */
