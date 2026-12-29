@@ -231,9 +231,10 @@ pub fn tag_covers_no_example(span: Span) -> Diagnostic {
     }
 }
 
-/// A tag comment above a paragraph that joins the example already open — a
-/// comment is not a delimiter, so the two paragraphs are one example. The tags
-/// still apply to that whole example; the author most likely forgot a `---`.
+/// A tag comment above a candidate that joins the example already open (a list
+/// item after another, or a paragraph after a table or doc string — ADR 0022).
+/// A comment is not a delimiter, so the two are one example. The tags still
+/// apply to that whole example; the author most likely forgot a `---`.
 pub fn tag_merges_into_example(span: Span) -> Diagnostic {
     Diagnostic {
         code: DiagnosticCode::TagMergesIntoExample,

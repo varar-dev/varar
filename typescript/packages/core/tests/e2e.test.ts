@@ -58,9 +58,9 @@ When I send the payload:
   expect(result.diagnostics).toHaveLength(0)
   // 3 paragraphs across 2 headings → 2 examples (ADR 0012):
   //   1. "Withdrawing cash" scope, one paragraph with all 3 banking steps
-  //   2. "Importing users" scope — "these users exist" + table and "send the
-  //      payload" + fence are consecutive matching paragraphs with no delimiter
-  //      between them, so they merge into ONE example (a Given→table→When→fence
+  //   2. "Importing users" scope — "send the payload" + fence comes straight
+  //      after the table of "these users exist", with no delimiter between
+  //      them, so they are ONE example (ADR 0022; a Given→table→When→fence
   //      flow sharing one state — the multi-table shape issue #61 asked for).
   expect(result.examples).toHaveLength(2)
 

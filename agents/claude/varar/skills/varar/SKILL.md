@@ -110,12 +110,16 @@ break is a line ending in `\` or two spaces.
 ## Where an example begins and ends
 
 A paragraph (or list item, or blockquote) with at least one matching sentence
-is an example. An example runs from one **delimiter** to the next, and there are
-exactly three: a **heading**, a **thematic break** (`---`), and a **paragraph
-that matches no step**.
+is an example. **Each matching paragraph is its own example**, with fresh state.
+Three things end an example wherever they stand: a **heading**, a **thematic
+break** (`---`), and a **paragraph that matches no step**.
 
-- Consecutive matching paragraphs merge into **one example sharing state**.
-  Separate two step-only examples with `---` or a heading.
+- An example with several steps is **one paragraph** of several sentences, or
+  **one list** (each item a step).
+- A matching paragraph **continues** the example only straight after a
+  **table**, a **doc string** or a **reference block**, the blocks Markdown
+  forces into a block of their own. To start a new example there, put a `---`
+  or a heading in between.
 - **A prose paragraph in the middle of an example cuts it in two.** The second
   half starts with fresh state and no setup. Keep explanation before or after
   an example, under headings, never in the middle.
@@ -129,8 +133,8 @@ test run. Write its steps; or, if it is documentation and no oath, exclude it
 in `varar.config.json`. An oath whose paragraphs are only run through
 references is exempt.
 
-**An HTML comment is none of these.** It is not prose and not a delimiter:
-two step paragraphs with only a comment between them are one example.
+**An HTML comment is none of these.** It is not prose and not a delimiter, and
+it does not change where an example begins or ends.
 
 **Tables and fenced blocks** attach to the paragraph directly above them, and
 go to the last step matched in it. End that paragraph with the step that takes

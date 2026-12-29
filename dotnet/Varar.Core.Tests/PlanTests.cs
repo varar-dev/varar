@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Varar.Core.Tests;
 
-// Example-delimiter grouping (ADR 0012): mirrors the plan.test.ts additions.
+// Example boundaries (ADR 0012, ADR 0022): mirrors the plan.test.ts additions.
 public class PlanTests
 {
     private static Registry Reg()
@@ -24,19 +24,79 @@ public class PlanTests
         plan.Examples.Select(e => e.Steps.Select(s => s.Text).ToArray()).ToArray();
 
     [Fact]
-    public void ConsecutiveMatchingParagraphsWithNoDelimiterMergeIntoOneExample()
+    public void ConsecutiveMatchingParagraphsAreAnExampleEach()
     {
         const string source = "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left.";
+        var plan = PlanFor(source, Reg());
+        Assert.Equal(
+            new[]
+            {
+                new[] { "I have 100 in my account" },
+                new[] { "I withdraw 40" },
+                new[] { "I should have 60 left" },
+            },
+            StepTexts(plan));
+        Assert.Equal(
+            new[] { "I have 100 in my account", "I withdraw 40", "I should have 60 left" },
+            plan.Examples.Select(e => e.Name).ToArray());
+    }
+
+    [Fact]
+    public void TheItemsOfAListAreTheStepsOfOneExample()
+    {
+        const string source = "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left.";
         var plan = PlanFor(source, Reg());
         Assert.Single(plan.Examples);
         Assert.Equal(
             new[] { "I have 100 in my account", "I withdraw 40", "I should have 60 left" },
             plan.Examples[0].Steps.Select(s => s.Text).ToArray());
 
-        // The key is the first matching paragraph's text; with no heading, the name is its first
+        // The key is the first matching item's text; with no heading, the name is its first
         // sentence.
         Assert.Equal("I have 100 in my account", plan.Examples[0].Key);
         Assert.Equal("I have 100 in my account", plan.Examples[0].Name);
+    }
+
+    [Fact]
+    public void AListAfterAMatchingParagraphStartsANewExampleAndSoDoesAParagraphAfterAList()
+    {
+        const string source =
+            "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40.";
+        Assert.Equal(
+            new[]
+            {
+                new[] { "I have 100 in my account" },
+                new[] { "I withdraw 40", "I should have 60 left" },
+                new[] { "I withdraw 40" },
+            },
+            StepTexts(PlanFor(source, Reg())));
+    }
+
+    [Fact]
+    public void AMatchingParagraphAfterATableOrADocStringContinuesTheExample()
+    {
+        const string table = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.";
+        const string fence = "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40.";
+        foreach (var source in new[] { table, fence })
+        {
+            Assert.Equal(
+                new[] { new[] { "I have 100 in my account", "I withdraw 40" } },
+                StepTexts(PlanFor(source, Reg())));
+        }
+    }
+
+    [Fact]
+    public void OnlyTheParagraphStraightAfterATableContinuesTheExample()
+    {
+        const string source =
+            "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left.";
+        Assert.Equal(
+            new[]
+            {
+                new[] { "I have 100 in my account", "I withdraw 40" },
+                new[] { "I should have 60 left" },
+            },
+            StepTexts(PlanFor(source, Reg())));
     }
 
     // ---- Names and keys (ADR 0017) ----
@@ -295,7 +355,7 @@ public class PlanTests
     [Fact]
     public void ItIsReportedAfterEveryOtherDiagnosticOfTheOath()
     {
-        const string source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+        const string source = "- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n";
         var plan = Plan.Run(Parse.Run("bank.md", source), Bank(), Reference_.EmptyWorkspace());
         Assert.Equal(
             [DiagnosticCode.TagMergesIntoExample, DiagnosticCode.ExampleWithoutSensor],

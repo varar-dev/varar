@@ -129,47 +129,44 @@ it.
 
 ## Where an example begins and ends
 
-An example is everything between two **delimiters**. There are exactly three:
+A paragraph with at least one matching sentence is an example. **Each matching
+paragraph is its own example**, starting from fresh state:
+
+```markdown
+I deposit 100. The balance is 100.
+
+I deposit 5. The balance is 5.
+```
+
+Two paragraphs, two examples. An example with several steps is written as one
+paragraph of several sentences, or as one list, where each item is a step:
+
+```markdown
+- I deposit 100.
+- I withdraw 30.
+- The balance is 70.
+```
+
+One list, one example, three steps, one accumulating state. For one example per
+item, use a [header-bound table](#header-bound-tables).
+
+A matching paragraph **continues** the example before it in three places only,
+where Markdown forces a block of its own between the steps:
+
+- straight after a **table**,
+- straight after a **doc string**, and
+- straight after a [reference block](#reference-blocks).
+
+Three things always end an example, also after a table. These are the
+**delimiters**:
 
 - a **heading** (`#`, `##`, …),
 - a **thematic break** (`---`, a horizontal rule), and
 - a **paragraph that matches no step** (prose).
 
-Everything between two delimiters that has at least one matching paragraph is a
-single example. Consecutive matching paragraphs — with the tables and doc
-strings attached to them — merge into that one example, **sharing state across
-every step**:
-
-```markdown
-I deposit 100.
-
-I withdraw 30.
-
-The balance is 70.
-```
-
-Three paragraphs, no delimiter between them → one example, three steps, one
-accumulating state. Keeping the sentences in a single paragraph does the same
-thing; a blank line between two matching paragraphs no longer starts a new
-example.
-
 Because prose is a delimiter, narration separates examples with no special
 syntax — an introductory paragraph before an example, or an aside between two of
 them, ends whatever precedes it just by not matching a step.
-
-To keep two **step-only** examples apart — matching paragraphs with nothing but
-blank lines between them — put a delimiter between them, or they run as one
-shared-state example:
-
-```markdown
-I deposit 100. The balance is 100.
-
----
-
-I deposit 5. The balance is 5.
-```
-
-Two examples, each starting from fresh state.
 
 One edge to know: a prose paragraph placed **between the steps of one example**
 ends it — the steps after the prose start a fresh example and do not see the
@@ -178,8 +175,7 @@ it.
 
 An **HTML comment** (`<!-- … -->` starting a line) is none of these: it is not
 prose and not a delimiter, and it never becomes part of the paragraph next to
-it. Two matching paragraphs with only a comment between them are one example.
-To separate them, use a `---` or a heading.
+it. It does not change where an example begins or ends.
 
 ## Reference blocks
 
@@ -307,7 +303,8 @@ Two mistakes are reported:
   heading whose section holds no example, counting its subsections. A section
   that another example references still counts, because it runs there.
 - **`tag-merges-into-example`** (warning): the tagged paragraph continues the
-  example before it, because a comment does not separate examples. The tags
+  example before it (it follows a table, a doc string, a reference block or a
+  list item), because a comment does not separate examples. The tags
   then apply to that whole example. Put a `---` or a heading above the comment
   if you meant to start a new one.
 
@@ -347,7 +344,7 @@ Attachment is positional and adjacency-based:
   content — not an error, not an example.
 
 A single example can carry a whole Given → table → When → doc string flow.
-Consecutive matching paragraphs merge into one example (see
+A matching paragraph straight after a table or doc string continues the example (see
 [Where an example begins and ends](#where-an-example-begins-and-ends)), and each
 paragraph's table or doc string attaches to it — so an arrange-with-a-table,
 act-with-a-doc-string sequence stays one example. Separate the paragraphs with

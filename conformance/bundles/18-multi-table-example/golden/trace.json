@@ -55,6 +55,180 @@
           "stepText": "the basket contains 0 users and 0 assets"
         }
       ]
+    },
+    {
+      "name": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+          "matchedExpression": "the following users have been imported",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the following users have been imported"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the basket contains 1 user and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "Only the paragraph after a table continues the example › Then the basket contains 0 users and 0 assets",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Only the paragraph after a table continues the example › Then the basket contains 0 users and 0 assets",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "Only the paragraph after a table continues the example › Then the basket contains 0 users and 0 assets",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "A list is one example",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A list is one example",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list is one example",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A list is one example",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list is one example",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (3)",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (3)",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (3)",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 0 assets"
+        }
+      ]
+    },
+    {
+      "name": "A list after a table continues the example",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A list after a table continues the example",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a table continues the example",
+          "matchedExpression": "the following assets have been imported",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the following assets have been imported"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A list after a table continues the example",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a table continues the example",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 1 asset"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A list after a table continues the example",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A list after a table continues the example",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 3,
+          "outcome": "pass",
+          "stepText": "the basket contains 0 users and 1 asset"
+        }
+      ]
     }
   ]
 }

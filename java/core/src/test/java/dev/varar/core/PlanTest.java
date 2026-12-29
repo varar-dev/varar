@@ -141,7 +141,7 @@ class PlanTest {
         Registry r = Registry.createRegistry();
         r = Registry.addStep(r, "I have {int} in my account", "s.ts", 1, NOOP_HANDLER, StepKind.STIMULUS);
         r = Registry.addStep(r, "I withdraw {int}", "s.ts", 2, NOOP_HANDLER, StepKind.STIMULUS);
-        // Two list items, no delimiter between them → one example, shared state (ADR 0012). A
+        // Two list items, no delimiter between them → one example, shared state (ADR 0022). A
         // bulleted scenario reads as Given/When/Then bullets.
         String source = "# Bullets\n\n- Given I have 100 in my account\n- When I withdraw 40";
         Plan.ExecutionPlan result = Plan.plan(Parse.parse("b.md", source), r, Reference.emptyWorkspace());
@@ -484,11 +484,32 @@ class PlanTest {
                         docString.bodySpan().startOffset(), docString.bodySpan().endOffset()));
     }
 
-    // ---- Example delimiters (ADR 0012) ----------------------------------------
+    // ---- Example boundaries (ADR 0012, ADR 0022) -------------------------------
+
+    private static List<List<String>> stepTexts(String source) {
+        return Plan.plan(Parse.parse("m.md", source), reg(), Reference.emptyWorkspace()).examples().stream()
+                .map(e -> e.steps().stream().map(Plan.PlannedStep::text).toList())
+                .toList();
+    }
 
     @Test
-    void consecutiveMatchingParagraphsWithNoDelimiterMergeIntoOneExample() {
+    void consecutiveMatchingParagraphsAreAnExampleEach() {
         String source = "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left.";
+        Plan.ExecutionPlan result = Plan.plan(Parse.parse("m.md", source), reg(), Reference.emptyWorkspace());
+        assertEquals(
+                List.of(
+                        List.of("I have 100 in my account"),
+                        List.of("I withdraw 40"),
+                        List.of("I should have 60 left")),
+                stepTexts(source));
+        assertEquals(
+                List.of("I have 100 in my account", "I withdraw 40", "I should have 60 left"),
+                result.examples().stream().map(Plan.PlannedExample::key).toList());
+    }
+
+    @Test
+    void theItemsOfAListAreTheStepsOfOneExample() {
+        String source = "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left.";
         Plan.ExecutionPlan result = Plan.plan(Parse.parse("m.md", source), reg(), Reference.emptyWorkspace());
         assertEquals(1, result.examples().size());
         assertEquals(
@@ -496,8 +517,36 @@ class PlanTest {
                 result.examples().get(0).steps().stream()
                         .map(Plan.PlannedStep::text)
                         .toList());
-        // The key is the first matching paragraph's text.
+        // The key is the first matching item's text.
         assertEquals("I have 100 in my account", result.examples().get(0).key());
+    }
+
+    @Test
+    void aListAfterAMatchingParagraphStartsANewExampleAndSoDoesAParagraphAfterAList() {
+        String source = "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40.";
+        assertEquals(
+                List.of(
+                        List.of("I have 100 in my account"),
+                        List.of("I withdraw 40", "I should have 60 left"),
+                        List.of("I withdraw 40")),
+                stepTexts(source));
+    }
+
+    @Test
+    void aMatchingParagraphAfterATableOrADocStringContinuesTheExample() {
+        String table = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.";
+        String fence = "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40.";
+        for (String source : List.of(table, fence)) {
+            assertEquals(List.of(List.of("I have 100 in my account", "I withdraw 40")), stepTexts(source));
+        }
+    }
+
+    @Test
+    void onlyTheParagraphStraightAfterATableContinuesTheExample() {
+        String source = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left.";
+        assertEquals(
+                List.of(List.of("I have 100 in my account", "I withdraw 40"), List.of("I should have 60 left")),
+                stepTexts(source));
     }
 
     @Test
@@ -707,7 +756,7 @@ class PlanTest {
 
     @Test
     void itIsReportedAfterEveryOtherDiagnosticOfTheOath() {
-        String source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+        String source = "- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n";
         Plan.ExecutionPlan result = Plan.plan(Parse.parse("bank.md", source), bank(), Reference.emptyWorkspace());
         assertEquals(
                 List.of(

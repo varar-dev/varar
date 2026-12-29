@@ -5,10 +5,11 @@ require 'varar/core'
 
 module Varar
   module Core
-    # Example-delimiter grouping (ADR 0012). Conformance goldens pin the wire
-    # shape; these unit tests pin the grouping rule directly: consecutive
-    # matching candidates merge into one shared-state example, and a delimiter
-    # (heading, `---`, or a non-matching paragraph) splits them.
+    # Example boundaries (ADR 0012, ADR 0022). Conformance goldens pin the wire
+    # shape; these unit tests pin the grouping rule directly: a matching
+    # paragraph is an example, the items of a list are one example, a paragraph
+    # straight after a table or doc string continues its example, and a
+    # delimiter (heading, `---`, or a non-matching paragraph) always splits.
     ::RSpec.describe Plan do
       def noop = ->(*_args) {}
 
@@ -31,16 +32,48 @@ module Varar
         example.steps.map(&:text)
       end
 
-      it 'merges consecutive matching paragraphs (no delimiter) into one example' do
+      it 'makes consecutive matching paragraphs an example each' do
         source = "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left."
+        result = plan_source(source, account_reg)
+        expect(result.examples.map { |e| step_texts(e) })
+          .to eq([['I have 100 in my account'], ['I withdraw 40'], ['I should have 60 left']])
+        expect(result.examples.map(&:name))
+          .to eq(['I have 100 in my account', 'I withdraw 40', 'I should have 60 left'])
+      end
+
+      it 'makes the items of a list the steps of one example' do
+        source = "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left."
         result = plan_source(source, account_reg)
         expect(result.examples.length).to eq(1)
         expect(step_texts(result.examples[0])).to eq(['I have 100 in my account', 'I withdraw 40',
                                                       'I should have 60 left'])
-        # The key is the first matching paragraph's text; with no heading, the
-        # name is its first sentence.
+        # The key is the first matching item's text; with no heading, the name
+        # is its first sentence.
         expect(result.examples[0].key).to eq('I have 100 in my account')
         expect(result.examples[0].name).to eq('I have 100 in my account')
+      end
+
+      it 'starts a new example at a list after a matching paragraph, and at a paragraph after a list' do
+        source = "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40."
+        result = plan_source(source, account_reg)
+        expect(result.examples.map { |e| step_texts(e) })
+          .to eq([['I have 100 in my account'], ['I withdraw 40', 'I should have 60 left'], ['I withdraw 40']])
+      end
+
+      it 'continues the example at a matching paragraph after a table or a doc string' do
+        table = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40."
+        fence = "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40."
+        [table, fence].each do |source|
+          result = plan_source(source, account_reg)
+          expect(result.examples.map { |e| step_texts(e) }).to eq([['I have 100 in my account', 'I withdraw 40']])
+        end
+      end
+
+      it 'continues the example only at the paragraph straight after a table' do
+        source = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left."
+        result = plan_source(source, account_reg)
+        expect(result.examples.map { |e| step_texts(e) })
+          .to eq([['I have 100 in my account', 'I withdraw 40'], ['I should have 60 left']])
       end
 
       # ---- Names (ADR 0017) ----
@@ -281,7 +314,7 @@ module Varar
         end
 
         it 'is reported after every other diagnostic of the oath' do
-          result = plan_bank("Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n")
+          result = plan_bank("- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n")
           expect(result.diagnostics.map(&:code)).to eq(%w[tag-merges-into-example example-without-sensor])
         end
 

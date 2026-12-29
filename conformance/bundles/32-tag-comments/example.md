@@ -38,9 +38,10 @@ I add 7. The total is 7.
 
 ## A comment is not a delimiter
 
-I add 8.
+- I add 8.
+
 <!-- @late -->
-The total is 8.
+- The total is 8.
 
 ## A comment inside a line stays text
 

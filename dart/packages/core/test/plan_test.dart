@@ -116,7 +116,7 @@ void main() {
   });
 
   test('it is reported after every other diagnostic of the oath', () {
-    const source = 'Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n';
+    const source = '- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n';
     final result = plan(parse('bank.md', source), registryOf(bankSteps), emptyWorkspace());
     expect([for (final d in result.diagnostics) d.code], ['tag-merges-into-example', code]);
   });
@@ -148,5 +148,67 @@ void main() {
       [StepKind.stimulus, StepKind.sensor],
     );
     expect(p.diagnostics, isEmpty);
+  });
+
+  // ---- Example boundaries (ADR 0012, ADR 0022) ----
+
+  List<List<String>> stepsOf(String source) {
+    final registry = registryOf([
+      ('I have {int} in my account', StepKind.stimulus),
+      ('I withdraw {int}', StepKind.stimulus),
+      ('I should have {int} left', StepKind.sensor),
+    ]);
+    final result = plan(parse('m.md', source), registry, emptyWorkspace());
+    return [
+      for (final e in result.examples) [for (final s in e.steps) s.text],
+    ];
+  }
+
+  test('consecutive matching paragraphs are an example each', () {
+    const source = 'I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left.';
+    expect(stepsOf(source), [
+      ['I have 100 in my account'],
+      ['I withdraw 40'],
+      ['I should have 60 left'],
+    ]);
+  });
+
+  test('the items of a list are the steps of one example', () {
+    const source = '- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left.';
+    expect(stepsOf(source), [
+      ['I have 100 in my account', 'I withdraw 40', 'I should have 60 left'],
+    ]);
+  });
+
+  test(
+    'a list after a matching paragraph starts a new example, and so does a paragraph after a list',
+    () {
+      const source =
+          'I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40.';
+      expect(stepsOf(source), [
+        ['I have 100 in my account'],
+        ['I withdraw 40', 'I should have 60 left'],
+        ['I withdraw 40'],
+      ]);
+    },
+  );
+
+  test('a matching paragraph after a table or a doc string continues the example', () {
+    const table = 'I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.';
+    const fence = 'I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40.';
+    for (final source in [table, fence]) {
+      expect(stepsOf(source), [
+        ['I have 100 in my account', 'I withdraw 40'],
+      ]);
+    }
+  });
+
+  test('only the paragraph straight after a table continues the example', () {
+    const source =
+        'I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left.';
+    expect(stepsOf(source), [
+      ['I have 100 in my account', 'I withdraw 40'],
+      ['I should have 60 left'],
+    ]);
   });
 }

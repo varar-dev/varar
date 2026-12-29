@@ -100,8 +100,10 @@ public sealed record TagComment(ImmutableArray<string> Tags, Span Span, string T
 /// non-empty body (a primary block, then any attached tables/fences), and whether a syntactic
 /// delimiter (heading or thematic break) sits between this candidate and the previous one (also
 /// true for the first candidate). The planner uses <c>PrecededByDelimiter</c> to group adjacent
-/// matching candidates: a matching candidate with it <c>false</c> merges into the open example
-/// rather than starting a new one. See ADR 0012.
+/// matching candidates: a matching candidate with it <c>true</c> always starts a new example; with
+/// it <c>false</c> it joins the open example only when the candidate before it leaves that example
+/// open (it ends with a table or doc string, is a reference block, or both are list items). See
+/// ADR 0012 and ADR 0022.
 /// </summary>
 public sealed record Example(
     ImmutableArray<string> ScopeStack,

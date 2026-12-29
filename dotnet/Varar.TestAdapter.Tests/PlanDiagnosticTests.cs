@@ -103,7 +103,7 @@ public class PlanDiagnosticTests
     [Fact]
     public void AnOathWithoutDiagnosticsHasNoDiagnosticTest()
     {
-        using var w = new TempWorkspace("I increment.\n\nThe count is 1.\n");
+        using var w = new TempWorkspace("- I increment.\n- The count is 1.\n");
 
         Assert.DoesNotContain(w.Discover(), c => c.FullyQualifiedName.Contains("varar:diagnostic:"));
     }

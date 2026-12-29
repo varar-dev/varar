@@ -115,13 +115,23 @@ public static class Plan
             }
         }
 
-        // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
-        // example when no delimiter (heading / `---`) precedes it; otherwise it starts a new one. A
-        // non-matching candidate (prose) is a delimiter: it closes the open example and is dropped.
-        // A header-bound table candidate is standalone — it already emits one example per row. See
-        // ADR 0012.
+        // Phase 2: group adjacent candidates into examples. A matching candidate starts a new
+        // example, unless the candidate before it leaves the example open (ADR 0022): one that ends
+        // with a table or doc string, a reference block, or a list item when this one is a list item
+        // too. A reference block itself always joins the open example. A heading or `---` between
+        // two candidates always starts a new one. A non-matching candidate (prose) is a delimiter:
+        // it closes the open example and is dropped. A header-bound table candidate is standalone —
+        // it already emits one example per row.
         var examples = ImmutableArray.CreateBuilder<PlannedExample>();
         MergedExample? open = null;
+
+        // What the last candidate of the open example lets join it.
+        var carry = Carry.None;
+
+        bool Joins(StepsUnit unit) =>
+            open is not null
+            && !unit.PrecededByDelimiter
+            && (carry == Carry.Any || (carry == Carry.List && unit.ListItem));
 
         void Flush()
         {
@@ -131,6 +141,7 @@ public static class Plan
             }
 
             open = null;
+            carry = Carry.None;
         }
 
         foreach (var (unit, index) in units)
@@ -191,6 +202,12 @@ public static class Plan
                             current.EndOffset = ru.Span.EndOffset;
                         }
 
+                        // An example goes on after a reference block, whatever it spliced in.
+                        if (open is not null)
+                        {
+                            carry = Carry.Any;
+                        }
+
                         break;
                     }
 
@@ -205,18 +222,20 @@ public static class Plan
                     Flush();
                     break;
 
-                case StepsUnit su when open is not null && !su.PrecededByDelimiter:
+                case StepsUnit su when open is not null && Joins(su):
                     MergeInto(open, su, fromReference: false);
                     if (tagComment is { } mergedTag)
                     {
                         diagnostics.Add(Varar.Core.Diagnostics.TagMergesIntoExample(mergedTag));
                     }
 
+                    carry = CarryAfter(su);
                     break;
 
                 case StepsUnit su:
                     Flush();
                     open = StartMerged(su);
+                    carry = CarryAfter(su);
                     break;
             }
         }
@@ -444,7 +463,25 @@ public static class Plan
         ImmutableArray<PlannedStep> Steps,
         bool ExpectedFail,
         string? ExpectedErrorMessage,
-        ImmutableArray<string> Tags) : CandidateUnit;
+        ImmutableArray<string> Tags,
+
+        // The candidate is a list item: the next item of the list joins it.
+        bool ListItem,
+
+        // A table or doc string follows the candidate's text: the next matching candidate joins it.
+        bool Attached) : CandidateUnit;
+
+    // What may join the open example after its last candidate (ADR 0022): any matching candidate,
+    // only a list item, or nothing.
+    private enum Carry
+    {
+        None,
+        List,
+        Any,
+    }
+
+    private static Carry CarryAfter(StepsUnit unit) =>
+        unit.Attached ? Carry.Any : unit.ListItem ? Carry.List : Carry.None;
 
     private static MergedExample StartMerged(StepsUnit unit) => new()
     {
@@ -749,7 +786,9 @@ public static class Plan
             Steps: runnableSteps,
             ExpectedFail: expectedFail,
             ExpectedErrorMessage: expectedErrorMessage,
-            Tags: ex.Tags);
+            Tags: ex.Tags,
+            ListItem: ex.Body.Length > 0 && ex.Body[0] is ListItem,
+            Attached: ex.Body.Length > 1);
     }
 
     private sealed record BlockPlan(ImmutableArray<Hit> Steps, ImmutableArray<AmbiguityCollision> Ambiguities);

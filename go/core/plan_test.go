@@ -5,7 +5,8 @@ import (
 	"testing"
 )
 
-// Port of the plan.test.ts / e2e.test.ts example-delimiter tests (ADR 0012).
+// Port of the plan.test.ts / e2e.test.ts example-boundary tests (ADR 0012,
+// ADR 0022).
 
 // bankReg registers the three banking stimuli used by the delimiter tests.
 func bankReg(t *testing.T) Registry {
@@ -36,8 +37,34 @@ func stepTexts(ex PlannedExample) []string {
 	return out
 }
 
-func TestConsecutiveMatchingParagraphsMergeIntoOneExample(t *testing.T) {
+// allStepTexts is the step texts of every planned example, in order.
+func allStepTexts(result ExecutionPlan) [][]string {
+	out := make([][]string, len(result.Examples))
+	for i, ex := range result.Examples {
+		out[i] = stepTexts(ex)
+	}
+	return out
+}
+
+func TestConsecutiveMatchingParagraphsAreAnExampleEach(t *testing.T) {
 	source := "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left."
+	result := Plan(Parse("m.md", source), bankReg(t), EmptyWorkspace())
+	want := [][]string{{"I have 100 in my account"}, {"I withdraw 40"}, {"I should have 60 left"}}
+	if got := allStepTexts(result); !reflect.DeepEqual(got, want) {
+		t.Fatalf("steps got %v, want %v", got, want)
+	}
+	names := []string{}
+	for _, ex := range result.Examples {
+		names = append(names, ex.Name)
+	}
+	wantNames := []string{"I have 100 in my account", "I withdraw 40", "I should have 60 left"}
+	if !reflect.DeepEqual(names, wantNames) {
+		t.Errorf("names got %v, want %v", names, wantNames)
+	}
+}
+
+func TestTheItemsOfAListAreTheStepsOfOneExample(t *testing.T) {
+	source := "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left."
 	result := Plan(Parse("m.md", source), bankReg(t), EmptyWorkspace())
 	if len(result.Examples) != 1 {
 		t.Fatalf("expected 1 example, got %d", len(result.Examples))
@@ -47,9 +74,46 @@ func TestConsecutiveMatchingParagraphsMergeIntoOneExample(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("steps got %v, want %v", got, want)
 	}
-	// The name is the first matching paragraph's text.
+	// The name is the first matching item's text.
 	if result.Examples[0].Name != "I have 100 in my account" {
 		t.Errorf("name got %q", result.Examples[0].Name)
+	}
+}
+
+func TestAListAfterAParagraphStartsANewExampleAndSoDoesAParagraphAfterAList(t *testing.T) {
+	source := "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40."
+	result := Plan(Parse("m.md", source), bankReg(t), EmptyWorkspace())
+	want := [][]string{
+		{"I have 100 in my account"},
+		{"I withdraw 40", "I should have 60 left"},
+		{"I withdraw 40"},
+	}
+	if got := allStepTexts(result); !reflect.DeepEqual(got, want) {
+		t.Errorf("steps got %v, want %v", got, want)
+	}
+}
+
+func TestAMatchingParagraphAfterATableOrADocStringContinuesTheExample(t *testing.T) {
+	table := "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40."
+	fence := "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40."
+	want := [][]string{{"I have 100 in my account", "I withdraw 40"}}
+	for _, source := range []string{table, fence} {
+		result := Plan(Parse("m.md", source), bankReg(t), EmptyWorkspace())
+		if got := allStepTexts(result); !reflect.DeepEqual(got, want) {
+			t.Errorf("%q: steps got %v, want %v", source, got, want)
+		}
+	}
+}
+
+func TestOnlyTheParagraphStraightAfterATableContinuesTheExample(t *testing.T) {
+	source := "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left."
+	result := Plan(Parse("m.md", source), bankReg(t), EmptyWorkspace())
+	want := [][]string{
+		{"I have 100 in my account", "I withdraw 40"},
+		{"I should have 60 left"},
+	}
+	if got := allStepTexts(result); !reflect.DeepEqual(got, want) {
+		t.Errorf("steps got %v, want %v", got, want)
 	}
 }
 
@@ -108,7 +172,7 @@ func TestConsecutiveListItemsMergeIntoOneExample(t *testing.T) {
 		}
 		r = next
 	}
-	// Two list items, no delimiter between them → one example, shared state.
+	// Two items of one list → one example, shared state.
 	source := "# Bullets\n\n- Given I have 100 in my account\n- When I withdraw 40"
 	result := Plan(Parse("b.md", source), r, EmptyWorkspace())
 	if len(result.Examples) != 1 {
@@ -422,7 +486,7 @@ func TestNoExampleIsReportedWhileTheOathHasAnErrorAtAnyLevel(t *testing.T) {
 }
 
 func TestItIsReportedAfterEveryOtherDiagnosticOfTheOath(t *testing.T) {
-	source := "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n"
+	source := "- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n"
 	result := Plan(Parse("bank.md", source), sensorBank(t), EmptyWorkspace())
 	want := []string{"tag-merges-into-example", "example-without-sensor"}
 	if got := diagnosticCodes(result.Diagnostics); !reflect.DeepEqual(got, want) {

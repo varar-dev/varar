@@ -1,6 +1,6 @@
 # ADR 0012 — Examples are delimited, not hugged
 
-- **Status:** Accepted
+- **Status:** Superseded in part by [ADR 0022](0022-a-paragraph-is-an-example.md) (which paragraphs merge)
 - **Date:** 2026-07-22
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, parsing, gfm, cross-language, breaking

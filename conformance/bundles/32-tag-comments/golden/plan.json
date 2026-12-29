@@ -5,11 +5,11 @@
       "severity": "error",
       "span": {
         "endCol": 25,
-        "endLine": 101,
-        "endOffset": 1890,
+        "endLine": 102,
+        "endOffset": 1895,
         "startCol": 1,
-        "startLine": 101,
-        "startOffset": 1866
+        "startLine": 102,
+        "startOffset": 1871
       }
     },
     {
@@ -17,11 +17,11 @@
       "severity": "error",
       "span": {
         "endCol": 25,
-        "endLine": 106,
-        "endOffset": 1934,
+        "endLine": 107,
+        "endOffset": 1939,
         "startCol": 1,
-        "startLine": 106,
-        "startOffset": 1910
+        "startLine": 107,
+        "startOffset": 1915
       }
     },
     {
@@ -29,11 +29,11 @@
       "severity": "error",
       "span": {
         "endCol": 21,
-        "endLine": 112,
-        "endOffset": 2029,
+        "endLine": 113,
+        "endOffset": 2034,
         "startCol": 1,
-        "startLine": 112,
-        "startOffset": 2009
+        "startLine": 113,
+        "startOffset": 2014
       }
     },
     {
@@ -41,11 +41,11 @@
       "severity": "warning",
       "span": {
         "endCol": 15,
-        "endLine": 42,
-        "endOffset": 800,
+        "endLine": 43,
+        "endOffset": 803,
         "startCol": 1,
-        "startLine": 42,
-        "startOffset": 786
+        "startLine": 43,
+        "startOffset": 789
       }
     },
     {
@@ -53,11 +53,11 @@
       "severity": "error",
       "span": {
         "endCol": 23,
-        "endLine": 109,
-        "endOffset": 1962,
+        "endLine": 110,
+        "endOffset": 1967,
         "startCol": 1,
-        "startLine": 109,
-        "startOffset": 1940
+        "startLine": 110,
+        "startOffset": 1945
       }
     },
     {
@@ -65,11 +65,11 @@
       "severity": "error",
       "span": {
         "endCol": 19,
-        "endLine": 90,
-        "endOffset": 1670,
+        "endLine": 91,
+        "endOffset": 1675,
         "startCol": 1,
-        "startLine": 90,
-        "startOffset": 1652
+        "startLine": 91,
+        "startOffset": 1657
       }
     }
   ],
@@ -638,9 +638,9 @@
         "A comment is not a delimiter"
       ],
       "span": {
-        "endCol": 16,
-        "endLine": 43,
-        "endOffset": 816,
+        "endCol": 18,
+        "endLine": 44,
+        "endOffset": 821,
         "startCol": 1,
         "startLine": 41,
         "startOffset": 777
@@ -654,22 +654,22 @@
             }
           ],
           "matchSpan": {
-            "endCol": 8,
+            "endCol": 10,
             "endLine": 41,
-            "endOffset": 784,
-            "startCol": 1,
+            "endOffset": 786,
+            "startCol": 3,
             "startLine": 41,
-            "startOffset": 777
+            "startOffset": 779
           },
           "matchedExpression": "I add {int}",
           "paramSpans": [
             {
-              "endCol": 8,
+              "endCol": 10,
               "endLine": 41,
-              "endOffset": 784,
-              "startCol": 7,
+              "endOffset": 786,
+              "startCol": 9,
               "startLine": 41,
-              "startOffset": 783
+              "startOffset": 785
             }
           ],
           "text": "I add 8"
@@ -682,22 +682,22 @@
             }
           ],
           "matchSpan": {
-            "endCol": 15,
-            "endLine": 43,
-            "endOffset": 815,
-            "startCol": 1,
-            "startLine": 43,
-            "startOffset": 801
+            "endCol": 17,
+            "endLine": 44,
+            "endOffset": 820,
+            "startCol": 3,
+            "startLine": 44,
+            "startOffset": 806
           },
           "matchedExpression": "The total is {int}",
           "paramSpans": [
             {
-              "endCol": 15,
-              "endLine": 43,
-              "endOffset": 815,
-              "startCol": 14,
-              "startLine": 43,
-              "startOffset": 814
+              "endCol": 17,
+              "endLine": 44,
+              "endOffset": 820,
+              "startCol": 16,
+              "startLine": 44,
+              "startOffset": 819
             }
           ],
           "text": "The total is 8"
@@ -718,11 +718,11 @@
       ],
       "span": {
         "endCol": 76,
-        "endLine": 47,
-        "endOffset": 932,
+        "endLine": 48,
+        "endOffset": 937,
         "startCol": 1,
-        "startLine": 47,
-        "startOffset": 857
+        "startLine": 48,
+        "startOffset": 862
       },
       "steps": [
         {
@@ -734,21 +734,21 @@
           ],
           "matchSpan": {
             "endCol": 8,
-            "endLine": 47,
-            "endOffset": 864,
+            "endLine": 48,
+            "endOffset": 869,
             "startCol": 1,
-            "startLine": 47,
-            "startOffset": 857
+            "startLine": 48,
+            "startOffset": 862
           },
           "matchedExpression": "I add {int}",
           "paramSpans": [
             {
               "endCol": 8,
-              "endLine": 47,
-              "endOffset": 864,
+              "endLine": 48,
+              "endOffset": 869,
               "startCol": 7,
-              "startLine": 47,
-              "startOffset": 863
+              "startLine": 48,
+              "startOffset": 868
             }
           ],
           "text": "I add 9"
@@ -762,21 +762,21 @@
           ],
           "matchSpan": {
             "endCol": 24,
-            "endLine": 47,
-            "endOffset": 880,
+            "endLine": 48,
+            "endOffset": 885,
             "startCol": 10,
-            "startLine": 47,
-            "startOffset": 866
+            "startLine": 48,
+            "startOffset": 871
           },
           "matchedExpression": "The total is {int}",
           "paramSpans": [
             {
               "endCol": 24,
-              "endLine": 47,
-              "endOffset": 880,
+              "endLine": 48,
+              "endOffset": 885,
               "startCol": 23,
-              "startLine": 47,
-              "startOffset": 879
+              "startLine": 48,
+              "startOffset": 884
             }
           ],
           "text": "The total is 9"
@@ -797,22 +797,22 @@
       ],
       "span": {
         "endCol": 19,
-        "endLine": 56,
-        "endOffset": 1104,
+        "endLine": 57,
+        "endOffset": 1109,
         "startCol": 1,
-        "startLine": 56,
-        "startOffset": 1086
+        "startLine": 57,
+        "startOffset": 1091
       },
       "steps": [
         {
           "args": [],
           "matchSpan": {
             "endCol": 19,
-            "endLine": 56,
-            "endOffset": 1104,
+            "endLine": 57,
+            "endOffset": 1109,
             "startCol": 1,
-            "startLine": 56,
-            "startOffset": 1086
+            "startLine": 57,
+            "startOffset": 1091
           },
           "matchedExpression": "I add amount and expect total",
           "paramSpans": [],
@@ -835,22 +835,22 @@
       ],
       "span": {
         "endCol": 19,
-        "endLine": 57,
-        "endOffset": 1123,
+        "endLine": 58,
+        "endOffset": 1128,
         "startCol": 1,
-        "startLine": 57,
-        "startOffset": 1105
+        "startLine": 58,
+        "startOffset": 1110
       },
       "steps": [
         {
           "args": [],
           "matchSpan": {
             "endCol": 19,
-            "endLine": 57,
-            "endOffset": 1123,
+            "endLine": 58,
+            "endOffset": 1128,
             "startCol": 1,
-            "startLine": 57,
-            "startOffset": 1105
+            "startLine": 58,
+            "startOffset": 1110
           },
           "matchedExpression": "I add amount and expect total",
           "paramSpans": [],
@@ -872,11 +872,11 @@
       ],
       "span": {
         "endCol": 17,
-        "endLine": 64,
-        "endOffset": 1247,
+        "endLine": 65,
+        "endOffset": 1252,
         "startCol": 1,
-        "startLine": 62,
-        "startOffset": 1195
+        "startLine": 63,
+        "startOffset": 1200
       },
       "steps": [
         {
@@ -917,21 +917,21 @@
           ],
           "matchSpan": {
             "endCol": 16,
-            "endLine": 64,
-            "endOffset": 1246,
+            "endLine": 65,
+            "endOffset": 1251,
             "startCol": 1,
-            "startLine": 64,
-            "startOffset": 1231
+            "startLine": 65,
+            "startOffset": 1236
           },
           "matchedExpression": "The total is {int}",
           "paramSpans": [
             {
               "endCol": 16,
-              "endLine": 64,
-              "endOffset": 1246,
+              "endLine": 65,
+              "endOffset": 1251,
               "startCol": 14,
-              "startLine": 64,
-              "startOffset": 1244
+              "startLine": 65,
+              "startOffset": 1249
             }
           ],
           "text": "The total is 12"
@@ -954,11 +954,11 @@
       ],
       "span": {
         "endCol": 27,
-        "endLine": 75,
-        "endOffset": 1477,
+        "endLine": 76,
+        "endOffset": 1482,
         "startCol": 1,
-        "startLine": 75,
-        "startOffset": 1451
+        "startLine": 76,
+        "startOffset": 1456
       },
       "steps": [
         {
@@ -970,21 +970,21 @@
           ],
           "matchSpan": {
             "endCol": 9,
-            "endLine": 75,
-            "endOffset": 1459,
+            "endLine": 76,
+            "endOffset": 1464,
             "startCol": 1,
-            "startLine": 75,
-            "startOffset": 1451
+            "startLine": 76,
+            "startOffset": 1456
           },
           "matchedExpression": "I add {int}",
           "paramSpans": [
             {
               "endCol": 9,
-              "endLine": 75,
-              "endOffset": 1459,
+              "endLine": 76,
+              "endOffset": 1464,
               "startCol": 7,
-              "startLine": 75,
-              "startOffset": 1457
+              "startLine": 76,
+              "startOffset": 1462
             }
           ],
           "text": "I add 13"
@@ -998,21 +998,21 @@
           ],
           "matchSpan": {
             "endCol": 26,
-            "endLine": 75,
-            "endOffset": 1476,
+            "endLine": 76,
+            "endOffset": 1481,
             "startCol": 11,
-            "startLine": 75,
-            "startOffset": 1461
+            "startLine": 76,
+            "startOffset": 1466
           },
           "matchedExpression": "The total is {int}",
           "paramSpans": [
             {
               "endCol": 26,
-              "endLine": 75,
-              "endOffset": 1476,
+              "endLine": 76,
+              "endOffset": 1481,
               "startCol": 24,
-              "startLine": 75,
-              "startOffset": 1474
+              "startLine": 76,
+              "startOffset": 1479
             }
           ],
           "text": "The total is 13"
@@ -1034,11 +1034,11 @@
       ],
       "span": {
         "endCol": 17,
-        "endLine": 88,
-        "endOffset": 1650,
+        "endLine": 89,
+        "endOffset": 1655,
         "startCol": 1,
-        "startLine": 86,
-        "startOffset": 1607
+        "startLine": 87,
+        "startOffset": 1612
       },
       "steps": [
         {
@@ -1050,21 +1050,21 @@
           ],
           "matchSpan": {
             "endCol": 9,
-            "endLine": 82,
-            "endOffset": 1571,
+            "endLine": 83,
+            "endOffset": 1576,
             "startCol": 1,
-            "startLine": 82,
-            "startOffset": 1563
+            "startLine": 83,
+            "startOffset": 1568
           },
           "matchedExpression": "I add {int}",
           "paramSpans": [
             {
               "endCol": 9,
-              "endLine": 82,
-              "endOffset": 1571,
+              "endLine": 83,
+              "endOffset": 1576,
               "startCol": 7,
-              "startLine": 82,
-              "startOffset": 1569
+              "startLine": 83,
+              "startOffset": 1574
             }
           ],
           "text": "I add 14"
@@ -1078,21 +1078,21 @@
           ],
           "matchSpan": {
             "endCol": 16,
-            "endLine": 88,
-            "endOffset": 1649,
+            "endLine": 89,
+            "endOffset": 1654,
             "startCol": 1,
-            "startLine": 88,
-            "startOffset": 1634
+            "startLine": 89,
+            "startOffset": 1639
           },
           "matchedExpression": "The total is {int}",
           "paramSpans": [
             {
               "endCol": 16,
-              "endLine": 88,
-              "endOffset": 1649,
+              "endLine": 89,
+              "endOffset": 1654,
               "startCol": 14,
-              "startLine": 88,
-              "startOffset": 1647
+              "startLine": 89,
+              "startOffset": 1652
             }
           ],
           "text": "The total is 14"

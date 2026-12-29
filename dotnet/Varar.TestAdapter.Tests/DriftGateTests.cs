@@ -30,7 +30,8 @@ public class DriftGateTests
     // probe conformance/adapter/smoke.sh injects.
     private const string Prose = "You're really not going to like it.";
 
-    private const string Oath = $"{Prose}\n\nI increment.\n\nThe count is 1.\n";
+    // The two steps are items of one list, so they are one example (ADR 0022).
+    private const string Oath = $"{Prose}\n\n- I increment.\n- The count is 1.\n";
 
     private const string OathPath = "varar/w.md";
 
@@ -133,7 +134,7 @@ public class DriftGateTests
         var (level, message) = Assert.Single(logger.Messages);
         Assert.Equal(TestMessageLevel.Warning, level);
         Assert.Equal(
-            $"varar: {OathPath}:5 became an example: \"The count is 1\" — if that sentence is explanation, reword it so it matches no step",
+            $"varar: {OathPath}:4 became an example: \"The count is 1\" — if that sentence is explanation, reword it so it matches no step",
             message);
     }
 

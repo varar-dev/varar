@@ -443,6 +443,11 @@ class _StepsUnit:
     tags: tuple[str, ...] = ()
     expected_outcome: Literal["fail"] | None = None
     expected_error_message: str | None = None
+    # The candidate is a list item: the next item of the list joins it.
+    list_item: bool = False
+    # A table or doc string follows the candidate's text: the next matching
+    # candidate joins it.
+    attached: bool = False
 
 
 _CandidateUnit = _HeaderBoundUnit | _StepsUnit | _ReferenceUnit
@@ -561,18 +566,32 @@ def plan(
             tagged_by[c.example] = c.span
 
     # Phase 2: group adjacent candidates into examples. A matching candidate
-    # continues the open example when no delimiter (heading / `---`) precedes it;
-    # otherwise it starts a new one. A non-matching candidate (prose) is a
+    # starts a new example, unless the candidate before it leaves the example
+    # open (ADR 0022): one that ends with a table or doc string, a reference
+    # block, or a list item when this one is a list item too. A reference block
+    # itself always joins the open example. A heading or `---` between two
+    # candidates always starts a new one. A non-matching candidate (prose) is a
     # delimiter: it closes the open example and is dropped. A header-bound table
     # candidate is standalone — it already emits one example per row.
     examples: list[PlannedExample] = []
     open_ex: _MergedExample | None = None
+    # What the last candidate of the open example lets join it: "any" matching
+    # candidate, only a "list" item, or "none".
+    carry = "none"
 
     def flush() -> None:
-        nonlocal open_ex
+        nonlocal open_ex, carry
         if open_ex is not None:
             examples.append(_finish_merged(open_ex, ctx.index_of(doc)))
         open_ex = None
+        carry = "none"
+
+    def joins(unit: _StepsUnit) -> bool:
+        return (
+            open_ex is not None
+            and not unit.preceded_by_delimiter
+            and (carry == "any" or (carry == "list" and unit.list_item))
+        )
 
     for unit, unit_index in units:
         tag_comment = tagged_by.get(unit_index)
@@ -613,6 +632,9 @@ def plan(
                 # example's span is in this one. It ends at the reference block
                 # until a later paragraph of the example's own extends it.
                 current.end_offset = unit.span.end_offset
+            # An example goes on after a reference block, whatever it spliced in.
+            if open_ex is not None:
+                carry = "any"
             continue
         if not unit.matched:
             # Prose paragraph — a delimiter. Drop it and end the open example.
@@ -621,13 +643,14 @@ def plan(
                 diagnostics.append(tag_attaches_to_nothing(tag_comment))
             flush()
             continue
-        if open_ex is not None and not unit.preceded_by_delimiter:
+        if open_ex is not None and joins(unit):
             _merge_into(open_ex, unit)
             if tag_comment is not None:
                 diagnostics.append(tag_merges_into_example(tag_comment))
         else:
             flush()
             open_ex = _start_merged(unit)
+        carry = "any" if unit.attached else "list" if unit.list_item else "none"
     flush()
 
     # A tag comment above a heading tags a section; one that covers no example
@@ -1001,4 +1024,6 @@ def _plan_candidate(
         tags=ex.tags,
         expected_outcome=expected_outcome,
         expected_error_message=expected_error_message,
+        list_item=bool(ex.body) and ex.body[0].kind == "list_item",
+        attached=len(ex.body) > 1,
     )

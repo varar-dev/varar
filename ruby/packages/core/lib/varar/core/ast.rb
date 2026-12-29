@@ -62,8 +62,8 @@ module Varar
 
     # +preceded_by_delimiter+ is true when a heading or thematic break (`---`)
     # sits between this candidate and the previous one (also true for the first
-    # candidate). The planner uses it to group adjacent matching candidates into
-    # one example. See ADR 0012.
+    # candidate). The planner never joins such a candidate to the example before
+    # it. See ADR 0012 and ADR 0022.
     # +tags+: the tags this candidate carries (ADR 0020) — its own tag
     # comment's, its enclosing sections', and the oath's — sorted, de-duplicated.
     Example = Data.define(:scope_stack, :span, :body, :preceded_by_delimiter, :tags) do

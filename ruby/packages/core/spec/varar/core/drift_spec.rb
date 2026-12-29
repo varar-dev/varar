@@ -135,7 +135,7 @@ module Varar
           .to eq([['Each row gives a decimal and a roman number:', 1]])
       end
 
-      # ---- Merged examples keep per-paragraph drift granularity (ADR 0012) ----
+      # ---- Merged examples keep per-paragraph drift granularity (ADR 0012, ADR 0022) ----
 
       def deposit_withdraw_reg(with_deposit: true)
         r = Registries.create_registry
@@ -147,11 +147,20 @@ module Varar
                                expression_source_line: 2, handler: noop, kind: 'stimulus')
       end
 
-      it 'two paragraphs that merge into one example are each recorded as a live baseline entry' do
+      it 'two list items that merge into one example are each recorded as a live baseline entry' do
+        source = "- I deposit 100.\n- I withdraw 40."
+        doc, plan = plan_for(source, deposit_withdraw_reg)
+        # One planned example (the two items merged), but two live entries.
+        expect(plan.examples.length).to eq(1)
+        expect(described_class.live_examples(doc, plan)).to eq(['I deposit 100', 'I withdraw 40'])
+      end
+
+      # ADR 0022: the baseline lists paragraphs, not examples, so it is the
+      # same whether two paragraphs are one example or two.
+      it 'two paragraphs that are two examples leave the same baseline as when they were one' do
         source = "I deposit 100.\n\nI withdraw 40."
         doc, plan = plan_for(source, deposit_withdraw_reg)
-        # One planned example (the two paragraphs merged), but two live entries.
-        expect(plan.examples.length).to eq(1)
+        expect(plan.examples.length).to eq(2)
         expect(described_class.live_examples(doc, plan)).to eq(['I deposit 100', 'I withdraw 40'])
       end
 

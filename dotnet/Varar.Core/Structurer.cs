@@ -11,8 +11,9 @@ namespace Varar.Core;
 /// <para>
 /// This is pure syntax — it does NOT decide where one example ends and the next begins. Instead
 /// each candidate records <c>PrecededByDelimiter</c> (a heading or <c>---</c> sits before it), and
-/// the planner groups adjacent matching candidates into examples using that flag plus which
-/// candidates match a step. See ADR 0012.
+/// the planner groups adjacent matching candidates into examples using that flag, which candidates
+/// match a step, and whether the candidate before leaves the example open. See ADR 0012 and
+/// ADR 0022.
 /// </para>
 /// <para>
 /// A tag comment (ADR 0020) settles on the block after it: the oath (above the first heading), a
