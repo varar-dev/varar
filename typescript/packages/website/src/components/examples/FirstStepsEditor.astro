@@ -56,9 +56,9 @@ const oathVersions: ReadonlyArray<Named<Oath>> = [
   {
     id: 'weird',
     label: 'And the weird question',
-    // Under the prose that ends the oath, so it is an example of its own:
-    // right under the first sentence the two would run as one (ADR 0012).
-    doc: `${todo.trimEnd()}\n\n${WEIRD}\n`,
+    // Right under the first sentence: a paragraph is an example of its own
+    // (ADR 0022).
+    doc: replaceOrThrow('FirstStepsEditor', todo, SENTENCE, `${SENTENCE}\n\n${WEIRD}`),
   },
 ]
 
