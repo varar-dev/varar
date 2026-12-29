@@ -156,11 +156,11 @@ wheels = [
 
 [[package]]
 name = "cucumber-expressions"
-version = "20.2.0"
+version = "20.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/50/cc/2c4a87f793ebad5a840a7e5c4045eb30968416645814a62b54681a3b4f3e/cucumber_expressions-20.2.0.tar.gz", hash = "sha256:f526dda8f3af10642afd5293ffdbe7b471d3c509633b88af03d05f62b387d294", size = 14800, upload-time = "2026-11-11T13:16:47.039Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/b9/52/ed5208c8076cd215e468625b387c3ab39a165835bcdd1b1ff800d7399951/cucumber_expressions-20.3.0.tar.gz", hash = "sha256:092e88905842418288856967cf8f06140576aa513a12bc0aa923913c45019b97", size = 15248, upload-time = "2026-12-28T10:04:28.811Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/e6/2b0f3365c7754a04d12c2a590d4f50b60bb1072572cfab66527413fff67a/cucumber_expressions-20.2.0-py3-none-any.whl", hash = "sha256:60c965213c4659a36e12fce79a2ba11611d332912c1d6bdd34ed89cac804c905", size = 20231, upload-time = "2026-11-11T13:16:46.174Z" },
+    { url = "https://files.pythonhosted.org/packages/79/ae/64b73354563a3fc1c26d027f5c9278ee18fe63512dd489fe86c3596e352a/cucumber_expressions-20.3.0-py3-none-any.whl", hash = "sha256:eff75ae70391449e19871db0e017f8faebe8d6f8c945de8882602deb5c8355b1", size = 20692, upload-time = "2026-12-28T10:04:27.767Z" },
 ]
 
 [[package]]
@@ -286,7 +286,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cucumber-expressions", specifier = "==20.2.0" },
+    { name = "cucumber-expressions", specifier = "==20.3.0" },
     { name = "varar-core", editable = "packages/core" },
 ]
 
@@ -310,7 +310,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cucumber-expressions", specifier = "==20.2.0" }]
+requires-dist = [{ name = "cucumber-expressions", specifier = "==20.3.0" }]
 
 [[package]]
 name = "varar-runner"

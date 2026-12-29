@@ -261,14 +261,14 @@ importers:
   packages/core:
     dependencies:
       '@cucumber/cucumber-expressions':
-        specifier: ^20.2.0
-        version: 20.2.0
+        specifier: ^20.3.0
+        version: 20.3.0
 
   packages/language:
     dependencies:
       '@cucumber/cucumber-expressions':
-        specifier: ^20.2.0
-        version: 20.2.0
+        specifier: ^20.3.0
+        version: 20.3.0
       '@varar/core':
         specifier: workspace:*
         version: link:../core
@@ -942,8 +942,8 @@ packages:
     resolution: {integrity: sha512-2UDbkHfMvSXVPLkj7VEwS9NMtu/miOOwkHGn7loA8zxUROlwpJF1UYqXfaIHIaHD4o5a80ouir6QyXbimLk9fg==}
     engines: {node: '>=14'}
 
-  '@cucumber/cucumber-expressions@20.2.0':
-    resolution: {integrity: sha512-qzQYovDERDTf4iFvnJwhWxU2J0Yj25cVFoxr78WJqNt+Lvt9xZWobEG9bu3rQ35HTmlbmreoCGZcTKPwskH33Q==}
+  '@cucumber/cucumber-expressions@20.3.0':
+    resolution: {integrity: sha512-4Xxwxa8yakNxIktWStN2x8Lv6im3QbDDh9Bp5/3bX4q+LJHCuAwi4/wpQsaPtH4Ps4PLQP5GRCU+URTViMw0Zg==}
 
   '@emmetio/abbreviation@2.3.3':
     resolution: {integrity: sha512-mgv58UrU3rh4YgbE/TzgLQwJ3pFsHHhCLqY20aJq+9comytTXUDNGG/SMtSeMJdkpxgXSXunBGLD8Boka3JyVA==}
@@ -4353,7 +4353,7 @@ snapshots:
 
   '@ctrl/tinycolor@4.3.2': {}
 
-  '@cucumber/cucumber-expressions@20.2.0':
+  '@cucumber/cucumber-expressions@20.3.0':
     dependencies:
       regexp-match-indices: 1.0.2
 

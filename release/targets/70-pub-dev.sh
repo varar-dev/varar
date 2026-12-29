@@ -13,11 +13,9 @@
 #      reports. The first upload of each name is done by hand: pub.dev attaches
 #      a new package to the uploader's account, and it is moved to the publisher
 #      afterwards.
-#   3. varar_core pins cucumber_expressions 20.2.0, which carries
-#      cucumber/cucumber-expressions#503 (the exported AST) but was not on
-#      pub.dev yet; the dart/ workspace and the two samples' pubspec_overrides
-#      take it from git meanwhile. Once 20.2.0 (or whatever version ships #503)
-#      is on pub.dev, fix the pin and drop those three overrides (ADR 0018).
+#   3. Done: varar_core pins cucumber_expressions 20.3.0 from pub.dev, the
+#      first release there to carry cucumber/cucumber-expressions#503 (the
+#      exported AST). The git overrides that stood in for it are gone.
 #   4. `dart` is already an accepted consumer scope in release/lint-commits.sh
 #      and a section in cliff.toml, both behind PUB_DEV_ENABLED.
 #   5. Set PUB_DEV_ENABLED=1 in release/lib.sh (un-parks this target AND the
