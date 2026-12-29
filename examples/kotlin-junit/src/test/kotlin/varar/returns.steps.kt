@@ -8,7 +8,11 @@ import dev.varar.kotlin.stimulus
 import examples.Order
 import examples.Pharmacy
 
-data class ReturnsCtx(val pharmacy: Pharmacy = Pharmacy(), val item: String = "", val order: Order = Order("", 0))
+data class ReturnsCtx(
+    val pharmacy: Pharmacy = Pharmacy(),
+    val item: String = "",
+    val order: Order = Order("", 0),
+)
 
 val returnsSteps =
     steps(::ReturnsCtx) {
@@ -16,7 +20,9 @@ val returnsSteps =
             pharmacy.addStock(item, count)
             copy(item = item)
         }
-        stimulus("orders {int} box") { quantity: Int -> copy(order = pharmacy.placeOrder(item, quantity)) }
+        stimulus("orders {int} box") { quantity: Int ->
+            copy(order = pharmacy.placeOrder(item, quantity))
+        }
         stimulus("returns it unopened") {
             pharmacy.returnOrder(order)
             this

@@ -29,6 +29,8 @@ public final class ReturnsSteps implements StepDefinitions<ReturnsSteps.Ctx> {
             if (!ctx.pharmacy().isRefunded(ctx.order())) throw new AssertionError("expected a refund");
             return null;
         });
-        s.sensor("pharmacy has {int} boxes left", (Ctx ctx, Integer expected) -> ctx.pharmacy().stockOf(ctx.item()));
+        s.sensor(
+                "pharmacy has {int} boxes left",
+                (Ctx ctx, Integer expected) -> ctx.pharmacy().stockOf(ctx.item()));
     }
 }
