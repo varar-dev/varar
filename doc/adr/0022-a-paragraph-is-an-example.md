@@ -42,6 +42,8 @@ one of the three that Markdown forces into a block of their own:
 3. a **reference block** (a paragraph that is only a link to an oath section,
    ADR 0016).
 
+The items of one list are one example too (see below).
+
 After one of those, a matching paragraph continues the open example. This keeps
 the multi-table example of ADR 0012 and the "shared setup, then my own steps"
 shape of ADR 0016 exactly as they are written today.
@@ -59,22 +61,8 @@ needed, and a comment between two paragraphs changes nothing.
 
 ### List items
 
-Each list item is a candidate, as today, and follows the same rule as a
-paragraph: **each item is its own example**. A list then reads as a list of
-cases, each complete in one sentence:
-
-```markdown
-## Shipping
-
-- An order of £20 ships for £4.
-- An order of £50 ships free.
-- An order of £50 to Norway ships for £9.
-```
-
-Three examples, each with a fresh state. Under ADR 0012 this is one example,
-and the second order sees the first.
-
-What it gives up is a list used as the steps of one example:
+**A list is one example: each item is a step in it.** A matching list item
+continues the open example when the candidate before it is a list item too.
 
 ```markdown
 - Alice has £10.
@@ -82,12 +70,24 @@ What it gives up is a list used as the steps of one example:
 - She has £7 left.
 ```
 
-Under ADR 0012 that is one example. Under this rule it is three, and the third
-fails, because Alice starts with nothing. It has to be written as one
-paragraph. No oath in the repository uses a list this way (the count below
-found none). The alternative, one example per list, is a second rule and makes
-the first list above impossible without a `---` between items. **To confirm
-before accepting.**
+One example, as under ADR 0012. A list is one block in Markdown and reads as
+one sequence, so this is what a reader expects, and it gives a multi-step
+example a second shape besides the single paragraph.
+
+For one example per item, use a header-bound table, which already runs one
+example per row (from `roman-numerals.md`):
+
+```markdown
+Each row gives an example of a decimal and a roman number:
+
+| decimal | roman |
+| ------: | :---- |
+|       3 | III   |
+|       4 | IV    |
+```
+
+A list after a paragraph starts a new example, like any other block: the
+paragraph before it is not a table, doc string or reference block.
 
 ## Alternatives rejected
 
@@ -121,8 +121,10 @@ fences in `body`, and `precededByDelimiter` is still needed for a heading or
 
 - A matching candidate merges into the open example when `precededByDelimiter`
   is false **and** the previous candidate merged into that example ends with an
-  attachment (`body.length > 1`) or was a reference block. Otherwise it starts
-  a new example.
+  attachment (`body.length > 1`), was a reference block, or was a list item
+  and this one is a list item too. Otherwise it starts a new example.
+- Two lists with nothing but a comment between them count as one: the planner
+  sees two adjacent list items and does not ask which list each is from.
 - A reference block itself follows the same test as any other candidate.
   Everything it splices in still joins one example.
 - `tag-merges-into-example` now fires only after a table, doc string or
@@ -145,7 +147,7 @@ fences in `body`, and `precededByDelimiter` is still needed for a heading or
     stimuli, each then an example of its own), and bundle 32 `A comment is not
     a delimiter`, which pins a tag comment between two merged paragraphs and
     needs rewriting for the new rule.
-  - No oath merges list items.
+  - No oath merges list items, so the list rule changes nothing measured here.
 - **Existing projects**: an example written as several table-less paragraphs
   splits, and the later parts lose the state the earlier ones set up. They fail
   loudly where a sensor depended on that state; an example left with no sensor
