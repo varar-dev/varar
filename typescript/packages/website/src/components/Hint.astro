@@ -4,11 +4,14 @@
 // gets is as much as they ask for.
 //
 //   <Hint>…a nudge…</Hint>                  "Give me a hint"
-//   <Hint apply="Never restock a return" />      "Type it for me": types in that
+//   <Hint apply="never-restock" />          "Type it for me": types in that
 //                                            version of the <Say>'s file
+//   <Hint apply="defined" file="x.steps.ts" />   …of that file, when the
+//                                            <Say> is about another one
 interface Props {
   apply?: string
+  file?: string
 }
-const { apply } = Astro.props
+const { apply, file } = Astro.props
 ---
-<div class="fe-hint" data-hint={JSON.stringify({ apply })}><slot /></div>
+<div class="fe-hint" data-hint={JSON.stringify({ apply, file })}><slot /></div>

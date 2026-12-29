@@ -67,8 +67,10 @@ export function holds(facts: Facts, condition: Condition): boolean {
 
 // One rung of help. Each press of the help button gives the next one.
 export type HintSpec = {
-  // The id of a version of the step's file to type in for the reader.
+  // The id of a version to type in for the reader.
   readonly apply?: string
+  // The file to type it into (`pharmacy.ts`); left out, the <Say>'s file.
+  readonly file?: string
 }
 
 // One thing the pair says: a <Say>. It is the current one until it is done.
@@ -249,12 +251,16 @@ export function scriptProblems(
     }
     for (const when of say.whens) problems.push(...conditionProblems('<When>', when))
     for (const hint of say.hints) {
-      if (
-        hint.apply !== undefined &&
-        file &&
-        !(file.versions.length >= 2 && file.versions.includes(hint.apply))
-      ) {
-        problems.push(`<Hint apply="${hint.apply}">: ${file.name} has no such version`)
+      if (hint.apply === undefined) {
+        if (hint.file !== undefined) problems.push(`<Hint file="${hint.file}"> has no apply`)
+        continue
+      }
+      const into = hint.file === undefined ? file : files.find((f) => f.name === hint.file)
+      if (hint.file !== undefined && !into) {
+        problems.push(`<Hint apply="${hint.apply}">: no file "${hint.file}"`)
+      }
+      if (into && !(into.versions.length >= 2 && into.versions.includes(hint.apply))) {
+        problems.push(`<Hint apply="${hint.apply}">: ${into.name} has no such version`)
       }
     }
     return problems.map((p) => `<Say> ${i + 1}: ${p}`)

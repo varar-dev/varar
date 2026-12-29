@@ -14,6 +14,7 @@ import { CM_LANGUAGE, markdownHighlight } from '../lib/cm-languages.ts'
 import { replayCaret, setReplayCaret } from '../lib/cm-replay-caret.ts'
 import { setDrift, setRunResults, varRunExtension } from '../lib/cm-run.ts'
 import { semanticTokens } from '../lib/cm-semantic-tokens.ts'
+import { serverDiagnostics, takeServerDiagnostics } from '../lib/cm-server-diagnostics.ts'
 import { softWrap } from '../lib/cm-soft-wrap.ts'
 import { varEditorThemeExt } from '../lib/cm-var-theme.ts'
 import {
@@ -45,17 +46,14 @@ let sharedClient: LSPClient | null = null
 // known upfront.
 function collectPageSeed(): Record<string, string> {
   const seed: Record<string, string> = {}
-  for (const fileEl of document.querySelectorAll<HTMLElement>('[data-var-file]')) {
-    const uri = fileEl.dataset.uri
-    if (!uri) continue
-    // Only the executable world goes to the language server: oaths (.md) and
-    // TypeScript. Java/Kotlin/Python/Ruby tabs are display-only.
-    const fileLang = langOfPath(uri)
-    if (fileLang !== undefined && fileLang !== 'ts') continue
-    const path = uri.replace(/^file:\/\/\//, '/')
-    // A versioned <File> keeps its document on the first <Version> child.
-    const firstVersion = fileEl.querySelector<HTMLElement>('[data-var-version]')
-    seed[path] = firstVersion?.dataset.doc ?? fileEl.dataset.doc ?? ''
+  for (const editorEl of document.querySelectorAll<HTMLElement>('.file-editor')) {
+    // Each file as its editor starts it (see <Editor start>), so the language
+    // server knows the same text the reader sees.
+    for (const file of readFiles(editorEl)) {
+      // Only the executable world goes to the language server: oaths (.md)
+      // and TypeScript. Java/Kotlin/Python/Ruby tabs are display-only.
+      if (runs(file.uri)) seed[file.uri.replace(/^file:\/\/\//, '/')] = file.doc
+    }
   }
   return seed
 }
@@ -74,6 +72,7 @@ function lspClient(): LSPClient {
   // dropped and requests hang until they time out.
   channel.port1.start()
   sharedClient = new LSPClient({
+    notificationHandlers: { 'textDocument/publishDiagnostics': takeServerDiagnostics },
     extensions: [
       ...languageServerExtensions(),
       semanticTokens({
@@ -360,6 +359,30 @@ function mountEditor(editorEl: HTMLElement): void {
   // the oath, and which named version each versioned file now equals — so
   // content around the editor can follow along.
   const versioned = files.filter((f) => f.versions && runs(f.uri))
+  // Types a version into a file for the reader.
+  function applyVersion(uri: string, label: string): void {
+    const file = files.find((f) => f.uri === uri)
+    const view = views.get(uri)
+    const doc = file?.versions?.find((v) => v.id === label)?.doc
+    if (!view || doc === undefined) return
+    const shown = shownUri(uri)
+    if (fileVisible(shown)) showFile(shown, false)
+    // In another language the reader looks at a read-only copy. Type the
+    // change there, where they can watch it, and only then hand it to the
+    // file that runs.
+    const copy = shown === uri ? undefined : files.find((f) => f.uri === shown)
+    const copyView = copy && views.get(copy.uri)
+    const copyDoc = copy?.versions?.find((v) => v.id === label)?.doc
+    if (!copyView || copyDoc === undefined) {
+      void replayTo(view, doc, delayMs)
+      return
+    }
+    void replayTo(copyView, copyDoc, delayMs).then(() => {
+      // Not when the typing was cut short (the reader started over).
+      if (copyView.state.doc.toString() !== copyDoc) return
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
+    })
+  }
   const followLeads = (): void => {
     for (const f of files) {
       const lead = leadOf(files, f)
@@ -613,7 +636,7 @@ function mountEditor(editorEl: HTMLElement): void {
       // Oaths and TypeScript get the language server (diagnostics, semantic
       // tokens). The other languages are read-only showcases of the same
       // steps — the TypeScript files keep executing underneath.
-      ext.push(client.plugin(file.uri))
+      ext.push(client.plugin(file.uri), serverDiagnostics())
     } else {
       ext.push(EditorState.readOnly.of(true), EditorView.editable.of(false))
     }
@@ -625,13 +648,24 @@ function mountEditor(editorEl: HTMLElement): void {
             fullCode: string
             expression: string
           }>
-        // Generated snippets are TypeScript, so the affordance only makes
-        // sense while the TypeScript tabs are the ones on display.
-        const stepsView = () =>
-          effectiveLang() === 'ts'
-            ? ([...views.entries()].find(([u]) => u.endsWith('.steps.ts'))?.[1] ?? null)
-            : null
-        ext.push(stepGenAffordance({ generate, stepsView }))
+        // The step is generated into the TypeScript steps file, the one
+        // that runs, and its tab is opened.
+        const stepsFile = files.find((f) => f.uri.endsWith('.steps.ts'))
+        const stepsView = () => (stepsFile && views.get(stepsFile.uri)) ?? null
+        // A reader of another language looks at a read-only copy, and a
+        // generated step is TypeScript. Where the steps file has a version
+        // named `defined`, that reader gets it, typed into their copy.
+        const instead = (): boolean => {
+          if (effectiveLang() === 'ts') return false
+          if (stepsFile?.versions?.some((v) => v.id === 'defined')) {
+            applyVersion(stepsFile.uri, 'defined')
+          }
+          return true
+        }
+        const defined = (): void => {
+          if (stepsFile) showFile(stepsFile.uri)
+        }
+        ext.push(stepGenAffordance({ generate, stepsView, instead, defined }))
       }
     }
     // CodeMirror's own base theme sets `.cm-editor { display: flex !important }`
@@ -705,29 +739,7 @@ function mountEditor(editorEl: HTMLElement): void {
     nameOf: filenameOf,
     activeUri: () => activeUri,
     shownUri,
-    apply(uri, label) {
-      const file = files.find((f) => f.uri === uri)
-      const view = views.get(uri)
-      const doc = file?.versions?.find((v) => v.id === label)?.doc
-      if (!view || doc === undefined) return
-      const shown = shownUri(uri)
-      if (fileVisible(shown)) showFile(shown, false)
-      // In another language the reader looks at a read-only copy. Type the
-      // change there, where they can watch it, and only then hand it to the
-      // file that runs.
-      const copy = shown === uri ? undefined : files.find((f) => f.uri === shown)
-      const copyView = copy && views.get(copy.uri)
-      const copyDoc = copy?.versions?.find((v) => v.id === label)?.doc
-      if (!copyView || copyDoc === undefined) {
-        void replayTo(view, doc, delayMs)
-        return
-      }
-      void replayTo(copyView, copyDoc, delayMs).then(() => {
-        // Not when the typing was cut short (the reader started over).
-        if (copyView.state.doc.toString() !== copyDoc) return
-        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: doc } })
-      })
-    },
+    apply: applyVersion,
     pointAt(uri) {
       pointed = uri
       placeFlag()

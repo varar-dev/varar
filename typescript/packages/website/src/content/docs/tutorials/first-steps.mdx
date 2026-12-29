@@ -1,0 +1,51 @@
+---
+title: Write your first steps
+---
+
+import DeepThoughtEditor from '$components/examples/DeepThoughtEditor.astro'
+import Hint from '$components/Hint.astro'
+import Say from '$components/Say.astro'
+
+In the previous tutorial you learned how Varar detects when the documentation disagrees with the code.
+In this tutorial you'll learn about *steps*, which are functions that link the sentences in your oaths to the code in your system.
+
+To illustrate this we'll use a famous passage from [The Hitchhiker's Guide to the Galaxy](https://en.wikipedia.org/wiki/The_Hitchhiker%27s_Guide_to_the_Galaxy_(novel)) by Douglas Adams.
+
+<DeepThoughtEditor start={{ oath: 'todo', 'deep-thought': 'scaffold' }}>
+  <Say id="define" until={{ result: 'broken' }}>
+    Varar doesn't know how to recognise the sentence about 42 yet.
+    Select the sentence about 42 and choose "Define step definition".
+
+    <Hint>Drag over the whole sentence (or parts of it), or click it three times.</Hint>
+    <Hint apply="defined" file="deep-thought.steps.ts" />
+  </Say>
+
+  <Say id="implement" file="deep-thought.steps.ts" until={{ result: 'kept' }}>
+    The step is now defined, but it throws an error.
+    
+    Make it return 42.
+
+    <Hint apply="answer" />
+  </Say>
+
+  <Say id="done">
+    The oath is now kept: It says 42 and the step returns 42 as expected.
+
+    If you change the number in the oath (or in the step), the oath will be broken again.
+  </Say>
+</DeepThoughtEditor>
+
+Placeholder. To cover:
+
+- In the browser, nothing installed. The Deep Thought oath (`<DeepThoughtEditor>`) with the pair
+- Goal: see how a sentence in an oath comes to run code
+- Start: the oath says the answer is 42, with `<!-- @todo -->` over the sentence. The steps file is empty
+- The oath is broken from the start: the tag says the sentence is meant to run, and nothing runs it
+- Exercise: write the step. Generate it from the sentence (the editor's "generate step" action, the same one the language server gives in a real editor)
+- It is a sensor: it returns a value, and Varar compares it with what the sentence says
+- Fill in the body so it returns 42. The oath is kept
+- Change the number in the sentence, see the oath broken, change it back
+- One line on what just happened. Stimuli come next (a second exercise, or a later page)
+- Next: Add Varar to your project, How Varar works, Steps (reference)
+
+Old pages: [tutorials/first-oath](/old/tutorials/first-oath/)

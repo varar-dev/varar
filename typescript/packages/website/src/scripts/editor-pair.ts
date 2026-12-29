@@ -184,7 +184,8 @@ export function mountPair(editorEl: HTMLElement, host: PairHost): Pair | undefin
     const hint = say.hints[rungs]
     if (!hint) return
     rungs += 1
-    if (hint.apply !== undefined && say.uri) host.apply(say.uri, hint.apply)
+    const into = hint.file === undefined ? say.uri : host.uriOf(hint.file)
+    if (hint.apply !== undefined && into) host.apply(into, hint.apply)
     render()
     if (helpBtn.hidden) words.focus()
   })

@@ -99,6 +99,25 @@ test('a script the editor can follow has no problems', () => {
   ).toEqual([])
 })
 
+test('a hint types into the file it names, which must have that version', () => {
+  const edit = { until: { result: 'kept' } }
+  expect(
+    scriptProblems(
+      [
+        say({ ...edit, hints: [{ apply: 'a', file: 'discounts.md' }] }),
+        say({ ...edit, hints: [{ apply: 'a', file: 'steps.ts' }] }),
+        say({ ...edit, hints: [{ apply: 'a', file: 'nope.ts' }] }),
+        say({ hints: [{ file: 'steps.ts' }] }),
+      ],
+      files,
+    ),
+  ).toEqual([
+    '<Say> 2: <Hint apply="a">: steps.ts has no such version',
+    '<Say> 3: <Hint apply="a">: no file "nope.ts"',
+    '<Say> 4: <Hint file="steps.ts"> has no apply',
+  ])
+})
+
 test('a script that would get stuck or point at nothing is reported', () => {
   expect(
     scriptProblems(

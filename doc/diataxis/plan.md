@@ -315,11 +315,12 @@ are listed only as places to look up facts). Files are under
 **2. Write your first steps**
 - File: `tutorials/first-steps.md` · Tutorial
 - Purpose: see how a sentence in an oath comes to run code, with nothing installed.
-- Contents: the pharmacy in the in-page `<Editor>` with the pair; add a
-  sentence and see it is prose; generate a step from it (the language
-  server's "generate step" action, which the in-page editor also has) and
-  fill in the body: one stimulus, then one sensor that returns a value; change the value and see the oath broken; one line on what
-  happened.
+- Contents: the Deep Thought oath in the in-page `<Editor>` with the pair;
+  the sentence about 42 has `<!-- @todo -->` over it and the steps file is
+  empty, so the oath starts broken (issue #220); generate a sensor from the
+  sentence (the language server's "generate step" action, which the in-page
+  editor also has) and make it return 42; change the number and see the oath
+  broken; one line on what happened. Stimuli after that.
 - Depends on: 1. Next: Add Varar to your project; How Varar works; Steps.
 - Old source: `old/tutorials/first-oath`.
 
