@@ -57,8 +57,8 @@ fn settle(
 /// This is pure syntax — it does NOT decide where one example ends and the next
 /// begins. Instead each candidate records `preceded_by_delimiter` (a heading or
 /// `---` sits before it), and the planner groups adjacent matching candidates
-/// into examples using that flag plus which candidates match a step. See ADR
-/// 0012.
+/// into examples using that flag, which candidates match a step, and what the
+/// candidate before left open. See ADR 0012 and ADR 0022.
 pub fn structure(path: &str, source: &str, blocks: Vec<Block>) -> Doc {
     structure_indexed(path, source, blocks, &SourceIndex::new(source))
 }

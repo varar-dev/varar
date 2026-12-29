@@ -176,13 +176,13 @@ func depositWithdrawReg(t *testing.T, withDeposit bool) Registry {
 	return next
 }
 
-// Two paragraphs that merge into one example are each a live baseline entry, and
-// deleting one step def drifts only the now-prose paragraph (ADR 0012).
-func TestMergedExampleParagraphsAreEachLive(t *testing.T) {
-	source := "I deposit 100.\n\nI withdraw 40."
+// Two list items that merge into one example are each a live baseline entry,
+// and deleting one step def drifts only the now-prose paragraph (ADR 0012).
+func TestMergedExampleListItemsAreEachLive(t *testing.T) {
+	source := "- I deposit 100.\n- I withdraw 40."
 	doc := Parse("w.md", source)
 	plan := Plan(doc, depositWithdrawReg(t, true), EmptyWorkspace())
-	// One planned example (the two paragraphs merged), but two live entries.
+	// One planned example (the two items merged), but two live entries.
 	if len(plan.Examples) != 1 {
 		t.Fatalf("expected 1 planned example, got %d", len(plan.Examples))
 	}
@@ -190,6 +190,28 @@ func TestMergedExampleParagraphsAreEachLive(t *testing.T) {
 	want := []string{"I deposit 100", "I withdraw 40"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("live got %v, want %v", got, want)
+	}
+}
+
+// ADR 0022: the baseline lists paragraphs, not examples, so it is the same
+// whether two paragraphs are one example or two.
+func TestTwoParagraphsThatAreTwoExamplesLeaveTheSameBaseline(t *testing.T) {
+	source := "I deposit 100.\n\nI withdraw 40."
+	doc := Parse("w.md", source)
+	plan := Plan(doc, depositWithdrawReg(t, true), EmptyWorkspace())
+	if len(plan.Examples) != 2 {
+		t.Fatalf("expected 2 planned examples, got %d", len(plan.Examples))
+	}
+	want := []string{"I deposit 100", "I withdraw 40"}
+	if got := LiveExamples(doc, plan); !reflect.DeepEqual(got, want) {
+		t.Errorf("live got %v, want %v", got, want)
+	}
+	merged := OathBaseline{Paragraphs: []string{"I deposit 100", "I withdraw 40"}}
+	if got := DetectDrift(&merged, doc, plan); len(got) != 0 {
+		t.Errorf("drift got %v", got)
+	}
+	if got := NewExamples(&merged, doc, plan); len(got) != 0 {
+		t.Errorf("new examples got %v", got)
 	}
 }
 

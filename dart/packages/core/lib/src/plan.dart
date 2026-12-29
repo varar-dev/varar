@@ -192,15 +192,26 @@ ExecutionPlan plan(
   }
 
   // Phase 2: group adjacent candidates into examples. A matching candidate
-  // continues the open example when no delimiter precedes it; otherwise it
-  // starts a new one. A non-matching candidate (prose) is a delimiter. A
-  // header-bound table candidate is standalone. See ADR 0012.
+  // starts a new example, unless the candidate before it leaves the example
+  // open (ADR 0022): one that ends with a table or doc string, a reference
+  // block, or a list item when this one is a list item too. A reference block
+  // itself always joins the open example. A heading or `---` between two
+  // candidates always starts a new one. A non-matching candidate (prose) is a
+  // delimiter: it closes the open example and is dropped. A header-bound table
+  // candidate is standalone — it already emits one example per row.
   final examples = <PlannedExample>[];
   _Merged? open;
+  // What the last candidate of the open example lets join it.
+  var carry = _Carry.none;
+  bool joins(_StepsUnit unit) =>
+      open != null &&
+      !unit.precededByDelimiter &&
+      (carry == _Carry.any || (carry == _Carry.list && unit.listItem));
   void flush() {
     final merged = open;
     if (merged != null) examples.add(merged.finish(ctx.linesOf(doc)));
     open = null;
+    carry = _Carry.none;
   }
 
   for (final (index, unit) in units) {
@@ -242,18 +253,28 @@ ExecutionPlan plan(
           // span is in this one.
           current.endOffset = unit.span.endOffset;
         }
+        // An example goes on after a reference block, whatever it spliced in.
+        if (open != null) carry = _Carry.any;
       case _StepsUnit():
         if (!unit.matched) {
           // Prose paragraph — a delimiter. Drop it and end the open example. A
           // tag comment above it tags nothing.
           if (tagComment != null) diagnostics.add(tagAttachesToNothing(span: tagComment));
           flush();
-        } else if (open != null && !unit.precededByDelimiter) {
-          open!.merge(unit);
-          if (tagComment != null) diagnostics.add(tagMergesIntoExample(span: tagComment));
         } else {
-          flush();
-          open = _Merged.start(unit);
+          if (joins(unit)) {
+            open!.merge(unit);
+            if (tagComment != null) diagnostics.add(tagMergesIntoExample(span: tagComment));
+          } else {
+            flush();
+            open = _Merged.start(unit);
+          }
+          carry =
+              unit.attached
+                  ? _Carry.any
+                  : unit.listItem
+                  ? _Carry.list
+                  : _Carry.none;
         }
     }
   }
@@ -524,6 +545,10 @@ final class _Merged {
 List<String> _union(Iterable<List<String>> lists) =>
     List.unmodifiable({for (final l in lists) ...l}.toList()..sort());
 
+// What may join the open example after its last candidate (ADR 0022): any
+// matching candidate, only a list item, or nothing.
+enum _Carry { any, list, none }
+
 // One candidate paragraph, planned in isolation.
 sealed class _Unit {}
 
@@ -547,6 +572,8 @@ final class _StepsUnit extends _Unit {
   _StepsUnit({
     required this.matched,
     required this.precededByDelimiter,
+    required this.listItem,
+    required this.attached,
     required this.key,
     required this.scopeStack,
     required this.span,
@@ -557,6 +584,11 @@ final class _StepsUnit extends _Unit {
   });
   final bool matched;
   final bool precededByDelimiter;
+  // The candidate is a list item: the next item of the list joins it.
+  final bool listItem;
+  // A table or doc string follows the candidate's text: the next matching
+  // candidate joins it.
+  final bool attached;
   final String key;
   final List<String> scopeStack;
   final Span span;
@@ -573,6 +605,8 @@ final class _StepsUnit extends _Unit {
     return _StepsUnit(
       matched: matched,
       precededByDelimiter: precededByDelimiter,
+      listItem: listItem,
+      attached: attached,
       key: key,
       scopeStack: scopeStack,
       span: span,
@@ -734,6 +768,8 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
   return _StepsUnit(
     matched: runnableSteps.isNotEmpty,
     precededByDelimiter: ex.precededByDelimiter,
+    listItem: ex.body.first is ListItem,
+    attached: ex.body.length > 1,
     key: deriveExampleKey(ex.body),
     scopeStack: ex.scopeStack,
     span: ex.span,

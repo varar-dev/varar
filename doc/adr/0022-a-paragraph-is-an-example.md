@@ -1,6 +1,6 @@
 # ADR 0022 — A paragraph is an example
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, parsing, gfm, cross-language, breaking
@@ -125,8 +125,10 @@ fences in `body`, and `precededByDelimiter` is still needed for a heading or
   and this one is a list item too. Otherwise it starts a new example.
 - Two lists with nothing but a comment between them count as one: the planner
   sees two adjacent list items and does not ask which list each is from.
-- A reference block itself follows the same test as any other candidate.
-  Everything it splices in still joins one example.
+- A reference block itself joins the open example whenever no delimiter
+  precedes it, as before: ADR 0016 lets a reference stand in the middle of an
+  example (a shared act) or at its end (shared assertions), and a link has to
+  be a paragraph of its own. Everything it splices in still joins one example.
 - `tag-merges-into-example` now fires only after a table, doc string or
   reference block. A tag comment above any other paragraph tags the example
   that paragraph starts.
@@ -145,8 +147,11 @@ fences in `body`, and `precededByDelimiter` is still needed for a heading or
     keeps them whole. Without it, reuse as ADR 0016 describes it would break.
   - 2 would split: bundle 24 `An optional that is absent, then present` (two
     stimuli, each then an example of its own), and bundle 32 `A comment is not
-    a delimiter`, which pins a tag comment between two merged paragraphs and
-    needs rewriting for the new rule.
+    a delimiter`, which pinned a tag comment between two merged paragraphs and
+    is now written as two list items.
+  - Bundle 18 gains sections that pin the rule: only the paragraph straight
+    after a table continues, a list is one example, a list after a paragraph
+    starts a new one, and a list after a table continues.
   - No oath merges list items, so the list rule changes nothing measured here.
 - **Existing projects**: an example written as several table-less paragraphs
   splits, and the later parts lose the state the earlier ones set up. They fail
@@ -156,8 +161,8 @@ fences in `body`, and `precededByDelimiter` is still needed for a heading or
   every candidate paragraph that is part of an example (`liveExamples` in
   `drift.ts`), not one entry per example. Splitting an example leaves each of
   its paragraphs part of an example, so the recorded list is the same before
-  and after, and neither drift nor "new example" is reported. Verified by
-  reading the code; the implementation adds a conformance case that pins it.
+  and after, and neither drift nor "new example" is reported. Each port's
+  drift tests pin it.
 - **Names** (ADR 0017): each split-off part is a new example named by its own
   first paragraph, so test names and group selection files (ADR 0020) that
   name the merged example keep pointing at its first part only.

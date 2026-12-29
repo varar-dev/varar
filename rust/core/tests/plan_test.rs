@@ -194,8 +194,8 @@ fn plan_merges_consecutive_list_items_into_one_example() {
     let r = create_registry();
     let r = step(&r, "I have {int} in my account", "s.ts", 1);
     let r = step(&r, "I withdraw {int}", "s.ts", 2);
-    // Two list items, no delimiter between them → one example, shared state (ADR
-    // 0012). A bulleted scenario reads as Given/When/Then bullets.
+    // Two items of one list → one example, shared state (ADR 0022). A bulleted
+    // scenario reads as Given/When/Then bullets.
     let source = "# Bullets\n\n- Given I have 100 in my account\n- When I withdraw 40";
     let result = plan(&parse("b.md", source), &r, &empty_workspace());
     assert_eq!(1, result.examples.len());
@@ -510,11 +510,35 @@ fn a_doc_string_step_carries_the_fence_body_span_on_its_plan() {
     );
 }
 
-// ---- Example delimiters (ADR 0012) ----------------------------------------
+// ---- Example boundaries (ADR 0012, ADR 0022) -------------------------------
 
 #[test]
-fn consecutive_matching_paragraphs_with_no_delimiter_merge_into_one_example() {
+fn consecutive_matching_paragraphs_are_an_example_each() {
     let source = "I have 100 in my account.\n\nI withdraw 40.\n\nI should have 60 left.";
+    let result = plan(&parse("m.md", source), &reg(), &empty_workspace());
+    let texts: Vec<Vec<String>> = result.examples.iter().map(step_texts).collect();
+    assert_eq!(
+        vec![
+            vec!["I have 100 in my account".to_string()],
+            vec!["I withdraw 40".to_string()],
+            vec!["I should have 60 left".to_string()]
+        ],
+        texts
+    );
+    let keys: Vec<&str> = result.examples.iter().map(|e| e.key.as_str()).collect();
+    assert_eq!(
+        vec![
+            "I have 100 in my account",
+            "I withdraw 40",
+            "I should have 60 left"
+        ],
+        keys
+    );
+}
+
+#[test]
+fn the_items_of_a_list_are_the_steps_of_one_example() {
+    let source = "- I have 100 in my account.\n- I withdraw 40.\n- I should have 60 left.";
     let result = plan(&parse("m.md", source), &reg(), &empty_workspace());
     assert_eq!(1, result.examples.len());
     assert_eq!(
@@ -525,8 +549,61 @@ fn consecutive_matching_paragraphs_with_no_delimiter_merge_into_one_example() {
         ],
         step_texts(&result.examples[0])
     );
-    // The key is the first matching paragraph's text.
+    // The key is the first matching item's text.
     assert_eq!("I have 100 in my account", result.examples[0].key);
+}
+
+#[test]
+fn a_list_after_a_matching_paragraph_starts_a_new_example_and_so_does_a_paragraph_after_a_list() {
+    let source =
+        "I have 100 in my account.\n\n- I withdraw 40.\n- I should have 60 left.\n\nI withdraw 40.";
+    let result = plan(&parse("m.md", source), &reg(), &empty_workspace());
+    let texts: Vec<Vec<String>> = result.examples.iter().map(step_texts).collect();
+    assert_eq!(
+        vec![
+            vec!["I have 100 in my account".to_string()],
+            vec![
+                "I withdraw 40".to_string(),
+                "I should have 60 left".to_string()
+            ],
+            vec!["I withdraw 40".to_string()]
+        ],
+        texts
+    );
+}
+
+#[test]
+fn a_matching_paragraph_after_a_table_or_a_doc_string_continues_the_example() {
+    let table = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.";
+    let fence = "I have 100 in my account.\n\n```\ntext\n```\n\nI withdraw 40.";
+    for source in [table, fence] {
+        let result = plan(&parse("m.md", source), &reg(), &empty_workspace());
+        let texts: Vec<Vec<String>> = result.examples.iter().map(step_texts).collect();
+        assert_eq!(
+            vec![vec![
+                "I have 100 in my account".to_string(),
+                "I withdraw 40".to_string()
+            ]],
+            texts
+        );
+    }
+}
+
+#[test]
+fn only_the_paragraph_straight_after_a_table_continues_the_example() {
+    let source = "I have 100 in my account.\n\n| a |\n| - |\n| 1 |\n\nI withdraw 40.\n\nI should have 60 left.";
+    let result = plan(&parse("m.md", source), &reg(), &empty_workspace());
+    let texts: Vec<Vec<String>> = result.examples.iter().map(step_texts).collect();
+    assert_eq!(
+        vec![
+            vec![
+                "I have 100 in my account".to_string(),
+                "I withdraw 40".to_string()
+            ],
+            vec!["I should have 60 left".to_string()]
+        ],
+        texts
+    );
 }
 
 #[test]
@@ -784,7 +861,7 @@ fn no_example_is_reported_while_the_oath_has_an_error_at_any_level() {
 
 #[test]
 fn it_is_reported_after_every_other_diagnostic_of_the_oath() {
-    let source = "Alice deposits 100.\n\n<!-- @slow -->\nAlice withdraws 30.\n";
+    let source = "- Alice deposits 100.\n\n<!-- @slow -->\n- Alice withdraws 30.\n";
     let result = plan(&parse("bank.md", source), &bank(), &empty_workspace());
     assert_eq!(
         vec![

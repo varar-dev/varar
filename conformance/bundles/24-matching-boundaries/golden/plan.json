@@ -16,12 +16,24 @@
       "code": "example-without-sensor",
       "severity": "warning",
       "span": {
+        "endCol": 31,
+        "endLine": 13,
+        "endOffset": 347,
+        "startCol": 1,
+        "startLine": 13,
+        "startOffset": 317
+      }
+    },
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
         "endCol": 32,
         "endLine": 15,
         "endOffset": 380,
         "startCol": 1,
-        "startLine": 13,
-        "startOffset": 317
+        "startLine": 15,
+        "startOffset": 349
       }
     },
     {
@@ -125,15 +137,15 @@
     {
       "expectedOutcome": "pass",
       "key": "I have 1 cucumber in my belly",
-      "name": "An optional that is absent, then present",
+      "name": "An optional that is absent, then present › I have 1 cucumber in my belly",
       "scopeStack": [
         "Matching boundaries",
         "An optional that is absent, then present"
       ],
       "span": {
-        "endCol": 32,
-        "endLine": 15,
-        "endOffset": 380,
+        "endCol": 31,
+        "endLine": 13,
+        "endOffset": 347,
         "startCol": 1,
         "startLine": 13,
         "startOffset": 317
@@ -166,7 +178,27 @@
             }
           ],
           "text": "I have 1 cucumber in my belly"
-        },
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I have 3 cucumbers in my belly",
+      "name": "An optional that is absent, then present › I have 3 cucumbers in my belly",
+      "scopeStack": [
+        "Matching boundaries",
+        "An optional that is absent, then present"
+      ],
+      "span": {
+        "endCol": 32,
+        "endLine": 15,
+        "endOffset": 380,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 349
+      },
+      "steps": [
         {
           "args": [
             {

@@ -105,8 +105,9 @@ type Example struct {
 	// PrecededByDelimiter is true when a heading or thematic break (`---`) sits
 	// between this candidate and the previous one — a syntactic delimiter
 	// separates them (also true for the first candidate). The planner uses it to
-	// decide grouping: a matching candidate with this false merges into the open
-	// example rather than starting a new one. See ADR 0012.
+	// decide grouping: a matching candidate with this true always starts a new
+	// example; with it false, the candidate before it decides whether it joins
+	// the open one. See ADR 0012 and ADR 0022.
 	PrecededByDelimiter bool
 	// Tags are the tags this candidate carries (ADR 0020): its own tag
 	// comment's, its enclosing sections' and the oath's — sorted, de-duplicated.

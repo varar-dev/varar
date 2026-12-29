@@ -190,13 +190,17 @@ public final class Plan {
             if (c.target() == Ast.TagTarget.EXAMPLE && c.example() != null) taggedBy.put(c.example(), c.span());
         }
 
-        // Phase 2: group adjacent candidates into examples. A matching candidate continues the open
-        // example when no delimiter (heading / `---`) precedes it; otherwise it starts a new one. A
-        // non-matching candidate (prose) is a delimiter: it closes the open example and is dropped.
-        // A header-bound table candidate is standalone — it already emits one example per row. See
-        // ADR 0012.
+        // Phase 2: group adjacent candidates into examples. A matching candidate starts a new
+        // example, unless the candidate before it leaves the example open (ADR 0022): one that ends
+        // with a table or doc string, a reference block, or a list item when this one is a list
+        // item too. A reference block itself always joins the open example. A heading or `---`
+        // between two candidates always starts a new one. A non-matching candidate (prose) is a
+        // delimiter: it closes the open example and is dropped. A header-bound table candidate is
+        // standalone — it already emits one example per row.
         List<PlannedExample> examples = new ArrayList<>();
         MergedExample open = null;
+        // What the last candidate of the open example lets join it.
+        Carry carry = Carry.NONE;
         for (int u = 0; u < units.size(); u++) {
             CandidateUnit unit = units.get(u);
             Span tagComment = taggedBy.get(unitIndex.get(u));
@@ -205,6 +209,7 @@ public final class Plan {
                     examples.add(finishMerged(open, ctx.linesOf(doc)));
                     open = null;
                 }
+                carry = Carry.NONE;
                 examples.addAll(hb.rows());
                 continue;
             }
@@ -242,6 +247,8 @@ public final class Plan {
                     // example's own extends it.
                     current.endOffset = ru.span().endOffset();
                 }
+                // An example goes on after a reference block, whatever it spliced in.
+                if (open != null) carry = Carry.ANY;
                 continue;
             }
             StepsUnit su = (StepsUnit) unit;
@@ -253,15 +260,20 @@ public final class Plan {
                     examples.add(finishMerged(open, ctx.linesOf(doc)));
                     open = null;
                 }
+                carry = Carry.NONE;
                 continue;
             }
-            if (open != null && !su.precededByDelimiter()) {
+            boolean joins = open != null
+                    && !su.precededByDelimiter()
+                    && (carry == Carry.ANY || (carry == Carry.LIST && su.listItem()));
+            if (joins) {
                 mergeInto(open, su, false);
                 if (tagComment != null) diagnostics.add(Diagnostics.tagMergesIntoExample(tagComment));
             } else {
                 if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
                 open = startMerged(su);
             }
+            carry = su.attached() ? Carry.ANY : su.listItem() ? Carry.LIST : Carry.NONE;
         }
         if (open != null) examples.add(finishMerged(open, ctx.linesOf(doc)));
 
@@ -442,8 +454,18 @@ public final class Plan {
     }
 
     // -----------------------------------------------------------------------------------------
-    // Internal: two-phase grouping (ADR 0012)
+    // Internal: two-phase grouping (ADR 0012, ADR 0022)
     // -----------------------------------------------------------------------------------------
+
+    /**
+     * What may join the open example after its last candidate (ADR 0022): any matching candidate,
+     * only a list item, or nothing.
+     */
+    private enum Carry {
+        ANY,
+        LIST,
+        NONE
+    }
 
     /** One candidate paragraph, planned in isolation. */
     private sealed interface CandidateUnit permits HeaderBoundUnit, StepsUnit, ReferenceUnit {}
@@ -461,10 +483,18 @@ public final class Plan {
     /** A header-bound table candidate — standalone, one planned example per data row. */
     private record HeaderBoundUnit(List<PlannedExample> rows) implements CandidateUnit {}
 
-    /** A step-bearing candidate (or a non-matching prose paragraph, {@code matched == false}). */
+    /**
+     * A step-bearing candidate (or a non-matching prose paragraph, {@code matched == false}).
+     *
+     * @param listItem the candidate is a list item: the next item of the list joins it.
+     * @param attached a table or doc string follows the candidate's text: the next matching
+     *     candidate joins it.
+     */
     private record StepsUnit(
             boolean matched,
             boolean precededByDelimiter,
+            boolean listItem,
+            boolean attached,
             String key,
             List<String> scopeStack,
             Span span,
@@ -631,6 +661,8 @@ public final class Plan {
         return new StepsUnit(
                 unit.matched(),
                 unit.precededByDelimiter(),
+                unit.listItem(),
+                unit.attached(),
                 unit.key(),
                 unit.scopeStack(),
                 unit.span(),
@@ -829,6 +861,8 @@ public final class Plan {
         return new StepsUnit(
                 !runnableSteps.isEmpty(),
                 ex.precededByDelimiter(),
+                !ex.body().isEmpty() && ex.body().get(0) instanceof Ast.ListItem,
+                ex.body().size() > 1,
                 deriveExampleKey(body),
                 ex.scopeStack(),
                 ex.span(),

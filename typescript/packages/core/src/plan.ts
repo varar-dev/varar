@@ -154,15 +154,25 @@ export function plan(
   }
 
   // Phase 2: group adjacent candidates into examples. A matching candidate
-  // continues the open example when no delimiter (heading / `---`) precedes it;
-  // otherwise it starts a new one. A non-matching candidate (prose) is a
+  // starts a new example, unless the candidate before it leaves the example
+  // open (ADR 0022): one that ends with a table or doc string, a reference
+  // block, or a list item when this one is a list item too. A reference block
+  // itself always joins the open example. A heading or `---` between two
+  // candidates always starts a new one. A non-matching candidate (prose) is a
   // delimiter: it closes the open example and is dropped. A header-bound table
-  // candidate is standalone — it already emits one example per row. See ADR 0012.
+  // candidate is standalone — it already emits one example per row.
   const examples: PlannedExample[] = []
   let open: MergedExample | undefined
+  // What the last candidate of the open example lets join it.
+  let carry: Carry = 'none'
+  const joins = (unit: { precededByDelimiter: boolean; listItem: boolean }): boolean =>
+    open !== undefined &&
+    !unit.precededByDelimiter &&
+    (carry === 'any' || (carry === 'list' && unit.listItem))
   const flush = () => {
     if (open) examples.push(finishMerged(open, ctx.linesOf(doc)))
     open = undefined
+    carry = 'none'
   }
   for (const unit of units) {
     const tagComment = taggedBy.get(unit.index)
@@ -209,6 +219,8 @@ export function plan(
         // paragraph of the example's own extends it.
         current.endOffset = unit.span.endOffset
       })
+      // An example goes on after a reference block, whatever it spliced in.
+      if (open) carry = 'any'
       continue
     }
     if (!unit.matched) {
@@ -218,13 +230,14 @@ export function plan(
       flush()
       continue
     }
-    if (open && !unit.precededByDelimiter) {
+    if (open && joins(unit)) {
       mergeInto(open, unit)
       if (tagComment) diagnostics.push(tagMergesIntoExample({ span: tagComment }))
     } else {
       flush()
       open = startMerged(unit)
     }
+    carry = unit.attached ? 'any' : unit.listItem ? 'list' : 'none'
   }
   flush()
 
@@ -484,6 +497,10 @@ type MergedExample = {
   expectedErrorMessage?: string
 }
 
+// What may join the open example after its last candidate (ADR 0022): any
+// matching candidate, only a list item, or nothing.
+type Carry = 'any' | 'list' | 'none'
+
 // One candidate paragraph, planned in isolation.
 type CandidateUnit =
   | { readonly kind: 'header-bound'; readonly rows: ReadonlyArray<PlannedExample> }
@@ -504,6 +521,11 @@ type CandidateUnit =
       readonly kind: 'steps'
       readonly matched: boolean
       readonly precededByDelimiter: boolean
+      // The candidate is a list item: the next item of the list joins it.
+      readonly listItem: boolean
+      // A table or doc string follows the candidate's text: the next matching
+      // candidate joins it.
+      readonly attached: boolean
       readonly key: string
       readonly scopeStack: ReadonlyArray<string>
       readonly span: Span
@@ -731,6 +753,8 @@ function planCandidate(
     kind: 'steps',
     matched: runnableSteps.length > 0,
     precededByDelimiter: ex.precededByDelimiter,
+    listItem: ex.body[0]?.kind === 'list_item',
+    attached: ex.body.length > 1,
     key: deriveExampleKey(ex.body),
     scopeStack: ex.scopeStack,
     span: ex.span,

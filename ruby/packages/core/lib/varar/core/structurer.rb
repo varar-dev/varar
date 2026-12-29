@@ -9,8 +9,8 @@ module Varar
     # orphan attachments. This is pure syntax — it does NOT decide where one
     # example ends and the next begins. Each candidate records
     # +preceded_by_delimiter+ (a heading or `---` sits before it) and the planner
-    # groups adjacent matching candidates into examples. Port of structurer.ts.
-    # See ADR 0012.
+    # decides which adjacent matching candidates are one example. Port of
+    # structurer.ts. See ADR 0012 and ADR 0022.
     module Structurer
       # A tag name (ADR 0020): lower-case letters, digits and hyphens, not
       # starting with a hyphen. The same rule names a group.

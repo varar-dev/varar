@@ -315,13 +315,26 @@ def _deposit_withdraw_reg(with_deposit: bool = True):
     return r
 
 
-def test_two_paragraphs_that_merge_are_each_recorded_as_a_live_baseline_entry() -> None:
+def test_two_list_items_that_merge_are_each_recorded_as_a_live_baseline_entry() -> None:
+    source = "- I deposit 100.\n- I withdraw 40."
+    doc = parse("w.md", source)
+    plan1 = plan(doc, _deposit_withdraw_reg(), empty_workspace())
+    # One planned example (the two items merged), but two live entries.
+    assert len(plan1.examples) == 1
+    assert live_examples(doc, plan1) == ("I deposit 100", "I withdraw 40")
+
+
+# ADR 0022: the baseline lists paragraphs, not examples, so it is the same
+# whether two paragraphs are one example or two.
+def test_two_paragraphs_that_are_two_examples_leave_the_same_baseline() -> None:
     source = "I deposit 100.\n\nI withdraw 40."
     doc = parse("w.md", source)
     plan1 = plan(doc, _deposit_withdraw_reg(), empty_workspace())
-    # One planned example (the two paragraphs merged), but two live entries.
-    assert len(plan1.examples) == 1
+    assert len(plan1.examples) == 2
     assert live_examples(doc, plan1) == ("I deposit 100", "I withdraw 40")
+    merged = OathBaseline(paragraphs=("I deposit 100", "I withdraw 40"))
+    assert detect_drift(merged, doc, plan1) == ()
+    assert new_examples(merged, doc, plan1) == ()
 
 
 def test_deleting_one_step_def_of_a_merged_example_drifts_only_the_now_prose_paragraph() -> None:

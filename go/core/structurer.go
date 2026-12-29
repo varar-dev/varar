@@ -6,7 +6,8 @@ package core
 // This is pure syntax — it does NOT decide where one example ends and the next
 // begins. Each candidate records PrecededByDelimiter (a heading or `---` sits
 // before it), and the planner groups adjacent matching candidates into examples
-// using that flag plus which candidates match a step. See ADR 0012.
+// using that flag, which candidates match a step, and what each candidate is
+// and ends with. See ADR 0012 and ADR 0022.
 
 import (
 	"regexp"

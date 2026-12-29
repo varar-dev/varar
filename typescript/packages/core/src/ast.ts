@@ -112,8 +112,9 @@ export type Example = {
   // True when a heading or thematic break (`---`) sits between this candidate
   // and the previous one — i.e. a syntactic delimiter separates them (also true
   // for the first candidate). The planner uses it to decide grouping: a matching
-  // candidate with this false merges into the open example rather than starting
-  // a new one. See ADR 0012.
+  // candidate with this true always starts a new example, also where it would
+  // otherwise continue the open one (after a table, a doc string, a reference
+  // block or a list item). See ADR 0012 and ADR 0022.
   readonly precededByDelimiter: boolean
   // The tags this candidate carries (ADR 0020): its own tag comment's, its
   // enclosing sections', and the oath's — sorted, de-duplicated.

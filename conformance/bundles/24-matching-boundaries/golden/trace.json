@@ -18,28 +18,34 @@
       ]
     },
     {
-      "name": "An optional that is absent, then present",
+      "name": "An optional that is absent, then present › I have 1 cucumber in my belly",
       "outcome": "pass",
       "steps": [
         {
           "contextKey": {
-            "exampleName": "An optional that is absent, then present",
+            "exampleName": "An optional that is absent, then present › I have 1 cucumber in my belly",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "An optional that is absent, then present",
+          "exampleName": "An optional that is absent, then present › I have 1 cucumber in my belly",
           "matchedExpression": "I have {int} cucumber(s) in my belly",
           "ordinal": 1,
           "outcome": "pass",
           "stepText": "I have 1 cucumber in my belly"
-        },
+        }
+      ]
+    },
+    {
+      "name": "An optional that is absent, then present › I have 3 cucumbers in my belly",
+      "outcome": "pass",
+      "steps": [
         {
           "contextKey": {
-            "exampleName": "An optional that is absent, then present",
+            "exampleName": "An optional that is absent, then present › I have 3 cucumbers in my belly",
             "stepFile": "boundaries.steps"
           },
-          "exampleName": "An optional that is absent, then present",
+          "exampleName": "An optional that is absent, then present › I have 3 cucumbers in my belly",
           "matchedExpression": "I have {int} cucumber(s) in my belly",
-          "ordinal": 2,
+          "ordinal": 1,
           "outcome": "pass",
           "stepText": "I have 3 cucumbers in my belly"
         }

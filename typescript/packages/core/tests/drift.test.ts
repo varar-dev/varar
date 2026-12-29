@@ -399,13 +399,26 @@ function depositWithdrawReg(withDeposit = true): Registry {
   return r
 }
 
-test('two paragraphs that merge into one example are each recorded as a live baseline entry', () => {
+test('two list items that merge into one example are each recorded as a live baseline entry', () => {
+  const source = '- I deposit 100.\n- I withdraw 40.'
+  const doc = parse('w.md', source)
+  const plan1 = plan(doc, depositWithdrawReg(), emptyWorkspace())
+  // One planned example (the two items merged), but two live entries.
+  expect(plan1.examples).toHaveLength(1)
+  expect(liveExamples(doc, plan1)).toEqual(['I deposit 100', 'I withdraw 40'])
+})
+
+// ADR 0022: the baseline lists paragraphs, not examples, so it is the same
+// whether two paragraphs are one example or two.
+test('two paragraphs that are two examples leave the same baseline as when they were one', () => {
   const source = 'I deposit 100.\n\nI withdraw 40.'
   const doc = parse('w.md', source)
   const plan1 = plan(doc, depositWithdrawReg(), emptyWorkspace())
-  // One planned example (the two paragraphs merged), but two live entries.
-  expect(plan1.examples).toHaveLength(1)
+  expect(plan1.examples).toHaveLength(2)
   expect(liveExamples(doc, plan1)).toEqual(['I deposit 100', 'I withdraw 40'])
+  const merged = { paragraphs: ['I deposit 100', 'I withdraw 40'] }
+  expect(detectDrift(merged, doc, plan1)).toEqual([])
+  expect(newExamples(merged, doc, plan1)).toEqual([])
 })
 
 test('deleting one step def of a merged example drifts only the now-prose paragraph', () => {

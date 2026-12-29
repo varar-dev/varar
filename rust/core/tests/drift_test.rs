@@ -343,13 +343,29 @@ fn deposit_withdraw_reg(with_deposit: bool) -> Registry {
 }
 
 #[test]
-fn two_paragraphs_that_merge_into_one_example_are_each_a_live_baseline_entry() {
+fn two_list_items_that_merge_into_one_example_are_each_a_live_baseline_entry() {
+    let source = "- I deposit 100.\n- I withdraw 40.";
+    let doc = parse("w.md", source);
+    let plan1 = plan(&doc, &deposit_withdraw_reg(true), &empty_workspace());
+    // One planned example (the two items merged), but two live entries.
+    assert_eq!(1, plan1.examples.len());
+    assert_eq!(strings(&["I deposit 100", "I withdraw 40"]), live_examples(&doc, &plan1));
+}
+
+// ADR 0022: the baseline lists paragraphs, not examples, so it is the same
+// whether two paragraphs are one example or two.
+#[test]
+fn two_paragraphs_that_are_two_examples_leave_the_same_baseline_as_when_they_were_one() {
     let source = "I deposit 100.\n\nI withdraw 40.";
     let doc = parse("w.md", source);
     let plan1 = plan(&doc, &deposit_withdraw_reg(true), &empty_workspace());
-    // One planned example (the two paragraphs merged), but two live entries.
-    assert_eq!(1, plan1.examples.len());
+    assert_eq!(2, plan1.examples.len());
     assert_eq!(strings(&["I deposit 100", "I withdraw 40"]), live_examples(&doc, &plan1));
+    let merged = OathBaseline {
+        paragraphs: strings(&["I deposit 100", "I withdraw 40"]),
+    };
+    assert!(detect_drift(Some(&merged), &doc, &plan1).is_empty());
+    assert!(new_examples(Some(&merged), &doc, &plan1).is_empty());
 }
 
 #[test]

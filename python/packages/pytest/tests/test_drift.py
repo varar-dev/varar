@@ -162,7 +162,7 @@ def test_a_paragraph_that_became_an_example_is_reported_when_the_baseline_is_rew
     )
     _write_lock(pytester, "features/calc.md\tI add 2")
     result = pytester.runpytest("-v")
-    result.assert_outcomes(passed=1)
+    result.assert_outcomes(passed=2)
     result.stdout.fnmatch_lines(
         [
             'varar: features/calc.md:3 became an example: "Totals grow. I add 7"'

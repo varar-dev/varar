@@ -282,6 +282,710 @@
         }
       ],
       "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Given the following users have been imported:",
+      "name": "Only the paragraph after a table continues the example › Given the following users have been imported:",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "Only the paragraph after a table continues the example"
+      ],
+      "span": {
+        "endCol": 46,
+        "endLine": 29,
+        "endOffset": 586,
+        "startCol": 1,
+        "startLine": 23,
+        "startOffset": 442
+      },
+      "steps": [
+        {
+          "args": [],
+          "dataTable": {
+            "header": {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 25,
+                  "endOffset": 496,
+                  "startCol": 3,
+                  "startLine": 25,
+                  "startOffset": 491
+                },
+                {
+                  "endCol": 15,
+                  "endLine": 25,
+                  "endOffset": 503,
+                  "startCol": 11,
+                  "startLine": 25,
+                  "startOffset": 499
+                }
+              ],
+              "cells": [
+                "email",
+                "name"
+              ],
+              "span": {
+                "endCol": 17,
+                "endLine": 25,
+                "endOffset": 505,
+                "startCol": 1,
+                "startLine": 25,
+                "startOffset": 489
+              }
+            },
+            "kind": "table",
+            "rows": [
+              {
+                "cellSpans": [
+                  {
+                    "endCol": 8,
+                    "endLine": 27,
+                    "endOffset": 530,
+                    "startCol": 3,
+                    "startLine": 27,
+                    "startOffset": 525
+                  },
+                  {
+                    "endCol": 14,
+                    "endLine": 27,
+                    "endOffset": 536,
+                    "startCol": 11,
+                    "startLine": 27,
+                    "startOffset": 533
+                  }
+                ],
+                "cells": [
+                  "a@b.c",
+                  "Ada"
+                ],
+                "span": {
+                  "endCol": 17,
+                  "endLine": 27,
+                  "endOffset": 539,
+                  "startCol": 1,
+                  "startLine": 27,
+                  "startOffset": 523
+                }
+              }
+            ],
+            "span": {
+              "endCol": 17,
+              "endLine": 27,
+              "endOffset": 539,
+              "startCol": 1,
+              "startLine": 25,
+              "startOffset": 489
+            }
+          },
+          "matchSpan": {
+            "endCol": 45,
+            "endLine": 23,
+            "endOffset": 486,
+            "startCol": 7,
+            "startLine": 23,
+            "startOffset": 448
+          },
+          "matchedExpression": "the following users have been imported",
+          "paramSpans": [],
+          "text": "the following users have been imported"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "1"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 45,
+            "endLine": 29,
+            "endOffset": 585,
+            "startCol": 6,
+            "startLine": 29,
+            "startOffset": 546
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 27,
+              "endLine": 29,
+              "endOffset": 567,
+              "startCol": 26,
+              "startLine": 29,
+              "startOffset": 566
+            },
+            {
+              "endCol": 38,
+              "endLine": 29,
+              "endOffset": 578,
+              "startCol": 37,
+              "startLine": 29,
+              "startOffset": 577
+            }
+          ],
+          "text": "the basket contains 1 user and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "Only the paragraph after a table continues the example › Then the basket contains 0 users and 0 assets",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "Only the paragraph after a table continues the example"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 31,
+        "endOffset": 634,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 588
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 46,
+            "endLine": 31,
+            "endOffset": 633,
+            "startCol": 6,
+            "startLine": 31,
+            "startOffset": 593
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 27,
+              "endLine": 31,
+              "endOffset": 614,
+              "startCol": 26,
+              "startLine": 31,
+              "startOffset": 613
+            },
+            {
+              "endCol": 39,
+              "endLine": 31,
+              "endOffset": 626,
+              "startCol": 38,
+              "startLine": 31,
+              "startOffset": 625
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "A list is one example",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list is one example"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 36,
+        "endOffset": 758,
+        "startCol": 1,
+        "startLine": 35,
+        "startOffset": 662
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 48,
+            "endLine": 35,
+            "endOffset": 709,
+            "startCol": 8,
+            "startLine": 35,
+            "startOffset": 669
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 29,
+              "endLine": 35,
+              "endOffset": 690,
+              "startCol": 28,
+              "startLine": 35,
+              "startOffset": 689
+            },
+            {
+              "endCol": 41,
+              "endLine": 35,
+              "endOffset": 702,
+              "startCol": 40,
+              "startLine": 35,
+              "startOffset": 701
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 47,
+            "endLine": 36,
+            "endOffset": 757,
+            "startCol": 7,
+            "startLine": 36,
+            "startOffset": 717
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 28,
+              "endLine": 36,
+              "endOffset": 738,
+              "startCol": 27,
+              "startLine": 36,
+              "startOffset": 737
+            },
+            {
+              "endCol": 40,
+              "endLine": 36,
+              "endOffset": 750,
+              "startCol": 39,
+              "startLine": 36,
+              "startOffset": 749
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 40,
+        "endOffset": 860,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 814
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 46,
+            "endLine": 40,
+            "endOffset": 859,
+            "startCol": 6,
+            "startLine": 40,
+            "startOffset": 819
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 27,
+              "endLine": 40,
+              "endOffset": 840,
+              "startCol": 26,
+              "startLine": 40,
+              "startOffset": 839
+            },
+            {
+              "endCol": 39,
+              "endLine": 40,
+              "endOffset": 852,
+              "startCol": 38,
+              "startLine": 40,
+              "startOffset": 851
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (2)",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 48,
+        "endLine": 43,
+        "endOffset": 958,
+        "startCol": 1,
+        "startLine": 42,
+        "startOffset": 862
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 48,
+            "endLine": 42,
+            "endOffset": 909,
+            "startCol": 8,
+            "startLine": 42,
+            "startOffset": 869
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 29,
+              "endLine": 42,
+              "endOffset": 890,
+              "startCol": 28,
+              "startLine": 42,
+              "startOffset": 889
+            },
+            {
+              "endCol": 41,
+              "endLine": 42,
+              "endOffset": 902,
+              "startCol": 40,
+              "startLine": 42,
+              "startOffset": 901
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 47,
+            "endLine": 43,
+            "endOffset": 957,
+            "startCol": 7,
+            "startLine": 43,
+            "startOffset": 917
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 28,
+              "endLine": 43,
+              "endOffset": 938,
+              "startCol": 27,
+              "startLine": 43,
+              "startOffset": 937
+            },
+            {
+              "endCol": 40,
+              "endLine": 43,
+              "endOffset": 950,
+              "startCol": 39,
+              "startLine": 43,
+              "startOffset": 949
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Then the basket contains 0 users and 0 assets",
+      "name": "A list after a paragraph is an example of its own › Then the basket contains 0 users and 0 assets (3)",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a paragraph is an example of its own"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 45,
+        "endOffset": 1006,
+        "startCol": 1,
+        "startLine": 45,
+        "startOffset": 960
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "0"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 46,
+            "endLine": 45,
+            "endOffset": 1005,
+            "startCol": 6,
+            "startLine": 45,
+            "startOffset": 965
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 27,
+              "endLine": 45,
+              "endOffset": 986,
+              "startCol": 26,
+              "startLine": 45,
+              "startOffset": 985
+            },
+            {
+              "endCol": 39,
+              "endLine": 45,
+              "endOffset": 998,
+              "startCol": 38,
+              "startLine": 45,
+              "startOffset": 997
+            }
+          ],
+          "text": "the basket contains 0 users and 0 assets"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Given the following assets have been imported:",
+      "name": "A list after a table continues the example",
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A list after a table continues the example"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 56,
+        "endOffset": 1228,
+        "startCol": 1,
+        "startLine": 49,
+        "startOffset": 1055
+      },
+      "steps": [
+        {
+          "args": [],
+          "dataTable": {
+            "header": {
+              "cellSpans": [
+                {
+                  "endCol": 7,
+                  "endLine": 51,
+                  "endOffset": 1109,
+                  "startCol": 3,
+                  "startLine": 51,
+                  "startOffset": 1105
+                }
+              ],
+              "cells": [
+                "name"
+              ],
+              "span": {
+                "endCol": 10,
+                "endLine": 51,
+                "endOffset": 1112,
+                "startCol": 1,
+                "startLine": 51,
+                "startOffset": 1103
+              }
+            },
+            "kind": "table",
+            "rows": [
+              {
+                "cellSpans": [
+                  {
+                    "endCol": 8,
+                    "endLine": 53,
+                    "endOffset": 1130,
+                    "startCol": 3,
+                    "startLine": 53,
+                    "startOffset": 1125
+                  }
+                ],
+                "cells": [
+                  "Moose"
+                ],
+                "span": {
+                  "endCol": 10,
+                  "endLine": 53,
+                  "endOffset": 1132,
+                  "startCol": 1,
+                  "startLine": 53,
+                  "startOffset": 1123
+                }
+              }
+            ],
+            "span": {
+              "endCol": 10,
+              "endLine": 53,
+              "endOffset": 1132,
+              "startCol": 1,
+              "startLine": 51,
+              "startOffset": 1103
+            }
+          },
+          "matchSpan": {
+            "endCol": 46,
+            "endLine": 49,
+            "endOffset": 1100,
+            "startCol": 7,
+            "startLine": 49,
+            "startOffset": 1061
+          },
+          "matchedExpression": "the following assets have been imported",
+          "paramSpans": [],
+          "text": "the following assets have been imported"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 47,
+            "endLine": 55,
+            "endOffset": 1180,
+            "startCol": 8,
+            "startLine": 55,
+            "startOffset": 1141
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 29,
+              "endLine": 55,
+              "endOffset": 1162,
+              "startCol": 28,
+              "startLine": 55,
+              "startOffset": 1161
+            },
+            {
+              "endCol": 41,
+              "endLine": 55,
+              "endOffset": 1174,
+              "startCol": 40,
+              "startLine": 55,
+              "startOffset": 1173
+            }
+          ],
+          "text": "the basket contains 0 users and 1 asset"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "0"
+            },
+            {
+              "parameterType": "int",
+              "value": "1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 46,
+            "endLine": 56,
+            "endOffset": 1227,
+            "startCol": 7,
+            "startLine": 56,
+            "startOffset": 1188
+          },
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "paramSpans": [
+            {
+              "endCol": 28,
+              "endLine": 56,
+              "endOffset": 1209,
+              "startCol": 27,
+              "startLine": 56,
+              "startOffset": 1208
+            },
+            {
+              "endCol": 40,
+              "endLine": 56,
+              "endOffset": 1221,
+              "startCol": 39,
+              "startLine": 56,
+              "startOffset": 1220
+            }
+          ],
+          "text": "the basket contains 0 users and 1 asset"
+        }
+      ],
+      "tags": []
     }
   ]
 }
