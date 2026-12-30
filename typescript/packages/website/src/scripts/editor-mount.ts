@@ -59,7 +59,7 @@ function lspClient(): LSPClient {
     extensions: [
       ...languageServerExtensions(),
       semanticTokens({
-        legend: { tokenTypes: ['function', 'parameter'] },
+        legend: { tokenTypes: ['function', 'parameter'], tokenModifiers: ['stimulus', 'sensor'] },
         transform: joinStepParamTokens,
       }),
     ],
