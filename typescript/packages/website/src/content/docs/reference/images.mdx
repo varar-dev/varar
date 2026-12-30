@@ -91,8 +91,7 @@ A comparator is registered for one media type (`image/png`) or one whole type
 | Rust | `s.comparator("image/png", fn)` | `Ok(None)` |
 | Dart | `..comparator('image/png', fn)` | `null` |
 
-A comparator may be asynchronous wherever a step may: a promise in TypeScript,
-a coroutine in Python, a `Future` in Dart, a `CompletableFuture` in Java.
+A comparator may be asynchronous in the languages where a step may be.
 
 ### What a comparator receives
 
