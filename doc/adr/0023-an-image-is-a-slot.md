@@ -408,10 +408,9 @@ same `bar-chart.svg`, with the SVG comparator written in its own language.
    media type" and "unknown extension" are known when the oath is planned. As
    diagnostics the editor would show them without a run. Every port raises them
    when the step runs.
-2. **Accepting.** Which of the three exist: a code action, a command, an update
-   flag (`VARAR_UPDATE` already accepts drift). A flag makes the green run and
-   the rewritten image the same event, so it should at least say which files it
-   wrote. None is built.
+2. **Accepting.** [ADR 0024](0024-accepting-a-mismatch.md) proposes a code
+   action and an MCP tool that work from the run result, for images and text
+   cells alike. None is built.
 3. **Showing the diff.** The language server and the website render nothing
    yet. The terminal names the actual file, not the picture of the difference.
 4. **Stale files.** A later green run rewrites the result, which then points
