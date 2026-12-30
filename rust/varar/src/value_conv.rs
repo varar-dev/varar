@@ -73,6 +73,20 @@ impl FromSlot for Value {
     }
 }
 
+/// The image block after the step (ADR 0023).
+impl FromSlot for varar_core::comparator::ImageReference {
+    fn from_slot(value: &Value) -> Result<Self, HandlerError> {
+        match value {
+            Value::Opaque(opaque) => opaque
+                .as_any()
+                .downcast_ref::<Self>()
+                .cloned()
+                .ok_or_else(|| mismatch("an image", value)),
+            other => Err(mismatch("an image", other)),
+        }
+    }
+}
+
 /// A whole-table slot: the header row followed by the data rows.
 impl FromSlot for Vec<Vec<String>> {
     fn from_slot(value: &Value) -> Result<Vec<Vec<String>>, HandlerError> {

@@ -14,14 +14,14 @@ fn render_own(failure: &StepFailure, path: &str) -> String {
     let error = &failure.error;
     if let Some(cells) = error.as_cell_mismatch() {
         let mut lines = vec![format!("Cell mismatch in {path}:")];
-        let failing: Vec<_> = cells.iter().filter(|c| !c.ok).collect();
-        if failing.is_empty() {
-            lines.push("  (no failing cells)".to_string());
-        }
-        for cell in failing {
+        for cell in cells {
+            let difference = match &cell.difference {
+                Some(difference) => format!(" ({})", difference.summary),
+                None => String::new(),
+            };
             lines.push(format!(
-                "  line {} | column '{}' — expected: {:?}, actual: {:?}",
-                cell.span.start_line, cell.column, cell.expected, cell.actual
+                "  line {} | {} — expected: {:?}, actual: {:?}{difference}",
+                cell.span.start_line, cell.label, cell.expected.text, cell.actual.text
             ));
         }
         return lines.join("\n");

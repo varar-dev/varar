@@ -56,6 +56,9 @@ import (
 	b34 "github.com/varar-dev/varar/go/conformance/b34"
 	b35 "github.com/varar-dev/varar/go/conformance/b35"
 	b36 "github.com/varar-dev/varar/go/conformance/b36"
+	b37 "github.com/varar-dev/varar/go/conformance/b37"
+	b38 "github.com/varar-dev/varar/go/conformance/b38"
+	b39 "github.com/varar-dev/varar/go/conformance/b39"
 )
 
 type fixture struct {
@@ -104,6 +107,9 @@ var fixtures = map[string]fixture{
 	"34-tagged-empty-oath":          {register: b34.Register, state: oneState(b34.State)},
 	"35-soft-line-breaks":           {register: b35.Register, state: oneState(b35.State)},
 	"36-example-without-sensor":     {register: b36.Register, state: oneState(b36.State)},
+	"37-image-comparison":           {register: b37.Register, state: oneState(b37.State)},
+	"38-comparator-wildcard":        {register: b38.Register, state: oneState(b38.State)},
+	"39-replacement":                {register: b39.Register, state: oneState(b39.State)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file

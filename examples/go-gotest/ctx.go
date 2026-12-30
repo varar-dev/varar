@@ -20,4 +20,6 @@ type Ctx struct {
 	Pharmacy *Pharmacy
 	Item     string
 	Order    Order
+	// bar-chart
+	Sales []int
 }

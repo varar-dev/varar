@@ -46,6 +46,18 @@ internal class StateBox<C : Any>(val value: C) : State, AutoCloseable {
  * val browserSteps = steps({ run: RunContext -> Browser(openPage(), run) }) { … }
  * ```
  */
+/** The image block after a step (ADR 0023), as the step and the project's comparator get it. */
+typealias Image = dev.varar.Image
+
+/** An image a comparator hands back: its media type and its bytes. */
+typealias ImageContent = dev.varar.ImageContent
+
+/**
+ * A comparator's answer when two images differ: a summary in words, the image the sensor returned
+ * and, optionally, a picture of the difference.
+ */
+typealias ImageMismatch = dev.varar.ImageMismatch
+
 interface RunContext {
     /**
      * What failed the example — the thrown error, or the mismatch error for a sensor. `null` while
@@ -169,6 +181,25 @@ class StepsScope<C : Any> internal constructor(internal val binder: Steps<StateB
      * }
      * ```
      */
+    /**
+     * Registers [compare] as the project's comparator for [mediaType] — `image/png`, or a whole
+     * type, with a star for the subtype (ADR 0023).
+     *
+     * Varar compares no images itself. When an image follows a sensor in an oath, the comparator
+     * for the image's media type is called with the image the oath points at and whatever the
+     * sensor returned for it, untouched; it does all the reading, and answers `null` when the two
+     * are the same image. A media type has one comparator for the whole project; the exact type
+     * wins over the whole type.
+     */
+    fun comparator(
+        mediaType: String,
+        compare: (expected: Image, returned: Any?) -> ImageMismatch?,
+    ) {
+        binder.comparator(mediaType) { expected, returned ->
+            java.util.Optional.ofNullable(compare(expected, returned))
+        }
+    }
+
     fun <T> param(
         name: String,
         regexp: Regex,

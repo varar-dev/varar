@@ -74,11 +74,25 @@ class RegistryConformanceTest {
                                 "sensor".equals(s.get("kind")) ? StepKind.SENSOR : StepKind.STIMULUS))
                         .toList();
 
+        // Absent in the cases that are not about comparators (ADR 0023).
+        List<Comparators.Registration> comparators = c.get("comparators") == null
+                ? List.of()
+                : ((List<?>) c.get("comparators"))
+                        .stream()
+                                .map(o -> (Map<?, ?>) o)
+                                .map(m -> new Comparators.Registration(
+                                        (String) m.get("mediaType"),
+                                        (expected, returned) -> null,
+                                        (String) m.get("sourceFile"),
+                                        ((Number) m.get("sourceLine")).intValue()))
+                                .toList();
+
         Object error = c.get("error");
         if (error == null) {
-            assertDoesNotThrow(() -> Registry.build(parameterTypes, steps));
+            assertDoesNotThrow(() -> Registry.build(parameterTypes, steps, comparators));
         } else {
-            RuntimeException thrown = assertThrows(RuntimeException.class, () -> Registry.build(parameterTypes, steps));
+            RuntimeException thrown =
+                    assertThrows(RuntimeException.class, () -> Registry.build(parameterTypes, steps, comparators));
             assertEquals(error, thrown.getMessage());
         }
     }

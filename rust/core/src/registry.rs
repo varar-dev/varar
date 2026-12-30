@@ -11,6 +11,7 @@
 //! [`define_parameter_type`] compile eagerly, so with those a type must be
 //! defined before the steps that use it.
 
+use crate::comparator::{ComparatorRegistration, is_media_type_pattern};
 use crate::error::RegistryError;
 use crate::expression::{CompiledExpression, ParameterTypeRegistry};
 use crate::handler::Handler;
@@ -66,6 +67,21 @@ pub struct Registry {
     pub parameter_types: ParameterTypeRegistry,
     pub custom_parameter_types: Vec<CustomParameterType>,
     pub formats: HashMap<String, FormatFn>,
+    /// The project's comparators (ADR 0023), in registration order.
+    pub comparators: Vec<ComparatorRegistration>,
+}
+
+/// How a `{string}` is written: in double quotes, in single quotes when the
+/// text has a double quote and no single one, and with the double quotes
+/// escaped when it has both.
+pub fn format_string(text: &str) -> String {
+    if !text.contains('"') {
+        format!("\"{text}\"")
+    } else if !text.contains('\'') {
+        format!("'{text}'")
+    } else {
+        format!("\"{}\"", text.replace('"', "\\\""))
+    }
 }
 
 /// An empty registry with a fresh default parameter-type registry. Seeds the
@@ -81,11 +97,25 @@ pub fn create_registry() -> Registry {
             _ => None,
         }),
     );
+    // The expression library's own types have no formatter; these write a
+    // value the way the oath does, so a mismatch on one can be accepted (ADR
+    // 0024).
+    for name in ["int", "float", "word"] {
+        formats.insert(
+            name.to_string(),
+            Rc::new(|v: &Value| Some(crate::cell_diff::render_cell_value(v))),
+        );
+    }
+    formats.insert(
+        "string".to_string(),
+        Rc::new(|v: &Value| Some(format_string(&crate::cell_diff::render_cell_value(v)))),
+    );
     Registry {
         steps: Vec::new(),
         parameter_types: ParameterTypeRegistry::new(),
         custom_parameter_types: Vec::new(),
         formats,
+        comparators: Vec::new(),
     }
 }
 
@@ -130,6 +160,7 @@ pub fn add_step(
         parameter_types: registry.parameter_types.clone(),
         custom_parameter_types: registry.custom_parameter_types.clone(),
         formats: registry.formats.clone(),
+        comparators: registry.comparators.clone(),
     })
 }
 
@@ -165,6 +196,7 @@ pub fn define_parameter_type(
         parameter_types,
         custom_parameter_types,
         formats: registry.formats.clone(),
+        comparators: registry.comparators.clone(),
     })
 }
 
@@ -212,6 +244,7 @@ pub struct StepDefinition {
 pub struct Definitions {
     pub parameter_types: Vec<ParameterTypeDefinition>,
     pub steps: Vec<StepDefinition>,
+    pub comparators: Vec<ComparatorRegistration>,
 }
 
 impl Definitions {
@@ -224,6 +257,13 @@ impl Definitions {
     pub fn with_parameter_type(&self, parameter_type: ParameterTypeDefinition) -> Definitions {
         let mut next = self.clone();
         next.parameter_types.push(parameter_type);
+        next
+    }
+
+    /// A new [`Definitions`] that also registers `comparator` (ADR 0023).
+    pub fn with_comparator(&self, comparator: ComparatorRegistration) -> Definitions {
+        let mut next = self.clone();
+        next.comparators.push(comparator);
         next
     }
 
@@ -282,6 +322,27 @@ pub fn build_registry(definitions: &Definitions) -> Result<Registry, RegistryErr
             )?,
         };
     }
+    // A media type has one comparator for the whole project too (ADR 0023).
+    let mut registered: HashMap<&str, &ComparatorRegistration> = HashMap::new();
+    for comparator in &definitions.comparators {
+        let media_type = comparator.media_type.as_str();
+        let here = format!("{}:{}", comparator.source_file, comparator.source_line);
+        if !is_media_type_pattern(media_type) {
+            return Err(RegistryError::Comparator(format!(
+                "comparator for \"{media_type}\" at {here}: a comparator is registered \
+                 for a media type (image/png) or a whole type (image/*)"
+            )));
+        }
+        if let Some(first) = registered.get(media_type) {
+            return Err(RegistryError::Comparator(format!(
+                "duplicate comparator for {media_type} at {}:{} and {here}: \
+                 a media type has one comparator for the whole project",
+                first.source_file, first.source_line
+            )));
+        }
+        registered.insert(media_type, comparator);
+    }
+    registry.comparators = definitions.comparators.clone();
     for step in &definitions.steps {
         registry = add_step(
             &registry,

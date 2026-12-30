@@ -53,14 +53,13 @@ module Varar
       case error
       when Core::CellMismatchError
         lines = ["Cell mismatch in #{path}:"]
-        failing = error.cells.reject(&:ok)
-        lines << '  (no failing cells)' if failing.empty?
-        failing.each do |cell|
-          lines << "  line #{cell.span.start_line} | column '#{cell.column}' — " \
-                   "expected: #{cell.expected.inspect}, actual: #{cell.actual.inspect}"
+        error.cells.each do |cell|
+          how = cell.difference ? " (#{cell.difference.summary})" : ''
+          lines << "  line #{cell.span.start_line} | #{cell.label} — " \
+                   "expected: #{cell.expected.text.inspect}, actual: #{cell.actual.text.inspect}#{how}"
         end
         lines.join("\n")
-      when Core::ReturnShapeError
+      when Core::ReturnShapeError, Core::ComparatorError
         error.message
       else
         "#{error.class}: #{error.message}"

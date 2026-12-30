@@ -148,9 +148,9 @@ either a single cell or a whole table of cells:
 
 1. each parameter captured by the expression (`{int}`, `{word}`, `{string}`,
    [custom types](/old/reference/custom-parameters/)), left to right — one cell each;
-2. the trailing data table or doc string, if the step has one (always last, at
-   most one) — a table is a grid of cells; a doc string is one cell compared
-   whole.
+2. the trailing data table, doc string or [image](/old/reference/images/), if the
+   step has one (always last, at most one) — a table is a grid of cells; a doc
+   string or an image is one cell compared whole.
 
 So a two-slot sensor may well compare a dozen cells: one for its `{int}`, and
 one per cell of the table that follows.
@@ -608,6 +608,7 @@ last element:
 | an inline parameter | one | deep equality against the transformed captured value, so `{int}` compares numbers and a custom type compares whatever its parse function produced |
 | a whole table | one per returned cell: every cell of a row returned as a list, only the columns of a row returned as a record | exact string comparison, cell by cell — see [Check tables and doc strings](/old/how-to/tables-and-doc-strings/#check-a-whole-table-at-once) |
 | a doc string | one | exact string equality of the whole block, trailing newline included; expected/actual are quoted so a whitespace-only difference stays visible |
+| an image | one | whatever the [comparator](/old/reference/images/#comparators) registered for its media type decides; Varar compares no images itself |
 
 Every mismatch is a `CellMismatchError` carrying one diff per failing cell,
 anchored to that cell's span in the Markdown.
@@ -746,7 +747,7 @@ trailing period, say), match the punctuation in the expression itself —
 
 | Error                    | Raised when                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------- |
-| `CellMismatchError`      | one or more cells differ — an inline capture, a table cell, a header-bound row's cell, or a doc string; carries one span-anchored diff per failing cell |
+| `CellMismatchError`      | one or more cells differ — an inline capture, a table cell, a header-bound row's cell, a doc string, or an image; carries one span-anchored diff per failing cell |
 | `ReturnShapeError`       | the return doesn't fit the slots: a value from a zero-slot sensor, **nothing from a sensor with slots** (or from a header-bound row step), a non-array or wrong-length array for 2+ slots, a malformed table, or a returned row record with a key that is no column or with no column at all |
 
 Because every diff is anchored to a source span, editors highlight exactly the

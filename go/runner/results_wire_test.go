@@ -14,6 +14,8 @@ import (
 // goldens don't cover it.
 
 func wireResults() core.OathResults {
+	// What the oath would have to say for the fee cell to pass (ADR 0024).
+	replacement := "£3.00"
 	return core.OathResults{
 		Version: core.ResultsVersion,
 		// The run picked a group (ADR 0020). Absent from a run that ran everything.
@@ -37,7 +39,7 @@ func wireResults() core.OathResults {
 					Line:    14,
 					Message: "expected £2.50 but was £3.00\nand the library <refused>",
 					Stack:   "<stack>",
-					Cells:   []core.CellFailure{{From: 71, To: 77, Actual: "£3.00"}},
+					Cells:   []core.CellFailure{{From: 71, To: 77, Actual: "£3.00", Replacement: &replacement}},
 					Anchor:  &core.AnchorRange{From: 60, To: 90},
 				},
 			},
@@ -98,6 +100,47 @@ func wireResults() core.OathResults {
 				Name:   "Lea borrowed *Persuasion*",
 				Status: core.StatusSkipped,
 				Lines:  []int{31, 32},
+			},
+			{
+				// An image that differs (ADR 0023): the cell's actual side is a
+				// file the run produced, and so is the picture of the difference.
+				Name:   "The reading room looks like this",
+				Status: core.StatusFailed,
+				Lines:  []int{35, 37},
+				Failure: &core.ExampleFailure{
+					Line:    35,
+					Message: "image: expected varar/images/reading-room.png but was .varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)",
+					Stack:   "<stack>",
+					Cells: []core.CellFailure{{
+						From: 120, To: 162,
+						Actual:    ".varar/artifacts/varar/library.md/37-actual.png",
+						MediaType: "image/png",
+						Difference: &core.CellDifference{
+							Summary:   "128 of 4480 pixels differ",
+							Path:      ".varar/artifacts/varar/library.md/37-difference.png",
+							MediaType: "image/png",
+						},
+					}},
+					Anchor: &core.AnchorRange{From: 120, To: 162},
+				},
+			},
+			{
+				// A difference in words alone.
+				Name:   "The floor plan looks like this",
+				Status: core.StatusFailed,
+				Lines:  []int{41, 43},
+				Failure: &core.ExampleFailure{
+					Line:    41,
+					Message: "image: expected varar/images/floor-plan.svg but was .varar/artifacts/varar/library.md/43-actual.svg (the files differ)",
+					Stack:   "<stack>",
+					Cells: []core.CellFailure{{
+						From: 200, To: 240,
+						Actual:     ".varar/artifacts/varar/library.md/43-actual.svg",
+						MediaType:  "image/svg+xml",
+						Difference: &core.CellDifference{Summary: "the files differ"},
+					}},
+					Anchor: &core.AnchorRange{From: 200, To: 240},
+				},
 			},
 		},
 	}

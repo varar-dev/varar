@@ -15,9 +15,15 @@ sealed class VararError implements Exception {
 /// header-bound row's cell, or a doc string. Carries the mismatched cells so
 /// adapters render and record them.
 final class CellMismatchError extends VararError {
-  CellMismatchError(this.cells)
-    : super(cells.map((c) => '${c.column}: expected ${c.expected} but was ${c.actual}').join('; '));
-  final List<CellDiff> cells;
+  CellMismatchError(this.cells) : super(cells.map((c) => c.message).join('; '));
+  final List<CellMismatch> cells;
+}
+
+/// The project's comparator wiring is wrong (ADR 0023): none registered for
+/// the image's media type, or an image that is not a file in the project. An
+/// author mistake, not a difference between two images.
+final class ComparatorError extends VararError {
+  ComparatorError(super.message);
 }
 
 /// The step returned the wrong TYPE or SHAPE (a non-list where a table was

@@ -1,0 +1,12 @@
+{
+  "parameterTypes": [],
+  "steps": [],
+  "comparators": [
+    {
+      "mediaType": "Image/PNG",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 3
+    }
+  ],
+  "error": "comparator for \"Image/PNG\" at varar/images.steps:3: a comparator is registered for a media type (image/png) or a whole type (image/*)"
+}

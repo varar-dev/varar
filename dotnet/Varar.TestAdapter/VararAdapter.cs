@@ -398,7 +398,7 @@ internal static class VararAdapter
                         }
                     }
 
-                    var failure = RunnerApi.RunExample(plan, contexts, index);
+                    var failure = RunnerApi.RunExample(plan, contexts, index, workspace.Root);
                     if (failure is null)
                     {
                         result.Outcome = TestOutcome.Passed;
@@ -425,6 +425,7 @@ internal static class VararAdapter
                         // the executor attached to it, so an editor underlines the failing step.
                         var (stepFailure, releaseFailures) = Failures.ToExampleFailures(
                             failure, oathPath, lines.Length > 0 ? lines[0] : 0);
+                        results.Produce(failure);
                         results.Record(
                             oathPath,
                             source,

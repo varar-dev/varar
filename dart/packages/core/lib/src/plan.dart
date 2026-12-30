@@ -1,7 +1,9 @@
 import 'ast.dart';
 import 'cell_diff.dart';
+import 'comparator.dart';
 import 'diagnostics.dart';
 import 'matcher.dart';
+import 'media_type.dart';
 import 'reference.dart';
 import 'registry.dart';
 import 'sentences.dart';
@@ -103,6 +105,33 @@ final class DocString {
   final Span span;
 }
 
+/// An image block as planned (ADR 0023). [path] is the file from the project
+/// root — the target resolved against the oath; the root is the directory
+/// varar.config.json is in, and a path that starts with `../` climbs out of
+/// it. [path] is null when the target is not a relative file, [mediaType] when
+/// the extension does not say; either fails the step when it runs. [span] is
+/// the target as written: where a mismatch is anchored. [comparator] is the
+/// project's comparator for [mediaType], resolved here like a step's
+/// definition is; null when the project registered none for it.
+final class PlannedImage {
+  const PlannedImage({
+    required this.target,
+    required this.alt,
+    required this.span,
+    this.path,
+    this.mediaType,
+    this.title,
+    this.comparator,
+  });
+  final String target;
+  final String? path;
+  final String? mediaType;
+  final String alt;
+  final String? title;
+  final Span span;
+  final ComparatorRegistration? comparator;
+}
+
 final class PlannedStep {
   const PlannedStep({
     required this.text,
@@ -115,6 +144,7 @@ final class PlannedStep {
     this.docPath,
     this.dataTable,
     this.docString,
+    this.image,
   });
   final String text;
   final Span matchSpan;
@@ -135,12 +165,17 @@ final class PlannedStep {
   final Table? dataTable;
   final DocString? docString;
 
+  /// The image block after the step (ADR 0023): the handler's last argument,
+  /// and for a sensor its last comparison slot.
+  final PlannedImage? image;
+
   PlannedStep _with({
     Span? matchSpan,
     List<Object?>? args,
     String? docPath,
     Table? dataTable,
     DocString? docString,
+    PlannedImage? image,
   }) => PlannedStep(
     text: text,
     matchSpan: matchSpan ?? this.matchSpan,
@@ -152,6 +187,7 @@ final class PlannedStep {
     docPath: docPath ?? this.docPath,
     dataTable: dataTable ?? this.dataTable,
     docString: docString ?? this.docString,
+    image: image ?? this.image,
   );
 }
 
@@ -750,6 +786,25 @@ _Unit _planCandidate(Example ex, Doc doc, _PlanContext ctx, List<Diagnostic> dia
         finalSteps.add(
           step._with(
             docString: DocString(content: next.body, contentType: next.info, span: next.bodySpan),
+          ),
+        );
+      } else if (next is Image) {
+        final mediaType = mediaTypeOf(next.target);
+        finalSteps.add(
+          step._with(
+            image: PlannedImage(
+              target: next.target,
+              path:
+                  isRelativeFile(next.target)
+                      ? joinPosix(dirnamePosix(doc.path), next.target)
+                      : null,
+              mediaType: mediaType,
+              alt: next.alt,
+              title: next.title,
+              span: next.targetSpan,
+              comparator:
+                  mediaType == null ? null : findComparator(ctx.registry.comparators, mediaType),
+            ),
           ),
         );
       } else {

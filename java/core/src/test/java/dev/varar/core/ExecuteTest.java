@@ -138,8 +138,8 @@ class ExecuteTest {
                 CellDiff.CellMismatchException.class,
                 () -> Execute.collectExamples(p, silentPorts()).get(0).run().run());
         assertEquals(1, ex.cells().size());
-        assertEquals("42", ex.cells().get(0).expected());
-        assertEquals("41", ex.cells().get(0).actual());
+        assertEquals("42", ex.cells().get(0).expected().text());
+        assertEquals("41", ex.cells().get(0).actual().text());
         String source = p.doc().source();
         Span span = ex.cells().get(0).span();
         assertEquals("42", source.substring(span.startOffset(), span.endOffset()));
@@ -415,10 +415,10 @@ class ExecuteTest {
         CellDiff.CellMismatchException ex = assertThrows(
                 CellDiff.CellMismatchException.class, () -> queued.get(1).run().run());
         assertEquals(1, ex.cells().size());
-        CellDiff cell = ex.cells().get(0);
-        assertEquals("score", cell.column());
-        assertEquals("50", cell.expected());
-        assertEquals("999", cell.actual());
+        CellMismatch cell = ex.cells().get(0);
+        assertEquals("score", cell.label());
+        assertEquals("50", cell.expected().text());
+        assertEquals("999", cell.actual().text());
         String source = p.doc().source();
         assertEquals(
                 "50", source.substring(cell.span().startOffset(), cell.span().endOffset()));
@@ -451,8 +451,8 @@ class ExecuteTest {
                 CellDiff.CellMismatchException.class,
                 () -> Execute.collectExamples(p, silentPorts()).get(0).run().run());
         assertEquals(1, ex.cells().size());
-        assertEquals("VAR", ex.cells().get(0).expected());
-        assertEquals("WRONG", ex.cells().get(0).actual());
+        assertEquals("VAR", ex.cells().get(0).expected().text());
+        assertEquals("WRONG", ex.cells().get(0).actual().text());
     }
 
     @Test
@@ -498,11 +498,11 @@ class ExecuteTest {
         CellDiff.CellMismatchException ex = assertThrows(
                 CellDiff.CellMismatchException.class,
                 () -> Execute.collectExamples(p, silentPorts()).get(0).run().run());
-        CellDiff diff = ex.cells().get(0);
-        assertEquals("doc string", diff.column());
+        CellMismatch diff = ex.cells().get(0);
+        assertEquals("doc string", diff.label());
         // Quoted, so a whitespace-only difference stays visible.
-        assertEquals("\"Hello, world!\\n\"", diff.expected());
-        assertEquals("\"Goodbye!\\n\"", diff.actual());
+        assertEquals("\"Hello, world!\\n\"", diff.expected().text());
+        assertEquals("\"Goodbye!\\n\"", diff.actual().text());
     }
 
     @Test

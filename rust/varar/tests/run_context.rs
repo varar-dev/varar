@@ -95,6 +95,7 @@ fn run(source: &str) -> (Result<(), StepFailure>, Vec<String>) {
         })),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     let result = collect_examples(&p, &ports)[0].run();
     let log = log.take();
@@ -191,6 +192,7 @@ fn group_seen(group: Option<&str>) -> Option<String> {
         })),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     collect_examples(&p, &ports)[0].run().unwrap();
     seen.take()

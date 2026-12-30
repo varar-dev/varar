@@ -1,6 +1,7 @@
 package dev.varar.core;
 
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -18,10 +19,8 @@ final class FailureAnchor {
 
     static Span anchor(Throwable error, Span fallback) {
         if (CellDiff.isCellMismatchException(error)) {
-            for (CellDiff c : ((CellDiff.CellMismatchException) error).cells()) {
-                if (!c.ok()) return c.span();
-            }
-            return fallback;
+            List<CellMismatch> cells = ((CellDiff.CellMismatchException) error).cells();
+            return cells.isEmpty() ? fallback : cells.get(0).span();
         }
         return fallback;
     }

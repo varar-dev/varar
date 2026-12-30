@@ -6,6 +6,7 @@ import dev.varar.core.Parse;
 import dev.varar.core.Plan;
 import dev.varar.core.Reference;
 import dev.varar.core.Registry;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -79,8 +80,21 @@ public final class Run {
      */
     public static List<ExampleRun> examplesWithRuns(
             Plan.ExecutionPlan plan, Execute.StateContexts contexts, Execute.Reporter reporter) {
-        List<Execute.QueuedExample> queued = Execute.collectExamples(
-                plan, new Execute.ExecutePorts(reporter, contexts.createContext(), contexts.releaseContext(), null));
+        return examplesWithRuns(plan, contexts, reporter, null);
+    }
+
+    /**
+     * As {@link #examplesWithRuns(Plan.ExecutionPlan, Execute.StateContexts, Execute.Reporter)},
+     * in a project: {@code root} is the directory varar.config.json is in, and an image block's
+     * file (ADR 0023) is resolved against it, so the project's comparator gets a path it can open.
+     */
+    public static List<ExampleRun> examplesWithRuns(
+            Plan.ExecutionPlan plan, Execute.StateContexts contexts, Execute.Reporter reporter, Path root) {
+        Execute.ExecutePorts ports = Execute.ExecutePorts.of(reporter, contexts, null);
+        if (root != null) {
+            ports = ports.withResolveImage(path -> root.resolve(path).toString());
+        }
+        List<Execute.QueuedExample> queued = Execute.collectExamples(plan, ports);
         List<Plan.PlannedExample> examples = plan.examples();
         List<ExampleRun> runs = new ArrayList<>(queued.size());
         for (int i = 0; i < queued.size(); i++) {

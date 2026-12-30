@@ -64,6 +64,18 @@ type Fence struct {
 }
 
 // ThematicBreak is a thematic break (`---`/`***`/`___`).
+// Image is a paragraph that is nothing but one image (ADR 0023): the slot of
+// the step before it. Target is the destination as written, without `<…>`;
+// TargetSpan is where it sits in the source. Title is nil when the image has
+// none.
+type Image struct {
+	Span       Span
+	Alt        string
+	Target     string
+	TargetSpan Span
+	Title      *string
+}
+
 type ThematicBreak struct {
 	Span Span
 }
@@ -90,6 +102,7 @@ func (l ListItem) blockSpan() Span      { return l.Span }
 func (b Blockquote) blockSpan() Span    { return b.Span }
 func (t Table) blockSpan() Span         { return t.Span }
 func (f Fence) blockSpan() Span         { return f.Span }
+func (i Image) blockSpan() Span         { return i.Span }
 func (t ThematicBreak) blockSpan() Span { return t.Span }
 func (c Comment) blockSpan() Span       { return c.Span }
 

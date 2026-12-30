@@ -16,6 +16,8 @@ use ::varar::{Registry, Steps};
 
 // Step files carry the `.steps.` infix every other port's do, which Rust's
 // module resolver does not derive from the module name — hence `#[path]`.
+#[path = "bar_chart.steps.rs"]
+pub mod bar_chart;
 #[path = "deep_thought.steps.rs"]
 pub mod deep_thought;
 #[path = "hello_varar.steps.rs"]
@@ -26,6 +28,8 @@ pub mod library;
 pub mod returns;
 #[path = "roman_numerals.steps.rs"]
 pub mod roman_numerals;
+#[path = "svg_comparator.steps.rs"]
+pub mod svg_comparator;
 #[path = "tables_and_docstrings.steps.rs"]
 pub mod tables_and_docstrings;
 #[path = "yahtzee.steps.rs"]
@@ -49,6 +53,8 @@ pub struct Ctx {
     pub pharmacy: Pharmacy,
     pub item: String,
     pub order: Order,
+    // bar-chart
+    pub sales: Vec<i64>,
 }
 
 /// The combined registry for all oaths.
@@ -61,6 +67,8 @@ pub fn build_registry() -> Registry {
     roman_numerals::register(&mut s);
     library::register(&mut s);
     returns::register(&mut s);
+    bar_chart::register(&mut s);
+    svg_comparator::register(&mut s);
     s.into_registry()
 }
 

@@ -5,8 +5,8 @@
 
 use varar_core::json_value::parse_json_value;
 use varar_core::result::{
-    AnchorRange, CellFailure, ExampleFailure, ExampleResult, OathResults, ReferencedDocument,
-    Status, to_wire_json,
+    AnchorRange, CellDifference, CellFailure, ExampleFailure, ExampleResult, OathResults,
+    ReferencedDocument, Status, to_wire_json,
 };
 
 fn results() -> OathResults {
@@ -35,7 +35,10 @@ fn results() -> OathResults {
                     line: 14,
                     message: "expected £2.50 but was £3.00\nand the library <refused>".to_string(),
                     stack: "<stack>".to_string(),
-                    cells: Some(vec![CellFailure::new(71, 77, "£3.00")]),
+                    cells: Some(vec![CellFailure {
+                        replacement: Some("£3.00".to_string()),
+                        ..CellFailure::new(71, 77, "£3.00")
+                    }]),
                     anchor: Some(AnchorRange { from: 60, to: 90 }),
                     doc_path: None,
                 }),
@@ -107,6 +110,61 @@ fn results() -> OathResults {
                 status: Status::Skipped,
                 lines: vec![31, 32],
                 failure: None,
+                release_failures: Vec::new(),
+            },
+            // An image that differs (ADR 0023): the cell's actual side is a
+            // file the run produced, and so is the picture of the difference.
+            ExampleResult {
+                name: "The reading room looks like this".to_string(),
+                status: Status::Failed,
+                lines: vec![35, 37],
+                failure: Some(ExampleFailure {
+                    line: 35,
+                    message: "image: expected varar/images/reading-room.png but was .varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)".to_string(),
+                    stack: "<stack>".to_string(),
+                    cells: Some(vec![CellFailure {
+                        from: 120,
+                        to: 162,
+                        actual: ".varar/artifacts/varar/library.md/37-actual.png".to_string(),
+                        replacement: None,
+                        media_type: Some("image/png".to_string()),
+                        difference: Some(CellDifference {
+                            summary: "128 of 4480 pixels differ".to_string(),
+                            path: Some(
+                                ".varar/artifacts/varar/library.md/37-difference.png".to_string(),
+                            ),
+                            media_type: Some("image/png".to_string()),
+                        }),
+                    }]),
+                    anchor: Some(AnchorRange { from: 120, to: 162 }),
+                    doc_path: None,
+                }),
+                release_failures: Vec::new(),
+            },
+            // A difference in words alone.
+            ExampleResult {
+                name: "The floor plan looks like this".to_string(),
+                status: Status::Failed,
+                lines: vec![41, 43],
+                failure: Some(ExampleFailure {
+                    line: 41,
+                    message: "image: expected varar/images/floor-plan.svg but was .varar/artifacts/varar/library.md/43-actual.svg (the files differ)".to_string(),
+                    stack: "<stack>".to_string(),
+                    cells: Some(vec![CellFailure {
+                        from: 200,
+                        to: 240,
+                        actual: ".varar/artifacts/varar/library.md/43-actual.svg".to_string(),
+                        replacement: None,
+                        media_type: Some("image/svg+xml".to_string()),
+                        difference: Some(CellDifference {
+                            summary: "the files differ".to_string(),
+                            path: None,
+                            media_type: None,
+                        }),
+                    }]),
+                    anchor: Some(AnchorRange { from: 200, to: 240 }),
+                    doc_path: None,
+                }),
                 release_failures: Vec::new(),
             },
         ],

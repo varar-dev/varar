@@ -11,6 +11,7 @@ from pathlib import Path
 
 from varar_core.result import (
     AnchorRange,
+    CellDifference,
     CellFailure,
     ExampleFailure,
     ExampleResult,
@@ -44,7 +45,7 @@ RESULTS = OathResults(
                 line=14,
                 message="expected £2.50 but was £3.00\nand the library <refused>",
                 stack="<stack>",
-                cells=(CellFailure(from_=71, to=77, actual="£3.00"),),
+                cells=(CellFailure(from_=71, to=77, actual="£3.00", replacement="£3.00"),),
                 anchor=AnchorRange(from_=60, to=90),
             ),
         ),
@@ -98,6 +99,60 @@ RESULTS = OathResults(
         # The run picked a group this example is not in (ADR 0020): it did not
         # run, so it has neither failure nor release_failures.
         ExampleResult(name="Lea borrowed *Persuasion*", status="skipped", lines=(31, 32)),
+        # An image that differs (ADR 0023): actual is the path of the file the
+        # returned image was written to, which media_type says; difference says
+        # how the two differ, and names a picture of it when there is one.
+        ExampleResult(
+            name="The reading room looks like this",
+            status="failed",
+            lines=(35, 37),
+            failure=ExampleFailure(
+                line=35,
+                message=(
+                    "image: expected varar/images/reading-room.png but was "
+                    ".varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)"
+                ),
+                stack="<stack>",
+                cells=(
+                    CellFailure(
+                        from_=120,
+                        to=162,
+                        actual=".varar/artifacts/varar/library.md/37-actual.png",
+                        media_type="image/png",
+                        difference=CellDifference(
+                            summary="128 of 4480 pixels differ",
+                            path=".varar/artifacts/varar/library.md/37-difference.png",
+                            media_type="image/png",
+                        ),
+                    ),
+                ),
+                anchor=AnchorRange(from_=120, to=162),
+            ),
+        ),
+        # A difference with no picture of it: a summary alone.
+        ExampleResult(
+            name="The floor plan looks like this",
+            status="failed",
+            lines=(41, 43),
+            failure=ExampleFailure(
+                line=41,
+                message=(
+                    "image: expected varar/images/floor-plan.svg but was "
+                    ".varar/artifacts/varar/library.md/43-actual.svg (the files differ)"
+                ),
+                stack="<stack>",
+                cells=(
+                    CellFailure(
+                        from_=200,
+                        to=240,
+                        actual=".varar/artifacts/varar/library.md/43-actual.svg",
+                        media_type="image/svg+xml",
+                        difference=CellDifference(summary="the files differ"),
+                    ),
+                ),
+                anchor=AnchorRange(from_=200, to=240),
+            ),
+        ),
     ),
 )
 

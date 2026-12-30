@@ -312,6 +312,7 @@ class ScannerTest {
             case Blockquote bq -> "blockquote";
             case Table t -> "table";
             case Fence f -> "fence";
+            case Ast.Image i -> "image";
             case ThematicBreak t -> "thematic_break";
             case Ast.Comment c -> "comment";
         };

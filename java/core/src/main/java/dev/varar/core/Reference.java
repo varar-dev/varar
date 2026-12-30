@@ -94,7 +94,7 @@ public final class Reference {
                 .replace(' ', '-');
     }
 
-    private static String dirnamePosix(String path) {
+    static String dirnamePosix(String path) {
         int i = path.lastIndexOf('/');
         return i == -1 ? "" : path.substring(0, i);
     }

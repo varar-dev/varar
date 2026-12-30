@@ -1,7 +1,7 @@
 //! Port of `DocStringDiffTest.java` / `doc-string-diff.test.ts`.
 
-use varar_core::cell_diff::CellDiff;
-use varar_core::doc_string_diff::{DOC_STRING_COLUMN, compare_doc_string};
+use varar_core::cell_diff::CellMismatch;
+use varar_core::doc_string_diff::{DOC_STRING_LABEL, compare_doc_string};
 use varar_core::error::StepError;
 use varar_core::span::Span;
 use varar_core::value::Value;
@@ -32,16 +32,15 @@ fn compare_doc_string_different_content_returns_a_cell_labelled_doc_string() {
     let diff = compare_doc_string(Some(&Value::from("bye\n")), "hello\n", SPAN)
         .unwrap()
         .unwrap();
-    assert_eq!(DOC_STRING_COLUMN, diff.column);
+    assert_eq!(DOC_STRING_LABEL, diff.label);
     assert_eq!(SPAN, diff.span);
-    assert_eq!("\"hello\\n\"", diff.expected);
-    assert_eq!("\"bye\\n\"", diff.actual);
-    assert!(!diff.ok);
+    assert_eq!("\"hello\\n\"", diff.expected.text);
+    assert_eq!("\"bye\\n\"", diff.actual.text);
 }
 
 #[test]
 fn a_doc_string_cell_reads_like_any_other_cell_mismatch() {
-    let diff: CellDiff = compare_doc_string(Some(&Value::from("bye\n")), "hello\n", SPAN)
+    let diff: CellMismatch = compare_doc_string(Some(&Value::from("bye\n")), "hello\n", SPAN)
         .unwrap()
         .unwrap();
     assert_eq!(

@@ -376,9 +376,9 @@ def test_returning_header_bound_row_mismatch_raises_cell_mismatch_error() -> Non
     assert is_cell_mismatch_error(caught)
     cells = caught.cells
     assert len(cells) == 1
-    assert cells[0].column == "score"
-    assert cells[0].expected == "50"
-    assert cells[0].actual == "999"
+    assert cells[0].label == "score"
+    assert cells[0].expected.text == "50"
+    assert cells[0].actual.text == "999"
     # span points at the '50' cell text in the source
     assert source[cells[0].span.start_offset : cells[0].span.end_offset] == "50"
 
@@ -447,8 +447,8 @@ def test_whole_table_sensor_returning_mismatched_table_raises_cell_mismatch_erro
     assert is_cell_mismatch_error(caught)
     cells = caught.cells
     assert len(cells) == 1
-    assert cells[0].expected == "VAR"
-    assert cells[0].actual == "WRONG"
+    assert cells[0].expected.text == "VAR"
+    assert cells[0].actual.text == "WRONG"
     assert TABLE_DOC[cells[0].span.start_offset : cells[0].span.end_offset] == "VAR"
 
 
@@ -496,10 +496,10 @@ def test_doc_string_sensor_returning_different_string_raises_cell_mismatch_error
         caught = e
     assert is_cell_mismatch_error(caught)
     cell = caught.cells[0]
-    assert cell.column == "doc string"
+    assert cell.label == "doc string"
     # JSON-quoted, so a whitespace-only difference stays visible.
-    assert cell.expected == '"Hello, world!\\n"'
-    assert cell.actual == '"Goodbye!\\n"'
+    assert cell.expected.text == '"Hello, world!\\n"'
+    assert cell.actual.text == '"Goodbye!\\n"'
     assert DOCSTRING_DOC[cell.span.start_offset : cell.span.end_offset] == "Hello, world!\n"
 
 

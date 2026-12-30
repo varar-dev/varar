@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import {
-  type CellDiff,
+  type CellMismatch,
   type CellMismatchError,
   isCellMismatchError,
   ReturnShapeError,
@@ -364,9 +364,9 @@ each row lists the dice, the category and the score:
   expect(isCellMismatchError(caught)).toBe(true)
   const cells = (caught as CellMismatchError).cells
   expect(cells).toHaveLength(1)
-  expect(cells[0]?.column).toBe('score')
-  expect(cells[0]?.expected).toBe('50')
-  expect(cells[0]?.actual).toBe('999')
+  expect(cells[0]?.label).toBe('score')
+  expect(cells[0]?.expected.text).toBe('50')
+  expect(cells[0]?.actual.text).toBe('999')
   expect(source.slice(cells[0]!.span.startOffset, cells[0]!.span.endOffset)).toBe('50')
 })
 
@@ -438,8 +438,8 @@ test('a whole-table sensor returning a mismatched table throws CellMismatchError
   expect(isCellMismatchError(caught)).toBe(true)
   const cells = (caught as CellMismatchError).cells
   expect(cells).toHaveLength(1)
-  expect(cells[0]?.expected).toBe('VAR')
-  expect(cells[0]?.actual).toBe('WRONG')
+  expect(cells[0]?.expected.text).toBe('VAR')
+  expect(cells[0]?.actual.text).toBe('WRONG')
   expect(source.slice(cells[0]!.span.startOffset, cells[0]!.span.endOffset)).toBe('VAR')
 })
 
@@ -494,11 +494,11 @@ test('a doc-string sensor returning a different string throws CellMismatchError 
     caught = e
   }
   expect(isCellMismatchError(caught)).toBe(true)
-  const cell = (caught as CellMismatchError).cells[0] as CellDiff
-  expect(cell.column).toBe('doc string')
+  const cell = (caught as CellMismatchError).cells[0] as CellMismatch
+  expect(cell.label).toBe('doc string')
   // JSON-quoted, so a whitespace-only difference stays visible.
-  expect(cell.expected).toBe('"Hello, world!\\n"')
-  expect(cell.actual).toBe('"Goodbye!\\n"')
+  expect(cell.expected).toEqual({ value: 'Hello, world!\n', text: '"Hello, world!\\n"' })
+  expect(cell.actual).toEqual({ value: 'Goodbye!\n', text: '"Goodbye!\\n"' })
   expect(source.slice(cell.span.startOffset, cell.span.endOffset)).toBe('Hello, world!\n')
 })
 

@@ -94,7 +94,7 @@ public final class Structurer {
      */
     public static Ast.Doc structure(String path, String source, List<Ast.Block> blocks, Span.LineIndex lineStarts) {
         List<Ast.Example> examples = new ArrayList<>();
-        List<Ast.TableOrFence> orphanAttachments = new ArrayList<>();
+        List<Ast.Attachment> orphanAttachments = new ArrayList<>();
         List<Ast.Heading> headings = new ArrayList<>();
         List<ScopeEntry> scopeStack = new ArrayList<>();
         TagState tagState = new TagState();
@@ -109,7 +109,10 @@ public final class Structurer {
 
         for (Ast.Block block : blocks) {
             // A tag comment followed by a table, a fence or a `---` tags nothing.
-            if (block instanceof Ast.Table || block instanceof Ast.Fence || block instanceof Ast.ThematicBreak) {
+            if (block instanceof Ast.Table
+                    || block instanceof Ast.Fence
+                    || block instanceof Ast.Image
+                    || block instanceof Ast.ThematicBreak) {
                 tagState.settle(Ast.TagTarget.NOTHING, null);
             }
             if (block instanceof Ast.Comment comment) {
@@ -146,7 +149,7 @@ public final class Structurer {
                 lastExampleIdx = examples.size() - 1;
                 attachmentOpen = true;
                 delimiterPending = false;
-            } else if (block instanceof Ast.TableOrFence attachment) {
+            } else if (block instanceof Ast.Attachment attachment) {
                 if (attachmentOpen && lastExampleIdx >= 0) {
                     Ast.Example prev = examples.get(lastExampleIdx);
                     Span blockSpan = spanOf(block);
@@ -196,6 +199,7 @@ public final class Structurer {
             case Ast.Blockquote b -> b.span();
             case Ast.Table t -> t.span();
             case Ast.Fence f -> f.span();
+            case Ast.Image i -> i.span();
             case Ast.ThematicBreak t -> t.span();
             case Ast.Comment c -> c.span();
         };

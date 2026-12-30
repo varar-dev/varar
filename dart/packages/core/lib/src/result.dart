@@ -4,12 +4,53 @@
 
 /// One mismatched CELL as a source-offset range plus the runtime value.
 final class CellFailure {
-  const CellFailure({required this.from, required this.to, required this.actual});
+  const CellFailure({
+    required this.from,
+    required this.to,
+    required this.actual,
+    this.replacement,
+    this.mediaType,
+    this.difference,
+  });
   final int from;
   final int to;
   final String actual;
 
-  Map<String, Object?> toJson() => {'from': from, 'to': to, 'actual': actual};
+  /// The exact text to put between [from] and [to] for the cell to pass (ADR
+  /// 0024). Null when the producer cannot say it in the oath's notation, and
+  /// for a file, which is accepted by copying it.
+  final String? replacement;
+
+  /// Set when the actual side is a file (ADR 0023): [actual] is then its path,
+  /// relative to the directory the oath path is relative to.
+  final String? mediaType;
+
+  /// How the two sides differ.
+  final CellDifference? difference;
+
+  Map<String, Object?> toJson() => {
+    'from': from,
+    'to': to,
+    'actual': actual,
+    if (replacement != null) 'replacement': replacement,
+    if (mediaType != null) 'mediaType': mediaType,
+    if (difference != null) 'difference': difference!.toJson(),
+  };
+}
+
+/// How a cell's two sides differ: in words, and optionally as a file (a
+/// picture of the difference between two images).
+final class CellDifference {
+  const CellDifference({required this.summary, this.path, this.mediaType});
+  final String summary;
+  final String? path;
+  final String? mediaType;
+
+  Map<String, Object?> toJson() => {
+    'summary': summary,
+    if (path != null) 'path': path,
+    if (mediaType != null) 'mediaType': mediaType,
+  };
 }
 
 /// What failed: a step's failure, or a release error (ADR 0021). A release

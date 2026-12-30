@@ -192,6 +192,9 @@ class ConformanceTest {
             case "34-tagged-empty-oath" -> List.of(new dev.varar.conformance.bundle34.TotalSteps());
             case "35-soft-line-breaks" -> List.of(new dev.varar.conformance.bundle35.CoachSteps());
             case "36-example-without-sensor" -> List.of(new dev.varar.conformance.bundle36.TotalSteps());
+            case "37-image-comparison" -> List.of(new dev.varar.conformance.bundle37.ShapesSteps());
+            case "38-comparator-wildcard" -> List.of(new dev.varar.conformance.bundle38.ShapesSteps());
+            case "39-replacement" -> List.of(new dev.varar.conformance.bundle39.ReplacementSteps());
             default -> throw new IllegalStateException("No Java step fixture registered for bundle " + bundleName);
         };
     }

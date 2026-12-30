@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { glob as nativeGlob } from 'node:fs/promises'
 import { dirname, matchesGlob, relative, resolve } from 'node:path'
 import type { FileSystem } from './file-system.ts'
@@ -37,6 +37,10 @@ export function createNodeFileSystem(root: string): FileSystem {
       // A group's selection file may live in a directory nobody has made yet.
       mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, content, 'utf8')
+    },
+    async copy(from, to) {
+      mkdirSync(dirname(to), { recursive: true })
+      copyFileSync(from, to)
     },
     matches(path, globs) {
       // Globs are cwd-relative; relativise the (absolute) path before matching.

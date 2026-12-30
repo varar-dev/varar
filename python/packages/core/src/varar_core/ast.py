@@ -109,6 +109,27 @@ class Fence:
 
 
 @dataclass(frozen=True, slots=True)
+class Image:
+    """A paragraph that is nothing but one image (ADR 0023): the slot of the
+    step before it. ``target`` is the destination as written, without ``<…>``;
+    ``target_span`` is where it sits in the source.
+    """
+
+    kind: str = "image"
+    span: Span | None = None
+    alt: str = ""
+    target: str = ""
+    target_span: Span | None = None
+    title: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.span is None:
+            raise TypeError("span is required")
+        if self.target_span is None:
+            raise TypeError("target_span is required")
+
+
+@dataclass(frozen=True, slots=True)
 class ThematicBreak:
     kind: str = "thematic_break"
     span: Span | None = None
@@ -133,7 +154,9 @@ class Comment:
             raise TypeError("span is required")
 
 
-Block = Union[Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak, Comment]
+Block = Union[
+    Heading, Paragraph, ListItem, Blockquote, Table, Fence, Image, ThematicBreak, Comment
+]
 
 
 # A comment whose whole content is `@name` tokens (ADR 0020), and what the
@@ -178,7 +201,7 @@ class Doc:
     path: str = ""
     source: str = ""
     examples: tuple[Example, ...] = ()
-    orphan_attachments: tuple[Union[Table, Fence], ...] = ()
+    orphan_attachments: tuple[Union[Table, Fence, Image], ...] = ()
     # Every heading in the document, in source order — the same blocks the
     # scanner produced. The planner reads them to tell whether a reference's
     # anchor names exactly one heading (ADR 0016).

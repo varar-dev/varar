@@ -48,7 +48,7 @@ type StepDefinition struct {
 //   - a duplicate step expression;
 //   - an expression that does not compile — notably one naming a parameter
 //     type nobody declares.
-func BuildRegistry(parameterTypes []ParameterTypeDefinition, steps []StepDefinition) (Registry, error) {
+func BuildRegistry(parameterTypes []ParameterTypeDefinition, steps []StepDefinition, comparators []ComparatorRegistration) (Registry, error) {
 	base := CreateRegistry()
 	registry := base
 	declaredAt := make(map[string]string, len(parameterTypes))
@@ -80,6 +80,29 @@ func BuildRegistry(parameterTypes []ParameterTypeDefinition, steps []StepDefinit
 			return base, err
 		}
 	}
+	// A media type has one comparator for the whole project too (ADR 0023).
+	registeredAt := make(map[string]string, len(comparators))
+	for _, comparator := range comparators {
+		at := sourceLocation(comparator.SourceFile, comparator.SourceLine)
+		if !isMediaTypePattern(comparator.MediaType) {
+			return base, &RegistryError{
+				Kind: ErrComparator,
+				Message: fmt.Sprintf(
+					"comparator for %q%s: a comparator is registered for a media type (image/png) or a whole type (image/*)",
+					comparator.MediaType, prefixed(" at ", at)),
+			}
+		}
+		if first, duplicate := registeredAt[comparator.MediaType]; duplicate {
+			return base, &RegistryError{
+				Kind: ErrComparator,
+				Message: fmt.Sprintf(
+					"duplicate comparator for %s%s: a media type has one comparator for the whole project",
+					comparator.MediaType, bothLocations(first, at)),
+			}
+		}
+		registeredAt[comparator.MediaType] = at
+	}
+	registry.Comparators = append([]ComparatorRegistration{}, comparators...)
 	for _, step := range steps {
 		for _, name := range ParameterTypeNames(step.Expression) {
 			if _, custom := declaredAt[name]; !custom && !isBuiltinParameterType(name) {

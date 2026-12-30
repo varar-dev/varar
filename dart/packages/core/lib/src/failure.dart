@@ -1,3 +1,4 @@
+import 'cell_diff.dart';
 import 'errors.dart';
 import 'release.dart';
 import 'result.dart';
@@ -15,8 +16,7 @@ ExampleFailure toFailure(Object error, String oathPath, int fallbackLine) {
     stack: '$error\n${error.stackTrace}'.trimRight(),
     cells: [
       if (cause is CellMismatchError)
-        for (final c in cause.cells)
-          if (!c.ok) CellFailure(from: c.span.startOffset, to: c.span.endOffset, actual: c.actual),
+        for (final c in cause.cells) cellFailure(c),
     ],
     anchor: (error.anchor.startOffset, error.anchor.endOffset),
     docPath: error.docPath,
@@ -43,3 +43,39 @@ ExampleFailure toFailure(Object error, String oathPath, int fallbackLine) {
       ),
   ],
 );
+
+/// A mismatched cell as the run result has it (ADR 0023): the media type when
+/// the actual side is a file — `actual` is then its path — and how the two
+/// sides differ.
+CellFailure cellFailure(CellMismatch c) {
+  final difference = c.difference;
+  return CellFailure(
+    from: c.span.startOffset,
+    to: c.span.endOffset,
+    actual: c.actual.text,
+    replacement: c.replacement,
+    mediaType: c.actualFile?.mediaType,
+    difference:
+        difference == null
+            ? null
+            : CellDifference(
+              summary: difference.summary,
+              path: difference.file?.path,
+              mediaType: difference.file?.mediaType,
+            ),
+  );
+}
+
+/// The files a failure produced (ADR 0023): each mismatched image's actual
+/// side, and the picture of its difference when there is one. The shell writes
+/// them, relative to the project root.
+List<FileContent> producedFiles(Object? error) {
+  final cause = error is StepFailure ? error.error : error;
+  if (cause is! CellMismatchError) return const [];
+  return [
+    for (final c in cause.cells) ...[
+      if (c.actualFile case final file?) file,
+      if (c.difference?.file case final file?) file,
+    ],
+  ];
+}

@@ -3,7 +3,9 @@
 require 'cucumber/cucumber_expressions/cucumber_expression'
 require 'cucumber/cucumber_expressions/parameter_type'
 require 'cucumber/cucumber_expressions/parameter_type_registry'
+require 'varar/core/cell_diff'
 require 'varar/core/step_index'
+require 'varar/core/comparator'
 
 module Varar
   module Core
@@ -18,7 +20,13 @@ module Varar
     # A registry of step definitions plus the shared cucumber ParameterTypeRegistry
     # and per-type display formatters (kept beside it because ParameterType
     # can't carry one). Port of registry.ts.
-    Registry = Data.define(:steps, :parameter_types, :formats)
+    # +comparators+ are the project's comparators (ADR 0023), in registration
+    # order.
+    Registry = Data.define(:steps, :parameter_types, :formats, :comparators) do
+      def initialize(steps:, parameter_types:, formats:, comparators: [])
+        super
+      end
+    end
 
     # A parameter type as a step file declared it: the type, plus where.
     ParameterTypeDefinition = Data.define(:name, :regexp, :parse, :format, :source_file, :source_line) do
@@ -57,10 +65,30 @@ module Varar
           Registry.new(
             steps: [],
             parameter_types: Cucumber::CucumberExpressions::ParameterTypeRegistry.new,
-            formats: {}
+            formats: BUILTIN_FORMATS
           )
         )
       end
+
+      # How a {string} is written: in double quotes, in single quotes when the
+      # text has a double quote and no single one, and with the double quotes
+      # escaped when it has both.
+      def format_string(value)
+        text = value.to_s
+        return "\"#{text}\"" unless text.include?('"')
+        return "'#{text}'" unless text.include?("'")
+
+        "\"#{text.gsub('"', '\\\\"')}\""
+      end
+
+      # cucumber-expressions' own types have no formatter; these write a value
+      # the way the oath does, so a mismatch on one can be accepted (ADR 0024).
+      BUILTIN_FORMATS = {
+        'int' => ->(value) { CellDiffs.render_cell_value(value) },
+        'float' => ->(value) { CellDiffs.render_cell_value(value) },
+        'word' => ->(value) { CellDiffs.render_cell_value(value) },
+        'string' => ->(value) { Registries.format_string(value) }
+      }.freeze
 
       # Seed Varar's own built-in parameter types (beyond cucumber-expressions'
       # int/float/string/word). Shared by every port so oaths match
@@ -127,7 +155,12 @@ module Varar
       # pins): a name declared twice, a name that redeclares a built-in, and a
       # step naming a type nobody declared. Parameter-type errors are reported
       # before step errors.
-      def build_registry(parameter_types:, steps:)
+      #
+      # A media type has one comparator for the whole project too (ADR 0023): a
+      # registration that is no media type (`image/png`) or whole type
+      # (`image/*`), and a media type registered twice, are errors — reported
+      # after parameter-type errors and before step errors.
+      def build_registry(parameter_types:, steps:, comparators: [])
         registry = create_registry
         declared = {}
         parameter_types.each do |type|
@@ -137,6 +170,12 @@ module Varar
             registry, name: type.name, regexp: type.regexp, parse: type.parse, format: type.format
           )
         end
+        registered = {}
+        comparators.each do |comparator|
+          check_comparator(comparator, registered[comparator.media_type])
+          registered[comparator.media_type] = comparator
+        end
+        registry = registry.with(comparators: comparators.dup.freeze)
         steps.reduce(registry) do |acc, step|
           add_step(
             acc,
@@ -147,6 +186,17 @@ module Varar
             kind: step.kind
           )
         end
+      end
+
+      def check_comparator(comparator, earlier)
+        unless Comparators.media_type_pattern?(comparator.media_type)
+          raise "comparator for \"#{comparator.media_type}\" at #{comparator.at}: a comparator is " \
+                'registered for a media type (image/png) or a whole type (image/*)'
+        end
+        return unless earlier
+
+        raise "duplicate comparator for #{comparator.media_type} at #{earlier.at} and #{comparator.at}: " \
+              'a media type has one comparator for the whole project'
       end
 
       # A parameter type's name is declared once for the whole project

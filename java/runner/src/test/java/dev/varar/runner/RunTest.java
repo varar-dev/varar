@@ -76,8 +76,8 @@ class RunTest {
         CellDiff.CellMismatchException e = assertThrows(
                 CellDiff.CellMismatchException.class, () -> runs.get(0).run().run());
         assertEquals(1, e.cells().size());
-        assertEquals("3", e.cells().get(0).actual());
-        assertEquals("4", e.cells().get(0).expected());
+        assertEquals("3", e.cells().get(0).actual().text());
+        assertEquals("4", e.cells().get(0).expected().text());
     }
 
     @Test

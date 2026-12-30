@@ -34,7 +34,14 @@ module Varar
             expression_source_line: step['sourceLine'], handler: ->(*) {}, kind: step['kind']
           )
         end
-        Registries.build_registry(parameter_types: parameter_types, steps: steps)
+        # Absent in the cases that are not about comparators (ADR 0023).
+        comparators = (kase['comparators'] || []).map do |comparator|
+          ComparatorRegistration.new(
+            media_type: comparator['mediaType'], compare: ->(*) {},
+            source_file: comparator['sourceFile'], source_line: comparator['sourceLine']
+          )
+        end
+        Registries.build_registry(parameter_types: parameter_types, steps: steps, comparators: comparators)
       end
 
       # Zero cases would pass by defining no example.

@@ -24,6 +24,9 @@ module Varar
         @examples = {}
         # Per oath: the other documents its steps were spliced in from (ADR 0016).
         @documents = {}
+        # The files failures produced (ADR 0023): each mismatched image as the
+        # sensor returned it, and a picture of the difference.
+        @produced = []
       end
 
       # `<root>/.varar/<oath_path>.json` — the file the LSP watches. A run that
@@ -69,10 +72,26 @@ module Varar
         (@documents[oath_path] ||= {}).merge!(referenced_sources)
       end
 
+      # Keeps the files a failure produced (Core::Failures.produced_files), to
+      # be written with the results: the run result names them by path,
+      # relative to the root, so they are written beside it.
+      def produce(error)
+        @produced.concat(Core::Failures.produced_files(error))
+      end
+
+      def write_produced(root)
+        @produced.shift(@produced.length).each do |file|
+          out = File.join(root, file.path)
+          FileUtils.mkdir_p(File.dirname(out))
+          File.binwrite(out, file.bytes)
+        end
+      end
+
       # Writes what has been recorded for `oath_path` and forgets it. Passing
       # oaths are written too — a stale file would keep a diagnostic on screen
       # that the run has just cleared.
       def flush(root, oath_path)
+        write_produced(root)
         recorded = @examples.delete(oath_path)
         return nil if recorded.nil? || recorded.empty?
 
@@ -92,6 +111,7 @@ module Varar
       # Writes every oath still held — for a runner with no per-file completion hook.
       def flush_all(root)
         @examples.keys.to_a.each { |oath_path| flush(root, oath_path) }
+        write_produced(root)
       end
     end
   end

@@ -15,6 +15,23 @@ type CellFailure struct {
 	From   int    `json:"from"`
 	To     int    `json:"to"`
 	Actual string `json:"actual"`
+	// Replacement is the exact text to put between From and To for the cell to
+	// pass (ADR 0024). Nil when the producer cannot say it in the oath's
+	// notation, and for a file, which is accepted by copying it.
+	Replacement *string `json:"replacement,omitempty"`
+	// MediaType is set when the actual side is a file (ADR 0023): Actual is
+	// then its path, relative to the directory the oath path is relative to.
+	MediaType string `json:"mediaType,omitempty"`
+	// Difference is how the two sides differ.
+	Difference *CellDifference `json:"difference,omitempty"`
+}
+
+// CellDifference is how a cell's two sides differ: in words, and optionally as
+// a file (a picture of the difference between two images).
+type CellDifference struct {
+	Summary   string `json:"summary"`
+	Path      string `json:"path,omitempty"`
+	MediaType string `json:"mediaType,omitempty"`
 }
 
 // AnchorRange is where a failure points in the source: an offset range, To

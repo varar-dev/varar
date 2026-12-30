@@ -39,7 +39,7 @@ Reference? referenceOf(String text, String fromPath) {
   if (!filePart.endsWith('.md') || _protocol.hasMatch(filePart)) return null;
   if (filePart.startsWith('/')) return null;
   return Reference(
-    path: joinPosix(_dirnamePosix(fromPath), filePart),
+    path: joinPosix(dirnamePosix(fromPath), filePart),
     slug: _normalizeSlug(fragment),
     text: linkText,
   );
@@ -69,7 +69,7 @@ String slugify(String headingText) {
 String _normalizeSlug(String s) =>
     s.trim().toLowerCase().replaceAll(_notSlug, '').replaceAll(' ', '-');
 
-String _dirnamePosix(String path) {
+String dirnamePosix(String path) {
   final i = path.lastIndexOf('/');
   return i == -1 ? '' : path.substring(0, i);
 }

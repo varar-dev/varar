@@ -37,6 +37,7 @@ previous call. Paths are relative to the project root; lines and columns are
 | `plan_rename` | `from`, `to` | The edits a rename would make: the expression, and every sentence it matches. Writes nothing. |
 | `rename_step` | `from`, `to` | Makes those edits, and lists the files written. |
 | `accept_drift` | `path` | Records the oath's paragraphs that stopped being examples as prose in `varar.lock`. For deliberate drift only. |
+| `accept_mismatch` | `path`, `line`?, `group`? | Makes the oath say what the software did in the last test run: replaces each mismatched cell's text with the actual value, and copies an image the run produced over the one the oath points at. With `line`, only the example on that line; with `group`, the result of the run that picked that group. Returns `edits`, `copied` and `skipped`, each skipped cell with its reason. See [Accept a mismatch](/old/how-to/accept-a-mismatch/). |
 | `add_to_lock` | `path`, `line` | Records the paragraph at `line` in `varar.lock` [before any step matches it](/old/reference/examples/#recording-a-paragraph-before-its-step-exists), so it is drift until one does. Refuses a paragraph that already is an example, or that sits in a section another example references. |
 | `add_to_group` | `group`, `path`, `line`? | Adds the example at `line`, or with no line the whole oath, to a [`file` group](/old/reference/configuration/#select-file)'s selection file. Refuses a group of another kind. |
 

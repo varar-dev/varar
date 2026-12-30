@@ -61,6 +61,7 @@ var (
 	textMarshal   = reflect.TypeOf((*encoding.TextMarshaler)(nil)).Elem()
 	textUnmarshal = reflect.TypeOf((*encoding.TextUnmarshaler)(nil)).Elem()
 	valueType     = reflect.TypeOf(Value{})
+	imageType     = reflect.TypeOf(core.ImageReference{})
 	valueSlice    = reflect.TypeOf([]Value{})
 	tableType     = reflect.TypeOf([][]string{})
 	rowType       = reflect.TypeOf(map[string]string{})
@@ -72,7 +73,7 @@ var (
 // decodesFromValue reports whether t can be built from a Value — either it is a
 // Value, a Go primitive kind, or it implements ValueDecoder.
 func decodesFromValue(t reflect.Type) bool {
-	if t == valueType || t == tableType || t == rowType ||
+	if t == valueType || t == imageType || t == tableType || t == rowType ||
 		reflect.PointerTo(t).Implements(decoderType) ||
 		reflect.PointerTo(t).Implements(textUnmarshal) {
 		return true
@@ -233,6 +234,11 @@ func adapt[C any](handler any, kind core.StepKind, expression string) HandlerFun
 			expression, slots, slots, t))
 	}
 	for i := 0; i < slots; i++ {
+		if t.In(i+1) == imageType {
+			// An image slot (ADR 0023): what the sensor made is the project's
+			// comparator's to read, so it may be any type at all.
+			continue
+		}
 		if !encodesToValue(t.Out(i)) {
 			panic(fmt.Sprintf(
 				"var: %q: result %d is %s, which cannot be compared — use a Go primitive, varar.Value, or implement varar.ValueEncoder (value receiver)",
@@ -261,6 +267,10 @@ func adapt[C any](handler any, kind core.StepKind, expression string) HandlerFun
 		}
 		vs := make([]Value, slots)
 		for i := 0; i < slots; i++ {
+			if t.In(i+1) == imageType {
+				vs[i] = core.OpaqueValue(out[i].Interface())
+				continue
+			}
 			vs[i] = fromGo(out[i])
 		}
 		if slots == 1 {
@@ -297,6 +307,13 @@ func toGo(v Value, t reflect.Type, slot int) (reflect.Value, error) {
 	}
 	if t == valueType {
 		return reflect.ValueOf(v), nil
+	}
+	// The image block after the step (ADR 0023).
+	if t == imageType {
+		if image, ok := v.Any.(core.ImageReference); ok && v.Kind == core.KindOpaque {
+			return reflect.ValueOf(image), nil
+		}
+		return fail("an image")
 	}
 	// A domain type says how to read itself (the json.Unmarshaler analogue).
 	if reflect.PointerTo(t).Implements(decoderType) {

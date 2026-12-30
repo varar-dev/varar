@@ -54,6 +54,11 @@ type ExecutePorts struct {
 	// from another's, even when examples run concurrently.
 	States   func() ExampleStates
 	Observer func(StepObservation)
+	// ResolveImage turns an image's path from the workspace root into the path
+	// a comparator can open (ADR 0023). The core resolves nothing against a
+	// filesystem; a shell that knows where the project is does. Without it a
+	// comparator gets the path as planned.
+	ResolveImage func(path string) string
 }
 
 // ExampleStates creates and releases the step-file states of ONE example's run
@@ -160,6 +165,21 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 		}
 
 		var stepError *StepError
+		// The image block after the step (ADR 0023) is the handler's last
+		// argument. A target that is no file in the project fails the step.
+		var image *ImageReference
+		if step.Image != nil {
+			reference, err := imageReference(*step.Image, ports.ResolveImage)
+			if err != nil {
+				failure := attachLocation(*err, step, path)
+				observe(ports, StepObservation{ExampleIndex: exampleIndex, Ordinal: i + 1, Outcome: OutcomeFail, Error: &failure})
+				thrown = &failure
+				break
+			}
+			image = &reference
+			callArgs = append(callArgs, OpaqueValue(reference))
+		}
+
 		returned, herr := invokeResolve(step.StepDef.Handler, state, callArgs)
 		if herr != nil {
 			e := handlerStepError(*herr)
@@ -193,7 +213,7 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 			case *step.StepDef.Kind == Sensor:
 				// Header-bound rows are checked after the loop via RowChecks.
 				if ex.RowChecks == nil {
-					stepError = checkSensorReturn(step, asValuePointer(returned))
+					stepError = checkSensorReturn(step, asValuePointer(returned), image, path)
 				}
 			}
 		}
@@ -210,13 +230,7 @@ func runExample(plan ExecutionPlan, ex PlannedExample, exampleIndex int, ports E
 
 	// Header-bound row checks (deferred to after the loop).
 	if thrown == nil && ex.RowChecks != nil && len(ex.RowChecks) > 0 {
-		var bad []CellDiff
-		rowDiffs, shapeErr := compareRow(lastReturn, ex.RowChecks)
-		for _, d := range rowDiffs {
-			if !d.Ok {
-				bad = append(bad, d)
-			}
-		}
+		bad, shapeErr := compareRow(lastReturn, ex.RowChecks)
 		// Like a slotted sensor, a header-bound row step must answer the row it is
 		// bound to: no return means nothing was compared.
 		if lastReturn == nil || shapeErr != nil || len(bad) > 0 {
@@ -390,9 +404,9 @@ func truncateLabel(text string) string {
 	return text
 }
 
-func checkSensorReturn(step PlannedStep, returned *Value) *StepError {
+func checkSensorReturn(step PlannedStep, returned *Value, image *ImageReference, oathPath string) *StepError {
 	extraCount := 0
-	if step.DataTable != nil || step.DocString != nil {
+	if step.DataTable != nil || step.DocString != nil || image != nil {
 		extraCount = 1
 	}
 	slotCount := len(step.Args) + extraCount
@@ -431,12 +445,7 @@ func checkSensorReturn(step PlannedStep, returned *Value) *StepError {
 		// ParamTexts were sliced at plan time from the document the step was
 		// written in — which, for a step spliced in by a reference block, is
 		// not plan.Doc.
-		var bad []CellDiff
-		for _, d := range compareParamsWithFormats(slots[0:argCount], step.Args, step.ParamSpans, step.ParamTexts, step.Formats) {
-			if !d.Ok {
-				bad = append(bad, d)
-			}
-		}
+		bad := compareParamsWithFormats(slots[0:argCount], step.Args, step.ParamSpans, step.ParamTexts, step.Formats)
 		if len(bad) > 0 {
 			e := cellMismatchError(bad)
 			return &e
@@ -444,15 +453,9 @@ func checkSensorReturn(step PlannedStep, returned *Value) *StepError {
 	}
 
 	if step.DataTable != nil {
-		diffs, err := compareTable(&slots[argCount], *step.DataTable)
+		bad, err := compareTable(&slots[argCount], *step.DataTable)
 		if err != nil {
 			return err
-		}
-		var bad []CellDiff
-		for _, d := range diffs {
-			if !d.Ok {
-				bad = append(bad, d)
-			}
 		}
 		if len(bad) > 0 {
 			e := cellMismatchError(bad)
@@ -464,11 +467,81 @@ func checkSensorReturn(step PlannedStep, returned *Value) *StepError {
 			return err
 		}
 		if diff != nil {
-			e := cellMismatchError([]CellDiff{*diff})
+			e := cellMismatchError([]CellMismatch{*diff})
 			return &e
 		}
+	} else if image != nil {
+		return compareImage(slots[argCount], *image, *step.Image, oathPath)
 	}
 	return nil
+}
+
+// compareImage hands the image the oath points at, and what the sensor
+// returned for it, to the project's comparator. Varar compares no images
+// itself. A comparator that returns an error, or panics, fails the step as a
+// handler does.
+func compareImage(returned Value, image ImageReference, planned PlannedImage, oathPath string) (stepError *StepError) {
+	if planned.Comparator == nil {
+		e := comparatorError(fmt.Sprintf(
+			"no comparator is registered for %s (%s): Varar compares no images itself, so the project registers one",
+			image.MediaType, image.Target))
+		return &e
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			e := handlerStepError(*handlerErrorFromPanic(r))
+			stepError = &e
+		}
+	}()
+	// The sensor's return, untouched: a Go value the facade wrapped, or the
+	// Value a raw handler returned.
+	var value any = returned
+	if returned.Kind == KindOpaque {
+		value = returned.Any
+	}
+	answer, err := planned.Comparator.Compare(image, value)
+	if err != nil {
+		e := handlerStepError(HandlerError{Message: err.Error()})
+		return &e
+	}
+	if answer == nil {
+		return nil
+	}
+	e := cellMismatchError([]CellMismatch{imageMismatch(*answer, image, planned.Path, planned.Span, oathPath)})
+	return &e
+}
+
+// imageReference is the image as a comparator (or a stimulus) gets it. An
+// image block's target is a file beside varar.config.json or below it, with an
+// extension that says what it is; anything else fails the step.
+func imageReference(image PlannedImage, resolve func(string) string) (ImageReference, *StepError) {
+	if !image.HasPath {
+		name := image.Target[strings.LastIndex(image.Target, "/")+1:]
+		if name == "" {
+			name = "welcome.png"
+		}
+		e := comparatorError(fmt.Sprintf(
+			"%s is not a file beside the oath: an image block's target must be a relative path, such as ./images/%s",
+			image.Target, name))
+		return ImageReference{}, &e
+	}
+	if image.Path == ".." || strings.HasPrefix(image.Path, "../") {
+		e := comparatorError(image.Target + " is outside the project: an image block's target must be a file beside varar.config.json or below it")
+		return ImageReference{}, &e
+	}
+	if image.MediaType == "" {
+		e := comparatorError("cannot tell the media type of " + image.Target + " from its extension")
+		return ImageReference{}, &e
+	}
+	path := image.Path
+	if resolve != nil {
+		path = resolve(path)
+	}
+	reference := ImageReference{Target: image.Target, Path: path, MediaType: image.MediaType, Alt: image.Alt}
+	if image.Title != nil {
+		reference.Title = *image.Title
+	}
+	return reference, nil
 }
 
 // invokeResolve invokes the handler, normalising a returned error — and

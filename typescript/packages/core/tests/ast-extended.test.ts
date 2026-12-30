@@ -5,6 +5,7 @@ import type {
   Comment,
   Fence,
   Heading,
+  Image,
   ListItem,
   Paragraph,
   Row,
@@ -14,7 +15,7 @@ import type {
 
 test('Block includes all v1 block kinds', () => {
   expectTypeOf<Block>().toEqualTypeOf<
-    Heading | Paragraph | ListItem | Blockquote | Table | Fence | ThematicBreak | Comment
+    Heading | Paragraph | ListItem | Blockquote | Table | Fence | Image | ThematicBreak | Comment
   >()
 })
 

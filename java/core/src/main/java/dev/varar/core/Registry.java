@@ -45,12 +45,23 @@ public record Registry(
         List<StepRegistration> steps,
         ParameterTypeRegistry parameterTypes,
         List<CustomParameterType> customParameterTypes,
-        Map<String, Function<Object, String>> formats) {
+        Map<String, Function<Object, String>> formats,
+        List<Comparators.Registration> comparators) {
 
     public Registry {
         steps = List.copyOf(steps);
         customParameterTypes = List.copyOf(customParameterTypes);
         formats = Map.copyOf(formats);
+        comparators = List.copyOf(comparators);
+    }
+
+    /** A registry with no comparators (ADR 0023). */
+    public Registry(
+            List<StepRegistration> steps,
+            ParameterTypeRegistry parameterTypes,
+            List<CustomParameterType> customParameterTypes,
+            Map<String, Function<Object, String>> formats) {
+        this(steps, parameterTypes, customParameterTypes, formats, List.of());
     }
 
     /**
@@ -133,6 +144,18 @@ public record Registry(
      *     involved
      */
     public static Registry build(List<ParameterTypeDefinition> parameterTypes, List<StepDeclaration> steps) {
+        return build(parameterTypes, steps, List.of());
+    }
+
+    /**
+     * As {@link #build(List, List)}, with the project's comparators (ADR 0023). A media type has
+     * one comparator for the whole project; a wrong or duplicate one is reported after the
+     * parameter types and before the steps.
+     */
+    public static Registry build(
+            List<ParameterTypeDefinition> parameterTypes,
+            List<StepDeclaration> steps,
+            List<Comparators.Registration> comparators) {
         Registry registry = createRegistry();
         Map<String, ParameterTypeDefinition> declared = new LinkedHashMap<>();
         for (ParameterTypeDefinition definition : parameterTypes) {
@@ -168,6 +191,27 @@ public record Registry(
                         e);
             }
         }
+        Map<String, Comparators.Registration> registered = new LinkedHashMap<>();
+        for (Comparators.Registration comparator : comparators) {
+            if (!Comparators.isMediaTypePattern(comparator.mediaType())) {
+                throw new IllegalArgumentException("comparator for \"" + comparator.mediaType() + "\" at "
+                        + comparator.sourceFile() + ":" + comparator.sourceLine()
+                        + ": a comparator is registered for a media type (image/png) or a whole type (image/*)");
+            }
+            Comparators.Registration first = registered.putIfAbsent(comparator.mediaType(), comparator);
+            if (first != null) {
+                throw new IllegalArgumentException("duplicate comparator for " + comparator.mediaType() + " at "
+                        + first.sourceFile() + ":" + first.sourceLine() + " and "
+                        + comparator.sourceFile() + ":" + comparator.sourceLine()
+                        + ": a media type has one comparator for the whole project");
+            }
+        }
+        registry = new Registry(
+                registry.steps(),
+                registry.parameterTypes(),
+                registry.customParameterTypes(),
+                registry.formats(),
+                comparators);
         for (StepDeclaration step : steps) {
             try {
                 registry = addStep(
@@ -244,7 +288,29 @@ public record Registry(
         Map<String, Function<Object, String>> formats = new LinkedHashMap<>(registry.formats());
         // Mismatch display renders the value back in single-asterisk emphasis.
         formats.put("emph", value -> "*" + value + "*");
-        return new Registry(registry.steps(), registry.parameterTypes(), registry.customParameterTypes(), formats);
+        // cucumber-expressions' own types have no formatter; these write a value the way the
+        // oath does, so a mismatch on one can be accepted (ADR 0024).
+        formats.put("int", CellDiff::renderCellValue);
+        formats.put("float", CellDiff::renderCellValue);
+        formats.put("word", CellDiff::renderCellValue);
+        formats.put("string", Registry::formatString);
+        return new Registry(
+                registry.steps(),
+                registry.parameterTypes(),
+                registry.customParameterTypes(),
+                formats,
+                registry.comparators());
+    }
+
+    /**
+     * How a {@code {string}} is written: in double quotes, in single quotes when the text has a
+     * double quote and no single one, and with the double quotes escaped when it has both.
+     */
+    static String formatString(Object value) {
+        String text = String.valueOf(value);
+        if (!text.contains("\"")) return "\"" + text + "\"";
+        if (!text.contains("'")) return "'" + text + "'";
+        return "\"" + text.replace("\"", "\\\"") + "\"";
     }
 
     /**
@@ -283,7 +349,12 @@ public record Registry(
         Expression compiled = new ExpressionFactory(registry.parameterTypes()).createExpression(expression);
         List<StepRegistration> next = new ArrayList<>(registry.steps());
         next.add(new StepRegistration(expression, expressionSourceFile, expressionSourceLine, handler, compiled, kind));
-        return new Registry(next, registry.parameterTypes(), registry.customParameterTypes(), registry.formats());
+        return new Registry(
+                next,
+                registry.parameterTypes(),
+                registry.customParameterTypes(),
+                registry.formats(),
+                registry.comparators());
     }
 
     /**
@@ -346,6 +417,6 @@ public record Registry(
             next.put(name, erased);
             formats = next;
         }
-        return new Registry(registry.steps(), registry.parameterTypes(), recorded, formats);
+        return new Registry(registry.steps(), registry.parameterTypes(), recorded, formats, registry.comparators());
     }
 }

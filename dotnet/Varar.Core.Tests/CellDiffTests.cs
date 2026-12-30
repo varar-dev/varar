@@ -26,9 +26,9 @@ public class CellDiffTests
     [Fact]
     public void RowChecksOnlyTheReturnedColumns()
     {
-        var diffs = CellDiffs.CompareRow(Value.Map([new("score", Value.Of(9))]), Checks);
-        Assert.Equal(["score"], diffs.Select(d => d.Column));
-        Assert.True(diffs[0].Ok);
+        Assert.Empty(CellDiffs.CompareRow(Value.Map([new("score", Value.Of(9))]), Checks));
+        var diffs = CellDiffs.CompareRow(Value.Map([new("score", Value.Of(6))]), Checks);
+        Assert.Equal([("score", "9", "6")], diffs.Select(d => (d.Label, d.Expected.Text, d.Actual.Text)));
     }
 
     [Fact]
@@ -50,9 +50,10 @@ public class CellDiffTests
     public void TableRecordChecksOnlyTheColumnsItReturns()
     {
         var diffs = CellDiffs.CompareTable(Value.List([Rec(("after", "VAR")), Rec(("after", "BDX"))]), BeforeAfter);
+        // Only the cell that differs is answered.
         Assert.Equal(
-            [("after", "VAR", "VAR", true), ("after", "BDD", "BDX", false)],
-            diffs.Select(d => (d.Column, d.Expected, d.Actual, d.Ok)));
+            [("after", "BDD", "BDX")],
+            diffs.Select(d => (d.Label, d.Expected.Text, d.Actual.Text)));
     }
 
     [Fact]

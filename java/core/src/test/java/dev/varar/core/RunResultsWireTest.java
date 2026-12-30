@@ -37,7 +37,7 @@ class RunResultsWireTest {
                                         14,
                                         "expected £2.50 but was £3.00\nand the library <refused>",
                                         "<stack>",
-                                        List.of(new Result.CellFailure(71, 77, "£3.00")),
+                                        List.of(new Result.CellFailure(71, 77, "£3.00", "£3.00", null, null)),
                                         new Result.AnchorRange(60, 90))),
                         new Result.ExampleResult(
                                 "Noor borrowed *Kindred*",
@@ -79,7 +79,46 @@ class RunResultsWireTest {
                         // The run picked a group this example is not in (ADR 0020): skipped,
                         // with neither failure nor releaseFailures.
                         new Result.ExampleResult(
-                                "Lea borrowed *Persuasion*", Result.Status.SKIPPED, List.of(31, 32), null)),
+                                "Lea borrowed *Persuasion*", Result.Status.SKIPPED, List.of(31, 32), null),
+                        // An image that differs (ADR 0023): the cell's actual side is a file the
+                        // run produced, and so is the picture of the difference.
+                        new Result.ExampleResult(
+                                "The reading room looks like this",
+                                Result.Status.FAILED,
+                                List.of(35, 37),
+                                new Result.ExampleFailure(
+                                        35,
+                                        "image: expected varar/images/reading-room.png but was"
+                                                + " .varar/artifacts/varar/library.md/37-actual.png"
+                                                + " (128 of 4480 pixels differ)",
+                                        "<stack>",
+                                        List.of(new Result.CellFailure(
+                                                120,
+                                                162,
+                                                ".varar/artifacts/varar/library.md/37-actual.png",
+                                                "image/png",
+                                                new Result.CellDifference(
+                                                        "128 of 4480 pixels differ",
+                                                        ".varar/artifacts/varar/library.md/37-difference.png",
+                                                        "image/png"))),
+                                        new Result.AnchorRange(120, 162))),
+                        // A difference in words alone.
+                        new Result.ExampleResult(
+                                "The floor plan looks like this",
+                                Result.Status.FAILED,
+                                List.of(41, 43),
+                                new Result.ExampleFailure(
+                                        41,
+                                        "image: expected varar/images/floor-plan.svg but was"
+                                                + " .varar/artifacts/varar/library.md/43-actual.svg (the files differ)",
+                                        "<stack>",
+                                        List.of(new Result.CellFailure(
+                                                200,
+                                                240,
+                                                ".varar/artifacts/varar/library.md/43-actual.svg",
+                                                "image/svg+xml",
+                                                new Result.CellDifference("the files differ", null, null))),
+                                        new Result.AnchorRange(200, 240)))),
                 List.of(new Result.ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")),
                 "browser");
     }

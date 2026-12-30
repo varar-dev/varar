@@ -7,8 +7,8 @@
 //! scanner-plugin hook in this port.
 
 use crate::ast::{
-    Block, Blockquote, Comment, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset, Table,
-    ThematicBreak,
+    Block, Blockquote, Comment, Fence, Heading, Image, ListItem, Paragraph, Row, SegmentOffset,
+    Table, ThematicBreak,
 };
 use crate::offsets::{java_trim, utf16_index, utf16_len};
 use crate::span::SourceIndex;
@@ -46,6 +46,36 @@ static HEADING_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6
 // starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
 // ends on the line holding `-->` (the end of the source when none does).
 static COMMENT_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}<!--").unwrap());
+
+// ADR 0023: a paragraph that is nothing but one image. The destination has no
+// whitespace or parentheses (or sits in `<…>`); the optional title is in double
+// or single quotes. A paragraph with anything else in it stays a paragraph.
+static IMAGE_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$"#)
+        .unwrap()
+});
+
+fn image_of(index: &SourceIndex, paragraph: &Paragraph) -> Option<Image> {
+    let text = java_trim(&paragraph.text);
+    let m = IMAGE_RE.captures(text)?;
+    let written = m.get(2)?;
+    // The byte offset of the trimmed text in the paragraph's own.
+    let lead = paragraph.text.find(text).unwrap_or(0);
+    let mut start =
+        paragraph.span.start_offset + utf16_index(&paragraph.text, lead + written.start());
+    let mut target = written.as_str();
+    if target.starts_with('<') {
+        target = &target[1..target.len() - 1];
+        start += 1;
+    }
+    Some(Image {
+        span: paragraph.span,
+        alt: m[1].to_string(),
+        target: target.to_string(),
+        target_span: index.span(start, start + utf16_len(target)),
+        title: m.get(3).or(m.get(4)).map(|t| t.as_str().to_string()),
+    })
+}
 
 /// Scans `source` into a list of [`Block`] nodes.
 pub fn scan(source: &str) -> Vec<Block> {
@@ -100,7 +130,10 @@ pub fn scan_indexed(source: &str, index: &SourceIndex) -> Vec<Block> {
             continue;
         }
         let (paragraph, next) = consume_paragraph(source, index, &lines, i);
-        blocks.push(Block::Paragraph(paragraph));
+        blocks.push(match image_of(index, &paragraph) {
+            Some(image) => Block::Image(image),
+            None => Block::Paragraph(paragraph),
+        });
         i = next;
     }
     blocks

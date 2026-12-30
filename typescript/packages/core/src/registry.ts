@@ -3,6 +3,7 @@ import {
   ParameterType,
   ParameterTypeRegistry,
 } from '@cucumber/cucumber-expressions'
+import { type ComparatorRegistration, isMediaTypePattern } from './comparator.ts'
 import { type StepScan, stepScan } from './step-index.ts'
 import type { StepKind } from './step-role.ts'
 
@@ -33,6 +34,9 @@ export type Registry = {
   // Per parameter-type display formatters, keyed by type name. Kept beside
   // the cucumber-expressions registry because ParameterType can't carry one.
   readonly formats: ReadonlyMap<string, ParameterFormat>
+  // What compares a sensor's return with an image block, per media type
+  // (ADR 0023). Empty unless the project registers one: Varar ships none.
+  readonly comparators: ReadonlyArray<ComparatorRegistration>
 }
 
 // Markdown emphasis, as a built-in {emph} parameter type. Matches the uniform
@@ -60,11 +64,31 @@ function seedBuiltins(registry: Registry): Registry {
   })
 }
 
+// How a {string} is written: in double quotes, in single quotes when the text
+// has a double quote and no single one, and with the double quotes escaped
+// when it has both.
+export function formatString(value: unknown): string {
+  const text = String(value)
+  if (!text.includes('"')) return `"${text}"`
+  if (!text.includes("'")) return `'${text}'`
+  return `"${text.replaceAll('"', '\\"')}"`
+}
+
+// cucumber-expressions' own types have no formatter; these write a value the
+// way the oath does, so a mismatch on one can be accepted (ADR 0024).
+const BUILTIN_FORMATS: ReadonlyArray<readonly [string, ParameterFormat]> = [
+  ['int', String],
+  ['float', String],
+  ['word', String],
+  ['string', formatString],
+]
+
 export function createRegistry(): Registry {
   return seedBuiltins({
     steps: [],
     parameterTypes: new ParameterTypeRegistry(),
-    formats: new Map(),
+    formats: new Map(BUILTIN_FORMATS),
+    comparators: [],
   })
 }
 
@@ -136,12 +160,16 @@ const at = (file: string | undefined, line: number | undefined): string =>
 // cross-port contract conformance bundle 29 pins. `addStep` and
 // `defineParameterType` above are the order-dependent folds this is made of.
 //
+// Comparators (ADR 0023) are keyed by media type the same way: one per media
+// type for the whole project.
+//
 // A project has one set of parameter types, so three declarations are errors
 // here rather than surprises later: a name declared twice, a name that
 // redeclares a built-in, and a step naming a type nobody declared.
 export function buildRegistry(input: {
   readonly parameterTypes: ReadonlyArray<ParameterTypeDefinition>
   readonly steps: ReadonlyArray<StepInput>
+  readonly comparators?: ReadonlyArray<ComparatorRegistration>
 }): Registry {
   let registry = createRegistry()
   const declared = new Map<string, ParameterTypeDefinition>()
@@ -161,6 +189,21 @@ export function buildRegistry(input: {
     }
     declared.set(type.name, definition)
     registry = defineParameterType(registry, type)
+  }
+  for (const comparator of input.comparators ?? []) {
+    const where = at(comparator.sourceFile, comparator.sourceLine)
+    if (!isMediaTypePattern(comparator.mediaType)) {
+      throw new Error(
+        `comparator for "${comparator.mediaType}" at ${where}: a comparator is registered for a media type (image/png) or a whole type (image/*)`,
+      )
+    }
+    const earlier = registry.comparators.find((c) => c.mediaType === comparator.mediaType)
+    if (earlier) {
+      throw new Error(
+        `duplicate comparator for ${comparator.mediaType} at ${at(earlier.sourceFile, earlier.sourceLine)} and ${where}: a media type has one comparator for the whole project`,
+      )
+    }
+    registry = { ...registry, comparators: [...registry.comparators, comparator] }
   }
   for (const step of input.steps) {
     try {

@@ -110,6 +110,7 @@ final class ExampleDescriptor extends AbstractTestDescriptor implements Node<Oat
             // state (ADR 0021) is recorded beside it — and is on the error already, as suppressed
             // exceptions, the way try-with-resources reports a close() that throws.
             Failure.ExampleFailures failures = Failure.toExampleFailures(error, fileDescriptor.oathPath(), firstLine);
+            fileDescriptor.produce(error);
             fileDescriptor.recordResult(new Result.ExampleResult(
                     example.name(), Result.Status.FAILED, lines, failures.failure(), failures.releaseFailures()));
             String rendered =

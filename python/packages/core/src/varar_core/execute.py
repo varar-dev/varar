@@ -21,6 +21,12 @@ from varar_core.cell_diff import (
     compare_row,
     compare_table,
 )
+from varar_core.comparator import (
+    ComparatorError,
+    ImageReference,
+    image_mismatch,
+    no_comparator_error,
+)
 from varar_core.doc_string_diff import compare_doc_string
 from varar_core.failure_anchor import (
     attach_failure_anchor,
@@ -28,7 +34,7 @@ from varar_core.failure_anchor import (
     failure_anchor,
 )
 from varar_core.param_diff import compare_params
-from varar_core.plan import ExecutionPlan, PlannedStep
+from varar_core.plan import ExecutionPlan, PlannedImage, PlannedStep
 from varar_core.release import (
     ExampleScope,
     ReleaseError,
@@ -84,6 +90,12 @@ CreateContext = Callable[[str, ExampleScope], Any]
 # failure, never instead of it. May return a coroutine resolving to the errors.
 ReleaseContext = Callable[[str, Any, Any, ExampleScope], Any]
 
+# Turns an image's path from the workspace root into the path a comparator can
+# open (ADR 0023). The core resolves nothing against a filesystem; a shell that
+# knows where the project is does. Without it a comparator gets the path as
+# planned.
+ResolveImage = Callable[[str], str]
+
 
 @dataclass
 class ExecutePorts:
@@ -94,6 +106,7 @@ class ExecutePorts:
     create_context: Optional[CreateContext] = None
     observer: Optional[Any] = None                       # ExecutionObserver protocol
     release_context: Optional[ReleaseContext] = None
+    resolve_image: Optional[ResolveImage] = None
 
 
 @dataclass
@@ -104,6 +117,7 @@ class CollectPorts:
     create_context: Optional[CreateContext] = None
     observer: Optional[Any] = None
     release_context: Optional[ReleaseContext] = None
+    resolve_image: Optional[ResolveImage] = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +153,7 @@ def collect_examples(plan: ExecutionPlan, ports: CollectPorts) -> tuple[QueuedEx
             create_context=ports.create_context,
             observer=ports.observer,
             release_context=ports.release_context,
+            resolve_image=ports.resolve_image,
         ),
     )
     return tuple(queue)
@@ -205,6 +220,14 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                         extra.append(step.doc_string.content)
 
                     try:
+                        # The image block after the step (ADR 0023) is the
+                        # handler's last argument. A target that is no file in
+                        # the project fails the step here.
+                        image: ImageReference | None = None
+                        if step.image is not None:
+                            image = _image_reference(step.image, ports.resolve_image)
+                            extra.append(image)
+
                         # Lazy initialisation of per-file state. A factory that
                         # raises fails the step that needed its state.
                         if file not in created:
@@ -304,7 +327,6 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                                             source_texts,
                                             list(step.formats),
                                         )
-                                        if not d.ok
                                     ]
                                     if param_diffs:
                                         raise CellMismatchError(param_diffs)
@@ -315,7 +337,6 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                                             for d in compare_table(
                                                 slots[len(step.args)], step.data_table
                                             )
-                                            if not d.ok
                                         ]
                                         if bad:
                                             raise CellMismatchError(bad)
@@ -324,6 +345,29 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                                             slots[len(step.args)],
                                             step.doc_string.content,
                                             step.doc_string.span,
+                                        )
+                                        if diff is not None:
+                                            raise CellMismatchError([diff])
+                                    elif step.image is not None and image is not None:
+                                        # Varar compares no images itself: the
+                                        # project's comparator gets the image
+                                        # the oath points at and the return,
+                                        # untouched.
+                                        comparator = step.image.comparator
+                                        if comparator is None:
+                                            raise no_comparator_error(image)
+                                        answer = comparator.compare(
+                                            image, slots[len(step.args)]
+                                        )
+                                        if inspect.iscoroutine(answer):
+                                            answer = asyncio.run(answer)
+                                        diff = image_mismatch(
+                                            answer,
+                                            image,
+                                            step.image.path or image.path,
+                                            step.image.span,
+                                            comparator,
+                                            oath_path,
                                         )
                                         if diff is not None:
                                             raise CellMismatchError([diff])
@@ -371,7 +415,7 @@ def execute_plan(plan: ExecutionPlan, ports: ExecutePorts) -> None:
                         if last_return is None
                         else None
                     )
-                    bad = [d for d in compare_row(last_return, ex.row_checks) if not d.ok]
+                    bad = list(compare_row(last_return, ex.row_checks))
                     if row_error is not None or bad:
                         last_step: PlannedStep = ex.steps[-1]
                         augmented = _augment_stack(
@@ -480,3 +524,31 @@ def _augment_stack(err: Exception, step: PlannedStep, oath_path: str) -> Excepti
     frame = f"    at {label} ({source_path}:{anchor.start_line}:{anchor.start_col})"
     err.add_note(frame)
     return err
+
+
+def _image_reference(image: PlannedImage, resolve: Optional[ResolveImage]) -> ImageReference:
+    """The image as a comparator (or a stimulus) gets it. An image block's
+    target is a file beside ``varar.config.json`` or below it, with an
+    extension that says what it is; anything else fails the step."""
+    if image.path is None:
+        name = image.target[image.target.rfind("/") + 1 :] or "welcome.png"
+        raise ComparatorError(
+            f"{image.target} is not a file beside the oath: an image block's target "
+            f"must be a relative path, such as ./images/{name}"
+        )
+    if image.path == ".." or image.path.startswith("../"):
+        raise ComparatorError(
+            f"{image.target} is outside the project: an image block's target must be "
+            "a file beside varar.config.json or below it"
+        )
+    if image.media_type is None:
+        raise ComparatorError(
+            f"cannot tell the media type of {image.target} from its extension"
+        )
+    return ImageReference(
+        target=image.target,
+        path=resolve(image.path) if resolve is not None else image.path,
+        media_type=image.media_type,
+        alt=image.alt,
+        title=image.title,
+    )

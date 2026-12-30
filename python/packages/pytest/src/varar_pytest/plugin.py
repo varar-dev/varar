@@ -173,7 +173,11 @@ class OathFile(pytest.File):
             _oath_path(self.path, root), source, loaded.registry, workspace, cfg.diagnostics
         )
         pairs = examples_with_runs(
-            execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
+            execution_plan,
+            loaded.create_context,
+            RecordingReporter(),
+            loaded.release_context,
+            lambda path: str(root / path),
         )
         # The examples the picked group selects (ADR 0020); every other one is
         # collected all the same and reported with pytest's own skip. A
@@ -343,6 +347,7 @@ class OathItem(pytest.Item):
             failure, released = to_example_failures(
                 error, self._oath_path, lines[0] if lines else 0
             )
+            self._results.produce(error)
             self._results.record(
                 self._oath_path,
                 self._source,

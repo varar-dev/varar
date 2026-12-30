@@ -1,9 +1,11 @@
 package dev.varar.core;
 
+import java.util.regex.Pattern;
+
 /**
  * Doc-string comparison — port of {@code typescript/packages/core/src/doc-string-diff.ts}.
  *
- * <p>A doc string is ONE CELL, compared whole, so a difference is an ordinary {@link CellDiff}
+ * <p>A doc string is ONE CELL, compared whole, so a difference is an ordinary {@link CellMismatch}
  * and the executor throws the same {@link CellDiff.CellMismatchException} as any other cell.
  */
 public final class DocStringDiff {
@@ -11,10 +13,10 @@ public final class DocStringDiff {
     private DocStringDiff() {}
 
     /**
-     * The column label a doc-string cell carries in a {@link CellDiff}, so its mismatch message
+     * The label a doc-string cell carries in a {@link CellMismatch}, so its mismatch message
      * reads {@code doc string: expected … but was …}.
      */
-    public static final String DOC_STRING_COLUMN = "doc string";
+    public static final String DOC_STRING_LABEL = "doc string";
 
     /**
      * Compares a doc-string step's returned value against the fence body content. Exact equality
@@ -24,14 +26,30 @@ public final class DocStringDiff {
      * <p>{@code expected}/{@code actual} are quoted: a doc string routinely differs only in
      * whitespace, and bare text would render a missing trailing newline as no difference at all.
      */
-    public static CellDiff compareDocString(Object returned, String content, Span span) {
+    public static CellMismatch compareDocString(Object returned, String content, Span span) {
         if (returned == null) return null;
         if (!(returned instanceof String s)) {
             throw new CellDiff.ReturnShapeException(
                     "expected a doc string (string), got " + returned.getClass().getSimpleName());
         }
         if (s.equals(content)) return null;
-        return new CellDiff(DOC_STRING_COLUMN, span, quote(content), quote(s), false, null, null, false);
+        return new CellMismatch(
+                        DOC_STRING_LABEL,
+                        span,
+                        new CellMismatch.Side(content, quote(content)),
+                        new CellMismatch.Side(s, quote(s)))
+                .withReplacement(fitsFence(s) ? s : null);
+    }
+
+    private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(```|~~~)", Pattern.MULTILINE);
+
+    /**
+     * Whether a fenced block can hold this content as written: every line ends with a newline,
+     * and none could be read as the closing fence.
+     */
+    private static boolean fitsFence(String content) {
+        return (content.isEmpty() || content.endsWith("\n"))
+                && !FENCE_LINE.matcher(content).find();
     }
 
     private static String quote(String s) {

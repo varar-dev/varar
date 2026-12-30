@@ -32,6 +32,9 @@ public abstract record Value
 
     public static Value List(IEnumerable<Value> items) => new VList(items.ToImmutableArray());
 
+    /// <summary>Wraps any object, for a sensor to return as what it made for an image slot (ADR 0023).</summary>
+    public static Value Opaque(object any) => new VOpaque(any);
+
     public static Value Map(IEnumerable<KeyValuePair<string, Value>> entries) =>
         new VMap(entries.ToImmutableDictionary(e => e.Key, e => e.Value));
 
@@ -55,6 +58,16 @@ public abstract record Value
         this is VMap m && m.Entries.TryGetValue(key, out var v)
             ? v
             : throw new KeyNotFoundException($"no key '{key}' in {TypeName}");
+}
+
+/// <summary>
+/// Any object, carried through the core untouched (ADR 0023): what a sensor made for an image
+/// slot, when that is not a <see cref="Value"/> already — bytes, a stream, a bitmap. Only the
+/// project's comparator reads it.
+/// </summary>
+public sealed record VOpaque(object Any) : Value
+{
+    public override string TypeName => Any.GetType().Name;
 }
 
 public sealed record VNull : Value

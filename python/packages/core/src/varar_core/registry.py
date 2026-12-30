@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from re import Pattern
 from typing import Any, Callable, Mapping, Optional, Sequence, Union
 
@@ -11,6 +11,8 @@ from cucumber_expressions.expression import CucumberExpression
 from cucumber_expressions.parameter_type import ParameterType
 from cucumber_expressions.parameter_type_registry import ParameterTypeRegistry
 
+from varar_core.cell_diff import render_cell_value
+from varar_core.comparator import ComparatorRegistration, is_media_type_pattern
 from varar_core.step_index import StepScan, step_scan
 from varar_core.step_role import StepKind
 
@@ -47,6 +49,8 @@ class Registry:
     # Per parameter-type display formatters, keyed by type name. Kept beside
     # the cucumber-expressions registry because ParameterType can't carry one.
     formats: Mapping[str, ParameterFormat] = field(default_factory=dict)
+    # The project's comparators (ADR 0023), in registration order.
+    comparators: tuple[ComparatorRegistration, ...] = ()
 
 
 # Markdown emphasis, as a built-in {emph} parameter type. Matches the uniform
@@ -75,9 +79,33 @@ def _seed_builtins(registry: Registry) -> Registry:
     )
 
 
+def format_string(value: Any) -> str:
+    """How a {string} is written: in double quotes, in single quotes when the
+    text has a double quote and no single one, and with the double quotes
+    escaped when it has both."""
+    text = render_cell_value(value)
+    if '"' not in text:
+        return f'"{text}"'
+    if "'" not in text:
+        return f"'{text}'"
+    return '"' + text.replace('"', '\\"') + '"'
+
+
+# The expression library's own types have no formatter; these write a value
+# the way the oath does, so a mismatch on one can be accepted (ADR 0024).
+_BUILTIN_FORMATS: Mapping[str, ParameterFormat] = {
+    "int": render_cell_value,
+    "float": render_cell_value,
+    "word": render_cell_value,
+    "string": format_string,
+}
+
+
 def create_registry() -> Registry:
     """Return a registry seeded with Varar's built-in parameter types."""
-    empty = Registry(steps=(), parameter_types=ParameterTypeRegistry(), formats={})
+    empty = Registry(
+        steps=(), parameter_types=ParameterTypeRegistry(), formats=dict(_BUILTIN_FORMATS)
+    )
     return _seed_builtins(empty)
 
 
@@ -132,6 +160,7 @@ def add_step(
         steps=(*registry.steps, reg),
         parameter_types=registry.parameter_types,
         formats=registry.formats,
+        comparators=registry.comparators,
     )
 
 
@@ -180,6 +209,7 @@ def define_parameter_type(
         steps=registry.steps,
         parameter_types=registry.parameter_types,
         formats={**registry.formats, name: format},
+        comparators=registry.comparators,
     )
 
 
@@ -213,6 +243,7 @@ def _at(file: Optional[str], line: Optional[int]) -> str:
 def build_registry(
     parameter_types: Sequence[ParameterTypeDefinition],
     steps: Sequence[StepDefinition],
+    comparators: Sequence[ComparatorRegistration] = (),
 ) -> Registry:
     """Build a registry from everything a project's step files declared.
 
@@ -226,6 +257,10 @@ def build_registry(
     ``conformance/registry`` pins): a name declared twice, a name that
     redeclares a built-in, and a step naming a type nobody declared.
     Parameter-type errors are reported before step errors.
+
+    A media type has one comparator for the whole project too (ADR 0023): a
+    key that is no media type, and a key registered twice, are errors, reported
+    after parameter-type errors and before step errors.
     """
     registry = create_registry()
     declared: dict[str, ParameterTypeDefinition] = {}
@@ -253,6 +288,23 @@ def build_registry(
             parse=definition.parse,
             format=definition.format,
         )
+    registered: dict[str, ComparatorRegistration] = {}
+    for comparator in comparators:
+        where = _at(comparator.source_file, comparator.source_line)
+        if not is_media_type_pattern(comparator.media_type):
+            raise ValueError(
+                f'comparator for "{comparator.media_type}" at {where}: a comparator is '
+                "registered for a media type (image/png) or a whole type (image/*)"
+            )
+        first = registered.get(comparator.media_type)
+        if first is not None:
+            raise ValueError(
+                f"duplicate comparator for {comparator.media_type} at "
+                f"{_at(first.source_file, first.source_line)} and {where}: "
+                "a media type has one comparator for the whole project"
+            )
+        registered[comparator.media_type] = comparator
+    registry = replace(registry, comparators=tuple(comparators))
     for step in steps:
         registry = add_step(
             registry,

@@ -128,6 +128,17 @@ an **Accept as prose** quick-fix: confirming that a paragraph is *intentionally*
 no longer an example records the new baseline — the editor equivalent of
 acknowledging the drift in the runner.
 
+### Replace with actual (mismatch quick-fix)
+
+After a test run, a cell that differs from what the software produced is
+underlined. On that cell the editor offers **Replace with actual**, which
+puts the actual value in the oath. On an image it offers **Accept the image
+the run produced**, which copies that file over the one the oath points at.
+
+Neither is offered once the oath has changed since the run, or for a value
+the run could not write in the oath's notation. See
+[Accept a mismatch](/old/how-to/accept-a-mismatch/).
+
 ### Let a sentence open with a step (near-miss quick-fix)
 
 A sentence that would match a step if its first letter weren't capitalised gets

@@ -44,11 +44,16 @@ module Varar
 
     # Pair each PlannedExample with its lazy run closure, in plan order.
     # +contexts+ carries the create_context/release_context ports (ADR 0021).
-    def examples_with_runs(execution_plan, contexts, reporter)
+    # +root+ is the project's directory, the one varar.config.json is in: an
+    # image block's file (ADR 0023) is resolved against it, so the project's
+    # comparator gets a path it can open.
+    def examples_with_runs(execution_plan, contexts, reporter, root = nil)
       reporter_cb = ->(d) { reporter.diagnostic(d) }
+      resolve_image = root && ->(path) { File.join(root, path) }
       queue = Core::Execute.collect_examples(execution_plan, create_context: contexts.create_context,
                                                              release_context: contexts.release_context,
-                                                             reporter: reporter_cb)
+                                                             reporter: reporter_cb,
+                                                             resolve_image: resolve_image)
       execution_plan.examples.zip(queue).map { |example, queued| [example, queued.run] }
     end
   end

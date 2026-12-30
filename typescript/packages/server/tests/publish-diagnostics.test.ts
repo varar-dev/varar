@@ -1,7 +1,9 @@
 import { PassThrough } from 'node:stream'
+import { hashSource, type OathResults } from '@varar/core'
 import { DEFAULT_SNIPPET_TEMPLATE } from '@varar/language'
 import { expect, test, vi } from 'vitest'
 import {
+  type CodeAction,
   createConnection,
   createProtocolConnection,
   type Diagnostic,
@@ -28,6 +30,9 @@ function memoryFs(files: Record<string, string>): FileSystem {
     write: async (path, content) => {
       files[path] = content
     },
+    copy: async (from, to) => {
+      files[to] = files[from] as string
+    },
     matches: (path, globs) => ends(path, globs.include),
   }
 }
@@ -36,6 +41,7 @@ function memoryFs(files: Record<string, string>): FileSystem {
 async function start(
   files: Record<string, string>,
   moreDiagnostics?: (uri: string) => ReadonlyArray<Diagnostic>,
+  rootUri: string | null = null,
 ) {
   const up = new PassThrough()
   const down = new PassThrough()
@@ -70,7 +76,12 @@ async function start(
     )
   })
   client.listen()
-  await client.sendRequest('initialize', { processId: null, rootUri: null, capabilities: {} })
+  await client.sendRequest('initialize', {
+    processId: null,
+    rootUri,
+    capabilities: {},
+    ...(rootUri ? { workspaceFolders: [{ uri: rootUri, name: 'w' }] } : {}),
+  })
   return { server, client, latest }
 }
 
@@ -118,4 +129,88 @@ test("the host's diagnostics for a file are published with the server's own", as
   mine.set(STEPS, [])
   server.republish(STEPS)
   await vi.waitFor(() => expect(latest.get(STEPS)).toEqual([]))
+})
+
+// ADR 0024: a mismatched cell of the last run can be accepted where it is.
+test('a mismatched cell offers its replacement, and an image its copy', async () => {
+  const oath = 'The fee is £2.50.\n\n![chart](images/chart.svg)\n'
+  const at = (text: string) => ({ from: oath.indexOf(text), to: oath.indexOf(text) + text.length })
+  const results: OathResults = {
+    version: 3,
+    oathPath: 'fees.md',
+    sourceHash: hashSource(oath),
+    examples: [
+      {
+        name: 'fee',
+        status: 'failed',
+        lines: [1],
+        failure: {
+          line: 1,
+          message: 'm',
+          stack: 's',
+          cells: [{ ...at('£2.50'), actual: '£3.00', replacement: '£3.00' }],
+        },
+      },
+      {
+        name: 'chart',
+        status: 'failed',
+        lines: [3],
+        failure: {
+          line: 3,
+          message: 'm',
+          stack: 's',
+          cells: [
+            {
+              ...at('images/chart.svg'),
+              actual: '.varar/artifacts/fees.md/3-actual.svg',
+              mediaType: 'image/svg+xml',
+            },
+          ],
+        },
+      },
+    ],
+  }
+  const files: Record<string, string> = {
+    '/w/fees.md': oath,
+    '/w/.varar/fees.md.json': JSON.stringify(results),
+    '/w/.varar/artifacts/fees.md/3-actual.svg': '<svg new/>',
+  }
+  const { client } = await start(files, undefined, 'file:///w')
+  const uri = 'file:///w/fees.md'
+  client.sendNotification('textDocument/didOpen', {
+    textDocument: { uri, languageId: 'markdown', version: 1, text: oath },
+  })
+  const actionsAt = (line: number, character: number): Promise<CodeAction[]> =>
+    client.sendRequest('textDocument/codeAction', {
+      textDocument: { uri },
+      range: { start: { line, character }, end: { line, character } },
+      context: { diagnostics: [] },
+    })
+
+  const [replace] = await actionsAt(0, 12)
+  expect(replace).toMatchObject({
+    title: 'Replace with actual: £3.00',
+    edit: {
+      changes: {
+        [uri]: [
+          {
+            range: { start: { line: 0, character: 11 }, end: { line: 0, character: 16 } },
+            newText: '£3.00',
+          },
+        ],
+      },
+    },
+  })
+
+  const [copy] = await actionsAt(2, 12)
+  expect(copy?.title).toBe('Accept the image the run produced (images/chart.svg)')
+  await client.sendRequest('workspace/executeCommand', copy?.command)
+  expect(files['/w/images/chart.svg']).toBe('<svg new/>')
+
+  // Nothing is offered once the buffer is no longer what the run saw.
+  client.sendNotification('textDocument/didChange', {
+    textDocument: { uri, version: 2 },
+    contentChanges: [{ text: oath.replace('fee', 'charge') }],
+  })
+  expect(await actionsAt(0, 15)).toEqual([])
 })

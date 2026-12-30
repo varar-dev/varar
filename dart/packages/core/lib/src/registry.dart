@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:cucumber_expressions/cucumber_expressions.dart';
 
+import 'cell_diff.dart';
+import 'comparator.dart';
 import 'errors.dart';
 import 'expression.dart';
 import 'step_index.dart';
@@ -10,6 +12,16 @@ import 'step_role.dart';
 /// A step handler as the core calls it: the state, then the step's arguments
 /// (the expression's captures, then a trailing data table or doc string).
 typedef StepHandler = FutureOr<Object?> Function(Object? state, List<Object?> args);
+
+/// How a `{string}` is written: in double quotes, in single quotes when the
+/// text has a double quote and no single one, and with the double quotes
+/// escaped when it has both.
+String formatString(Object? value) {
+  final text = '$value';
+  if (!text.contains('"')) return '"$text"';
+  if (!text.contains("'")) return "'$text'";
+  return '"${text.replaceAll('"', r'\"')}"';
+}
 
 /// A parameter type's display formatter: value → the document's notation.
 /// Presentation only — never part of matching or comparison verdicts.
@@ -48,8 +60,12 @@ final class Registry {
     required this.parameterTypes,
     required this.formats,
     required this.parameterTypeDefs,
+    this.comparators = const [],
   });
   final List<StepRegistration> steps;
+
+  /// The project's comparators (ADR 0023), in registration order.
+  final List<ComparatorRegistration> comparators;
 
   /// The cucumber-expressions registry. It is mutated in place by
   /// [defineParameterType] and shared across every step compilation.
@@ -83,7 +99,15 @@ Registry createRegistry() {
   return Registry(
     steps: const [],
     parameterTypes: parameterTypes,
-    formats: {'emph': (value) => '*$value*'},
+    // cucumber-expressions' own types write a value the way the oath does, so
+    // a mismatch on one can be accepted (ADR 0024).
+    formats: {
+      'int': renderCellValue,
+      'float': renderCellValue,
+      'word': renderCellValue,
+      'string': formatString,
+      'emph': (value) => '*$value*',
+    },
     parameterTypeDefs: const [],
   );
 }
@@ -130,6 +154,7 @@ Registry addStep(
     parameterTypes: registry.parameterTypes,
     formats: registry.formats,
     parameterTypeDefs: registry.parameterTypeDefs,
+    comparators: registry.comparators,
   );
 }
 
@@ -199,9 +224,14 @@ final class StepDefinition {
 /// `conformance/registry` pins): a name declared twice, a name that redeclares
 /// a built-in, and a step naming a type nobody declared. Parameter-type errors
 /// are reported before step errors.
+///
+/// Comparators (ADR 0023) are keyed by media type the same way: one per media
+/// type for the whole project. Their errors come after the parameter types'
+/// and before the steps'.
 Registry buildRegistry({
   required Iterable<ParameterTypeDefinition> parameterTypes,
   required Iterable<StepDefinition> steps,
+  Iterable<ComparatorRegistration> comparators = const [],
 }) {
   var registry = createRegistry();
   final declared = <String, ParameterTypeDefinition>{};
@@ -227,6 +257,32 @@ Registry buildRegistry({
       format: type.format,
     );
   }
+  final registered = <ComparatorRegistration>[];
+  for (final comparator in comparators) {
+    final where = comparator.at ?? '<unknown>';
+    if (!isMediaTypePattern(comparator.mediaType)) {
+      throw RegistryError(
+        'comparator for "${comparator.mediaType}" at $where: '
+        'a comparator is registered for a media type (image/png) or a whole type (image/*)',
+      );
+    }
+    for (final earlier in registered) {
+      if (earlier.mediaType == comparator.mediaType) {
+        throw RegistryError(
+          'duplicate comparator for ${comparator.mediaType} at ${earlier.at ?? '<unknown>'} '
+          'and $where: a media type has one comparator for the whole project',
+        );
+      }
+    }
+    registered.add(comparator);
+  }
+  registry = Registry(
+    steps: registry.steps,
+    parameterTypes: registry.parameterTypes,
+    formats: registry.formats,
+    parameterTypeDefs: registry.parameterTypeDefs,
+    comparators: List.unmodifiable(registered),
+  );
   for (final step in steps) {
     registry = addStep(
       registry,
@@ -273,5 +329,6 @@ Registry defineParameterType(
     parameterTypes: registry.parameterTypes,
     formats: format == null ? registry.formats : {...registry.formats, name: format},
     parameterTypeDefs: [...registry.parameterTypeDefs, ParameterTypeDef(name, source)],
+    comparators: registry.comparators,
   );
 }

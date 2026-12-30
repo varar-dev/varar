@@ -81,7 +81,7 @@ module Varar
       source = oath.source
       plan = oath.plan
       referenced = referenced_sources(plan, workspace)
-      pairs = Runner.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new)
+      pairs = Runner.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new, root)
       # A paragraph that became an example (#120) is named on stderr when the
       # baseline is rewritten — a notice, never a failure.
       notify = ->(line) { $stderr.write("#{line}\n") }
@@ -117,6 +117,8 @@ module Varar
                                           name: example.name, status: 'failed', lines: lines,
                                           **Core::Failures.to_example_failures(e, rel, lines.first || 0)
                                         ), referenced)
+            # What a mismatched image produced (ADR 0023), written with the results.
+            results.produce(e)
             # Release errors (ADR 0021) are appended to the example's own
             # failure — RSpec shows one error per example.
             note = Runner.release_failures_note(e)
@@ -150,7 +152,8 @@ module Varar
 
     def var_diff_error?(error)
       error.is_a?(Core::CellMismatchError) ||
-        error.is_a?(Core::ReturnShapeError) || error.is_a?(Core::UnexpectedPassError)
+        error.is_a?(Core::ReturnShapeError) || error.is_a?(Core::UnexpectedPassError) ||
+        error.is_a?(Core::ComparatorError)
     end
   end
 end

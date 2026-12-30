@@ -8,6 +8,11 @@ package core
 // Equality (ValueEqual) mirrors Rust's derived PartialEq / Java's
 // Objects.equals: Int(2) != Float(2.0), and Map equality is order-insensitive.
 
+import (
+	"fmt"
+	"reflect"
+)
+
 // ValueKind is the discriminant of a Value.
 type ValueKind int
 
@@ -19,6 +24,10 @@ const (
 	KindString
 	KindList
 	KindMap
+	// KindOpaque is a Go value the core carries and never reads (ADR 0023):
+	// the image a step is handed, and what a sensor returns for one. Only the
+	// project's comparator knows what it is.
+	KindOpaque
 )
 
 // Value is a dynamic JSON-ish value.
@@ -30,6 +39,7 @@ type Value struct {
 	Str   string
 	List  []Value
 	Map   map[string]Value
+	Any   any
 }
 
 // NullValue is the null value.
@@ -48,6 +58,9 @@ func FloatValue(f float64) Value { return Value{Kind: KindFloat, Float: f} }
 func StrValue(s string) Value { return Value{Kind: KindString, Str: s} }
 
 // ListValue builds a list Value.
+// OpaqueValue wraps any Go value, to pass through the core untouched.
+func OpaqueValue(v any) Value { return Value{Kind: KindOpaque, Any: v} }
+
 func ListValue(items ...Value) Value {
 	if items == nil {
 		items = []Value{}
@@ -89,6 +102,8 @@ func (v Value) TypeName() string {
 		return "List"
 	case KindMap:
 		return "Map"
+	case KindOpaque:
+		return fmt.Sprintf("%T", v.Any)
 	}
 	return "null"
 }
@@ -251,6 +266,8 @@ func ValueEqual(a, b Value) bool {
 			}
 		}
 		return true
+	case KindOpaque:
+		return reflect.DeepEqual(a.Any, b.Any)
 	}
 	return false
 }

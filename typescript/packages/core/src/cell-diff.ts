@@ -8,27 +8,111 @@ export type RowCheck = {
   readonly span: Span // the cell text's source range in the .md
 }
 
-// The verdict for one comparison of one CELL — the atomic value a sensor
-// checks against the document. A cell is a table cell, a header-bound row's
-// cell, or a value captured from a paragraph by an expression parameter; all
-// three land here. `column` labels the cell (a header cell's text, or `arg N`
-// for an inline capture).
-export type CellDiff = {
-  readonly column: string
+// One side of a comparison: what is there, and how the oath writes it.
+//
+// `value` is what was compared. `text` is that value in the oath's notation:
+// on the expected side the text the oath has, on the actual side what the oath
+// would have to say for the comparison to pass. For a table cell the two are
+// the same string; for a parameter `value` is what the parameter type parsed;
+// for an image `value` is a file and `text` its path.
+export type Side<T> = {
+  readonly value: T
+  readonly text: string
+  // Set when `text` is a best-effort rendering of `value` (JSON) rather than
+  // the oath's notation: a parameter whose type has no `format`. An adapter
+  // with a structural differ then shows `value` better than `text` does.
+  readonly fallback?: true
+}
+
+// How the two sides differ, when there is more to say than the two sides
+// themselves: a line for a person, and optionally a file that shows it (an
+// image with the differing pixels marked — ADR 0023).
+export type Difference = {
+  readonly summary: string
+  readonly file?: FileContent
+}
+
+// A file the run produced and the shell is to write: where (relative to the
+// workspace root, decided by the core), what, and of what media type.
+export type FileContent = {
+  readonly path: string
+  readonly mediaType: string
+  readonly bytes: Uint8Array
+}
+
+// One CELL whose two sides differ. A cell is the atomic value a sensor checks
+// against the oath: a table cell, a header-bound row's cell, a value captured
+// from a paragraph by an expression parameter, a doc string, an image. `label`
+// names it (a header cell's text, `cell N` for an inline capture, `doc string`,
+// `image`); `span` is where it is in the oath.
+export type CellMismatch<T = unknown> = {
+  readonly label: string
   readonly span: Span
-  readonly expected: string
-  readonly actual: string
-  readonly ok: boolean
-  // The raw pre-display values, present on the inline-parameter path (where
-  // comparison is deep equality over transformed values). Adapters hand them
-  // to their test framework's structural differ; they are never serialized
-  // into run results or conformance artifacts.
-  readonly expectedValue?: unknown
-  readonly actualValue?: unknown
-  // True when the parameter type's `format` rendered `actual` — the display
-  // pair is document notation, and adapters should prefer it over the raw
-  // values in their expected/actual projection.
-  readonly formatted?: boolean
+  readonly expected: Side<T>
+  readonly actual: Side<T>
+  readonly difference?: Difference
+  // The exact text that, put at `span`, would make this cell pass (ADR 0024).
+  // Present only when the core knows it is in the oath's own notation: a table
+  // cell, a doc string's content, a parameter rendered by its type's `format`.
+  // Absent for a fallback rendering, for an image (accepted by copying a
+  // file), and for a text the cell cannot hold.
+  readonly replacement?: string
+}
+
+// A mismatched cell's wire extras, shared by the run result and the conformance
+// trace (ADR 0023): the media type when the actual side is a file — `actual` is
+// then its path — and how the two sides differ.
+export function cellExtras(c: CellMismatch): {
+  readonly replacement?: string
+  readonly mediaType?: string
+  readonly difference?: {
+    readonly summary: string
+    readonly path?: string
+    readonly mediaType?: string
+  }
+} {
+  return {
+    ...(c.replacement !== undefined ? { replacement: c.replacement } : {}),
+    ...(isFileContent(c.actual.value) ? { mediaType: c.actual.value.mediaType } : {}),
+    ...(c.difference
+      ? {
+          difference: {
+            summary: c.difference.summary,
+            ...(c.difference.file
+              ? { path: c.difference.file.path, mediaType: c.difference.file.mediaType }
+              : {}),
+          },
+        }
+      : {}),
+  }
+}
+
+export const isFileContent = (value: unknown): value is FileContent =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as FileContent).path === 'string' &&
+  typeof (value as FileContent).mediaType === 'string' &&
+  (value as FileContent).bytes instanceof Uint8Array
+
+// Whether a table cell can hold this text as written: a cell reaches a step
+// trimmed, ends at an unescaped `|`, and is one line.
+export const fitsTableCell = (text: string): boolean =>
+  text === text.trim() && !/[\r\n]/.test(text) && !/(^|[^\\])\|/.test(text)
+
+// A cell compared as text: both sides are the strings themselves.
+export function textMismatch(
+  label: string,
+  span: Span,
+  expected: string,
+  actual: string,
+): CellMismatch<string> {
+  return {
+    label,
+    span,
+    expected: { value: expected, text: expected },
+    actual: { value: actual, text: actual },
+    ...(fitsTableCell(actual) ? { replacement: actual } : {}),
+  }
 }
 
 // Display rules 2–4 of the mismatch-rendering chain (rule 1, the parameter
@@ -46,13 +130,13 @@ export function renderCellValue(value: unknown): string {
   }
 }
 
-// Compare a row step's returned object against the row's cells. Only columns
-// present on `returned` are checked; the rest are inputs. A non-object return
-// (including undefined) checks nothing.
+// Compare a row step's returned object against the row's cells, and answer the
+// cells that differ. Only columns present on `returned` are checked; the rest
+// are inputs. A non-object return (including undefined) checks nothing.
 export function compareRow(
   returned: unknown,
   checks: ReadonlyArray<RowCheck>,
-): ReadonlyArray<CellDiff> {
+): ReadonlyArray<CellMismatch<string>> {
   if (returned === null || typeof returned !== 'object') return []
   const obj = returned as Record<string, unknown>
   checkRecordColumns(
@@ -60,19 +144,15 @@ export function compareRow(
     checks.map((c) => c.column),
     '',
   )
-  const diffs: CellDiff[] = []
+  const mismatches: CellMismatch<string>[] = []
   for (const check of checks) {
     if (!(check.column in obj)) continue
     const actual = renderCellValue(obj[check.column])
-    diffs.push({
-      column: check.column,
-      span: check.span,
-      expected: check.value,
-      actual,
-      ok: actual === check.value,
-    })
+    if (actual !== check.value) {
+      mismatches.push(textMismatch(check.column, check.span, check.value, actual))
+    }
   }
-  return diffs
+  return mismatches
 }
 
 // A returned record checks only the columns it has (#114), so its keys must be
@@ -92,13 +172,19 @@ function checkRecordColumns(
   }
 }
 
-// Thrown by the executor when one or more compared CELLS differ — an inline
-// capture, a table cell, or a header-bound row's cell. Carries the mismatched
-// cells so adapters render/record them.
+// Thrown by the executor when one or more compared CELLS differ. Carries them
+// so adapters render/record them.
 export class CellMismatchError extends Error {
-  readonly cells: ReadonlyArray<CellDiff>
-  constructor(cells: ReadonlyArray<CellDiff>) {
-    super(cells.map((c) => `${c.column}: expected ${c.expected} but was ${c.actual}`).join('; '))
+  readonly cells: ReadonlyArray<CellMismatch>
+  constructor(cells: ReadonlyArray<CellMismatch>) {
+    super(
+      cells
+        .map((c) => {
+          const how = c.difference ? ` (${c.difference.summary})` : ''
+          return `${c.label}: expected ${c.expected.text} but was ${c.actual.text}${how}`
+        })
+        .join('; '),
+    )
     this.name = 'CellMismatchError'
     this.cells = cells
   }
@@ -118,7 +204,8 @@ export class ReturnShapeError extends Error {
   }
 }
 
-// Compare a whole-table step's returned table against the input table (the
+// Compare a whole-table step's returned table against the input table, and
+// answer the cells that differ (the
 // header row is labels, never compared). `returned` may be an array-of-arrays
 // (data rows, positional), which reproduces every column of every row, or an
 // array-of-records (keyed by header cell), which checks only the columns each
@@ -128,7 +215,7 @@ export class ReturnShapeError extends Error {
 // cellText`). `undefined` → no checks. Type/shape problems throw
 // `ReturnShapeError`, including a record key that is no column (a typo would
 // otherwise check nothing) and a record with no column at all.
-export function compareTable(returned: unknown, input: Table): ReadonlyArray<CellDiff> {
+export function compareTable(returned: unknown, input: Table): ReadonlyArray<CellMismatch<string>> {
   if (returned === undefined) return []
   if (!Array.isArray(returned)) {
     throw new ReturnShapeError(`expected a table (array of rows), got ${typeof returned}`)
@@ -145,7 +232,7 @@ export function compareTable(returned: unknown, input: Table): ReadonlyArray<Cel
   if (!allArrays && !allRecords) {
     throw new ReturnShapeError('table rows must be all arrays or all objects')
   }
-  const diffs: CellDiff[] = []
+  const mismatches: CellMismatch<string>[] = []
   for (let i = 0; i < dataRows.length; i++) {
     const row = dataRows[i] as Row
     const ret = returned[i]
@@ -170,14 +257,10 @@ export function compareTable(returned: unknown, input: Table): ReadonlyArray<Cel
       }
       const expected = row.cells[j] ?? ''
       const actual = renderCellValue(actualValue)
-      diffs.push({
-        column,
-        span: row.cellSpans[j] ?? row.span,
-        expected,
-        actual,
-        ok: actual === expected,
-      })
+      if (actual !== expected) {
+        mismatches.push(textMismatch(column, row.cellSpans[j] ?? row.span, expected, actual))
+      }
     }
   }
-  return diffs
+  return mismatches
 }

@@ -16,6 +16,7 @@ const (
 	// ErrDuplicateParameterType is a parameter type declared twice (in any
 	// step files — the registry is project-wide), or under a built-in's name.
 	ErrDuplicateParameterType
+	ErrComparator
 )
 
 // RegistryError is a registration-time error.

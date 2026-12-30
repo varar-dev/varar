@@ -9,7 +9,24 @@ module Varar
 
     # One mismatched CELL as a source-offset range plus the runtime value.
     # `from`/`to` are absolute UTF-16 source offsets; `to` is exclusive.
-    CellFailure = Data.define(:from, :to, :actual)
+    # `media_type` is set when the actual side is a file (ADR 0023): `actual`
+    # is then its path, relative to the directory the oath path is relative
+    # to. `difference` is how the two sides differ. `replacement` is the exact
+    # text to put between `from` and `to` for the cell to pass (ADR 0024); nil
+    # when the producer cannot say it in the oath's notation, and for a file.
+    CellFailure = Data.define(:from, :to, :actual, :replacement, :media_type, :difference) do
+      def initialize(from:, to:, actual:, replacement: nil, media_type: nil, difference: nil)
+        super
+      end
+    end
+
+    # How a cell's two sides differ: in words, and optionally as a file (a
+    # picture of the difference between two images).
+    CellDifference = Data.define(:summary, :path, :media_type) do
+      def initialize(summary:, path: nil, media_type: nil)
+        super
+      end
+    end
 
     # Where a failure points in the source: an offset range, `to` exclusive.
     # The failing step's match span, or the first mismatched cell's span (the
@@ -95,11 +112,22 @@ module Varar
 
       def failure_to_wire(failure)
         out = { 'line' => failure.line, 'message' => failure.message, 'stack' => failure.stack }
-        if failure.cells && !failure.cells.empty?
-          out['cells'] = failure.cells.map { |c| { 'from' => c.from, 'to' => c.to, 'actual' => c.actual } }
-        end
+        out['cells'] = failure.cells.map { |c| cell_to_wire(c) } if failure.cells && !failure.cells.empty?
         out['anchor'] = { 'from' => failure.anchor.from, 'to' => failure.anchor.to } if failure.anchor
         out['docPath'] = failure.doc_path if failure.doc_path
+        out
+      end
+
+      def cell_to_wire(cell)
+        out = { 'from' => cell.from, 'to' => cell.to, 'actual' => cell.actual }
+        out['replacement'] = cell.replacement unless cell.replacement.nil?
+        out['mediaType'] = cell.media_type if cell.media_type
+        if cell.difference
+          how = { 'summary' => cell.difference.summary }
+          how['path'] = cell.difference.path if cell.difference.path
+          how['mediaType'] = cell.difference.media_type if cell.difference.media_type
+          out['difference'] = how
+        end
         out
       end
     end

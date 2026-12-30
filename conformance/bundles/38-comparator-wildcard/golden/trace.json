@@ -1,0 +1,102 @@
+{
+  "examples": [
+    {
+      "name": "The exact type wins",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "The exact type wins",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "The exact type wins",
+          "failure": {
+            "anchor": {
+              "endCol": 21,
+              "endLine": 10,
+              "endOffset": 208,
+              "startCol": 11,
+              "startLine": 10,
+              "startOffset": 198
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/10-actual.png",
+                "difference": {
+                  "summary": "compared by image/png"
+                },
+                "expected": "circle.png",
+                "label": "image",
+                "mediaType": "image/png",
+                "span": {
+                  "endCol": 21,
+                  "endLine": 10,
+                  "endOffset": 208,
+                  "startCol": 11,
+                  "startLine": 10,
+                  "startOffset": 198
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 8,
+            "message": "image: expected circle.png but was .varar/artifacts/example.md/10-actual.png (compared by image/png)"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "Any other image type",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Any other image type",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Any other image type",
+          "failure": {
+            "anchor": {
+              "endCol": 21,
+              "endLine": 16,
+              "endOffset": 277,
+              "startCol": 11,
+              "startLine": 16,
+              "startOffset": 267
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/16-actual.gif",
+                "difference": {
+                  "summary": "compared by image/*"
+                },
+                "expected": "circle.gif",
+                "label": "image",
+                "mediaType": "image/gif",
+                "span": {
+                  "endCol": 21,
+                  "endLine": 16,
+                  "endOffset": 277,
+                  "startCol": 11,
+                  "startLine": 16,
+                  "startOffset": 267
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 14,
+            "message": "image: expected circle.gif but was .varar/artifacts/example.md/16-actual.gif (compared by image/*)"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    }
+  ]
+}

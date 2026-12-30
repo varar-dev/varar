@@ -9,7 +9,7 @@ import type { Span } from './span.ts'
 // conformance trace pins it as `failure.anchor`, so every language port must
 // reproduce it byte-for-byte.
 export function failureAnchor(error: unknown, fallback: Span): Span {
-  if (isCellMismatchError(error)) return error.cells.find((c) => !c.ok)?.span ?? fallback
+  if (isCellMismatchError(error)) return error.cells[0]?.span ?? fallback
   return fallback
 }
 

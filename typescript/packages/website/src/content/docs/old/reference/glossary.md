@@ -15,13 +15,15 @@ and the tools.
 | --- | --- |
 | **oath** | A promise about your software, written as one Markdown document: every file the [`docs` globs](/old/reference/configuration/#docs) match. Never a part of a document. |
 | **kept**, **broken** | An oath is kept when every example in it passes, and broken when one fails. |
-| **example** | The unit that runs: one or more adjacent matching paragraphs, with the tables and doc strings attached to them. It passes or fails. Most people would call this a test. Varar calls it an example, because it is a concrete case that illustrates what the oath promises. See [Examples](/old/reference/examples/). |
+| **example** | The unit that runs: one or more adjacent matching paragraphs, with the tables, doc strings and images attached to them. It passes or fails. Most people would call this a test. Varar calls it an example, because it is a concrete case that illustrates what the oath promises. See [Examples](/old/reference/examples/). |
 | **paragraph** | A block of the Markdown document. A paragraph in which a sentence matches a step belongs to an example. Any other paragraph is prose. |
 | **prose** | A paragraph in which no sentence matches a step. It explains, and never runs. |
 | **sentence** | The unit that is matched against step expressions. |
 | **step** | A sentence that matches a step definition, or the definition itself: an expression and the function it runs. |
 | **stimulus** | A step that drives the software: it sets up state or acts on it. See [Stimuli](/old/reference/stimuli/). |
 | **sensor** | A step that observes the software and returns what it saw, for comparison with the document. See [Sensors](/old/reference/sensors/). |
+| **image block** | A paragraph that holds one image and nothing else. It attaches to the step before it. See [Images](/old/reference/images/). |
+| **comparator** | The function a project registers to decide whether two images of one media type are the same. Varar ships none. |
 | **state** | What one example's steps share. Each example starts with a fresh one. |
 | **drift** | A paragraph that `varar.lock` records as part of an example and that no longer matches any step. See [Drift detection](/old/reference/examples/#drift-detection). |
 | **group** | A named selection of examples, declared in `varar.config.json`. See [`groups`](/old/reference/configuration/#groups). |

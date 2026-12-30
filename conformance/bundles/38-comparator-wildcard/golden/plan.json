@@ -1,0 +1,101 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "It looks like this:",
+      "name": "The exact type wins",
+      "scopeStack": [
+        "Comparators for a whole type",
+        "The exact type wins"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 10,
+        "endOffset": 209,
+        "startCol": 1,
+        "startLine": 8,
+        "startOffset": 167
+      },
+      "steps": [
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/png",
+            "path": "circle.png",
+            "span": {
+              "endCol": 21,
+              "endLine": 10,
+              "endOffset": 208,
+              "startCol": 11,
+              "startLine": 10,
+              "startOffset": 198
+            },
+            "target": "circle.png"
+          },
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 8,
+            "endOffset": 186,
+            "startCol": 1,
+            "startLine": 8,
+            "startOffset": 167
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "It looks like this:",
+      "name": "Any other image type",
+      "scopeStack": [
+        "Comparators for a whole type",
+        "Any other image type"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 16,
+        "endOffset": 278,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 236
+      },
+      "steps": [
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/gif",
+            "path": "circle.gif",
+            "span": {
+              "endCol": 21,
+              "endLine": 16,
+              "endOffset": 277,
+              "startCol": 11,
+              "startLine": 16,
+              "startOffset": 267
+            },
+            "target": "circle.gif"
+          },
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 14,
+            "endOffset": 255,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 236
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    }
+  ]
+}

@@ -12,6 +12,7 @@ Placeholder. To cover:
 - sensor
 - paragraph, sentence, prose
 - drift
+- image block, comparator
 - Words Varar avoids, and why
 - Keep in step with the Terminology list in the repo's `CLAUDE.md`
 
