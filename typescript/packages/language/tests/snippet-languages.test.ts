@@ -14,7 +14,7 @@ test('python snippet renders a decorated def with typed args', () => {
   expect(s.fullCode).toContain('@stimulus("I have {int} cukes")')
   expect(s.fullCode).toContain('def _(state, count: int):')
   expect(s.fullCode).toContain('raise NotImplementedError')
-  expect(s.fullCode).toContain('# @sensor("I have {int} cukes")')
+  expect(s.fullCode).not.toContain('sensor')
 })
 
 test('java snippet renders a binder call with Type-name args', () => {

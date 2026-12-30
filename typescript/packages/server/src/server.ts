@@ -433,6 +433,7 @@ export function registerHandlers(
       text: string
       uri?: string
       position?: { line: number; character: number }
+      role?: 'stimulus' | 'sensor'
     }) => {
       await settled()
       if (!handlers) return null
@@ -440,6 +441,7 @@ export function registerHandlers(
         text: params.text,
         ...(params.uri !== undefined ? { uri: params.uri } : {}),
         ...(params.position !== undefined ? { position: params.position } : {}),
+        ...(params.role !== undefined ? { role: params.role } : {}),
       })
     },
   )

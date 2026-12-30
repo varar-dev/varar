@@ -88,7 +88,7 @@ const TOOLS = [
   {
     name: 'draft_step',
     description:
-      "Draft a step definition for a sentence that matches no step yet: the code to paste into a step file, in the project's step language and house template, with the sentence's numbers and quoted strings turned into parameters. Writes nothing. Check list_steps first: an existing step may only need the sentence reworded. Pass the oath and line to have the role (stimulus or sensor) guessed from the steps around it.",
+      "Draft a step definition for a sentence that matches no step yet: the code to paste into a step file, in the project's step language and house template, with the sentence's numbers and quoted strings turned into parameters. Writes nothing. Check list_steps first: an existing step may only need the sentence reworded. Pass the oath and line to have the role guessed from where the sentence sits in its example: the last sentence is a sensor, any other a stimulus. The answer names the role; pass `role` to choose it yourself.",
     inputSchema: {
       type: 'object',
       properties: {
@@ -98,6 +98,11 @@ const TOOLS = [
         },
         path: { type: 'string', description: 'The oath the sentence is in (relative path).' },
         line: { type: 'number', description: 'The line (1-based) the sentence is on.' },
+        role: {
+          type: 'string',
+          enum: ['stimulus', 'sensor'],
+          description: 'The role to draft it with. Default: guessed from path and line.',
+        },
       },
       required: ['text'],
     },
@@ -295,7 +300,10 @@ export function createMcpServer(
         }
         const path = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined
         const line = typeof args.line === 'number' ? args.line : undefined
-        return workspace.draftStep(args.text, path, line)
+        if (args.role !== undefined && args.role !== 'stimulus' && args.role !== 'sensor') {
+          throw new ToolError('draft_step takes `role` as "stimulus" or "sensor".')
+        }
+        return workspace.draftStep(args.text, path, line, args.role)
       }
       case 'list_prose': {
         const only = typeof args.path === 'string' ? resolve(cwd, args.path) : undefined

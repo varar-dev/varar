@@ -448,15 +448,27 @@ test('the server reports the version of @varar/server', async () => {
   expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
 })
 
-test('draft_step drafts a step definition for a sentence, guessing its role from its neighbours', async () => {
+test('draft_step drafts a step definition for a sentence, guessing its role from its place in the example', async () => {
   writeFileSync(join(dir, 'a.md'), '# A\n\nGiven I greet "world"\n\nThe total is 42.\n')
   const drafted = (await callTool('draft_step', { text: 'The total is 42', path: 'a.md', line: 5 }))
-    .structuredContent as { code: string; expression: string; language: string }
+    .structuredContent as { code: string; expression: string; language: string; role: string }
   expect(drafted.expression).toBe('The total is {int}')
   expect(drafted.language).toBe('typescript')
-  // After a stimulus and with nothing following, the sentence observes.
-  expect(drafted.code).toMatch(/^sensor\('The total is \{int\}'/m)
-  // Without a place in an oath there are no neighbours to go by.
+  // The last sentence of its example observes.
+  expect(drafted.role).toBe('sensor')
+  expect(drafted.code).toMatch(/^sensor\('The total is \{int\}'/)
+  // The caller's role wins over the guess.
+  const chosen = (
+    await callTool('draft_step', {
+      text: 'The total is 42',
+      path: 'a.md',
+      line: 5,
+      role: 'stimulus',
+    })
+  ).structuredContent as { code: string }
+  expect(chosen.code).toMatch(/^stimulus\(/)
+  expect((await callTool('draft_step', { text: 'x', role: 'given' })).isError).toBe(true)
+  // Without a place in an oath there is nothing to go by.
   const bare = (await callTool('draft_step', { text: 'I wave at "moon"' })).structuredContent as {
     expression: string
   }

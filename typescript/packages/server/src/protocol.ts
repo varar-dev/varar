@@ -100,6 +100,11 @@ export type GenerateSnippetResult = {
   // algorithm: single configured language, else most step files, tie broken
   // by config order). The client filters its steps-file quick-pick to this.
   readonly language: string
+  // The role the step definition was written with: the one the request asked
+  // for, else the server's guess from where the selection sits in its example.
+  // A client offers both roles with this one as the default, and asks again
+  // with `role` when the user picks the other.
+  readonly role: 'stimulus' | 'sensor'
 }
 
 export type RenderTextResult =
