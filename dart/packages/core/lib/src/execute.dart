@@ -179,15 +179,15 @@ Future<void> _runExample(
     ];
     try {
       // A factory that throws fails the step that needed its state.
+      // Inside the try: an image that is no file in the project, or whose
+      // media type cannot be told, fails the step — before its state is made.
+      final planned = step.image;
+      final image = planned == null ? null : _imageReference(planned, resolveImage);
+      if (image != null) extra.add(image);
       if (!created.contains(file)) {
         created.add(file);
         stateByFile[file] = createContext == null ? null : await createContext(file, scope);
       }
-      // Inside the try: an image that is no file in the project, or whose
-      // media type cannot be told, fails the step.
-      final planned = step.image;
-      final image = planned == null ? null : _imageReference(planned, resolveImage);
-      if (image != null) extra.add(image);
       final returned = await step.stepDef.handler(stateByFile[file], [...step.args, ...extra]);
       lastReturn = returned;
       switch (step.stepDef.kind) {
