@@ -7,20 +7,20 @@
  *   Every code example on the site follows it: the interactive editors swap
  *   their step-definition tabs, and static code samples in `<Tabs
  *   syncKey="lang">` groups switch to the matching TabItem.
- * - Palette selector (Jord — the default earthy palette in custom.css — or
+ * - Palette selector (Varar — the default palette in custom.css — or
  *   Fjord/Ild/Fjeld). The choice lives in `data-palette` on <html>.
- * - Prose font selector (STIX Two Text or Atkinson Hyperlegible) → `data-font-prose`.
+ * - Prose font selector (Atkinson Hyperlegible or STIX Two Text) → `data-font-prose`.
  * - Code font selector (JetBrains Mono or Atkinson Hyperlegible Mono) → `data-font-code`.
  *
  * The palette and font selectors are design-exploration tools and render only
- * in dev; production ships the defaults (Jord, STIX, JetBrains Mono). The
+ * in dev; production ships the defaults (Varar, Atkinson, JetBrains Mono). The
  * language selector is functional and renders everywhere.
  *
  * Each choice persists in localStorage (`varar-lang` / `varar-palette` /
  * `var-font-prose` / `var-font-code`); an inline head script (the
  * var-restore-prefs integration in astro.config.mjs) re-applies them before
  * first paint. The font attributes drive --sl-font / --sl-font-mono via the
- * override rules in custom.css; headings stay on Norse regardless.
+ * override rules in custom.css; headings stay on Varar Stave regardless.
  */
 import Select from '@astrojs/starlight/components/Select.astro'
 import Default from '@astrojs/starlight/components/ThemeSelect.astro'
@@ -40,7 +40,7 @@ const dev = import.meta.env.DEV
           icon="pencil"
           label="Select palette"
           options={[
-            { label: 'Jord', selected: true, value: 'jord' },
+            { label: 'Varar', selected: true, value: 'varar' },
             { label: 'Fjord', selected: false, value: 'fjord' },
             { label: 'Ild', selected: false, value: 'ild' },
             { label: 'Fjeld', selected: false, value: 'fjeld' },
@@ -53,8 +53,8 @@ const dev = import.meta.env.DEV
           icon="open-book"
           label="Select prose font"
           options={[
-            { label: 'STIX', selected: true, value: 'stix' },
-            { label: 'Atkinson', selected: false, value: 'atkinson' },
+            { label: 'Atkinson', selected: true, value: 'atkinson' },
+            { label: 'STIX', selected: false, value: 'stix' },
           ]}
           width="7em"
         />
@@ -159,10 +159,10 @@ const dev = import.meta.env.DEV
   }
   customElements.define('varar-lang-select', VarLangSelect)
 
-  type Palette = 'jord' | 'fjord' | 'ild' | 'fjeld'
+  type Palette = 'varar' | 'fjord' | 'ild' | 'fjeld'
 
   // Font selectors — prose (--sl-font) and code (--sl-font-mono). Each swaps
-  // its default family for Atkinson Hyperlegible via a data-* attribute on
+  // its default family for the alternative via a data-* attribute on
   // <html>; the actual font-family values live in custom.css.
   type FontKind = 'prose' | 'code'
 
@@ -179,7 +179,7 @@ const dev = import.meta.env.DEV
     const storageKey = 'varar-palette'
 
     const parsePalette = (value: unknown): Palette =>
-      value === 'fjord' || value === 'ild' || value === 'fjeld' ? value : 'jord'
+      value === 'fjord' || value === 'ild' || value === 'fjeld' ? value : 'varar'
 
     const loadPalette = (): Palette =>
       parsePalette(typeof localStorage !== 'undefined' && localStorage.getItem(storageKey))
@@ -216,7 +216,7 @@ const dev = import.meta.env.DEV
     customElements.define('varar-palette-select', VarPaletteSelect)
 
     const FONTS: Record<FontKind, FontConfig> = {
-      prose: { storageKey: 'var-font-prose', attr: 'fontProse', alt: 'atkinson', fallback: 'stix' },
+      prose: { storageKey: 'var-font-prose', attr: 'fontProse', alt: 'stix', fallback: 'atkinson' },
       code: {
         storageKey: 'var-font-code',
         attr: 'fontCode',

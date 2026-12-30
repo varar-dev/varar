@@ -1,12 +1,12 @@
 import {
-  type ChangeOath,
+  type ChangeSpec,
   EditorSelection,
   type EditorState,
   type Extension,
   Prec,
   StateEffect,
   StateField,
-  type TransactionOath,
+  type TransactionSpec,
 } from '@codemirror/state'
 import {
   Decoration,
@@ -26,7 +26,7 @@ import {
 export function appendStepDef(
   stepsDoc: string,
   fullCode: string,
-): { changes: ChangeOath; from: number; to: number } {
+): { changes: ChangeSpec; from: number; to: number } {
   const block = fullCode.trim()
   const body = stepsDoc.replace(/\s*$/, '') // existing content without trailing whitespace
   if (body.length === 0) {
@@ -49,7 +49,7 @@ export function appendStepDef(
 // driven headlessly (an EditorState plus a capturing dispatch) in node tests.
 export type EditorLike = {
   state: EditorState
-  dispatch: (tr: TransactionOath) => void
+  dispatch: (tr: TransactionSpec) => void
   focus?: () => void
 }
 
@@ -135,9 +135,40 @@ export function flashExtension(): Extension {
   return [flashField, flashClearPlugin, flashTheme]
 }
 
-export const setAffordance = StateEffect.define<{ from: number; to: number } | null>()
+// The selection the button is offered for, and `at`: where the button sits.
+type Affordance = { readonly from: number; readonly to: number; readonly at: number }
 
-export const affordanceField = StateField.define<{ from: number; to: number } | null>({
+export const setAffordance = StateEffect.define<Affordance | null>()
+
+// Where to put the button: an end of the selection the reader can see. A
+// sentence longer than the editor is wide has an end out of sight, and a
+// tooltip there is not drawn at all.
+function visibleEnd(view: EditorView, sel: { head: number; anchor: number }): number {
+  const box = view.scrollDOM.getBoundingClientRect()
+  const inSight = (pos: number): boolean => {
+    const at = view.coordsAtPos(pos)
+    return at !== null && at.left >= box.left && at.right <= box.right
+  }
+  if (inSight(sel.head)) return sel.head
+  if (inSight(sel.anchor)) return sel.anchor
+  // Neither end: the middle of what is in sight, on the line of the head.
+  const line = view.coordsAtPos(sel.head)
+  const middle = line && view.posAtCoords({ x: (box.left + box.right) / 2, y: line.top + 1 })
+  return middle ?? sel.head
+}
+
+// What the editor around the oath does for the affordance.
+export type StepGenDeps = {
+  readonly generate: GenerateSnippet
+  readonly stepsView: () => EditorView | null
+  // Called first. True when the editor defined the step its own way, so
+  // nothing is generated.
+  readonly instead?: () => boolean
+  // Called once the generated step is in the steps file.
+  readonly defined?: () => void
+}
+
+export const affordanceField = StateField.define<Affordance | null>({
   create: () => null,
   update(value, tr) {
     for (const e of tr.effects) if (e.is(setAffordance)) return e.value
@@ -147,14 +178,13 @@ export const affordanceField = StateField.define<{ from: number; to: number } | 
   },
 })
 
-async function confirmAffordance(
-  view: EditorView,
-  deps: { generate: GenerateSnippet; stepsView: () => EditorView | null },
-): Promise<void> {
+async function confirmAffordance(view: EditorView, deps: StepGenDeps): Promise<void> {
   const stepsView = deps.stepsView()
   view.dispatch({ effects: setAffordance.of(null) })
+  if (deps.instead?.()) return
   if (!stepsView) return
-  await runGenerateStepDef({ oathView: view, stepsView, generate: deps.generate })
+  const done = await runGenerateStepDef({ oathView: view, stepsView, generate: deps.generate })
+  if (done) deps.defined?.()
 }
 
 const affordanceTheme = EditorView.baseTheme({
@@ -173,17 +203,14 @@ const affordanceTheme = EditorView.baseTheme({
   },
 })
 
-export function stepGenAffordance(deps: {
-  generate: GenerateSnippet
-  stepsView: () => EditorView | null
-}): Extension {
+export function stepGenAffordance(deps: StepGenDeps): Extension {
   // The tooltip's button needs the oath EditorView to run the command. Resolve
   // it via the tooltip create() argument (CodeMirror passes the view).
   const tooltipFromField = showTooltip.compute([affordanceField], (state): Tooltip | null => {
     const range = state.field(affordanceField)
     if (!range) return null
     return {
-      pos: range.to,
+      pos: range.at,
       above: true,
       strictSide: false,
       create(view) {
@@ -218,10 +245,10 @@ export function stepGenAffordance(deps: {
           return
         }
         const { from, to } = sel
-        this.timer = setTimeout(
-          () => this.view.dispatch({ effects: setAffordance.of({ from, to }) }),
-          200,
-        )
+        this.timer = setTimeout(() => {
+          const at = visibleEnd(this.view, sel)
+          this.view.dispatch({ effects: setAffordance.of({ from, to, at }) })
+        }, 200)
       }
       destroy(): void {
         clearTimeout(this.timer)

@@ -70,6 +70,11 @@ Decide the quadrant before writing and don't mix them in one page.
 - User-facing docs live on the website:
   `typescript/packages/website/src/content/docs/{tutorials,how-to,reference,explanation}`.
   Published to https://varar.dev.
+- **The pages are written by hand, by a human.** Agents do not write or
+  reword page prose; a new page from an agent is a title and a bullet list of
+  what to cover. The structure and page list are in `doc/diataxis/plan.md`.
+- `docs/old/` is the previous, agent-written site, kept (public, unlisted)
+  only until each page is rewritten. Don't add to it or link to it from new pages.
 - Internal/design docs (ADRs, specs, plans, ARCHITECTURE) stay in `doc/` at
   the repo root — they are not part of the Diátaxis structure.
 - The website deploys from every push to `main` (ADR 0013). A **new** page

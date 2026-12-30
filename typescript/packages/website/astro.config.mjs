@@ -18,16 +18,16 @@ const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
 // can never drift from the header dropdown.
 const nonDefaultLangs = languages.map((l) => l.id).filter((id) => id !== 'ts')
 
-// Re-apply stored choices before first paint (the defaults — TypeScript, Jord
-// palette, STIX prose, JetBrains code — are attribute-less; only a non-default
+// Re-apply stored choices before first paint (the defaults — TypeScript, Varar
+// palette, Atkinson prose, JetBrains code — are attribute-less; only a non-default
 // choice needs marking). The palette/font selects are dev-only design tools
 // (see src/components/ThemeSelect.astro), so production restores only the
 // language and always renders the default appearance.
-const restoreLang = `var l=localStorage.getItem('var-lang');if(${nonDefaultLangs
+const restoreLang = `var l=localStorage.getItem('varar-lang');if(${nonDefaultLangs
   .map((id) => `l==='${id}'`)
   .join('||')})d.lang=l;`
 const restoreAppearance =
-  "var p=localStorage.getItem('var-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='atkinson')d.fontProse='atkinson';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
+  "var p=localStorage.getItem('varar-palette');if(p==='fjord'||p==='ild'||p==='fjeld')d.palette=p;if(localStorage.getItem('var-font-prose')==='stix')d.fontProse='stix';if(localStorage.getItem('var-font-code')==='atkinson')d.fontCode='atkinson';"
 
 /** @returns {import('astro').AstroIntegration} */
 const restorePrefs = () => ({
@@ -41,19 +41,23 @@ const restorePrefs = () => ({
 })
 
 // https://astro.build/config
+// Pages with `draft: true` document a feature that is not released, and are
+// left out of a production build. A sidebar entry for a page that is not there
+// fails the build, so these show only under `astro dev`. When the release
+// removes `draft: true` from a page, list its slug in the sidebar directly.
+/** @param {string[]} slugs */
+const unreleased = (...slugs) => (process.argv.includes('dev') ? slugs : [])
+
 export default defineConfig({
   site: 'https://varar.dev',
-  // The project was renamed var → varar, and "spec" became "oath"; these pages
-  // carried the old names in their URL. Keep the published links working.
+  // Addresses that READMEs of released packages still link to.
   redirects: {
-    '/tutorials/try-var': '/tutorials/try-varar',
-    '/tutorials/first-spec': '/tutorials/first-oath',
-    '/explanation/var-overview': '/explanation/varar-overview',
-    '/explanation/var-for-cucumber-users': '/explanation/varar-for-cucumber-users',
+    '/tutorials/get-started': '/how-to/add-varar-to-your-project/',
   },
   integrations: [
     restorePrefs(),
-    sitemap(),
+    // The old docs stay reachable while the new ones are written, but unlisted.
+    sitemap({ filter: (page) => !page.includes('/old/') }),
     starlight({
       title: 'Varar',
       tableOfContents: true,
@@ -64,6 +68,7 @@ export default defineConfig({
         // fetch the whole corpus instead of scraping rendered HTML.
         starlightLlmsTxt({
           projectName: 'Varar',
+          exclude: ['old/**'],
           description:
             'Varar turns Markdown documents into executable tests: the prose IS ' +
             'the source of truth. Steps are matched to two role functions — ' +
@@ -74,6 +79,27 @@ export default defineConfig({
             'Python, Java, Kotlin, Ruby, Rust, .NET, Go, Dart) via test-framework adapters.',
         }),
       ],
+      // Code blocks are black in both themes, so one syntax theme serves both.
+      expressiveCode: {
+        themes: ['github-dark-high-contrast'],
+        useStarlightUiThemeColors: false,
+        styleOverrides: {
+          borderRadius: '0',
+          borderWidth: '0px',
+          codeBackground: 'var(--varar-code-bg)',
+          frames: {
+            shadowColor: 'transparent',
+            editorTabBarBackground: 'var(--varar-code-bg)',
+            editorActiveTabBackground: 'var(--varar-code-bg)',
+            editorActiveTabIndicatorTopColor: 'var(--varar-yellow)',
+            editorActiveTabIndicatorBottomColor: 'transparent',
+            editorTabBarBorderBottomColor: '#4a5052',
+            terminalBackground: 'var(--varar-code-bg)',
+            terminalTitlebarBackground: 'var(--varar-code-bg)',
+            terminalTitlebarBorderBottomColor: '#4a5052',
+          },
+        },
+      },
       customCss: [
         './src/styles/tailwind.css',
         './src/styles/custom.css',
@@ -88,50 +114,35 @@ export default defineConfig({
       sidebar: [
         {
           label: 'Start here',
-          items: ['tutorials/try-varar', 'tutorials/get-started', 'tutorials/first-oath'],
+          items: ['tutorials/try-varar', 'tutorials/first-steps'],
         },
         {
-          label: 'How-to guides',
+          label: 'Guides',
           items: [
-            'how-to/tables-and-doc-strings',
-            'how-to/run-with-vitest',
-            'how-to/run-oaths-at-several-levels',
-            'how-to/agent-instructions',
-            'how-to/drive-a-feature-with-an-agent',
+            'how-to/add-varar-to-your-project',
             'how-to/connect-a-coding-agent',
+            'how-to/build-a-feature-oath-first',
+            'how-to/change-an-oath-without-code',
+            ...unreleased('how-to/accept-a-mismatch', 'how-to/compare-images'),
           ],
         },
         {
           label: 'Reference',
           items: [
-            'reference/glossary',
             'reference/examples',
+            'reference/steps',
+            ...unreleased('reference/images'),
             'reference/configuration',
-            'reference/stimuli',
-            'reference/sensors',
-            'reference/custom-parameters',
             'reference/editor-support',
-            'reference/run-results',
-            'reference/diagnostics',
-            'reference/rename',
-            'reference/mcp',
-            'reference/example-projects',
+            'reference/glossary',
           ],
         },
         {
-          label: 'Understanding Varar',
-          items: [
-            'explanation/varar-overview',
-            'explanation/oaths',
-            'explanation/test-anatomy',
-            'explanation/thin-steps',
-            'explanation/one-oath-many-levels',
-            'explanation/markup-is-yours',
-            'explanation/no-theatre',
-            'explanation/where-a-team-meets',
-            'explanation/varar-for-cucumber-users',
-          ],
+          label: 'Why Varar',
+          items: ['explanation/why-varar', 'explanation/how-varar-works'],
         },
+        // Temporary: the previous site, kept while the new pages are written by hand.
+        { label: 'Old docs', collapsed: true, items: [{ autogenerate: { directory: 'old' } }] },
       ],
       editLink: {
         baseUrl: 'https://github.com/varar-dev/varar/edit/main/typescript/packages/website/',

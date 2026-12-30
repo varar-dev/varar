@@ -1,0 +1,9 @@
+---
+// One answer to the question its <Say ask="…"> asks. The words are the
+// button; `value` is what a later <When> sees.
+interface Props {
+  value: string
+}
+const { value } = Astro.props
+---
+<button type="button" class="fe-answer" data-answer={value}><slot /></button>

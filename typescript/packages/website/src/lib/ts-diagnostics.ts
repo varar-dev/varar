@@ -7,7 +7,7 @@
 // official TypeScript Playground and Monaco are themselves still on the
 // JavaScript compiler. Until a browser-instantiable tsgo exists, in-editor
 // type-checking here stays on 6 — the last JS-implemented release.
-import * as ts from 'typescript'
+import ts from 'typescript'
 
 // Bundled TypeScript lib .d.ts files, keyed by basename (e.g. "lib.es2020.d.ts").
 // Vite/Vitest resolve this glob at build/test time; no CDN. (Another thing the
@@ -58,7 +58,8 @@ const OPTIONS: ts.CompilerOptions = {
 export type LspDiagnostic = {
   range: { start: { line: number; character: number }; end: { line: number; character: number } }
   message: string
-  severity: number
+  // The language server protocol's numbers: error, warning, information.
+  severity: 1 | 2 | 3
 }
 
 export function createTsDiagnostics() {

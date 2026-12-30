@@ -1,0 +1,114 @@
+---
+import Editor from '$components/Editor.astro'
+import File from '$components/File.astro'
+import Version from '$components/Version.astro'
+import deepThoughtSource from '$examples/typescript-vitest/varar/deep-thought.md?raw'
+import { replaceOrThrow } from '../../lib/replace-or-throw.ts'
+
+// The editor of the "Write your first steps" tutorial: the Deep Thought oath,
+// and a steps file the reader fills in. One sentence gets two steps: a sensor
+// for what follows the comma, then a stimulus for what comes before it. A
+// second sentence, about another question with another answer, then has the
+// stimulus pass the kind of question to the sensor through the state.
+//
+// TypeScript only for now: the steps here are written for the tutorial, and
+// the other languages' versions of them are not written yet.
+
+// What the steps file holds, in the order the tutorial reaches them.
+type Steps =
+  | 'scaffold' // no step
+  | 'sensor-defined' // the sensor as the editor generates it
+  | 'sensor' // the sensor returns 42
+  | 'stimulus-defined' // and the stimulus as the editor generates it
+  | 'stimulus' // the stimulus keeps the kind of question in the state
+  | 'answer' // and the sensor answers by it
+// What the oath says. `todo`: the great question, 42. `weird`: and a second
+// sentence, about the weird question, 77.
+type Oath = 'todo' | 'weird'
+
+interface Props {
+  // Where the editor starts (see <Editor start>). Left out: `todo` and
+  // `scaffold`.
+  //
+  //   start={{ say: 'define-stimulus', 'deep-thought': 'sensor' }}
+  start?: {
+    readonly say?: string
+    readonly oath?: Oath
+    readonly 'deep-thought'?: Steps
+  } & Readonly<Record<string, string>>
+}
+const { start } = Astro.props
+
+type Named<Id> = { readonly id: Id; readonly label: string; readonly doc: string }
+
+const SENTENCE = 'The answer to the great question of life, the universe and everything is 42.'
+// The tag says the sentence is meant to run. With no step to run it, that is
+// an error, so the oath starts broken.
+const todo = replaceOrThrow(
+  'FirstStepsEditor',
+  deepThoughtSource,
+  SENTENCE,
+  `<!-- @todo -->\n${SENTENCE}`,
+)
+const WEIRD = 'The answer to the weird question of life, the universe and everything is 77.'
+const oathVersions: ReadonlyArray<Named<Oath>> = [
+  { id: 'todo', label: 'The great question', doc: todo },
+  {
+    id: 'weird',
+    label: 'And the weird question',
+    // Right under the first sentence: a paragraph is an example of its own
+    // (ADR 0022).
+    doc: replaceOrThrow('FirstStepsEditor', todo, SENTENCE, `${SENTENCE}\n\n${WEIRD}`),
+  },
+]
+
+const scaffold = `import { steps } from '@varar/varar'
+
+const { stimulus, sensor } = steps(() => ({ question: '' }))
+`
+// As the editor generates them from the two halves of the sentence.
+const NOT_IMPLEMENTED = `  // Write code here that turns the phrase above into concrete actions
+  throw new Error('not implemented')
+})
+`
+const SENSOR = 'the universe and everything is {int}.'
+const STIMULUS = 'The answer to the great question of life'
+const sensorDefined = `// stimulus('${SENSOR}', (state, count: number) => {})
+sensor('${SENSOR}', (state, count: number) => {
+${NOT_IMPLEMENTED}`
+const sensor42 = `sensor('${SENSOR}', () => 42)
+`
+const stimulusDefined = `// sensor('${STIMULUS}', (state) => {})
+stimulus('${STIMULUS}', (state) => {
+${NOT_IMPLEMENTED}`
+const stimulusWord = `stimulus('The answer to the {word} question of life', (state, question) => ({
+  ...state,
+  question,
+}))
+`
+const sensorByQuestion = `sensor('${SENSOR}', (state) => (state.question === 'great' ? 42 : 77))
+`
+const file = (...parts: ReadonlyArray<string>): string => [scaffold, ...parts].join('\n')
+const stepsVersions: ReadonlyArray<Named<Steps>> = [
+  { id: 'scaffold', label: 'No step', doc: scaffold },
+  { id: 'sensor-defined', label: 'A sensor, not implemented', doc: file(sensorDefined) },
+  { id: 'sensor', label: 'A sensor', doc: file(sensor42) },
+  {
+    id: 'stimulus-defined',
+    label: 'A stimulus, not implemented',
+    doc: file(sensor42, stimulusDefined),
+  },
+  { id: 'stimulus', label: 'A stimulus with an input', doc: file(sensor42, stimulusWord) },
+  { id: 'answer', label: 'An answer for each question', doc: file(sensorByQuestion, stimulusWord) },
+]
+---
+<Editor start={start} langs={['ts']}>
+  <File uri="file:///deep-thought.md">
+    {oathVersions.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
+  </File>
+  <File uri="file:///deep-thought.steps.ts">
+    {stepsVersions.map((v) => <Version id={v.id} label={v.label}>{v.doc}</Version>)}
+  </File>
+  <!-- <Say> children: the script of the pair under the editor. -->
+  <slot />
+</Editor>

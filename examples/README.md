@@ -29,7 +29,7 @@ whole team, and checked against the code on every test run.
 
 `typescript-vitest` implements the full example set; the other projects
 implement a feature-covering subset — `hello-varar` (basic steps),
-`deep-thought` (a one-sensor oath), `tables-and-docstrings` (whole tables +
+`deep-thought` (a one-sensor oath), `returns` (a pharmacy whose rule, and the reason for it, live in the oath), `tables-and-docstrings` (whole tables +
 doc strings), `yahtzee` and `roman-numerals` (header-bound table rows), and
 `library` (custom parameter types that pair `parse` with `format`, so a
 mismatch renders in the document's own notation — money, dates, and an

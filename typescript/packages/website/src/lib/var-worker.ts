@@ -31,8 +31,8 @@ self.onmessage = (e: MessageEvent<{ seed: Record<string, string> }>) => {
   const port = e.ports[0]
   if (!port) return
 
-  const reader = new BrowserMessageReader(port as unknown as DedicatedWorkerGlobalScope)
-  const writer = new BrowserMessageWriter(port as unknown as DedicatedWorkerGlobalScope)
+  const reader = new BrowserMessageReader(port as unknown as Worker)
+  const writer = new BrowserMessageWriter(port as unknown as Worker)
   const connection = createConnection(reader, writer)
 
   const tsd = createTsDiagnostics()

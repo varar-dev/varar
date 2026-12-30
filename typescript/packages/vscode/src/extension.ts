@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type {
+  ExampleRange,
   GenerateSnippetResult,
   InitRequest,
   InitResult,
@@ -24,6 +25,8 @@ import {
   Range,
   type Selection,
   type TextDocument,
+  type TextEditor,
+  ThemeColor,
   Uri,
   WorkspaceEdit,
   window,
@@ -86,6 +89,7 @@ export function activate(context: ExtensionContext): void {
   registerGenerateStepDefinition(context, client, started)
   registerGenerateCodeAction(context)
   registerInit(context, client, started)
+  registerExampleBoundaries(context, client, started)
 }
 
 // "Varar: Set Up This Project". The server plans and writes the setup; this
@@ -138,6 +142,65 @@ function registerInit(
       await run({})
     }),
   )
+}
+
+// A line above the first line of every example and one under its last, so it
+// shows which paragraphs run together as one example. The server knows where
+// they are; this asks again whenever it has reindexed, and for every editor
+// that comes into view.
+function registerExampleBoundaries(
+  context: ExtensionContext,
+  lspClient: LanguageClient,
+  started: Promise<void>,
+): void {
+  const line = (borderWidth: string) =>
+    window.createTextEditorDecorationType({
+      isWholeLine: true,
+      borderStyle: 'solid',
+      borderWidth,
+      borderColor: new ThemeColor('editorIndentGuide.activeBackground1'),
+    })
+  const start = line('1px 0 0 0')
+  const end = line('0 0 1px 0')
+  const only = line('1px 0 1px 0')
+  const at = (n: number) => new Range(n, 0, n, 0)
+
+  const draw = async (editor: TextEditor): Promise<void> => {
+    const document = editor.document
+    if (document.uri.scheme !== 'file' || !document.fileName.endsWith('.md')) return
+    const examples = await lspClient.sendRequest<ReadonlyArray<ExampleRange>>('var/examples', {
+      uri: document.uri.toString(),
+    })
+    // An example that no longer fits is of a text since changed: the next
+    // answer is on its way.
+    const fits = examples
+      .map((e) => [e.range.start.line, e.range.end.line] as const)
+      .filter(([first, last]) => first <= last && last < document.lineCount)
+    editor.setDecorations(
+      start,
+      fits.filter(([first, last]) => first !== last).map(([first]) => at(first)),
+    )
+    editor.setDecorations(
+      end,
+      fits.filter(([first, last]) => first !== last).map(([, last]) => at(last)),
+    )
+    editor.setDecorations(
+      only,
+      fits.filter(([first, last]) => first === last).map(([first]) => at(first)),
+    )
+  }
+  const drawAll = (): void => {
+    for (const editor of window.visibleTextEditors) void draw(editor).catch(() => {})
+  }
+
+  context.subscriptions.push(start, end, only)
+  void started.then(() => {
+    context.subscriptions.push(
+      lspClient.onNotification('var/didIndex', drawAll),
+      window.onDidChangeVisibleTextEditors(drawAll),
+    )
+    drawAll()
+  })
 }
 
 function toVscodeRange(r: LspRange): Range {

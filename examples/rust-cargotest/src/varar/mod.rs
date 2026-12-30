@@ -24,6 +24,8 @@ pub mod deep_thought;
 pub mod hello_varar;
 #[path = "library.steps.rs"]
 pub mod library;
+#[path = "returns.steps.rs"]
+pub mod returns;
 #[path = "roman_numerals.steps.rs"]
 pub mod roman_numerals;
 #[path = "svg_comparator.steps.rs"]
@@ -34,6 +36,7 @@ pub mod tables_and_docstrings;
 pub mod yahtzee;
 
 use crate::library::{Loan, Money};
+use crate::pharmacy::{Order, Pharmacy};
 
 /// This project's step state. `varar-core` keys it per step file, so each oath
 /// starts from `Ctx::default()`.
@@ -46,6 +49,10 @@ pub struct Ctx {
     pub loans: Vec<Loan>,
     pub fee: Money,
     pub granted: bool,
+    // returns
+    pub pharmacy: Pharmacy,
+    pub item: String,
+    pub order: Order,
     // bar-chart
     pub sales: Vec<i64>,
 }
@@ -59,6 +66,7 @@ pub fn build_registry() -> Registry {
     yahtzee::register(&mut s);
     roman_numerals::register(&mut s);
     library::register(&mut s);
+    returns::register(&mut s);
     bar_chart::register(&mut s);
     svg_comparator::register(&mut s);
     s.into_registry()

@@ -1,0 +1,17 @@
+---
+// One rung of help inside a <Say>. The pair has one help button; each press
+// gives the next <Hint>, in the order they are written. So the help a reader
+// gets is as much as they ask for.
+//
+//   <Hint>…a nudge…</Hint>                  "Give me a hint"
+//   <Hint apply="never-restock" />          "Type it for me": types in that
+//                                            version of the <Say>'s file
+//   <Hint apply="defined" file="x.steps.ts" />   …of that file, when the
+//                                            <Say> is about another one
+interface Props {
+  apply?: string
+  file?: string
+}
+const { apply, file } = Astro.props
+---
+<div class="fe-hint" data-hint={JSON.stringify({ apply, file })}><slot /></div>

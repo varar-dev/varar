@@ -1,5 +1,6 @@
 import {
   type BaselineStore,
+  type Diagnostic,
   type Drift,
   type ExampleResult,
   emptyWorkspace,
@@ -17,6 +18,9 @@ import { buildRegistry, contextFactory } from '@varar/varar/registry'
 export type RunOutcome = {
   readonly results: OathResults
   readonly drifts: ReadonlyArray<Drift>
+  // What is wrong with the oath as written (a tag that tags nothing, say). A
+  // test framework reports each as a failing test, so the oath is broken.
+  readonly errors: ReadonlyArray<Diagnostic>
 }
 
 export type RunOathOptions = {
@@ -71,7 +75,14 @@ export async function runRegisteredOath(
     },
   }
 
-  executePlan(toRun, { sink, reporter: { diagnostic() {} }, ...contexts })
+  // A warning is for the authoring tools. A run fails on errors only.
+  const errors: Diagnostic[] = []
+  const reporter = {
+    diagnostic(d: Diagnostic): void {
+      if (d.severity === 'error') errors.push(d)
+    },
+  }
+  executePlan(toRun, { sink, reporter, ...contexts })
   await Promise.all(pending)
   const results: OathResults = {
     version: 3,
@@ -93,5 +104,5 @@ export async function runRegisteredOath(
         })
       : []
 
-  return { results, drifts }
+  return { results, drifts, errors }
 }

@@ -2,15 +2,15 @@
  * Fjord — the teal theme.
  *
  * Selected via `data-palette='fjord'` on <html>, orthogonal to Starlight's
- * `data-theme` (dark/light). Without the attribute the Jord palette in
+ * `data-theme` (dark/light). Without the attribute the default palette in
  * custom.css applies untouched. This file mirrors custom.css block for block
- * and variable for variable: cold blue-green ramp where Jord has warm browns,
- * teal accent where Jord has ember orange. The --ed-pass/--ed-fail run-result
+ * and variable for variable: cold blue-green ramp where the first default had warm browns,
+ * teal accent where the first default had ember orange. The --ed-pass/--ed-fail run-result
  * colors are semantic (Okabe-Ito, color-blind-safe) and stay identical.
  *
  * Cascade note: this file loads after custom.css. The dark block below
  * (0-2-0) beats custom.css's `:root` (0-1-0); the light block (0-3-0) beats
- * `:root[data-theme='light']` (0-2-0). Fjord-dark ties with Jord-light in
+ * `:root[data-theme='light']` (0-2-0). Fjord-dark ties with default-light in
  * specificity but the light block re-declares every variable the dark block
  * declares, so order decides nothing visible.
  */

@@ -24,6 +24,7 @@ import {
   type WorkspaceIndex,
 } from '@varar/language'
 import type {
+  ExampleRange,
   GenerateSnippetResult,
   HandlerSync,
   PlanParamFate,
@@ -119,6 +120,7 @@ type Handlers = {
     readonly position?: Position
   }): GenerateSnippetResult
   stepGlobs(): ReadonlyArray<StepGlob>
+  examples(uri: string): ReadonlyArray<ExampleRange>
   stepAt(params: HoverParams): StepAtResult
   renameStep(params: RenameStepParams): RenameStepResult
   planRename(params: RenameStepParams): PlanRenameResult
@@ -206,6 +208,16 @@ export function buildHandlers(store: Store): Handlers {
         ...(role !== undefined ? { role } : {}),
       })
       return { fullCode: snippet.fullCode, expression: snippet.expression, language }
+    },
+    examples(uri) {
+      const planned = store.index().oaths.get(uriToPath(uri))
+      if (!planned) return []
+      return planned.plan.examples.map((ex) => ({
+        range: {
+          start: { line: ex.span.startLine - 1, character: 0 },
+          end: { line: ex.span.endLine - 1, character: 0 },
+        },
+      }))
     },
     stepGlobs() {
       return store.stepGlobs().map((glob) => {

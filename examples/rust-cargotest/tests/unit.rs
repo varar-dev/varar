@@ -26,6 +26,7 @@ fn discovery_matches_config() {
         "deep-thought.md",
         "hello-varar.md",
         "library.md",
+        "returns.md",
         "roman-numerals.md",
         "tables-and-docstrings.md",
         "yahtzee.md",

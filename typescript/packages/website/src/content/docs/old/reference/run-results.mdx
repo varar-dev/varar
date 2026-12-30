@@ -1,0 +1,385 @@
+---
+pagefind: false
+banner:
+  content: This page is from the old docs. It is being replaced.
+title: Run results
+description: The machine-readable, span-anchored record Varar writes after every run — file layout, payload shape, the source fingerprint, the drift baseline, and the stability policy.
+---
+
+Every Varar run leaves one **run-result file** per oath: a structured,
+span-anchored record of which examples ran, which passed, and exactly where in
+the Markdown each failure sits. The language server reads it to draw squiggles;
+this page is the reference for anyone else who wants to consume it — a CI gate,
+a supervising agent, an HTML overlay, an attestation pipeline.
+
+The format is a **cross-port contract** ([ADR 0014](https://github.com/varar-dev/varar/blob/main/doc/adr/0014-run-results-are-a-cross-port-contract.md)):
+every port writes the same payload, and the
+[`conformance/run-results`](https://github.com/varar-dev/varar/tree/main/conformance/run-results)
+corpus keeps them honest.
+
+## File layout
+
+One JSON file per oath, nested under `.varar/` by the oath's path:
+
+```
+varar/library.md
+  → .varar/varar/library.md.json
+```
+
+A run that picked a [group](/old/reference/configuration/#groups-and-varar_group)
+with `VARAR_GROUP` writes under `.varar/<group>/` instead, so it never
+overwrites the full run's result, and each group's verdict can be read side by
+side:
+
+```
+VARAR_GROUP=browser
+  → .varar/browser/varar/library.md.json
+```
+
+- `oathPath` is relative to the workspace root, always with POSIX separators —
+  a result written on Windows resolves on Linux and back.
+- Written at the **end of every run**, for every oath that ran — passing runs
+  included, so the LSP can clear diagnostics that no longer apply.
+- Written by whatever ran the oaths — the test-framework adapter (`pytest`,
+  RSpec, JUnit, `cargo test`, `dotnet test`, `go test`, `dart test`, the vitest
+  reporter). Every producer in a port shares one writer, so which runner you
+  used is not visible in the file.
+- `.varar/` is **git-ignored**. It is a run artifact keyed by a source
+  fingerprint, worthless the moment the source moves.
+
+## Payload
+
+A run-result file is a serialized `OathResults`:
+
+```ts
+type OathResults = {
+  readonly version: 3
+  readonly group?: string     // the group VARAR_GROUP picked; absent when none was
+  readonly oathPath: string   // POSIX separators, relative to the workspace root
+  readonly sourceHash: string // fingerprint of the oath source as run
+  readonly examples: ReadonlyArray<ExampleResult>
+}
+```
+
+`examples` is in **document order** — sorted by the first line of each example,
+as they appear in the Markdown. That is not the order a test framework hands
+them back (unittest orders by method name, minitest randomises, `cargo test`
+runs in parallel), so every port sorts before writing. It means two runs of the
+same unchanged oath produce the same sequence, in any language, and a tool can
+diff two records without normalizing them first.
+
+A run with one passing example, one failing on a mismatched cell, and one
+failing by throwing:
+
+```json
+{
+  "version": 3,
+  "oathPath": "varar/library.md",
+  "sourceHash": "fnv1a:1622dfca",
+  "examples": [
+    {
+      "name": "Maya borrowed *Emma*, due back on June 1, 2026",
+      "status": "passed",
+      "lines": [3, 4]
+    },
+    {
+      "name": "Ben borrowed *Dune* for £2.50 & kept it",
+      "status": "failed",
+      "lines": [13, 14],
+      "failure": {
+        "line": 14,
+        "message": "expected £2.50 but was £3.00\nand the library <refused>",
+        "stack": "<stack>",
+        "cells": [{ "from": 71, "to": 77, "actual": "£3.00" }],
+        "anchor": { "from": 60, "to": 90 }
+      }
+    },
+    {
+      "name": "Noor borrowed *Kindred*",
+      "status": "failed",
+      "lines": [8, 9],
+      "failure": {
+        "line": 9,
+        "message": "expected the library to refuse",
+        "stack": "<stack>"
+      }
+    }
+  ]
+}
+```
+
+Note the third example: `cells` and `anchor` are **absent**, not `null`. Every
+optional member works that way.
+
+### `ExampleResult`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `name` | `string` | The example's primary paragraph, whitespace and line breaks collapsed and trailing punctuation stripped |
+| `status` | `'passed' \| 'failed' \| 'skipped'` | `'failed'` when the example has a `failure` or any `releaseFailures`. `'skipped'` when the run picked a group the example is not in: it did not run, and has neither |
+| `lines` | `ReadonlyArray<number>` | 1-based source lines of the example's steps, in document order |
+| `failure?` | object | What failed in the example's steps. Absent when they all passed |
+| `releaseFailures?` | `ReadonlyArray<failure>` | Errors raised while [releasing what the state acquired](/old/reference/stimuli/#releasing-what-the-state-acquired). Absent when there were none |
+
+### `releaseFailures`
+
+A release error is reported **in addition** to the example's own failure, never
+instead of it. An example whose steps all passed but whose release threw has
+`status: 'failed'`, no `failure`, and its release errors here. An example whose
+step failed keeps that `failure`, with the release errors beside it.
+
+Each entry has the shape of `failure`. A release error has no step and no
+source span, so its `line` is the example's first line, and it has no `cells`
+or `anchor`.
+
+```json
+{
+  "name": "Kai borrowed *Beloved*",
+  "status": "failed",
+  "lines": [24, 25],
+  "releaseFailures": [
+    { "line": 24, "message": "the server did not stop", "stack": "<stack>" }
+  ]
+}
+```
+
+### `failure`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `line` | `number` | 1-based line where the failure occurred |
+| `message` | `string` | Human-readable message from the caught error |
+| `stack` | `string` | Runtime-shaped stack. **Not portable, and no consumer parses it** — a V8 stack, a JVM trace and a rendered Rust location have nothing in common. It is there for a human reading the file |
+| `cells?` | `ReadonlyArray<CellFailure>` | Every mismatched cell: table, header-bound row, inline capture, doc string or image. Absent when the step simply threw |
+| `anchor?` | `{ from, to }` | Where the failure points in the source — the failing step's match span, or the first mismatched cell's span |
+
+Everything a renderer *acts* on — `line`, `message`, `cells`, `anchor` — is
+identical across every port.
+
+### `CellFailure`
+
+```ts
+type CellFailure = {
+  readonly from: number   // absolute source offset of the expected text
+  readonly to: number     // absolute source offset, exclusive
+  readonly actual: string // the value the step produced
+  readonly replacement?: string // the exact text that would make the cell pass
+  readonly mediaType?: string // present when `actual` is the path of a file
+  readonly difference?: {
+    readonly summary: string    // how the two differ, in words
+    readonly path?: string      // a picture of the difference, when there is one
+    readonly mediaType?: string // that picture's media type
+  }
+}
+```
+
+- `from` and `to` are **absolute UTF-16 code-unit offsets** into the Markdown —
+  the same positions CodeMirror uses. `to` is exclusive, so
+  `source.slice(from, to)` recovers the expected text.
+- The record carries only `actual`. **`expected` is never serialized**: it is
+  recovered by slicing the current source at the recorded offsets, which is
+  what ties the result to the source it was computed against.
+- `replacement` is what to put between `from` and `to` for the cell to pass.
+  It differs from `actual` where `actual` is written for a person: a doc
+  string's `actual` is quoted, its `replacement` is the raw content. It is
+  absent when the producer cannot write the value in the oath's notation (a
+  [parameter type without a `format`](/old/reference/custom-parameters/#format), a
+  text a table cell or a fenced block cannot hold) and for an image.
+- For an [image](/old/reference/images/), the offsets cover the image's target, so
+  the slice is the path of the expected file as the oath writes it. `actual`
+  is the path of the file the run produced, relative to the workspace root with
+  POSIX separators, and `mediaType` says what it is. A consumer tells an image
+  cell from a text cell by `mediaType` being present.
+- `difference` is present only for cells a comparator answered. Its `path`
+  is absent when the comparator gave no picture of the difference.
+
+```json
+{
+  "from": 120,
+  "to": 162,
+  "actual": ".varar/artifacts/varar/library.md/37-actual.png",
+  "mediaType": "image/png",
+  "difference": {
+    "summary": "128 of 4480 pixels differ",
+    "path": ".varar/artifacts/varar/library.md/37-difference.png",
+    "mediaType": "image/png"
+  }
+}
+```
+
+The files themselves are written under `.varar/artifacts/` — see
+[Produced files](/old/reference/images/#produced-files).
+
+### Rendering precedence
+
+A consumer with all three signals should prefer the narrowest:
+
+1. `cells`, when non-empty — underline each mismatched cell.
+2. `anchor` — underline the step that threw, not the whole line it shares with
+   its neighbours.
+3. `line` — the fallback when neither is recorded, either by an older release
+   or by a port that has not caught up.
+
+## `sourceHash`
+
+A fingerprint of the whole oath source as it was run, computed identically in
+every port:
+
+```
+fnv1a:4f9f2cab
+```
+
+- **Algorithm**: FNV-1a, 32-bit, over UTF-16 code units (offset basis
+  `0x811c9dc5`, prime `0x01000193`). Not a security hash — it is tiny,
+  dependency-free, and trivially re-implementable in any language.
+- **Prefix**: `fnv1a:` namespaces the algorithm, so a future format version can
+  swap it unambiguously.
+- **Test vectors** — pin your reimplementation against these:
+
+| Input | Hash |
+| --- | --- |
+| `""` (empty) | `fnv1a:811c9dc5` |
+| `hello` | `fnv1a:4f9f2cab` |
+| `abc` | `fnv1a:1a47e90b` |
+| `# Title\n` | `fnv1a:4eace75e` |
+
+### Staleness contract
+
+A consumer compares `sourceHash` against the hash of the source it is about to
+render against:
+
+- **Match** → the recorded offsets are valid; render.
+- **Mismatch** → the file was edited since the run, and the offsets may now
+  point at the wrong text. The consumer **must not** render the result.
+
+There is no partial remap. A stale record is silent, never wrong — the
+persisted equivalent of an editor clearing results on every keystroke.
+
+## Drift baseline (`varar.lock`)
+
+Run results are per-run and disposable. Detecting **drift** — a paragraph that
+used to be an example and now matches no step — needs a *committed* baseline,
+which lives in a separate file at the project root:
+
+```text title="varar.lock"
+# varar.lock v3 — generated by Varar; commit it. See https://varar.dev/reference/examples/#drift-detection
+varar/consumed.md
+varar/library.md	Maya borrowed *Emma*, due back on June 1, 2026. She returns it on June 6, 2026 …
+varar/library.md	Noor borrowed *Kindred*, due back on June 1, 2026. When she asks to borrow …
+```
+
+- The first line is exactly the header above. After it, blank lines and lines
+  starting with `#` are ignored.
+- Every other line is an oath path (POSIX, relative to the project root), a
+  tab, and the text of one paragraph that produced an example: the paragraph
+  with every run of whitespace, line breaks included, collapsed to a single
+  space and a single trailing `.`,
+  `!` or `?` removed.
+- Oaths are sorted by path. An oath's paragraphs are in document order, and a
+  paragraph that occurs twice is listed twice.
+- An oath with no example-producing paragraph (all of its sections
+  [referenced elsewhere](/old/reference/examples/#reference-blocks)) is listed as
+  its bare path.
+- Serialization is **byte-stable**, with a trailing newline. A clean re-run
+  produces no git diff.
+- Unlike `.varar/`, this file is **committed**. It is the record of what your
+  suite used to test.
+- **Acknowledging drift**: the `VARAR_UPDATE=1` environment variable (or a
+  runner's own flag, or the LSP command `varar.acceptDrift`) re-records the
+  baseline. Under vitest the *plugin* never writes — it is a build-time
+  transform — but the reporter records the baseline at the end of the run.
+- Accepting drift also **prunes** baselines whose oath path no longer matches
+  the `docs` globs. Nothing is deleted behind your back.
+
+For the semantics of drift — what triggers it, how a moved or reworded
+paragraph keeps its identity, and the acknowledgment workflow — see
+[Examples](/old/reference/examples/#drift-detection).
+
+## Stability policy
+
+Both records carry a version: `3` in `OathResults`, and `v3` in
+`varar.lock`'s header line.
+
+| Rule | Applies to |
+| --- | --- |
+| A breaking change bumps `version`. | `OathResults`, `LockFile` |
+| Additive **optional** fields may land without a bump. | both |
+| Consumers **must** ignore unknown fields. | both |
+| Consumers **must** treat an unknown `version` as absent — no error, no render. | both |
+| The hash algorithm is versioned independently, by its prefix. A format bump may leave the hash alone, and the hash may change within one format version. | `sourceHash` |
+
+So a tool that consumes run records — a supervising agent, a CI gate, an
+attestation pipeline storing evidence for years — can rely on any `version: 3`
+record staying readable as Varar keeps adding optional fields.
+
+## Cross-port guarantees
+
+Every port writes this payload, and
+[`conformance/run-results/expected.json`](https://github.com/varar-dev/varar/tree/main/conformance/run-results)
+pins it: each port builds the same value in its own types, serializes it, and
+compares the **parsed** result.
+
+| Port | Adapters persist `.varar/<oathPath>.json` |
+| --- | --- |
+| TypeScript | ✅ |
+| Python | ✅ |
+| Java / Kotlin | ✅ |
+| Ruby | ✅ |
+| Rust | ✅ |
+| C# | ✅ |
+| Go | ✅ |
+| Dart | ✅ |
+
+What the corpus pins:
+
+- **field names** — `oathPath`, never `oath_path`;
+- **optional members absent, never `null`** — a passing example has no
+  `failure` key at all;
+- **value types** — `lines` an array of numbers, `anchor` an object of two
+  offsets.
+
+What it deliberately does **not** pin — these belong to whichever writer
+produced the file, and a consumer must not depend on them:
+
+- key order, indentation, escaping, trailing newline. One port may emit
+  `\u00A3` where another emits `£`; both parse to the same string.
+
+The per-port ✅ above is not a promise on paper: the
+[adapter smoke contract](https://github.com/varar-dev/varar/tree/main/conformance/adapter)
+clears each sample project's `.varar/` directory, runs its real test command,
+and requires a well-formed record — right shape, right `oathPath`, examples in
+document order — for every oath. A port that stops writing them, or writes them
+in its framework's order, fails there.
+
+The one convention that *is* fixed everywhere is the coordinate space:
+**absolute UTF-16 code-unit offsets**, `to` exclusive. That matches
+JavaScript's string indexing, CodeMirror's positions, and every port's internal
+representation.
+
+:::note
+`stack` is the one field outside the contract. It is runtime-shaped by design
+and excluded from the corpus comparison.
+:::
+
+## Consumers
+
+Today:
+
+- **The language server** reads `.varar/<oathPath>.json`, checks `sourceHash`
+  against the open buffer, and publishes offset-anchored diagnostics — in every
+  editor, for every language, because one TypeScript language server serves all
+  eight ports.
+- **The website editor** renders red cells and hover-actual straight off the
+  in-memory `OathResults` its browser runner produces.
+
+The format is shaped for more:
+
+- **CI gates** — check an example's `status` mechanically instead of scraping
+  test-runner text.
+- **Supervising agents** — answer "which examples failed, and exactly where?"
+  from a file rather than from console output.
+- **HTML overlays** — a static page fetches the record and highlights spans, so
+  a reviewer sees results in the rendered oath.
+- **Attestation pipelines** (EU Cyber Resilience Act evidence, say) — the
+  records tie verification to a source fingerprint, so an artifact can carry
+  machine-checkable proof that these documented behaviours were verified.

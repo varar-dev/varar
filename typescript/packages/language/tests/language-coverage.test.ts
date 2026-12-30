@@ -287,7 +287,7 @@ describe('language coverage (drift gate)', () => {
       if (!m) throw new Error(`release/lib.sh no longer defines ${flag}`)
       return m[1] === '1' ? [] : prefixes
     })
-    const page = readFileSync(`${DOCS_DIR}/reference/example-projects.mdx`, 'utf8')
+    const page = readFileSync(`${DOCS_DIR}/old/reference/example-projects.mdx`, 'utf8')
     const projects = readdirSync(`${REPO_ROOT}examples`, { withFileTypes: true })
       .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
       .map((e) => e.name)

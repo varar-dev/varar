@@ -1,0 +1,13 @@
+---
+// Words inside a <Say> that are only said when something holds: an answer
+// the reader gave (`<When prediction="broken">`), or anything a <Say until>
+// can name (`<When pharmacy="Never restock a return">`). Everything named must hold.
+interface Props {
+  [fact: string]: string | boolean
+}
+const condition = Object.fromEntries(Object.entries(Astro.props).map(([k, v]) => [k, String(v)]))
+const spoken = Object.entries(condition)
+  .map(([k, v]) => `${k} is ${v}`)
+  .join(' and ')
+---
+<div class="fe-when" data-when={JSON.stringify(condition)}><span class="fe-when-if">If {spoken}: </span><slot /></div>

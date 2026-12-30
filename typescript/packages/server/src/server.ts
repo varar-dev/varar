@@ -463,6 +463,14 @@ export function registerHandlers(
     return handlers.stepGlobs()
   })
 
+  // Where each example of an oath starts and ends, for an editor to draw. The
+  // client asks again on every `var/didIndex`.
+  connection.onRequest('var/examples', async (params: { uri: string }) => {
+    await settled()
+    if (!handlers) return []
+    return handlers.examples(params.uri)
+  })
+
   // Resolve everything the Rename refactor needs from a single position —
   // the step def's expression + every matched .md site with its current
   // captured values. Returns null when the position isn't on a step.

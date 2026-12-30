@@ -1,4 +1,11 @@
 ---
+import {
+  type EditorFile,
+  type SaySpec,
+  type Start,
+  scriptProblems,
+  startProblems,
+} from '../lib/editor-state.ts'
 import { unresolvedRelativeImports } from '../lib/module-resolution.ts'
 import { langOfPath, SITE_LANGS, type SiteLang } from '../lib/site-lang'
 import { decodeEntities } from '../lib/step-highlight.js'
@@ -11,9 +18,22 @@ interface Props {
   // Offer the "Define step definition" affordance on a settled selection in
   // markdown File tabs (default true).
   define?: boolean
+  // Wrap long lines in markdown File tabs at the editor's edge instead of
+  // scrolling sideways; wrapped rows are marked with an arrow (default false).
+  softWrap?: boolean
   // Milliseconds between keystrokes when a version button replays its edits.
   // Lower is faster. Only relevant for a File with ≥2 <Version> children.
   replayMs?: number
+  // Where the editor starts, for a tutorial that begins part-way or while
+  // writing one: `say` names the <Say> to begin on (its id, or its ask), a
+  // versioned file's name gives the <Version> it holds by id, and a
+  // question's name gives the answer already given:
+  //
+  //   start={{ say: 'change-code', oath: 'never-restock', flaw: 'no' }}
+  //
+  // What is left out is as written: the first <Say>, each file's first
+  // version, nothing answered. "Start over" comes back to this.
+  start?: Start
   // The languages this editor must carry a code <File> for. Defaults to every
   // site language, so adding a port to languages.json turns any <Editor> that
   // forgot its files into a build error (see the completeness check below).
@@ -24,6 +44,8 @@ const {
   lineNumbers = false,
   folding = false,
   define = true,
+  softWrap = false,
+  start = {},
   replayMs = 100,
   langs = SITE_LANGS,
 } = Astro.props
@@ -48,13 +70,52 @@ if (missing.length > 0) {
   )
 }
 
+// A <Say> script that names a file, a version or an answer
+// the editor does not have would leave the pair stuck or pointing at nothing,
+// in the browser, with nothing failing here. Fail the build instead.
+const fileBlocks = slotHtml
+  .split('<div data-var-file')
+  .slice(1)
+  // What is written after the last file is the script, not part of that file.
+  .map((block) => block.split('class="fe-say"')[0] ?? '')
+const editorFiles: ReadonlyArray<EditorFile> = fileBlocks.map((block) => {
+  const uri = block.match(/data-uri="([^"]*)"/)?.[1] ?? ''
+  return {
+    name: uri.replace(/^.*\//, ''),
+    isOath: uri.endsWith('.md'),
+    // Versions the reader can reach: a file in another language than
+    // TypeScript is a read-only showcase that follows the one that runs.
+    versions:
+      (langOfPath(uri) ?? 'ts') === 'ts'
+        ? [...block.matchAll(/data-id="([^"]*)"/g)].map((m) => decodeEntities(m[1]))
+        : [],
+  }
+})
+// The script, read off the rendered HTML in the order it is written: an
+// <Answer>, <When> or <Hint> belongs to the <Say> before it.
+const says: SaySpec[] = []
+for (const m of slotHtml.matchAll(/data-(say|answer|when|hint)="([^"]*)"/g)) {
+  const value = decodeEntities(m[2])
+  const say = says.at(-1)
+  if (m[1] === 'say') says.push({ ...JSON.parse(value), answers: [], whens: [], hints: [] })
+  else if (!say) throw new Error('<Editor>: <Answer>, <When> and <Hint> go inside a <Say>.')
+  else if (m[1] === 'answer') says[says.length - 1] = { ...say, answers: [...say.answers, value] }
+  else if (m[1] === 'when')
+    says[says.length - 1] = { ...say, whens: [...say.whens, JSON.parse(value)] }
+  else says[says.length - 1] = { ...say, hints: [...say.hints, JSON.parse(value)] }
+}
+const problems = [...scriptProblems(says, editorFiles), ...startProblems(start, says, editorFiles)]
+if (problems.length > 0) {
+  throw new Error(`<Editor> has a script the pair cannot follow:\n${problems.join('\n')}`)
+}
+
 // The TypeScript tabs are the ones the browser runner actually executes, and a
 // relative import between them resolves against the *mounted* uris — not the
 // paths the files have in examples/. Mount a steps file one directory off and
 // its `import … from '../library.ts'` dies at run time, in the browser, with
 // nothing failing here. So check it here: every relative import in a mounted
 // .ts file must resolve to another mounted tab.
-const tsFiles = [...slotHtml.split('<div data-var-file').slice(1)]
+const tsFiles = fileBlocks
   .map((block) => ({
     path: (block.match(/data-uri="([^"]*)"/)?.[1] ?? '').replace(/^file:\/\/\/?/, ''),
     // Both shapes carry the document in a data-doc attribute: the plain <File>
@@ -78,9 +139,9 @@ if (unresolved.length > 0) {
   (`.sl-markdown-content :not(…) + :not(…) { margin-top: … }`), which would
   otherwise push every tab after the first down and misalign the tab row.
 -->
-<figure class="file-editor not-content my-6">
+<figure class="file-editor not-content my-6" data-start={JSON.stringify(start)}>
   <figcaption
-    class="fe-tabs flex items-center gap-1 px-[6px] pt-[6px] border-b border-line-subtle"
+    class="fe-tabs flex flex-wrap items-center gap-1 px-[6px] pt-[6px] border-b border-line-subtle"
     role="tablist"
   ></figcaption>
   <div
@@ -88,9 +149,15 @@ if (unresolved.length > 0) {
     data-line-numbers={String(lineNumbers)}
     data-folding={String(folding)}
     data-define={String(define)}
+    data-soft-wrap={String(softWrap)}
     data-replay-ms={String(replayMs)}
   ></div>
-  <div hidden set:html={slotHtml} />
+  <!--
+    The files are hidden one by one. The <Say> script is not: without
+    JavaScript (and for search, agents and llms.txt) it reads as a list under
+    the editor. Once mounted, the pair shows one <Say> at a time.
+  -->
+  <div class="fe-script" set:html={slotHtml} />
 </figure>
 <style>
   /*
@@ -105,6 +172,154 @@ if (unresolved.length > 0) {
    */
   .cm-mount :global(.cm-editor) { font-size: 15px; line-height: normal; }
   .cm-mount :global(.cm-editor.cm-focused) { outline: none; }
+  /* A guided editor keeps one height whatever file is open: a long file
+     scrolls inside it, so the pair underneath stays where it is. */
+  .file-editor[data-guided] .cm-mount { height: 20rem; }
+  .file-editor[data-guided] .cm-mount > :global(div) { height: 100%; }
+  .file-editor[data-guided] .cm-mount :global(.cm-editor) { height: 100%; }
+  .file-editor[data-guided] .cm-mount :global(.cm-scroller) { overflow: auto; }
+  @media print {
+    .file-editor[data-guided] .cm-mount { height: auto; }
+  }
+</style>
+<style is:global>
+  /*
+   * The pair: the <Say> script under the editor. Its colours are the page's
+   * ink and surface swapped, so it stands apart from the code in both themes.
+   */
+  .fe-script { font-size: 15px; line-height: 1.5; }
+  .fe-say { margin-top: 0.75rem; }
+  .fe-say > * { margin: 0; }
+  .fe-say > * + * { margin-top: 0.4em; }
+  .fe-say ul, .fe-say ol { padding-left: 1.2em; list-style: revert; }
+  .fe-say code { font-family: var(--sl-font-mono); font-size: 0.92em; }
+  .fe-answer {
+    min-height: 40px;
+    margin: 0.4em 0.5em 0 0;
+    padding: 0 14px;
+    border: 1px solid currentColor;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .fe-hint:empty { display: none; }
+
+  .fe-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    padding: 14px 18px;
+    line-height: 1.5;
+    background: var(--ink);
+    color: var(--surface);
+  }
+  .fe-pair-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  /* Nothing to press and no tab to open: no empty row. */
+  .fe-pair-foot:not(:has(button:not([hidden]))) { display: none; }
+  .fe-pair-words { font-size: 16px; }
+  .fe-pair-words:focus { outline: none; }
+  .fe-pair .fe-say { margin-top: 0; }
+  .fe-pair .fe-say:not([data-current]) { display: none; }
+  .fe-pair .fe-when-if { display: none; }
+  /* A <When> runs on into the line after it. Only a blank line in the page
+     starts a new paragraph. */
+  .fe-pair .fe-when:not([hidden]), .fe-pair .fe-when + p { display: inline; }
+  .fe-pair .fe-when:not([hidden])::after { content: ' '; }
+  .fe-pair .fe-hint:not([data-given]) { display: none; }
+  .fe-pair .fe-hint { padding-left: 10px; border-left: 3px solid currentColor; }
+  .fe-pair .fe-answer { border-color: var(--surface); background: var(--surface); color: var(--ink); }
+  .fe-pair .fe-answer:hover { opacity: 0.85; }
+  .fe-pair-foot { margin-top: auto; font-size: 14px; }
+  /* Heard, not seen: the flag above the tab says it to the eye. */
+  .fe-pair-where {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .fe-pair-help, .fe-pair-again {
+    min-height: 40px;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .fe-pair-help { padding: 0 14px; border: 1px solid currentColor; }
+  .fe-pair-again {
+    position: absolute;
+    right: 18px;
+    bottom: 14px;
+    padding: 0 4px;
+    border: 0;
+    font-size: 14px;
+    text-decoration: underline;
+  }
+  .fe-pair[data-bare] .fe-pair-again { position: static; align-self: flex-end; }
+  .fe-pair button:focus-visible { outline: 2px solid var(--surface); outline-offset: 2px; }
+  @media print {
+    .fe-pair .fe-say:not([data-current]), .fe-pair .fe-when-if { display: revert; }
+    .fe-pair .fe-hint:not([data-given]) { display: block; }
+    .fe-pair .fe-when:not([hidden]), .fe-pair .fe-when + p { display: block; }
+  }
+
+  /* How the last run went, on the oath's tab: a tick in a green circle when
+     the oath is kept, a cross in a red square when it is broken. Shape and
+     sign carry it without the colour. */
+  .fe-badge {
+    width: 14px;
+    height: 14px;
+    margin-left: 7px;
+    vertical-align: -2px;
+    display: inline-block;
+  }
+  .fe-badge > * { display: none; }
+  .fe-badge path { fill: none; stroke: var(--ed-bg); stroke-width: 1.8; }
+  .fe-badge-wait { fill: none; stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.5; }
+  .fe-badge-kept circle { fill: var(--ed-pass-mark); }
+  .fe-badge-broken rect { fill: var(--ed-fail-mark); }
+  .fe-badge:not([data-result]) .fe-badge-wait,
+  .fe-badge[data-result='kept'] .fe-badge-kept,
+  .fe-badge[data-result='broken'] .fe-badge-broken { display: inline; }
+
+  /* What the pair points at: a flag above the tab to open, in the pair's own
+     colours. It bobs three times, then rests. */
+  .file-editor[data-guided] { margin-top: 2.75rem; }
+  .file-editor[data-guided] .fe-tabs { position: relative; }
+  .fe-flag {
+    position: absolute;
+    z-index: 5;
+    padding: 5px 8px;
+    transform: translate(-50%, calc(-100% - 8px));
+    background: var(--ink);
+    color: var(--surface);
+    font: 700 12px/1 var(--sl-font-mono);
+    white-space: nowrap;
+    pointer-events: none;
+    animation: fe-bob 700ms ease-in-out 3;
+  }
+  .fe-flag::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    margin-left: -6px;
+    border: 6px solid transparent;
+    border-top-color: var(--ink);
+    border-bottom: 0;
+  }
+  @keyframes fe-bob {
+    50% { transform: translate(-50%, calc(-100% - 14px)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fe-flag { animation: none; }
+  }
 </style>
 <script>
   import '../scripts/editor-mount.ts'

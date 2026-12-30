@@ -1,0 +1,45 @@
+/*
+ * What the front page (src/pages/index.astro) and the docs (custom.css) share:
+ * the fonts and the paint-box. The colours are flat and unmixed, after Viking
+ * Age pigments: cinnabar red, orpiment yellow, charcoal black.
+ */
+
+/* Atkinson Hyperlegible (UI and prose) and JetBrains Mono (code), self-hosted
+   via @fontsource: no third-party round-trip, no render-blocking stylesheet. */
+@import '@fontsource/atkinson-hyperlegible/400.css';
+@import '@fontsource/atkinson-hyperlegible/400-italic.css';
+@import '@fontsource/atkinson-hyperlegible/700.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/400-italic.css';
+@import '@fontsource/jetbrains-mono/600.css';
+@import '@fontsource/jetbrains-mono/700.css';
+
+/* STIX Two Text: the documents on the front page, and the docs' alternative
+   prose font (dev-only selector). Fetched only where it is used. */
+@import '@fontsource/stix-two-text/400.css';
+@import '@fontsource/stix-two-text/400-italic.css';
+@import '@fontsource/stix-two-text/600.css';
+@import '@fontsource/stix-two-text/700.css';
+
+/*
+ * "Varar Stave", our own display font — self-hosted. The source is in font/ at
+ * the repo root; font/build.py writes this copy. Headings and the site title
+ * use it; body text stays on --sl-font.
+ */
+@font-face {
+  font-family: 'Varar Stave';
+  src: url('/fonts/VararStave-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --varar-red: #c4231a;
+  --varar-yellow: #f9c623;
+  --varar-black: #17191a;
+  --varar-font-display: 'Varar Stave', 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --varar-font-text: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  --varar-font-document: 'STIX Two Text', Georgia, serif;
+  --varar-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}

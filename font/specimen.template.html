@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Varar Stave</title>
+<meta name="claude:search" content="Type specimen for Varar Stave, a bold all-caps display font built from flared strokes, sharp points and diamond bowls, inspired by runes. Shows a live type tester, construction rule, full character set and sample headings in yellow, red and black.">
+<style>
+@font-face{font-family:Stave;src:url(data:font/woff2;base64,@@FONT@@) format("woff2");font-weight:700}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111);--ink:light-dark(#111,#fff);--line:light-dark(#111,#fff);--y:#ffc800;--r:#d3201f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Archivo",system-ui,sans-serif;overflow-x:clip}
+section,header{padding:clamp(40px,7vw,88px) max(20px,calc((100vw - 1180px)/2))}
+h1,h2,.s{font-family:Stave,sans-serif;font-weight:700;line-height:1;margin:0}
+h2{font-size:clamp(32px,6vw,52px);margin-bottom:20px}p{max-width:62ch;margin:0 0 16px}
+</style></head><body>
+<style>header{background:var(--y);color:#111;padding-bottom:0}h1{font-size:min(38vw,470px);line-height:.86;margin:0 0 0 -.02em;padding-bottom:.06em;white-space:nowrap}
+header p{font-size:19px}.strip{background:var(--r);color:#fff;font-size:clamp(25px,6.4vw,74px);padding-block:.45em}</style>
+<header><p>Varar Stave Bold: a display font for headings and branding.</p><h1>Varar</h1></header>
+<section class="strip s">Your oaths, enforced.</section>
+<style>#t{width:100%;border:0;border-bottom:4px solid var(--line);background:none;color:inherit;font:700 60px/1.1 Stave;padding:8px 0;resize:none;field-sizing:content;min-height:150px;border-radius:0}
+#t:focus-visible{outline:3px solid var(--r);outline-offset:6px}label{display:flex;gap:16px;align-items:center;margin-top:16px}#z{flex:1;max-width:420px;height:44px;accent-color:var(--r)}</style>
+<section><h2>Try it</h2><textarea id="t" aria-label="Sample text" spellcheck="false">Docs agents can trust</textarea><label for="z">Size <input id="z" type="range" min="20" max="180" value="60"><output id="o">60 px</output></label></section>
+<style>.how{background:#111;color:#fff}.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}@media(max-width:700px){.g{grid-template-columns:minmax(0,1fr)}}
+.how svg{width:100%;max-height:480px}.how b{color:var(--y)}</style>
+<section class="how"><div class="g"><div><h2>Cut, not drawn</h2><p>Runes were carved, so their makers favoured upright cuts and slanting ones. Varar Stave is built the same way: a <b>stave</b> that flares like a chisel mark, a pointed <b>bow</b> and a slanting <b>leg</b>. Bowls become diamonds and bars tilt.</p><p>The letters stay Latin. They borrow how runes were built, not the runes themselves.</p></div>
+<svg viewBox="-60 -40 560 780" role="img" aria-label="The letter R split into a flared stave, a pointed bow and a slanting leg"><g stroke="#444" stroke-width="3"><path d="M-60 0H500M-60 700H500"/></g>@@R@@</svg></div></section>
+<style>.c{font-size:clamp(38px,7.6vw,92px);line-height:1.12;overflow-wrap:anywhere}.c+.c{margin-top:.25em}</style>
+<section><h2>Characters</h2><div class="s c">ABCDEFGHIJKLM NOPQRSTUVWXYZ</div><div class="s c">ÆØÅ ÄÖÜÉ</div><div class="s c">0123456789</div><div class="s c">.,:;!?/()&amp;@#+ -–— “”‘’→</div><p style="margin-top:28px">Lowercase keys give the same capitals, so your text stays normal text for search and screen readers. Digits share one width.</p></section>
+<style>.u{background:var(--y);color:#111}.u .s{font-size:clamp(44px,10vw,120px)}.u h3{font:700 clamp(24px,4vw,38px)/1.1 Stave;margin:36px 0 8px}</style>
+<section class="u"><div class="s">Be honest</div><p style="margin-top:20px;font-size:19px">Varar ensures your code does what your docs say.</p><h3>Why “Varar”?</h3><p>Body copy stays in a plain sans. Use Stave from about 24 px upwards.</p><h3>Examples</h3><p>At this size the counters are still open.</p></section>
+<script>{const t=document.getElementById('t'),z=document.getElementById('z'),o=document.getElementById('o');z.addEventListener('input',()=>{t.style.fontSize=z.value+'px';o.textContent=z.value+' px'})}</script>
+</body></html>

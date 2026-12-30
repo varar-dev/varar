@@ -1,0 +1,136 @@
+---
+pagefind: false
+banner:
+  content: This page is from the old docs. It is being replaced.
+title: Example projects
+description: Standalone sample projects — one per language and test framework — all running the same Markdown oaths with Varar.
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+The [varar-dev/varar-examples](https://github.com/varar-dev/varar-examples) repository
+holds one small, standalone project per language/test-framework combination.
+Each is a complete project you can copy as the starting point for your own.
+
+They all run the **same Markdown oaths** — including the ones you can try on
+the [front page](/). The `.md` files are identical across projects; only the
+step definitions change language. That is the point: the oath belongs to the
+whole team, the language is an implementation detail.
+
+<CardGrid>
+  <Card title="TypeScript + Vitest" icon="seti:typescript">
+    The full example set, and the project the interactive editors on this
+    site mirror. Run with `pnpm test`.
+
+    [Browse typescript-vitest →](https://github.com/varar-dev/varar-examples/tree/main/typescript-vitest)
+  </Card>
+  <Card title="TypeScript + Vitest, two levels" icon="seti:typescript">
+    The `library` oath run against the domain directly and through an HTTP
+    API, with the same steps and a driver chosen by an environment variable.
+    Run with `pnpm test` and `pnpm test:http`. See
+    [Run the same oaths at several levels](/old/how-to/run-oaths-at-several-levels/).
+
+    [Browse typescript-vitest-levels →](https://github.com/varar-dev/varar-examples/tree/main/typescript-vitest-levels)
+  </Card>
+  <Card title="Java + JUnit + Maven" icon="seti:java">
+    Step definitions as `StepDefinitions` classes, run by the JUnit Platform
+    `var` engine. Run with `mvn test`.
+
+    [Browse java-junit-maven →](https://github.com/varar-dev/varar-examples/tree/main/java-junit-maven)
+  </Card>
+  <Card title="Java + JUnit + Gradle" icon="seti:java">
+    The same Java step definitions as the Maven project, built with Gradle.
+    Run with `./gradlew test`.
+
+    [Browse java-junit-gradle →](https://github.com/varar-dev/varar-examples/tree/main/java-junit-gradle)
+  </Card>
+  <Card title="Kotlin + JUnit" icon="seti:kotlin">
+    Step definitions in the Kotlin DSL — top-level `steps` with
+    state-receiver lambdas. Run with `./gradlew test`.
+
+    [Browse kotlin-junit →](https://github.com/varar-dev/varar-examples/tree/main/kotlin-junit)
+  </Card>
+  <Card title="Kotlin + Kotest" icon="seti:kotlin">
+    The same Kotlin step definitions, registered as a Kotest `OathSpec`
+    instead of the JUnit suite. Run with `./gradlew test`.
+
+    [Browse kotlin-kotest →](https://github.com/varar-dev/varar-examples/tree/main/kotlin-kotest)
+  </Card>
+  <Card title="Python + pytest" icon="seti:python">
+    Step definitions as decorated functions, collected by the pytest-varar
+    plugin. Run with `uv run pytest`.
+
+    [Browse python-pytest →](https://github.com/varar-dev/varar-examples/tree/main/python-pytest)
+  </Card>
+  <Card title="Python + unittest" icon="seti:python">
+    The same Python step definitions, generated into standard-library
+    `TestCase` classes by varar-unittest. Run with
+    `uv run python -m unittest`.
+
+    [Browse python-unittest →](https://github.com/varar-dev/varar-examples/tree/main/python-unittest)
+  </Card>
+  <Card title="Ruby + RSpec" icon="seti:ruby">
+    Step definitions in the block DSL — `steps(...) do stimulus … sensor … end`
+    — collected as RSpec examples. Run with `bundle exec rspec`.
+
+    [Browse ruby-rspec →](https://github.com/varar-dev/varar-examples/tree/main/ruby-rspec)
+  </Card>
+  <Card title="Ruby + Minitest" icon="seti:ruby">
+    The same Ruby step definitions, run as Minitest tests instead.
+    Run with `bundle exec rake test`.
+
+    [Browse ruby-minitest →](https://github.com/varar-dev/varar-examples/tree/main/ruby-minitest)
+  </Card>
+  <Card title="Rust + cargo test" icon="seti:rust">
+    Step definitions added to an injected `Steps` builder, enumerated as
+    libtest items. Run with `cargo test`.
+
+    [Browse rust-cargotest →](https://github.com/varar-dev/varar-examples/tree/main/rust-cargotest)
+  </Card>
+  <Card title="C# + dotnet test" icon="seti:c-sharp">
+    Step definitions registered through a `Steps` builder, collected by the
+    Varar VSTest adapter. Run with `dotnet test`.
+
+    [Browse csharp-vstest →](https://github.com/varar-dev/varar-examples/tree/main/csharp-vstest)
+  </Card>
+  <Card title="Go + go test" icon="seti:go2">
+    Step definitions added to an injected `Steps` builder, with every example
+    reported as its own Go subtest. Run with `go test`.
+
+    [Browse go-gotest →](https://github.com/varar-dev/varar-examples/tree/main/go-gotest)
+  </Card>
+  <Card title="Dart + package:test" icon="seti:dart">
+    Step definitions as top-level `steps` values built with cascades, listed
+    once in `test/varar_test.dart`. Run with `dart test`.
+
+    [Browse dart-test →](https://github.com/varar-dev/varar/tree/main/examples/dart-test)
+  </Card>
+  <Card title="Flutter + flutter test" icon="seti:dart">
+    The same oaths run as Flutter widget tests, plus a counter oath whose steps
+    pump and tap a real widget. Run with `flutter test`.
+
+    [Browse flutter-test →](https://github.com/varar-dev/varar/tree/main/examples/flutter-test)
+  </Card>
+</CardGrid>
+
+The Dart and Flutter samples live in the monorepo too, until the Dart packages
+are published to pub.dev.
+
+## What each project contains
+
+The oaths sit in each project's `varar/` directory as plain `.md` files. `typescript-vitest`
+carries the full set; the other projects share a feature-covering subset:
+
+| Oath | Shows |
+| --- | --- |
+| `hello-varar.md` | basic stimulus/sensor steps |
+| `deep-thought.md` | the front page's one-sensor example |
+| `library.md` | state evolving across arrange–act–assert, custom parameter types |
+| `roman-numerals.md` | header-bound table rows |
+| `yahtzee.md` | header-bound table rows over a richer domain |
+| `tables-and-docstrings.md` | whole-table and doc-string checks |
+
+The projects are synced from the
+[varar-dev/varar](https://github.com/varar-dev/varar) monorepo's `examples/` directory
+on every release, pinned to the released package versions — so send changes
+there, not to varar-examples.
