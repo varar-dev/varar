@@ -29,6 +29,28 @@
     "workspaceContains:**/varar.config.json"
   ],
   "contributes": {
+    "semanticTokenModifiers": [
+      {
+        "id": "stimulus",
+        "description": "Part of a stimulus step: a value the example feeds the software."
+      },
+      {
+        "id": "sensor",
+        "description": "Part of a sensor step: a value the software's answer is compared against."
+      }
+    ],
+    "colors": [
+      {
+        "id": "varar.stepValueBorder",
+        "description": "Outline of a value captured by a step in an oath: dashed for a stimulus, solid for a sensor.",
+        "defaults": {
+          "dark": "#6fa89b",
+          "light": "#5e9488",
+          "highContrast": "#6fa89b",
+          "highContrastLight": "#3d7a6d"
+        }
+      }
+    ],
     "commands": [
       {
         "command": "varar.generateStepDefinition",

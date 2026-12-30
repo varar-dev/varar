@@ -36,6 +36,7 @@ import {
   type ServerOptions,
   TransportKind,
 } from 'vscode-languageclient/node'
+import { registerRoleDecorations } from './role-decorations.ts'
 import { STEP_FILES } from './step-files.ts'
 
 let client: LanguageClient | undefined
@@ -84,6 +85,7 @@ export function activate(context: ExtensionContext): void {
   client = new LanguageClient('varar', 'Varar', serverOptions, clientOptions)
   const started = client.start()
   registerGenerateStepDefinition(context, client, started)
+  registerRoleDecorations(context, client, started)
   registerGenerateCodeAction(context)
   registerInit(context, client, started)
 }
