@@ -3,7 +3,7 @@
 //! canonical JSON, and the conformance projections. No filesystem, network,
 //! time, or test-framework dependencies.
 //!
-//! The sealed Java interfaces (`Block`, `TableOrFence`, `ResolvedSteps`) become
+//! The sealed Java interfaces (`Block`, `Attachment`, `ResolvedSteps`) become
 //! Rust enums; the exception hierarchy becomes [`error::StepError`]/`Result`;
 //! `Object` duck-typing becomes [`value::Value`]; reflective handler invocation
 //! becomes boxed closures ([`handler::Handler`]).

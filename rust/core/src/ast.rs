@@ -1,5 +1,5 @@
 //! AST node types produced by the scanner/structurer — port of `ast.ts` /
-//! `Ast.java`. Pure data; the sealed `Block`/`TableOrFence` interfaces become
+//! `Ast.java`. Pure data; the sealed `Block`/`Attachment` interfaces become
 //! Rust enums (exhaustive `match` replaces `instanceof`). Immutability is by
 //! construction (owned fields, no mutation) — Java's `List.copyOf` defensive
 //! copies have no Rust analog.

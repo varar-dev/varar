@@ -1,7 +1,7 @@
 //! Port of `AstTest.java`. Java's defensive-copy/`UnsupportedOperationException`
 //! clauses are dropped — Rust's owned `Vec` fields are immutable by construction
 //! — leaving each test's constructor + accessor core. The two reflection tests
-//! (`blockPermitsExactlySevenVariants` / `tableOrFencePermitsExactlyTableAndFence`)
+//! (`blockPermitsExactlySevenVariants` / `attachmentPermitsTheBlocksThatAttachToAStep`)
 //! are dropped: the Rust enums *are* the compiler-enforced closed sets.
 
 use varar_core::ast::{
