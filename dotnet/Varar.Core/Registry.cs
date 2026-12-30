@@ -84,10 +84,33 @@ public sealed record Registry(
         ImmutableArray<StepRegistration>.Empty,
         ParameterTypeRegistry.CreateDefault(),
         ImmutableArray<CustomParameterType>.Empty,
-        // The built-in {emph} renders a mismatch back in single-asterisk emphasis.
-        ImmutableDictionary<string, ParameterFormat>.Empty.SetItem(
-            "emph", v => v is VString s ? "*" + s.Str + "*" : v.ToString()!),
+        // The built-in {emph} renders a mismatch back in single-asterisk emphasis. The other
+        // built-ins write a value the way the oath does, so a mismatch on one can be accepted
+        // (ADR 0024).
+        ImmutableDictionary<string, ParameterFormat>.Empty
+            .SetItem("emph", v => v is VString s ? "*" + s.Str + "*" : v.ToString()!)
+            .SetItem("int", CellDiffs.RenderCellValue)
+            .SetItem("float", CellDiffs.RenderCellValue)
+            .SetItem("word", CellDiffs.RenderCellValue)
+            .SetItem("string", FormatString),
         ImmutableDictionary<string, RunContextFactory>.Empty);
+
+    /// <summary>
+    /// How a {string} is written: in double quotes, in single quotes when the text has a double
+    /// quote and no single one, and with the double quotes escaped when it has both.
+    /// </summary>
+    public static string FormatString(Value value)
+    {
+        var text = CellDiffs.RenderCellValue(value);
+        if (!text.Contains('"'))
+        {
+            return "\"" + text + "\"";
+        }
+
+        return text.Contains('\'')
+            ? "\"" + text.Replace("\"", "\\\"") + "\""
+            : "'" + text + "'";
+    }
 
     /// <summary>
     /// The eager, low-level fold: compiles <paramref name="input"/> now, against the parameter types

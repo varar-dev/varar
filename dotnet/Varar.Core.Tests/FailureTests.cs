@@ -58,6 +58,6 @@ public class FailureTests
             CellMismatch.OfText("n", Span.FromOffsets(source, 4, 5), "5", "4"));
         var f = Failures.ToFailure(new CellMismatchError(cells), "oath.md", 3);
         Assert.NotNull(f.Cells);
-        Assert.Equal(new CellFailure(4, 5, "4"), Assert.Single(f.Cells!.Value));
+        Assert.Equal(new CellFailure(4, 5, "4", Replacement: "4"), Assert.Single(f.Cells!.Value));
     }
 }

@@ -35,9 +35,45 @@ public sealed record Difference(string Summary, FileContent? File = null);
 /// </summary>
 public sealed record CellMismatch(string Label, Span Span, Side Expected, Side Actual, Difference? Difference = null)
 {
+    /// <summary>
+    /// The exact text that, put at <see cref="Span"/>, would make this cell pass (ADR 0024). Set
+    /// only when the core knows it is in the oath's own notation: a table cell, a doc string's
+    /// content, a parameter rendered by its type's format. Null for a fallback rendering, for an
+    /// image (accepted by copying a file), and for a text the cell cannot hold.
+    /// </summary>
+    public string? Replacement { get; init; }
+
     /// <summary>A cell compared as text: the text is the value.</summary>
     public static CellMismatch OfText(string label, Span span, string expected, string actual) =>
-        new(label, span, new Side(expected, expected), new Side(actual, actual));
+        new(label, span, new Side(expected, expected), new Side(actual, actual))
+        {
+            Replacement = FitsTableCell(actual) ? actual : null,
+        };
+
+    /// <summary>
+    /// Whether a table cell can hold this text as written: a cell reaches a step trimmed, ends at
+    /// an unescaped <c>|</c>, and is one line.
+    /// </summary>
+    public static bool FitsTableCell(string text)
+    {
+        if (text != JsTrim(text) || text.Contains('\r') || text.Contains('\n'))
+        {
+            return false;
+        }
+
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] == '|' && (i == 0 || text[i - 1] != '\\'))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // What JavaScript's String.prototype.trim removes: white space and line terminators.
+    private static string JsTrim(string text) => text.Trim().Trim('\uFEFF').Trim();
 
     /// <summary>
     /// The cell as a failure words it: its label, its two texts, and how they differ when the cell
