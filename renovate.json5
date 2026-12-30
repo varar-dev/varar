@@ -38,6 +38,15 @@
     "**/test/**",
     "**/tests/**",
     "**/__fixtures__/**",
+    // The init corpus: a `before/` and `after/` copy of a manifest per case.
+    // They are test data, not projects — the versions in them only have to
+    // match what the init planner writes (and each case's report.txt, which
+    // Renovate cannot edit, so a bump here turned the corpus red). Scanning
+    // them also multiplied registry lookups until Maven Central answered 429
+    // and the whole run errored, and looked up fixture-only names such as
+    // `com.example:build-logic`. A real bump goes through the planner constant
+    // (typescript/packages/server/src/init/targets/) and the cases together.
+    "conformance/init/cases/**",
   ],
   // Keep lockfiles fresh even when no dependency range changes (pnpm-lock,
   // uv.lock, Gemfile.lock, Cargo.lock, go.sum), as its own grouped,
@@ -72,6 +81,24 @@
       // rather than merging drift.
       matchManagers: ["npm"],
       groupName: "typescript dependencies",
+      commitMessagePrefix: "chore(ts):",
+    },
+    {
+      // Out of the shared npm group, each on its own branch: these two break
+      // the gate on ordinary in-range bumps, and inside the group they took
+      // every routine patch down with them. The compiler's programmatic API
+      // (typescript/scripts/lint-no-reexports.mjs) moved in 7.1, a minor; a
+      // Biome patch reformats source, and `pnpm lint` fails until it is
+      // re-run with --write. Both need a human edit next to the bump.
+      matchManagers: ["npm"],
+      matchPackageNames: ["typescript"],
+      groupName: "typescript compiler",
+      commitMessagePrefix: "chore(ts):",
+    },
+    {
+      matchManagers: ["npm"],
+      matchPackageNames: ["@biomejs/biome"],
+      groupName: "biome",
       commitMessagePrefix: "chore(ts):",
     },
     {
@@ -177,6 +204,31 @@
       // `mise.toml`, so the group survives either layout.
       matchManagers: ["asdf", "mise", "nodenv", "rust-toolchain"],
       groupName: "toolchains",
+      commitMessagePrefix: "chore(build):",
+    },
+    {
+      // Split out of "toolchains" so one language's bump cannot hold the others
+      // back: a Ruby minor needed a re-locked Gemfile (Bundler), while the Node
+      // patch beside it needed nothing. Scoped to the same managers, so the
+      // `ruby`/`dart` entries other managers report (a Gemfile's ruby
+      // directive, a pubspec's sdk constraint) are untouched.
+      matchManagers: ["asdf", "mise", "rust-toolchain"],
+      matchPackageNames: ["ruby"],
+      groupName: "ruby toolchain",
+      commitMessagePrefix: "chore(build):",
+    },
+    {
+      // One branch for the pair: Flutter bundles a Dart, and .tool-versions
+      // must name versions that agree.
+      matchManagers: ["asdf", "mise", "rust-toolchain"],
+      matchPackageNames: ["dart", "flutter"],
+      groupName: "dart and flutter toolchain",
+      commitMessagePrefix: "chore(build):",
+    },
+    {
+      matchManagers: ["asdf", "mise", "rust-toolchain"],
+      matchPackageNames: ["rust"],
+      groupName: "rust toolchain",
       commitMessagePrefix: "chore(build):",
     },
     {
