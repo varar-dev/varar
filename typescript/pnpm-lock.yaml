@@ -473,8 +473,8 @@ importers:
         specifier: ^6.0.1
         version: 6.0.1
       '@fontsource/stix-two-text':
-        specifier: ^5.3.0
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
@@ -1176,8 +1176,8 @@ packages:
   '@fontsource/jetbrains-mono@6.0.1':
     resolution: {integrity: sha512-MDLianKJH5ftjBiobI6ZkzSiAbdjudgtSSw2EcNQcktx0mAYdhfcVa1fQIE91Fd0Ii9BU7kYCO1LlPbAZr6PKQ==}
 
-  '@fontsource/stix-two-text@5.3.1':
-    resolution: {integrity: sha512-ZKAPLqUM1xmgC3uQ3X8CbQ9RmQ7ugB5H4KnqD45zdQRyqODOT6tApDsghvBw8PtbRyfo0b2Mt3Fgrdb2i0lhuw==}
+  '@fontsource/stix-two-text@6.0.1':
+    resolution: {integrity: sha512-IqZ08Euh5LvsEPrBHvxy/m1U/5zM+oMUdNjwcW2bB6MMvHs7R7k9nmIF6EbILeXHdRs8wWY2JIXmJ0mGVoH5tA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4574,7 +4574,7 @@ snapshots:
 
   '@fontsource/jetbrains-mono@6.0.1': {}
 
-  '@fontsource/stix-two-text@5.3.1': {}
+  '@fontsource/stix-two-text@6.0.1': {}
 
   '@img/colour@1.1.0': {}
 

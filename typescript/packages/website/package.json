@@ -29,7 +29,7 @@
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
     "@fontsource/atkinson-hyperlegible-mono": "^6.0.0",
     "@fontsource/jetbrains-mono": "^6.0.1",
-    "@fontsource/stix-two-text": "^5.3.0",
+    "@fontsource/stix-two-text": "^6.0.1",
     "@lezer/highlight": "^1.2.5",
     "@tailwindcss/vite": "^4.3.5",
     "@varar/core": "workspace:^",
