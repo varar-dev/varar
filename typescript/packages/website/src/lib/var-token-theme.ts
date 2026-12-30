@@ -31,6 +31,15 @@ export const varTokenTheme = EditorView.baseTheme({
     padding: '1px 0',
     fontWeight: '600',
   },
+  // A sensor's chip is a value the software is checked against, not one it is
+  // given — so it is drawn hollow: the step colour as a ring, with only a
+  // trace of the fill a stimulus's chip has. Same hue, so a chip still means
+  // "captured by a step"; the solid/hollow pair says which way the value
+  // travels, and survives a colour-blind reading and a failing example alike.
+  '.cm-token-parameter.cm-token-sensor': {
+    background: 'color-mix(in srgb, var(--ed-step-bg) 12%, var(--ed-bg))',
+    boxShadow: 'inset 0 0 0 1px var(--ed-step-bg)',
+  },
   // The mismatched value itself: a lightened vermillion chip (--ed-fail-mark
   // is the Okabe–Ito colorblind-safe fail colour in both themes; the 25%
   // white mix lifts text contrast) with dark ink and the red squiggle

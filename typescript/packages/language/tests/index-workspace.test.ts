@@ -129,6 +129,28 @@ each row lists the dice, the category and the score:
   expect(m.headerCellRanges).toHaveLength(3)
   // Header row is line 5 (1-based): below the paragraph, above the data rows.
   expect(m.headerCellRanges?.every((r) => r.start.line === 5)).toBe(true)
+  // And the data rows' cells: two rows of three, on lines 7 and 8.
+  expect(m.cellRanges?.map((r) => r.start.line)).toEqual([7, 7, 7, 8, 8, 8])
+})
+
+test('a step with a table carries a range for every cell of it, header row included', () => {
+  const idx = build({
+    stepFiles: [{ path: '/s.steps.ts', source: `sensor('the scores are', (ctx, table) => {})\n` }],
+    oathFiles: [
+      {
+        path: '/t.md',
+        source:
+          '# Scores\n\nthe scores are\n\n| name | score |\n| ---- | ----- |\n| Ada  | 17    |',
+      },
+    ],
+  })
+  const m = idx.matches[0]
+  if (!m) throw new Error('expected a match')
+  expect(m.stepDef.kind).toBe('sensor')
+  expect(m.cellRanges?.map((r) => r.start.line)).toEqual([5, 5, 7, 7])
+  // A cell's range is its text, not its padding: `Ada`, three characters.
+  const ada = m.cellRanges?.[2]
+  expect(ada && ada.end.character - ada.start.character).toBe(3)
 })
 
 test('paramRanges highlight the value only, while paramValues keep the full notation', () => {
@@ -154,6 +176,7 @@ test('a plain (non-header-bound) match carries no headerCellRanges', () => {
     oathFiles: [{ path: '/b.md', source: '# Belly\n\nGiven I have 5 cukes' }],
   })
   expect(idx.matches[0]?.headerCellRanges).toBeUndefined()
+  expect(idx.matches[0]?.cellRanges).toBeUndefined()
 })
 
 test('a spliced step is a match in the oath it was written in, once, however many oaths reference it', () => {
