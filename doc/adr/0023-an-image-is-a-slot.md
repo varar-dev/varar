@@ -1,6 +1,6 @@
 # ADR 0023 — An image is a slot, and the project compares it
 
-- **Status:** Proposed (TypeScript spike landed; other ports deferred)
+- **Status:** Proposed (implemented in every port)
 - **Date:** 2026-12-30
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, parsing, comparison, run-results, cross-language
@@ -316,7 +316,7 @@ writes the image.
 
 ## Implementation
 
-The TypeScript spike:
+The TypeScript reference:
 
 - **Scanner** (`scanner.ts`): a paragraph whose whole text is
   `![alt](target "title")` becomes an `image` block (`alt`, `target`,
@@ -338,7 +338,6 @@ The TypeScript spike:
   `ExecutePorts.resolveImage` is the new port.
 - **Failure**: `toFailure` writes `mediaType` and `difference` on the cell;
   `producedFiles` gives the shell the files to write.
-- **Other ports**: one line each, the `label` key in the conformance trace.
 - **`@varar/varar`**: `comparator(mediaType, compare)`.
 - **`@varar/vitest`**: the plugin inlines the project directory; the runtime
   resolves image paths against it to absolute paths, and the failing example
@@ -355,6 +354,34 @@ The TypeScript spike:
 
 A plan artifact (`toPlanArtifact`) includes a step's `image` without the
 comparator, so a conformance bundle can pin the parsing and the resolution.
+
+### The other ports
+
+Every port has the same core: the image block, the media type table, the
+comparator registry with its two errors, `PlannedStep.image`, the
+`resolveImage` port, the two-sided `CellMismatch`, and `mediaType` and
+`difference` in the run result. Each adapter resolves an image's path against
+the project directory and writes the produced files when it writes the run
+result. What differs is how a language says it:
+
+| Port | Registering | The image a step takes | What a sensor returns for it | "Same image" |
+|---|---|---|---|---|
+| TypeScript | `comparator('image/png', fn)` | last argument, optional | anything | `undefined` |
+| Python | `@comparator("image/png")` | last argument | anything | `None` |
+| Ruby | `comparator('image/png') { \|expected, returned\| … }` in the `steps` block | last argument | anything | `nil` |
+| Dart | `..comparator('image/png', fn)` | last argument, optional | `Object?` | `null` |
+| Java | `steps.comparator("image/png", fn)` | `dev.varar.Image`, last argument | `Object` | `Optional.empty()` |
+| Kotlin | `comparator("image/png") { expected, returned -> … }` | `dev.varar.kotlin.Image`, last argument | `Any?` | `null` |
+| C# | `s.Comparator("image/png", fn)` | `ImageReference` (a `Value`), last argument | a `Value`, or any object in `Value.Opaque` | `null` |
+| Go | `s.Comparator("image/png", fn)` | `varar.Image`, last argument | any type | `nil` |
+| Rust | `s.comparator("image/png", fn)` | `varar::Image`, last argument | any `Any + Send + Sync`, downcast by the comparator | `Ok(None)` |
+
+In the typed ports the sensor's return for an image slot is the one value the
+port does not constrain: only the project's comparator knows what it is. Go,
+Rust and C# carry it through the core as an opaque value.
+
+Every sample project in `examples/` runs the same `bar-chart.md` against the
+same `bar-chart.svg`, with the SVG comparator written in its own language.
 
 ## Consequences
 
@@ -377,38 +404,29 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
 
 ## Open questions
 
-1. **Corpora.** A bundle for the image block (AST, plan, a mismatch trace with
-   a comparator the bundle's step file registers), a `registry/` case for the
-   duplicate and malformed keys, and the `mediaType` and `difference` fields in
-   `run-results/expected.json`. They turn every other port red, so they land
-   with the first second port, or with a per-port skip list.
-2. **Plan-time diagnostics.** "Not a file in the project", "no comparator for this
+1. **Plan-time diagnostics.** "Not a file in the project", "no comparator for this
    media type" and "unknown extension" are known when the oath is planned. As
-   diagnostics the editor would show them without a run. The spike raises them
+   diagnostics the editor would show them without a run. Every port raises them
    when the step runs.
-3. **Accepting.** Which of the three exist: a code action, a command, an update
+2. **Accepting.** Which of the three exist: a code action, a command, an update
    flag (`VARAR_UPDATE` already accepts drift). A flag makes the green run and
    the rewritten image the same event, so it should at least say which files it
    wrote. None is built.
-4. **Showing the diff.** The language server and the website render nothing
+3. **Showing the diff.** The language server and the website render nothing
    yet. The terminal names the actual file, not the picture of the difference.
-5. **Stale files.** A later green run rewrites the result, which then points
+4. **Stale files.** A later green run rewrites the result, which then points
    at nothing, but the files stay under `.varar/artifacts/`. Who deletes them,
    and when, given that a filtered run must not delete another oath's?
-6. **Groups** (ADR 0020). A group's result goes under `.varar/<group>/`; the
+5. **Groups** (ADR 0020). A group's result goes under `.varar/<group>/`; the
    produced files' paths do not include the group, so two levels overwrite
    each other's.
-7. **Content as a path.** A comparator that already has files on disk (a
+6. **Content as a path.** A comparator that already has files on disk (a
    Playwright screenshot) has to read them back into bytes. A path as an
    alternative to `bytes` would avoid that.
-8. **`difference` for text.** A long doc string could carry a line diff as its
+7. **`difference` for text.** A long doc string could carry a line diff as its
    `difference`. Nothing produces one.
-9. **The browser.** The website's runner has no filesystem; `resolveImage`
+8. **The browser.** The website's runner has no filesystem; `resolveImage`
    defaults to the workspace-relative path and produced files are dropped.
-10. **Escaping.** A Markdown destination is a URL, so a file name with a space
-   is written `<my chart.png>` or `my%20chart.png`. The spike handles the
+9. **Escaping.** A Markdown destination is a URL, so a file name with a space
+   is written `<my chart.png>` or `my%20chart.png`. The ports handle the
    first and does not decode the second.
-11. **The other ports' API.** That includes when each port's own cell type
-    takes the two-sided shape. `comparator(media_type, fn)` in Python and Ruby
-   is direct. Java and .NET need a functional interface and a value type for
-   the answer; Rust and Go need a decision on what `actual: unknown` is.
