@@ -40,3 +40,11 @@ def test_a_doc_string_cell_reads_like_any_other_cell_mismatch() -> None:
 def test_non_string_return_raises_return_shape_error() -> None:
     with pytest.raises(ReturnShapeError):
         compare_doc_string(42, "hello\n", _span)
+
+
+def test_a_doc_string_carries_its_raw_content_as_the_replacement() -> None:
+    # ADR 0024: the content as the fence would hold it, not the quoted text.
+    assert compare_doc_string("bye\n", "hello\n", _span).replacement == "bye\n"  # type: ignore[union-attr]
+    assert compare_doc_string("", "hello\n", _span).replacement == ""  # type: ignore[union-attr]
+    for unfit in ("bye", "a\n```\n", "a\n   ~~~\n"):
+        assert compare_doc_string(unfit, "hello\n", _span).replacement is None  # type: ignore[union-attr]

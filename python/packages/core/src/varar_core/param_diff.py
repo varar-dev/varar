@@ -47,6 +47,7 @@ def compare_params(
         if returned[i] == expected[i]:
             continue
         format = formats[i] if formats is not None and i < len(formats) else None
+        actual = _param_side(returned[i], format)
         mismatches.append(
             CellMismatch(
                 label=f"cell {i + 1}",
@@ -56,7 +57,10 @@ def compare_params(
                     if i < len(source_texts)
                     else _param_side(expected[i], format)
                 ),
-                actual=_param_side(returned[i], format),
+                actual=actual,
+                # A text the type's format wrote is in the oath's notation
+                # (ADR 0024).
+                replacement=None if actual.fallback else actual.text,
             )
         )
     return tuple(mismatches)

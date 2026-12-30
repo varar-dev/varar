@@ -19,6 +19,10 @@ class CellFailure:
     from_: int  # 'from' is a Python keyword — serialised as 'from' in JSON
     to: int
     actual: str
+    # The exact text to put between ``from_`` and ``to`` for the cell to pass
+    # (ADR 0024). None when the producer cannot say it in the oath's notation,
+    # and for a file, which is accepted by copying it.
+    replacement: str | None = None
     # Set when the actual side is a file (ADR 0023): ``actual`` is then its
     # path, relative to the directory the oath path is relative to.
     media_type: str | None = None
@@ -134,6 +138,8 @@ def to_wire(results: OathResults) -> dict:
 
     def cell(c: CellFailure) -> dict:
         out: dict = {"from": c.from_, "to": c.to, "actual": c.actual}
+        if c.replacement is not None:
+            out["replacement"] = c.replacement
         if c.media_type is not None:
             out["mediaType"] = c.media_type
         if c.difference is not None:

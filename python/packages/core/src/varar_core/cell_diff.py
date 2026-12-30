@@ -5,6 +5,7 @@ the authored Markdown cells.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -68,6 +69,26 @@ class CellMismatch:
     expected: Side
     actual: Side
     difference: Difference | None = None
+    # The exact text that, put at ``span``, would make this cell pass (ADR
+    # 0024). Set only when the core knows it is in the oath's own notation: a
+    # table cell, a doc string's content, a parameter rendered by its type's
+    # ``format``. None for a fallback rendering, for an image (accepted by
+    # copying a file), and for a text the cell cannot hold.
+    replacement: str | None = None
+
+
+_UNESCAPED_PIPE = re.compile(r"(^|[^\\])\|")
+
+
+def fits_table_cell(text: str) -> bool:
+    """Whether a table cell can hold this text as written: a cell reaches a
+    step trimmed, ends at an unescaped ``|``, and is one line."""
+    return (
+        text == text.strip()
+        and "\r" not in text
+        and "\n" not in text
+        and _UNESCAPED_PIPE.search(text) is None
+    )
 
 
 def text_mismatch(label: str, span: Span, expected: str, actual: str) -> CellMismatch:
@@ -77,6 +98,7 @@ def text_mismatch(label: str, span: Span, expected: str, actual: str) -> CellMis
         span=span,
         expected=Side(value=expected, text=expected),
         actual=Side(value=actual, text=actual),
+        replacement=actual if fits_table_cell(actual) else None,
     )
 
 
@@ -86,6 +108,8 @@ def cell_extras(c: CellMismatch) -> dict[str, Any]:
     file — ``actual`` is then its path — and how the two sides differ.
     """
     out: dict[str, Any] = {}
+    if c.replacement is not None:
+        out["replacement"] = c.replacement
     if isinstance(c.actual.value, FileContent):
         out["mediaType"] = c.actual.value.media_type
     if c.difference is not None:

@@ -45,3 +45,23 @@ def test_object_actuals_compare_structurally_across_references() -> None:
         ["NO"],
     )
     assert diffs == ()
+
+
+def test_a_formatted_actual_is_the_replacement_and_a_fallback_has_none() -> None:
+    # ADR 0024.
+    spans = [_span(14, 15)]
+    assert compare_params([4], [3], spans, ["3"], [str])[0].replacement == "4"
+    assert compare_params([4], [3], spans, ["3"])[0].replacement is None
+
+
+def test_the_built_in_types_have_a_format() -> None:
+    from varar_core.registry import create_registry, format_string
+
+    formats = create_registry().formats
+    assert formats["int"](6) == "6"
+    assert formats["float"](2.5) == "2.5"
+    assert formats["word"]("w") == "w"
+    assert formats["string"] is format_string
+    assert format_string("Dune's end") == '"Dune\'s end"'
+    assert format_string('the "other"') == "'the \"other\"'"
+    assert format_string('"Fear" isn\'t') == '"\\"Fear\\" isn\'t"'
