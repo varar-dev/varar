@@ -250,7 +250,7 @@ test('an image outside the workspace fails the step it follows', async () => {
   )
   expect(error).toBeInstanceOf(ComparatorError)
   expect((error as Error).message).toBe(
-    "../../chart.png is outside the workspace: an image block's target must be a file inside it",
+    "../../chart.png is outside the project: an image block's target must be a file beside varar.config.json or below it",
   )
   // Climbing is fine while it stays inside: varar/chart.md → chart.png.
   expect(

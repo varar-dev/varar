@@ -354,7 +354,7 @@ function imageReference(
   }
   if (image.path === '..' || image.path.startsWith('../')) {
     throw new ComparatorError(
-      `${image.target} is outside the workspace: an image block's target must be a file inside it`,
+      `${image.target} is outside the project: an image block's target must be a file beside varar.config.json or below it`,
     )
   }
   if (image.mediaType === undefined) {

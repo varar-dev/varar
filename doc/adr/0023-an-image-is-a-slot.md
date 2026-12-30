@@ -88,9 +88,14 @@ comparator('image/png', async (expected, actual) => { … })
 
 ### The target is a file beside the oath
 
-An image block's target must be a **relative path to a file inside the
-workspace**, such as `./images/welcome.png` or `../shared/logo.png`. It is
-resolved against the oath's own location.
+An image block's target must be a **relative path to a file in the project**,
+such as `./images/welcome.png` or `../shared/logo.png`. It is resolved against
+the oath's own location.
+
+The project is scoped by the config file: the file must be a sibling of
+`varar.config.json` or below it. That directory is already what oath paths,
+`varar.lock` and `.varar/` are relative to, so no new notion of a root is
+needed.
 
 - The image is versioned with the oath that shows it. The promise and the
   picture change in the same commit.
@@ -99,12 +104,11 @@ resolved against the oath's own location.
 
 Anything else is an error that fails the step the image follows: a URL with a
 scheme (`https:`, `data:`, `file:`), a protocol-relative `//host/…`, a path
-from the root (`/…`), and a relative path that climbs out of the workspace
-(`../../elsewhere.png` from an oath one directory down). A file outside the
-workspace is not in the repository the oath is in, or not reliably.
+from the root (`/…`), and a relative path that climbs above
+`varar.config.json` (`../../elsewhere.png` from an oath one directory down).
 
-An oath can itself sit above the workspace root (`docs` globs may reach
-`../shared/*.md`). An image beside such an oath is outside the workspace too,
+An oath can itself sit above the config file (`docs` globs may reach
+`../shared/*.md`). An image beside such an oath is outside the project too,
 and is refused.
 
 ### The media type comes from the file name
@@ -302,7 +306,7 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
    duplicate and malformed keys, and the `artifacts` field in
    `run-results/expected.json`. They turn every other port red, so they land
    with the first second port, or with a per-port skip list.
-2. **Plan-time diagnostics.** "Not a file inside the workspace", "no comparator for this
+2. **Plan-time diagnostics.** "Not a file in the project", "no comparator for this
    media type" and "unknown extension" are known when the oath is planned. As
    diagnostics the editor would show them without a run. The spike raises them
    when the step runs.
