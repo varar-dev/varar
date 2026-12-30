@@ -118,7 +118,7 @@ If a function in `packages/varar/src/` needs to read a file, it doesn't — it t
 pnpm workspace · biome · vitest (for the core's own tests) · knip · jscpd · TypeScript (ESM-only, `node:` imports, Node ≥ 22 LTS).
 
 **TypeScript 7 everywhere except the website.** 7 is the native Go compiler:
-`tsc` is a binary and the only programmatic API (`typescript/unstable/*`) spawns
+`tsc` is a binary and the only programmatic API (`typescript/sync`, `typescript/ast`; `typescript/unstable/*` before 7.1) spawns
 it and talks over a pipe — `import * as ts from 'typescript'` no longer returns
 a compiler. `packages/website` therefore stays pinned to `typescript@6`, the
 last JS-implemented release, because its example editors type-check and
