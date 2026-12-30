@@ -5,6 +5,10 @@ export type CellFailure = {
   readonly from: number
   readonly to: number
   readonly actual: string
+  // The exact text to put between `from` and `to` for the cell to pass (ADR
+  // 0024). Absent when the producer cannot say it in the oath's notation, and
+  // for a file, which is accepted by copying it.
+  readonly replacement?: string
   // Present when the cell is a file (an image, ADR 0023): `actual` is then the
   // path of the file the producer wrote, of this media type — what the file in
   // the oath would have to be. Paths are relative to the directory `oathPath`

@@ -24,6 +24,7 @@
                 "actual": "99",
                 "expected": "10",
                 "label": "score",
+                "replacement": "99",
                 "span": {
                   "endCol": 5,
                   "endLine": 9,

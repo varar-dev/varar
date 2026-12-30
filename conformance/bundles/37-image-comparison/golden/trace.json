@@ -273,6 +273,7 @@
                 "actual": "4",
                 "expected": "3",
                 "label": "cell 1",
+                "replacement": "4",
                 "span": {
                   "endCol": 28,
                   "endLine": 39,

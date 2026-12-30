@@ -26,7 +26,7 @@ const results: OathResults = {
         line: 14,
         message: 'expected £2.50 but was £3.00\nand the library <refused>',
         stack: '<stack>',
-        cells: [{ from: 71, to: 77, actual: '£3.00' }],
+        cells: [{ from: 71, to: 77, actual: '£3.00', replacement: '£3.00' }],
         anchor: { from: 60, to: 90 },
       },
     },

@@ -5,6 +5,11 @@ import type { Span } from './span.ts'
 // message reads `doc string: expected … but was …`.
 export const DOC_STRING_LABEL = 'doc string'
 
+// Whether a fenced block can hold this content as written: every line ends
+// with a newline, and none could be read as the closing fence.
+const fitsFence = (content: string): boolean =>
+  (content === '' || content.endsWith('\n')) && !/^ {0,3}(```|~~~)/m.test(content)
+
 // Compare a doc-string step's returned string against the fence body content.
 // A doc string is ONE CELL, compared whole — exact equality, the body's trailing
 // newline included — so a difference is an ordinary cell mismatch and the executor
@@ -31,5 +36,6 @@ export function compareDocString(
     span,
     expected: { value: content, text: JSON.stringify(content) },
     actual: { value: returned, text: JSON.stringify(returned) },
+    ...(fitsFence(returned) ? { replacement: returned } : {}),
   }
 }

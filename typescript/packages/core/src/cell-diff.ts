@@ -51,12 +51,19 @@ export type CellMismatch<T = unknown> = {
   readonly expected: Side<T>
   readonly actual: Side<T>
   readonly difference?: Difference
+  // The exact text that, put at `span`, would make this cell pass (ADR 0024).
+  // Present only when the core knows it is in the oath's own notation: a table
+  // cell, a doc string's content, a parameter rendered by its type's `format`.
+  // Absent for a fallback rendering, for an image (accepted by copying a
+  // file), and for a text the cell cannot hold.
+  readonly replacement?: string
 }
 
 // A mismatched cell's wire extras, shared by the run result and the conformance
 // trace (ADR 0023): the media type when the actual side is a file — `actual` is
 // then its path — and how the two sides differ.
 export function cellExtras(c: CellMismatch): {
+  readonly replacement?: string
   readonly mediaType?: string
   readonly difference?: {
     readonly summary: string
@@ -65,6 +72,7 @@ export function cellExtras(c: CellMismatch): {
   }
 } {
   return {
+    ...(c.replacement !== undefined ? { replacement: c.replacement } : {}),
     ...(isFileContent(c.actual.value) ? { mediaType: c.actual.value.mediaType } : {}),
     ...(c.difference
       ? {
@@ -86,6 +94,11 @@ export const isFileContent = (value: unknown): value is FileContent =>
   typeof (value as FileContent).mediaType === 'string' &&
   (value as FileContent).bytes instanceof Uint8Array
 
+// Whether a table cell can hold this text as written: a cell reaches a step
+// trimmed, ends at an unescaped `|`, and is one line.
+export const fitsTableCell = (text: string): boolean =>
+  text === text.trim() && !/[\r\n]/.test(text) && !/(^|[^\\])\|/.test(text)
+
 // A cell compared as text: both sides are the strings themselves.
 export function textMismatch(
   label: string,
@@ -98,6 +111,7 @@ export function textMismatch(
     span,
     expected: { value: expected, text: expected },
     actual: { value: actual, text: actual },
+    ...(fitsTableCell(actual) ? { replacement: actual } : {}),
   }
 }
 

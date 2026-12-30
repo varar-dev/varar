@@ -33,7 +33,8 @@
           {
             "from": 71,
             "to": 77,
-            "actual": "£3.00"
+            "actual": "£3.00",
+            "replacement": "£3.00"
           }
         ],
         "anchor": {

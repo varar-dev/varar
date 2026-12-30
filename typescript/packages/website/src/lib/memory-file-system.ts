@@ -18,6 +18,11 @@ export function createMemoryFileSystem(seed: Record<string, string> = {}): FileS
     async write(path, content) {
       files.set(path, content)
     },
+    async copy(from, to) {
+      const v = files.get(from)
+      if (v === undefined) throw new Error(`no such file: ${from}`)
+      files.set(to, v)
+    },
     matches(path, globs) {
       // Mirror `list`'s crude extension matcher: in the browser, oaths are
       // distinguished from `.steps.ts` by extension, which is enough here.

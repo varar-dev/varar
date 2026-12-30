@@ -20,6 +20,7 @@ test('compareDocString: different content → a cell diff labelled "doc string"'
     span,
     expected: { value: 'hello\n', text: '"hello\\n"' },
     actual: { value: 'bye\n', text: '"bye\\n"' },
+    replacement: 'bye\n',
   })
 })
 

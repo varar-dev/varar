@@ -64,11 +64,30 @@ function seedBuiltins(registry: Registry): Registry {
   })
 }
 
+// How a {string} is written: in double quotes, in single quotes when the text
+// has a double quote and no single one, and with the double quotes escaped
+// when it has both.
+export function formatString(value: unknown): string {
+  const text = String(value)
+  if (!text.includes('"')) return `"${text}"`
+  if (!text.includes("'")) return `'${text}'`
+  return `"${text.replaceAll('"', '\\"')}"`
+}
+
+// cucumber-expressions' own types have no formatter; these write a value the
+// way the oath does, so a mismatch on one can be accepted (ADR 0024).
+const BUILTIN_FORMATS: ReadonlyArray<readonly [string, ParameterFormat]> = [
+  ['int', String],
+  ['float', String],
+  ['word', String],
+  ['string', formatString],
+]
+
 export function createRegistry(): Registry {
   return seedBuiltins({
     steps: [],
     parameterTypes: new ParameterTypeRegistry(),
-    formats: new Map(),
+    formats: new Map(BUILTIN_FORMATS),
     comparators: [],
   })
 }

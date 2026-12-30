@@ -1,0 +1,12 @@
+{
+  "inexpressible": {
+    "java": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "kotlin": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "python": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "ruby": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "rust": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "csharp": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "go": "not ported yet: replacements (ADR 0024) exist in TypeScript only",
+    "dart": "not ported yet: replacements (ADR 0024) exist in TypeScript only"
+  }
+}
