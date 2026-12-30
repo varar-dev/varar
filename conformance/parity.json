@@ -183,7 +183,8 @@
       "why": "Being ported one language at a time (ADR 0023): the ports not listed here do not have image blocks or comparators yet, and say so in the bundle.json of bundles 37 and 38.",
       "files": {
         "typescript": "comparator.ts",
-        "python": "comparator.py"
+        "python": "comparator.py",
+        "go": "comparator.go"
       }
     },
     {

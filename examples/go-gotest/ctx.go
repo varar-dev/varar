@@ -15,4 +15,7 @@ type Ctx struct {
 	Loans   []Loan
 	Fee     Money
 	Granted bool
+
+	// bar-chart
+	Sales []int
 }

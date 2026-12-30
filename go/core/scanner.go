@@ -84,7 +84,11 @@ func scan(idx *sourceIndex) []Block {
 			continue
 		}
 		paragraph, next := consumeParagraph(idx, lines, i)
-		blocks = append(blocks, paragraph)
+		if image, ok := imageOf(idx, paragraph); ok {
+			blocks = append(blocks, image)
+		} else {
+			blocks = append(blocks, paragraph)
+		}
 		i = next
 	}
 	return blocks
@@ -382,4 +386,45 @@ func tryTable(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool
 		Rows:   rows,
 	}
 	return table, i, true
+}
+
+// ADR 0023: a paragraph that is nothing but one image. The destination has no
+// whitespace or parentheses (or sits in `<…>`); the optional title is in double
+// or single quotes. A paragraph with anything else in it stays a paragraph.
+var imageRE = regexp.MustCompile(`^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$`)
+
+func imageOf(idx *sourceIndex, block Block) (Image, bool) {
+	paragraph, ok := block.(Paragraph)
+	if !ok {
+		return Image{}, false
+	}
+	text := javaTrim(paragraph.Text)
+	m := imageRE.FindStringSubmatchIndex(text)
+	if m == nil {
+		return Image{}, false
+	}
+	written := text[m[4]:m[5]]
+	target := written
+	// Byte offsets from the regexp, counted in UTF-16 units for the span.
+	before := paragraph.Text[:strings.Index(paragraph.Text, text)+m[4]]
+	start := paragraph.Span.StartOffset + utf16Len(before)
+	if strings.HasPrefix(written, "<") {
+		target = written[1 : len(written)-1]
+		start++
+	}
+	image := Image{
+		Span:       paragraph.Span,
+		Alt:        text[m[2]:m[3]],
+		Target:     target,
+		TargetSpan: idx.spanAt(start, start+utf16Len(target)),
+	}
+	switch {
+	case m[6] >= 0:
+		title := text[m[6]:m[7]]
+		image.Title = &title
+	case m[8] >= 0:
+		title := text[m[8]:m[9]]
+		image.Title = &title
+	}
+	return image, true
 }

@@ -43,6 +43,9 @@ type Registry struct {
 	CustomParameterTypes []CustomParameterType
 	customParse          map[string]ParseFn
 	Formats              map[string]FormatFn
+	// Comparators are the project's comparators (ADR 0023), in registration
+	// order.
+	Comparators []ComparatorRegistration
 }
 
 // CreateRegistry returns a registry seeded with Varar's built-in parameter types.
@@ -117,6 +120,7 @@ func AddStep(registry Registry, expression, sourceFile string, sourceLine int, h
 		CustomParameterTypes: registry.CustomParameterTypes,
 		customParse:          registry.customParse,
 		Formats:              registry.Formats,
+		Comparators:          registry.Comparators,
 	}, nil
 }
 
@@ -155,6 +159,7 @@ func DefineParameterType(registry Registry, name, regexp string, parse ParseFn) 
 		CustomParameterTypes: customTypes,
 		customParse:          parseMap,
 		Formats:              registry.Formats,
+		Comparators:          registry.Comparators,
 	}, nil
 }
 

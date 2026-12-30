@@ -44,7 +44,7 @@ func TestCompareRowChecksOnlyReturnedColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %+v", *err)
 	}
-	if len(diffs) != 1 || diffs[0].Column != "score" || diffs[0].Expected != "9" || diffs[0].Actual != "6" || diffs[0].Ok {
+	if len(diffs) != 1 || diffs[0].Label != "score" || diffs[0].Expected.Text != "9" || diffs[0].Actual.Text != "6" {
 		t.Fatalf("unexpected diffs: %+v", diffs)
 	}
 }
@@ -67,18 +67,12 @@ func TestCompareTableRecordChecksOnlyItsColumns(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %+v", *err)
 	}
-	if len(diffs) != 2 {
-		t.Fatalf("want 2 diffs, got %+v", diffs)
+	// Only the cell that differs is answered.
+	if len(diffs) != 1 {
+		t.Fatalf("want 1 mismatch, got %+v", diffs)
 	}
-	want := []struct {
-		column, expected, actual string
-		ok                       bool
-	}{{"after", "VAR", "VAR", true}, {"after", "BDD", "BDX", false}}
-	for i, w := range want {
-		d := diffs[i]
-		if d.Column != w.column || d.Expected != w.expected || d.Actual != w.actual || d.Ok != w.ok {
-			t.Fatalf("diff %d: want %+v, got %+v", i, w, d)
-		}
+	if d := diffs[0]; d.Label != "after" || d.Expected.Text != "BDD" || d.Actual.Text != "BDX" {
+		t.Fatalf("unexpected mismatch: %+v", d)
 	}
 }
 

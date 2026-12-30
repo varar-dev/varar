@@ -1,0 +1,1 @@
+../../../conformance/bundles/37-image-comparison/shapes.steps.go

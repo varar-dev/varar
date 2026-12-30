@@ -2,6 +2,7 @@ package runner
 
 import (
 	"fmt"
+	"path/filepath"
 
 	"github.com/varar-dev/varar/go/core"
 )
@@ -55,10 +56,15 @@ func RunExample(plan core.ExecutionPlan, contextFactory func(file string) any, i
 // RunExampleWithStates runs a single example by index, creating and releasing
 // its step-file states through states (core.ExecutePorts.States, ADR 0021).
 // Returns nil on pass, the failure on fail — also when only a release failed.
-func RunExampleWithStates(plan core.ExecutionPlan, states func() core.ExampleStates, index int) *core.StepFailure {
+//
+// root is the project's directory, the one varar.config.json is in: an image
+// block's file (ADR 0023) is resolved against it, so the project's comparator
+// gets a path it can open.
+func RunExampleWithStates(plan core.ExecutionPlan, states func() core.ExampleStates, index int, root string) *core.StepFailure {
 	ports := core.ExecutePorts{
-		Reporter: func(core.Diagnostic) {},
-		States:   states,
+		Reporter:     func(core.Diagnostic) {},
+		States:       states,
+		ResolveImage: func(path string) string { return filepath.Join(root, filepath.FromSlash(path)) },
 	}
 	return core.CollectExamples(plan, ports)[index].Run()
 }
