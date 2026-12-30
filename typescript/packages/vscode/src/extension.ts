@@ -172,6 +172,26 @@ function registerGenerateCodeAction(context: ExtensionContext): void {
   )
 }
 
+type Role = GenerateSnippetResult['role']
+
+const ROLE_DETAIL: Readonly<Record<Role, string>> = {
+  stimulus: 'Drives the software: sets it up or acts on it',
+  sensor: 'Observes the software, and returns what it sees to be compared',
+}
+
+// The guess is the last sentence of its example for a sensor, any other for a
+// stimulus (the server's inferStepRole).
+function roleChoices(
+  guess: Role,
+): ReadonlyArray<{ label: string; description: string; detail: string; role: Role }> {
+  const other: Role = guess === 'sensor' ? 'stimulus' : 'sensor'
+  const why = guess === 'sensor' ? 'the last sentence of its example' : 'more follows it'
+  return [
+    { label: guess, description: `likely: ${why}`, detail: ROLE_DETAIL[guess], role: guess },
+    { label: other, description: '', detail: ROLE_DETAIL[other], role: other },
+  ]
+}
+
 function registerGenerateStepDefinition(
   context: ExtensionContext,
   lspClient: LanguageClient,
@@ -189,17 +209,30 @@ function registerGenerateStepDefinition(
       return
     }
     await started
-    const [snippet, stepGlobs] = await Promise.all([
-      lspClient.sendRequest<GenerateSnippetResult>('var/generateSnippet', {
-        text,
-        uri: editor.document.uri.toString(),
-        position: {
-          line: editor.selection.start.line,
-          character: editor.selection.start.character,
-        },
-      }),
+    const selection = {
+      text,
+      uri: editor.document.uri.toString(),
+      position: {
+        line: editor.selection.start.line,
+        character: editor.selection.start.character,
+      },
+    }
+    const [guessed, stepGlobs] = await Promise.all([
+      lspClient.sendRequest<GenerateSnippetResult>('var/generateSnippet', selection),
       lspClient.sendRequest<ReadonlyArray<StepGlob>>('var/stepGlobs'),
     ])
+    // Both roles, the server's guess first: Enter takes it.
+    const role = await window.showQuickPick(roleChoices(guessed.role), {
+      placeHolder: `Is "${guessed.expression}" a stimulus or a sensor?`,
+    })
+    if (!role) return
+    const snippet =
+      role.role === guessed.role
+        ? guessed
+        : await lspClient.sendRequest<GenerateSnippetResult>('var/generateSnippet', {
+            ...selection,
+            role: role.role,
+          })
     const stepFiles = await findStepFiles(stepGlobs, snippet.language)
     if (stepFiles.length === 0) {
       void window.showWarningMessage(

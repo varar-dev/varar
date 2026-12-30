@@ -153,9 +153,21 @@ and test frameworks it knows.
 Select a sentence in an oath and run **BDD: Generate Step Definition from
 Selection** — from the context menu, the Command Palette, or as a refactor
 action. The server generates a step-definition snippet for the selection (with a
-parameter for each captured value), you pick which steps file to add it to, and
-the extension appends it. This is the fast path from an unbound sentence to a
-working step.
+parameter for each captured value), you pick its role and which steps file to
+add it to, and the extension appends it. This is the fast path from an unbound
+sentence to a working step.
+
+The role picker offers both `stimulus` and `sensor`, with the likely one first,
+so Enter takes it:
+
+| The selection is | Offered first |
+| --- | --- |
+| the last sentence of its example | `sensor` |
+| followed by another sentence in its example | `stimulus` |
+
+Only the position counts, never the words, and a sentence counts as following
+whether a step matches it or not. A table or doc string after the selection is
+not a sentence. In a list, the example is the whole list.
 
 ### Cross-file Rename
 
