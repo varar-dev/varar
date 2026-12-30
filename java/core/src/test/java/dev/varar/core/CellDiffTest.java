@@ -17,24 +17,23 @@ class CellDiffTest {
             List.of(new CellDiff.RowCheck("dice", "3, 3, 3, 4, 4", SPAN), new CellDiff.RowCheck("score", "9", SPAN));
 
     @Test
-    void aReturnedColumnThatMatchesItsCellIsOk() {
-        List<CellDiff> diffs = CellDiff.compareRow(Map.of("score", 9), CHECKS);
-        assertEquals(List.of(new CellDiff("score", SPAN, "9", "9", true)), diffs);
+    void aReturnedColumnThatMatchesItsCellIsNoMismatch() {
+        assertEquals(List.of(), CellDiff.compareRow(Map.of("score", 9), CHECKS));
     }
 
     @Test
     void aReturnedColumnThatDiffersIsNotOkWithExpectedAndActual() {
-        List<CellDiff> diffs = CellDiff.compareRow(Map.of("score", 6), CHECKS);
-        assertEquals(List.of(new CellDiff("score", SPAN, "9", "6", false)), diffs);
+        List<CellMismatch> diffs = CellDiff.compareRow(Map.of("score", 6), CHECKS);
+        assertEquals(List.of(CellMismatch.ofText("score", SPAN, "9", "6")), diffs);
     }
 
     @Test
     void columnsThatAreNotReturnedAreInputsNotChecked() {
-        // `dice` is never returned, so it never appears in the diffs.
+        // `dice` is never returned, so it never appears in the mismatches.
         assertEquals(
                 List.of("score"),
-                CellDiff.compareRow(Map.of("score", 9), CHECKS).stream()
-                        .map(CellDiff::column)
+                CellDiff.compareRow(Map.of("score", 6), CHECKS).stream()
+                        .map(CellMismatch::label)
                         .toList());
     }
 
@@ -64,10 +63,10 @@ class CellDiffTest {
     @Test
     void cellMismatchExceptionCarriesTheCellsAndIsDetectable() {
         CellDiff.CellMismatchException err =
-                new CellDiff.CellMismatchException(List.of(new CellDiff("score", SPAN, "9", "6", false)));
+                new CellDiff.CellMismatchException(List.of(CellMismatch.ofText("score", SPAN, "9", "6")));
         assertTrue(CellDiff.isCellMismatchException(err));
         assertFalse(CellDiff.isCellMismatchException(new RuntimeException("x")));
-        assertEquals("6", err.cells().get(0).actual());
+        assertEquals("6", err.cells().get(0).actual().text());
         assertTrue(err.getMessage().contains("score"));
     }
 
@@ -97,29 +96,28 @@ class CellDiffTest {
     @Test
     void compareTableArrayOfArraysFullMatchAllOk() {
         Ast.Table table = tableOf(TABLE_SRC).table();
-        List<CellDiff> diffs = CellDiff.compareTable(List.of(List.of("var", "VAR"), List.of("bdd", "BDD")), table);
-        assertEquals(4, diffs.size());
-        assertTrue(diffs.stream().allMatch(CellDiff::ok));
+        List<CellMismatch> diffs = CellDiff.compareTable(List.of(List.of("var", "VAR"), List.of("bdd", "BDD")), table);
+        assertEquals(List.of(), diffs);
     }
 
     @Test
     void compareTableArrayOfRecordsFullMatchAllOk() {
         Ast.Table table = tableOf(TABLE_SRC).table();
-        List<CellDiff> diffs = CellDiff.compareTable(
+        List<CellMismatch> diffs = CellDiff.compareTable(
                 List.of(Map.of("before", "var", "after", "VAR"), Map.of("before", "bdd", "after", "BDD")), table);
-        assertTrue(diffs.stream().allMatch(CellDiff::ok));
+        assertEquals(List.of(), diffs);
     }
 
     @Test
     void compareTableOneWrongCellNotOkWithExpectedActualSpan() {
         ParsedTable parsed = tableOf(TABLE_SRC);
-        List<CellDiff> diffs =
+        List<CellMismatch> diffs =
                 CellDiff.compareTable(List.of(List.of("var", "WRONG"), List.of("bdd", "BDD")), parsed.table());
-        List<CellDiff> bad = diffs.stream().filter(d -> !d.ok()).toList();
+        List<CellMismatch> bad = diffs;
         assertEquals(1, bad.size());
-        assertEquals("after", bad.get(0).column());
-        assertEquals("VAR", bad.get(0).expected());
-        assertEquals("WRONG", bad.get(0).actual());
+        assertEquals("after", bad.get(0).label());
+        assertEquals("VAR", bad.get(0).expected().text());
+        assertEquals("WRONG", bad.get(0).actual().text());
         assertEquals(
                 "VAR",
                 parsed.source()
@@ -138,7 +136,7 @@ class CellDiffTest {
                                 | n |
                                 | - |
                                 | 7 |""").table();
-        assertTrue(CellDiff.compareTable(List.of(List.of(7)), table).stream().allMatch(CellDiff::ok));
+        assertEquals(List.of(), CellDiff.compareTable(List.of(List.of(7)), table));
     }
 
     @Test
@@ -152,11 +150,13 @@ class CellDiffTest {
     @Test
     void compareTableARecordChecksOnlyTheColumnsItReturns() {
         Ast.Table table = tableOf(TABLE_SRC).table();
-        List<CellDiff> diffs = CellDiff.compareTable(List.of(Map.of("after", "VAR"), Map.of("after", "BDX")), table);
+        List<CellMismatch> diffs =
+                CellDiff.compareTable(List.of(Map.of("after", "VAR"), Map.of("after", "BDX")), table);
         assertEquals(
-                List.of(List.of("after", "VAR", "VAR", true), List.of("after", "BDD", "BDX", false)),
+                List.of(List.of("after", "BDD", "BDX")),
                 diffs.stream()
-                        .map(d -> List.<Object>of(d.column(), d.expected(), d.actual(), d.ok()))
+                        .map(d -> List.of(
+                                d.label(), d.expected().text(), d.actual().text()))
                         .toList());
     }
 

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * The executor — port of {@code typescript/packages/core/src/execute.ts}, adapted to Task 11's
@@ -153,7 +154,16 @@ public final class Execute {
     }
 
     /** The two context ports, as one value a shell hands over: create, and release. */
-    public record StateContexts(CreateContext createContext, ReleaseContext releaseContext) {}
+    public record StateContexts(
+            CreateContext createContext,
+            ReleaseContext releaseContext,
+            Function<Comparators.ImageReference, Object> imageArgument) {
+
+        /** Contexts whose steps are handed the image as the core has it. */
+        public StateContexts(CreateContext createContext, ReleaseContext releaseContext) {
+            this(createContext, releaseContext, null);
+        }
+    }
 
     /**
      * The ports {@link #collectExamples}/{@link #executePlan} need. {@code createContext} maps
@@ -168,7 +178,42 @@ public final class Execute {
      * examples directly as a plain {@code List}.
      */
     public record ExecutePorts(
-            Reporter reporter, CreateContext createContext, ReleaseContext releaseContext, ExecutionObserver observer) {
+            Reporter reporter,
+            CreateContext createContext,
+            ReleaseContext releaseContext,
+            ExecutionObserver observer,
+            UnaryOperator<String> resolveImage,
+            Function<Comparators.ImageReference, Object> imageArgument) {
+
+        /** Ports that resolve no image path: a comparator gets the path as planned. */
+        public ExecutePorts(
+                Reporter reporter,
+                CreateContext createContext,
+                ReleaseContext releaseContext,
+                ExecutionObserver observer) {
+            this(reporter, createContext, releaseContext, observer, null, null);
+        }
+
+        /** The ports of {@code contexts}: its states, and the image argument its steps take. */
+        public static ExecutePorts of(Reporter reporter, StateContexts contexts, ExecutionObserver observer) {
+            return new ExecutePorts(
+                    reporter,
+                    contexts.createContext(),
+                    contexts.releaseContext(),
+                    observer,
+                    null,
+                    contexts.imageArgument());
+        }
+
+        /**
+         * These ports, turning an image's path from the workspace root into the path a comparator
+         * can open (ADR 0023). The core resolves nothing against a filesystem; a shell that knows
+         * where the project is does.
+         */
+        public ExecutePorts withResolveImage(UnaryOperator<String> resolve) {
+            return new ExecutePorts(reporter, createContext, releaseContext, observer, resolve, imageArgument);
+        }
+
         public ExecutePorts(Reporter reporter) {
             this(reporter, (CreateContext) null, null, null);
         }
@@ -266,6 +311,17 @@ public final class Execute {
             callArgs.addAll(extra);
 
             try {
+                // The image block after the step (ADR 0023) is the handler's last argument. A
+                // target that is no file in the project fails the step.
+                Comparators.ImageReference image =
+                        step.image() == null ? null : imageReference(step.image(), ports.resolveImage());
+                // What a handler is handed for it is the facade's to say: its own image type.
+                if (image != null) {
+                    callArgs.add(
+                            ports.imageArgument() == null
+                                    ? image
+                                    : ports.imageArgument().apply(image));
+                }
                 // A factory that throws fails the step that needed its state.
                 if (!created.contains(file)) {
                     created.add(file);
@@ -289,7 +345,7 @@ public final class Execute {
                     // Header-bound rows are compared after the loop via ex.rowChecks; skip
                     // the per-step contract for them (they return a row value instead).
                     if (ex.rowChecks() == null) {
-                        checkSensorReturn(step, returned);
+                        checkSensorReturn(step, returned, image, path);
                     }
                 } else {
                     throw new CellDiff.ReturnShapeException("unknown step kind: " + kind);
@@ -319,9 +375,7 @@ public final class Execute {
         if (thrown == null && ex.rowChecks() != null && !ex.rowChecks().isEmpty()) {
             @SuppressWarnings("unchecked")
             List<CellDiff.RowCheck> checks = (List<CellDiff.RowCheck>) ex.rowChecks();
-            List<CellDiff> bad = CellDiff.compareRow(lastReturn, checks).stream()
-                    .filter(d -> !d.ok())
-                    .toList();
+            List<CellMismatch> bad = CellDiff.compareRow(lastReturn, checks);
             // Like a slotted sensor, a header-bound row step must answer the row it is bound
             // to: no return means nothing was compared.
             RuntimeException rowError = lastReturn == null
@@ -396,8 +450,9 @@ public final class Execute {
     // Sensor return comparison (see class javadoc for the contract this implements)
     // -----------------------------------------------------------------------------------------
 
-    private static void checkSensorReturn(Plan.PlannedStep step, Object returned) {
-        int extraCount = (step.dataTable() != null || step.docString() != null) ? 1 : 0;
+    private static void checkSensorReturn(
+            Plan.PlannedStep step, Object returned, Comparators.ImageReference image, String oathPath) {
+        int extraCount = (step.dataTable() != null || step.docString() != null || image != null) ? 1 : 0;
         int slotCount = step.args().size() + extraCount;
         if (slotCount == 0) {
             // Nothing to compare against: returning nothing is the pass, a value is a mistake.
@@ -433,24 +488,73 @@ public final class Execute {
         if (argCount > 0) {
             // paramTexts were sliced at plan time from the document the step was written
             // in — which, for a step spliced in by a reference block, is not plan.doc().
-            List<CellDiff> diffs = ParamDiff.compareParams(
+            List<CellMismatch> bad = ParamDiff.compareParams(
                     slots.subList(0, argCount), step.args(), step.paramSpans(), step.paramTexts(), step.formats());
-            List<CellDiff> bad = diffs.stream().filter(d -> !d.ok()).toList();
             if (!bad.isEmpty()) throw new CellDiff.CellMismatchException(bad);
         }
         // Trailing table / doc string occupies the last slot.
         if (step.dataTable() != null) {
-            List<CellDiff> bad = CellDiff.compareTable(slots.get(argCount), step.dataTable()).stream()
-                    .filter(d -> !d.ok())
-                    .toList();
+            List<CellMismatch> bad = CellDiff.compareTable(slots.get(argCount), step.dataTable());
             if (!bad.isEmpty()) throw new CellDiff.CellMismatchException(bad);
         } else if (step.docString() != null) {
-            CellDiff diff = DocStringDiff.compareDocString(
+            CellMismatch diff = DocStringDiff.compareDocString(
                     slots.get(argCount),
                     step.docString().body(),
                     step.docString().bodySpan());
             if (diff != null) throw new CellDiff.CellMismatchException(java.util.List.of(diff));
+        } else if (image != null) {
+            compareImage(slots.get(argCount), image, step.image(), oathPath);
         }
+    }
+
+    /**
+     * Hands the image the oath points at, and what the sensor returned for it, to the project's
+     * comparator. Varar compares no images itself. A comparator that throws fails the step, as a
+     * handler does.
+     */
+    private static void compareImage(
+            Object returned, Comparators.ImageReference image, Plan.PlannedImage planned, String oathPath) {
+        if (planned.comparator() == null) throw Comparators.noComparator(image);
+        Comparators.ImageMismatch answer;
+        try {
+            answer = planned.comparator().compare().compare(image, returned);
+        } catch (Exception e) {
+            throw sneakyThrow(e);
+        }
+        if (answer == null) return;
+        throw new CellDiff.CellMismatchException(
+                List.of(Comparators.imageMismatch(answer, image, planned.path(), planned.span(), oathPath)));
+    }
+
+    /**
+     * The image as a comparator (or a stimulus) gets it. An image block's target is a file beside
+     * varar.config.json or below it, with an extension that says what it is; anything else fails
+     * the step.
+     */
+    private static Comparators.ImageReference imageReference(Plan.PlannedImage image, UnaryOperator<String> resolve) {
+        String target = image.target();
+        if (image.path() == null) {
+            String name = target.substring(target.lastIndexOf('/') + 1);
+            throw new Comparators.ComparatorException(target
+                    + " is not a file beside the oath: an image block's target must be a relative path,"
+                    + " such as ./images/"
+                    + (name.isEmpty() ? "welcome.png" : name));
+        }
+        if (image.path().equals("..") || image.path().startsWith("../")) {
+            throw new Comparators.ComparatorException(target
+                    + " is outside the project: an image block's target must be a file beside"
+                    + " varar.config.json or below it");
+        }
+        if (image.mediaType() == null) {
+            throw new Comparators.ComparatorException(
+                    "cannot tell the media type of " + target + " from its extension");
+        }
+        return new Comparators.ImageReference(
+                target,
+                resolve == null ? image.path() : resolve.apply(image.path()),
+                image.mediaType(),
+                image.alt(),
+                image.title());
     }
 
     private static List<List<String>> tableRows(Ast.Table table) {

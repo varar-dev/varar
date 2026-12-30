@@ -111,6 +111,9 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
         // hook here, so each oath's outcomes are held, in document order, until the spec
         // finalizes — see the finalizer below.
         val recorded = mutableListOf<OathOutcomes>()
+        // The failures themselves: what a mismatched image produced (ADR 0023) is written with
+        // the results.
+        val failed = java.util.Collections.synchronizedList(mutableListOf<Throwable>())
 
         for (oathPath in oaths) {
             val rel = relOf(root, oathPath)
@@ -126,7 +129,7 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
                     .distinct()
                     .mapNotNull { path -> workspace.docs()[path]?.let { path to it.source() } }
                     .toMap()
-            val runs = Run.examplesWithRuns(plan, loaded.contexts(), Run.RecordingReporter())
+            val runs = Run.examplesWithRuns(plan, loaded.contexts(), Run.RecordingReporter(), root)
             val outcomes = OathOutcomes(rel, source, referenced, arrayOfNulls(runs.size))
             recorded += outcomes
             // Which of this oath's examples the group selects (ADR 0020); null when the run picked
@@ -184,6 +187,7 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
                             // recorded beside it, and rides on the failure as suppressed
                             // exceptions, as try-with-resources reports a close() that throws.
                             val failures = Failure.toExampleFailures(failure, rel, firstLine)
+                            failed += failure
                             outcomes.examples[index] =
                                 Result.ExampleResult(
                                     example.name(),
@@ -238,6 +242,7 @@ abstract class OathSpec internal constructor(root: Path, env: Map<String, String
                     }
                 }
             }
+            failed.forEach(results::produce)
             results.flushAll(root)
         }
     }

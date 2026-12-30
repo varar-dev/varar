@@ -109,7 +109,10 @@ public final class Structurer {
 
         for (Ast.Block block : blocks) {
             // A tag comment followed by a table, a fence or a `---` tags nothing.
-            if (block instanceof Ast.Table || block instanceof Ast.Fence || block instanceof Ast.ThematicBreak) {
+            if (block instanceof Ast.Table
+                    || block instanceof Ast.Fence
+                    || block instanceof Ast.Image
+                    || block instanceof Ast.ThematicBreak) {
                 tagState.settle(Ast.TagTarget.NOTHING, null);
             }
             if (block instanceof Ast.Comment comment) {
@@ -196,6 +199,7 @@ public final class Structurer {
             case Ast.Blockquote b -> b.span();
             case Ast.Table t -> t.span();
             case Ast.Fence f -> f.span();
+            case Ast.Image i -> i.span();
             case Ast.ThematicBreak t -> t.span();
             case Ast.Comment c -> c.span();
         };

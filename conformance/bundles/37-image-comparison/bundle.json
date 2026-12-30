@@ -1,6 +1,0 @@
-{
-  "inexpressible": {
-    "java": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
-    "kotlin": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only"
-  }
-}

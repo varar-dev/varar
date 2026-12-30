@@ -162,14 +162,13 @@ class AstTest {
     }
 
     @Test
-    void blockPermitsExactlyEightVariants() {
-        assertEquals(8, Ast.Block.class.getPermittedSubclasses().length);
+    void blockPermitsExactlyNineVariants() {
+        assertEquals(9, Ast.Block.class.getPermittedSubclasses().length);
     }
 
     @Test
-    void tableOrFencePermitsExactlyTableAndFence() {
+    void tableOrFencePermitsTheBlocksThatAttachToAStep() {
         Class<?>[] permitted = Ast.TableOrFence.class.getPermittedSubclasses();
-        assertEquals(2, permitted.length);
-        assertEquals(Set.of(Ast.Table.class, Ast.Fence.class), Set.of(permitted));
+        assertEquals(Set.of(Ast.Table.class, Ast.Fence.class, Ast.Image.class), Set.of(permitted));
     }
 }

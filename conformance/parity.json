@@ -180,7 +180,6 @@
     {
       "name": "comparator",
       "what": "an image block is a step's trailing slot, compared by the comparator the project registered for its media type (ADR 0023)",
-      "why": "Being ported one language at a time (ADR 0023): the ports not listed here do not have image blocks or comparators yet, and say so in the bundle.json of bundles 37 and 38.",
       "files": {
         "typescript": "comparator.ts",
         "python": "comparator.py",
@@ -188,7 +187,8 @@
         "ruby": "comparator.rb",
         "dart": "comparator.dart",
         "dotnet": "Comparator.cs",
-        "rust": "comparator.rs"
+        "rust": "comparator.rs",
+        "java": "Comparators.java"
       }
     },
     {

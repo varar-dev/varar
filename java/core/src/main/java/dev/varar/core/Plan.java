@@ -125,7 +125,8 @@ public final class Plan {
             Ast.Table dataTable,
             Ast.Fence docString,
             List<String> paramTexts,
-            String docPath) {
+            String docPath,
+            PlannedImage image) {
         public PlannedStep {
             paramSpans = List.copyOf(paramSpans);
             args = List.copyOf(args);
@@ -136,9 +137,43 @@ public final class Plan {
         /** Same step, tagged with the document its spans belong to. */
         public PlannedStep withDocPath(String path) {
             return new PlannedStep(
-                    text, matchSpan, paramSpans, stepDef, args, formats, dataTable, docString, paramTexts, path);
+                    text, matchSpan, paramSpans, stepDef, args, formats, dataTable, docString, paramTexts, path, image);
+        }
+
+        /** A step with no image block after it. */
+        public PlannedStep(
+                String text,
+                Span matchSpan,
+                List<Span> paramSpans,
+                Registry.StepRegistration stepDef,
+                List<Object> args,
+                List<Function<Object, String>> formats,
+                Ast.Table dataTable,
+                Ast.Fence docString,
+                List<String> paramTexts,
+                String docPath) {
+            this(text, matchSpan, paramSpans, stepDef, args, formats, dataTable, docString, paramTexts, docPath, null);
         }
     }
+
+    /**
+     * The image block after a step (ADR 0023): the last argument of the handler, and for a sensor
+     * its last comparison slot. {@code path} is the file from the workspace root — the target
+     * resolved against the oath; the root is the directory varar.config.json is in, and a path
+     * that starts with {@code ../} climbs out of it. {@code path} is null when the target is not a
+     * relative file, {@code mediaType} null when the extension does not say; either fails the step
+     * when it runs. {@code span} is the target as written: where a mismatch is anchored. {@code
+     * comparator} is the project's comparator for {@code mediaType}, resolved here like a step's
+     * definition is; null when the project registered none for it.
+     */
+    public record PlannedImage(
+            String target,
+            String path,
+            String mediaType,
+            String alt,
+            String title,
+            Span span,
+            Comparators.Registration comparator) {}
 
     // -----------------------------------------------------------------------------------------
     // Main entry point
@@ -807,12 +842,39 @@ public final class Plan {
             Ast.Block here = body.get(idx);
             if (here instanceof Ast.Table table && stepsByBlock.containsKey(idx - 1)) {
                 Attachment prev = attachments.get(idx - 1);
-                attachments.put(idx - 1, new Attachment(table, prev == null ? null : prev.docString()));
+                attachments.put(
+                        idx - 1,
+                        new Attachment(
+                                table, prev == null ? null : prev.docString(), prev == null ? null : prev.image()));
             } else if (here instanceof Ast.Fence fence
                     && !"error".equals(fence.info())
                     && stepsByBlock.containsKey(idx - 1)) {
                 Attachment prev = attachments.get(idx - 1);
-                attachments.put(idx - 1, new Attachment(prev == null ? null : prev.dataTable(), fence));
+                attachments.put(
+                        idx - 1,
+                        new Attachment(
+                                prev == null ? null : prev.dataTable(), fence, prev == null ? null : prev.image()));
+            } else if (here instanceof Ast.Image image && stepsByBlock.containsKey(idx - 1)) {
+                Attachment prev = attachments.get(idx - 1);
+                String mediaType = MediaType.mediaTypeOf(image.target());
+                PlannedImage planned = new PlannedImage(
+                        image.target(),
+                        MediaType.isRelativeFile(image.target())
+                                ? Reference.joinPosix(Reference.dirnamePosix(doc.path()), image.target())
+                                : null,
+                        mediaType,
+                        image.alt(),
+                        image.title(),
+                        image.targetSpan(),
+                        mediaType == null
+                                ? null
+                                : Comparators.find(ctx.registry().comparators(), mediaType));
+                attachments.put(
+                        idx - 1,
+                        new Attachment(
+                                prev == null ? null : prev.dataTable(),
+                                prev == null ? null : prev.docString(),
+                                planned));
             }
         }
 
@@ -834,7 +896,8 @@ public final class Plan {
                             attachAt.dataTable(),
                             attachAt.docString(),
                             step.paramTexts(),
-                            step.docPath()));
+                            step.docPath(),
+                            attachAt.image()));
                 } else {
                     finalSteps.add(step);
                 }
@@ -981,7 +1044,7 @@ public final class Plan {
     // Internal: attachments (pass 2/3 support)
     // -----------------------------------------------------------------------------------------
 
-    private record Attachment(Ast.Table dataTable, Ast.Fence docString) {}
+    private record Attachment(Ast.Table dataTable, Ast.Fence docString, PlannedImage image) {}
 
     // -----------------------------------------------------------------------------------------
     // Internal: example keys
@@ -1073,6 +1136,7 @@ public final class Plan {
             case Ast.Blockquote b -> b.span();
             case Ast.Table t -> t.span();
             case Ast.Fence f -> f.span();
+            case Ast.Image i -> i.span();
             case Ast.ThematicBreak t -> t.span();
             case Ast.Comment c -> c.span();
         };
