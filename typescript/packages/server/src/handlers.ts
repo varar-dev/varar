@@ -5,6 +5,7 @@ import {
   expressionSegments,
   findSites,
   inferStepRole,
+  lineIndex,
   type PlannedStep,
   plan,
   type Reference,
@@ -117,6 +118,7 @@ type Handlers = {
     readonly text: string
     readonly uri?: string
     readonly position?: Position
+    readonly role?: StepKind
   }): GenerateSnippetResult
   stepGlobs(): ReadonlyArray<StepGlob>
   stepAt(params: HoverParams): StepAtResult
@@ -183,29 +185,27 @@ export function buildHandlers(store: Store): Handlers {
             : {}),
         }))
     },
-    generateSnippet({ text, uri, position }) {
+    generateSnippet({ text, uri, position, role: chosen }) {
       // Use the live index registry so custom parameter types declared in
       // *.steps.ts surface in the generated expression.
-      // When both uri and position are supplied, infer the role from the
-      // neighbouring matched steps in the same file. The lookup is file-scoped:
-      // the workspace index does not expose example/heading boundaries, so steps
-      // from other examples in the same .md are included. That is an
-      // accepted approximation — inferStepRole inspects only whether any
-      // steps follow, and the snippet always offers the other role commented
-      // out, so a wrong guess is one keystroke to fix.
+      // The role is the caller's when it chose one. Otherwise it is guessed
+      // from where the selection sits in its example (inferStepRole), which
+      // takes a uri and a position; with neither it is a stimulus. The result
+      // names the role, so a client can offer both with the guess as default.
       const role =
-        uri !== undefined && position !== undefined
-          ? inferStepRole(neighbourRolesForSelection(store, uri, position))
-          : undefined
+        chosen ??
+        (uri !== undefined && position !== undefined
+          ? roleForSelection(store, uri, position, text)
+          : 'stimulus')
       const language = snippetLanguageFor(store.stepGlobs(), store.stepPaths())
       const emitter = emitterForLanguage(language)
       const template = store.snippetTemplate(language)
       const snippet = generateSnippet(text, store.index().registry, {
         snippetEmitter: emitter,
+        role,
         ...(template !== undefined ? { template } : {}),
-        ...(role !== undefined ? { role } : {}),
       })
-      return { fullCode: snippet.fullCode, expression: snippet.expression, language }
+      return { fullCode: snippet.fullCode, expression: snippet.expression, language, role }
     },
     stepGlobs() {
       return store.stepGlobs().map((glob) => {
@@ -702,40 +702,24 @@ function contains(range: { start: Position; end: Position }, position: Position)
 
 // Returns the StepKind of matched steps strictly before and strictly after
 // `position` (0-based LSP) in the given .md file.
-function neighbourRolesForSelection(
-  store: Store,
-  uri: string,
-  position: Position,
-): { readonly before: ReadonlyArray<StepKind>; readonly after: ReadonlyArray<StepKind> } {
-  const path = uriToPath(uri)
-  // Convert 0-based LSP position to 1-based workspace-index position.
-  const pos: Position = { line: position.line + 1, character: position.character + 1 }
-  const fileMatches = store
-    .index()
-    .matches.filter((m) => m.oathPath === path)
-    .slice()
-    .sort((a, b) =>
-      a.range.start.line !== b.range.start.line
-        ? a.range.start.line - b.range.start.line
-        : a.range.start.character - b.range.start.character,
-    )
-  const before: StepKind[] = []
-  const after: StepKind[] = []
-  for (const m of fileMatches) {
-    if (posLt(m.range.end, pos)) {
-      before.push(m.stepDef.kind)
-    } else if (posLt(pos, m.range.start)) {
-      after.push(m.stepDef.kind)
-    }
-    // A match that contains pos is neither (shouldn't happen for an unmatched selection).
-  }
-  return { before, after }
-}
-
-// Returns true if position `a` is strictly before position `b`.
-function posLt(a: Position, b: Position): boolean {
-  if (a.line !== b.line) return a.line < b.line
-  return a.character < b.character
+// The role guessed for a selection that starts at `position` (0-based LSP) of
+// an oath. `text` locates where the selection ends: it is searched for from
+// `position` on, so a caller that knows only the line (the MCP `draft_step`)
+// is placed at the sentence all the same.
+function roleForSelection(store: Store, uri: string, position: Position, text: string): StepKind {
+  const oath = store.index().oaths.get(uriToPath(uri))
+  if (oath === undefined) return 'stimulus'
+  const { doc, plan } = oath
+  const lineStart = lineIndex(doc.source)[position.line] ?? doc.source.length
+  const at = Math.min(lineStart + position.character, doc.source.length)
+  const selected = text.trim()
+  const found = doc.source.indexOf(selected, at)
+  const startOffset = found === -1 ? at : found
+  return inferStepRole(
+    doc,
+    plan.examples.map((example) => example.span),
+    { startOffset, endOffset: startOffset + selected.length },
+  )
 }
 
 function resolveStepAt(store: Store, uri: string, position: Position): StepAtResult {
