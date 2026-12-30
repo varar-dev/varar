@@ -31,15 +31,7 @@ const fillVersion = (block: CommandBlock): CommandBlock => ({
 })
 
 export type SiteLang =
-  | 'ts'
-  | 'java'
-  | 'kotlin'
-  | 'python'
-  | 'ruby'
-  | 'rust'
-  | 'csharp'
-  | 'go'
-  | 'dart'
+  'ts' | 'java' | 'kotlin' | 'python' | 'ruby' | 'rust' | 'csharp' | 'go' | 'dart'
 
 /** A block of shell / build-file text plus the fence language it renders as. */
 export type CommandBlock = {

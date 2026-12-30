@@ -250,8 +250,7 @@ export function diffExpressions(
 // to CHOOSE a branch, and the old site's own text is the evidence for which.
 
 export type SiteRender =
-  | { readonly ok: true; readonly text: string }
-  | { readonly ok: false; readonly reason: string }
+  { readonly ok: true; readonly text: string } | { readonly ok: false; readonly reason: string }
 
 // Guard against a pathological expression: every group multiplies the number
 // of renderings we try. Ten groups is already far past anything readable.

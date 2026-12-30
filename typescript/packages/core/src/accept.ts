@@ -35,8 +35,7 @@ export type AcceptPlan = {
 // examples with a step on that 1-based line of the oath. `path` with
 // `from`/`to` picks the cells that overlap that range of that document.
 export type AcceptSelection =
-  | { readonly line: number }
-  | { readonly path: string; readonly from: number; readonly to: number }
+  { readonly line: number } | { readonly path: string; readonly from: number; readonly to: number }
 
 export const STALE = 'the document changed since the run'
 export const NO_REPLACEMENT = 'the run did not say how the oath writes this value'
