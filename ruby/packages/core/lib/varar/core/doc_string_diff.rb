@@ -28,7 +28,14 @@ module Varar
 
         CellMismatch.new(label: DOC_STRING_LABEL, span: span,
                          expected: Side.new(value: content, text: content.inspect),
-                         actual: Side.new(value: returned, text: returned.inspect))
+                         actual: Side.new(value: returned, text: returned.inspect),
+                         replacement: fits_fence?(returned) ? returned : nil)
+      end
+
+      # Whether a fenced block can hold this content as written: every line
+      # ends with a newline, and none could be read as the closing fence.
+      def fits_fence?(content)
+        (content.empty? || content.end_with?("\n")) && !content.match?(/^ {0,3}(```|~~~)/)
       end
     end
   end

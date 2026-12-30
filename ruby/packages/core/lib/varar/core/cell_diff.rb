@@ -32,15 +32,23 @@ module Varar
     # a value captured from a paragraph by an expression parameter, a doc
     # string or an image; all land here. `label` names the cell (a header
     # cell's text, `cell N` for an inline capture, `doc string`, `image`).
-    CellMismatch = Data.define(:label, :span, :expected, :actual, :difference) do
-      def initialize(label:, span:, expected:, actual:, difference: nil)
+    #
+    # `replacement` is the exact text that, put at `span`, would make the cell
+    # pass (ADR 0024). It is set only when the core knows the text is in the
+    # oath's own notation: a table cell, a doc string's content, a parameter
+    # rendered by its type's format. It is nil for a fallback rendering, for
+    # an image (accepted by copying a file), and for a text the cell cannot
+    # hold.
+    CellMismatch = Data.define(:label, :span, :expected, :actual, :difference, :replacement) do
+      def initialize(label:, span:, expected:, actual:, difference: nil, replacement: nil)
         super
       end
 
       # A cell compared as text: the text is the value.
       def self.text(label, span, expected, actual)
         new(label: label, span: span, expected: Side.new(value: expected, text: expected),
-            actual: Side.new(value: actual, text: actual))
+            actual: Side.new(value: actual, text: actual),
+            replacement: CellDiffs.fits_table_cell?(actual) ? actual : nil)
       end
 
       # `label: expected <expected> but was <actual>`, and how they differ.
@@ -55,10 +63,12 @@ module Varar
       end
 
       # The wire extras shared by the run result and the conformance trace
-      # (ADR 0023): the media type when the actual side is a file — `actual`
-      # is then its path — and how the two sides differ.
+      # (ADR 0023, 0024): the replacement when there is one, the media type
+      # when the actual side is a file — `actual` is then its path — and how
+      # the two sides differ.
       def extras
         out = {}
+        out['replacement'] = replacement unless replacement.nil?
         out['mediaType'] = actual_file.media_type if actual_file
         if difference
           how = { 'summary' => difference.summary }
@@ -90,6 +100,13 @@ module Varar
     # Port of cell-diff.ts.
     module CellDiffs
       module_function
+
+      # Whether a table cell can hold this text as written: a cell reaches a
+      # step trimmed, ends at an unescaped `|`, and is one line. The trim is
+      # JavaScript's, as in the reference.
+      def fits_table_cell?(text)
+        !text.match?(/\A[\p{Space}\uFEFF]|[\p{Space}\uFEFF]\z|[\r\n]|(\A|[^\\])\|/)
+      end
 
       # Display rules 2-4 of the mismatch-rendering chain (rule 1, the
       # parameter type's `format`, is applied in param_diff). A string renders
