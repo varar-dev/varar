@@ -271,6 +271,10 @@ public static class CellDiffs
 
                 sb.Append('}');
                 break;
+            default:
+                // An opaque value or an image: nothing to write but what it is.
+                sb.Append('<').Append(value.TypeName).Append('>');
+                break;
         }
     }
 }

@@ -75,6 +75,15 @@ public static class Execute
 
             try
             {
+                // The image block after the step (ADR 0023) is the handler's last argument. A
+                // target that is no file in the project fails the step, before its state is made.
+                ImageReference? image = null;
+                if (step.Image is not null)
+                {
+                    image = ImageReferenceOf(step.Image, resolveImage);
+                    callArgs.Add(image);
+                }
+
                 // A factory that throws fails the step that needed its state (and the example
                 // stops there, so it is never called twice).
                 if (!stateByFile.TryGetValue(file, out var state))
@@ -82,15 +91,6 @@ public static class Execute
                     created.Add(file);
                     state = contexts.Create(file, scope);
                     stateByFile[file] = state;
-                }
-
-                // The image block after the step (ADR 0023) is the handler's last argument. A
-                // target that is no file in the project fails the step.
-                ImageReference? image = null;
-                if (step.Image is not null)
-                {
-                    image = ImageReferenceOf(step.Image, resolveImage);
-                    callArgs.Add(image);
                 }
 
                 var returned = step.StepDef.Handler(state, callArgs) as Value;
