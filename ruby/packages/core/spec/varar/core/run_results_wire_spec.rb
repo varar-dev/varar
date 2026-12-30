@@ -81,7 +81,45 @@ module Varar
             ),
             # The run picked a group this example is not in (ADR 0020): it did
             # not run, and has neither failure nor release_failures.
-            ExampleResult.new(name: 'Lea borrowed *Persuasion*', status: 'skipped', lines: [31, 32])
+            ExampleResult.new(name: 'Lea borrowed *Persuasion*', status: 'skipped', lines: [31, 32]),
+            # An image that differs (ADR 0023): the cell's actual side is a file
+            # the run produced, and so is the picture of the difference.
+            ExampleResult.new(
+              name: 'The reading room looks like this',
+              status: 'failed', lines: [35, 37],
+              failure: ExampleFailure.new(
+                line: 35,
+                message: 'image: expected varar/images/reading-room.png but was ' \
+                         '.varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)',
+                stack: '<stack>',
+                cells: [CellFailure.new(
+                  from: 120, to: 162, actual: '.varar/artifacts/varar/library.md/37-actual.png',
+                  media_type: 'image/png',
+                  difference: CellDifference.new(
+                    summary: '128 of 4480 pixels differ',
+                    path: '.varar/artifacts/varar/library.md/37-difference.png', media_type: 'image/png'
+                  )
+                )],
+                anchor: AnchorRange.new(from: 120, to: 162)
+              )
+            ),
+            # A difference in words alone.
+            ExampleResult.new(
+              name: 'The floor plan looks like this',
+              status: 'failed', lines: [41, 43],
+              failure: ExampleFailure.new(
+                line: 41,
+                message: 'image: expected varar/images/floor-plan.svg but was ' \
+                         '.varar/artifacts/varar/library.md/43-actual.svg (the files differ)',
+                stack: '<stack>',
+                cells: [CellFailure.new(
+                  from: 200, to: 240, actual: '.varar/artifacts/varar/library.md/43-actual.svg',
+                  media_type: 'image/svg+xml',
+                  difference: CellDifference.new(summary: 'the files differ')
+                )],
+                anchor: AnchorRange.new(from: 200, to: 240)
+              )
+            )
           ]
         )
       end

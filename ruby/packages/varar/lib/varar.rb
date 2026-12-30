@@ -3,6 +3,7 @@
 require 'varar/core'
 require 'varar/internal'
 require 'varar/dsl'
+require 'varar/image'
 
 module Varar
   # The author facade: `steps` (top-level DSL) → [param, stimulus, sensor],

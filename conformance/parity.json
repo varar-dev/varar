@@ -184,7 +184,8 @@
       "files": {
         "typescript": "comparator.ts",
         "python": "comparator.py",
-        "go": "comparator.go"
+        "go": "comparator.go",
+        "ruby": "comparator.rb"
       }
     },
     {

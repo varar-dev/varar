@@ -87,6 +87,16 @@ module Varar
             'text' => block.text,
             'span' => span_hash(block.span)
           }
+        when 'image'
+          result = {
+            'kind' => block.kind,
+            'span' => span_hash(block.span),
+            'alt' => block.alt,
+            'target' => block.target,
+            'targetSpan' => span_hash(block.target_span)
+          }
+          result['title'] = block.title unless block.title.nil?
+          result
         when 'thematic_break'
           {
             'kind' => block.kind,
@@ -136,7 +146,7 @@ module Varar
       # Project a Registry to the wire dict for the registry artifact.
       # +parameter_types+ is the custom-type list ({"name","regexp"}).
       def to_registry_artifact(registry, parameter_types = [])
-        {
+        result = {
           'steps' => registry.steps.map do |s|
             { 'expression' => s.expression, 'parameterTypeNames' => parameter_type_names(s.compiled) }
           end,
@@ -144,6 +154,19 @@ module Varar
             { 'name' => p['name'], 'regexp' => p['regexp'] }
           end
         }
+        # The media types a comparator is registered for (ADR 0023), sorted.
+        # Absent when the bundle registers none.
+        result['comparators'] = registry.comparators.map(&:media_type).sort unless registry.comparators.empty?
+        result
+      end
+
+      # The planned image without its comparator, which is a function.
+      def planned_image_hash(image)
+        result = { 'target' => image.target, 'alt' => image.alt, 'span' => span_hash(image.span) }
+        result['path'] = image.path unless image.path.nil?
+        result['mediaType'] = image.media_type unless image.media_type.nil?
+        result['title'] = image.title unless image.title.nil?
+        result
       end
 
       def doc_string_hash(doc_string)
@@ -198,6 +221,7 @@ module Varar
         result['docPath'] = step.doc_path if step.doc_path
         result['dataTable'] = block_hash(step.data_table) if step.data_table
         result['docString'] = doc_string_hash(step.doc_string) if step.doc_string
+        result['image'] = planned_image_hash(step.image) if step.image
         result
       end
 
@@ -216,10 +240,13 @@ module Varar
           {
             'kind' => 'cell-mismatch', 'line' => line, 'anchor' => anchor,
             'message' => error.message,
-            'cells' => error.cells.reject(&:ok).map do |c|
-              { 'label' => c.column, 'expected' => c.expected, 'actual' => c.actual, 'span' => span_hash(c.span) }
+            'cells' => error.cells.map do |c|
+              { 'label' => c.label, 'expected' => c.expected.text, 'actual' => c.actual.text,
+                'span' => span_hash(c.span) }.merge(c.extras)
             end
           }
+        when ComparatorError
+          { 'kind' => 'comparator', 'line' => line, 'anchor' => anchor, 'message' => error.message }
         when ReturnShapeError
           { 'kind' => 'return-shape', 'line' => line, 'anchor' => anchor, 'message' => error.message }
         when UnexpectedPassError
@@ -242,6 +269,7 @@ module Varar
       # configurable diagnostic, as Plan.plan takes it.
       def run_conformance(doc, registry, create_context, parameter_types = [], workspace = nil,
                           release_context: nil, levels: {})
+        # No resolve_image: the comparator gets the planned path, as every port's does.
         execution = Plan.plan(doc, registry, workspace || Reference.empty_workspace, levels)
         observed = Hash.new { |h, k| h[k] = [] }
         observer = ->(o) { observed[o.example_index] << o }

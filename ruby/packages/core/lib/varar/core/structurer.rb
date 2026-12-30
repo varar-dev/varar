@@ -65,8 +65,9 @@ module Varar
         delimiter_pending = true
 
         blocks.each do |block|
-          # A tag comment followed by a table, a fence or a `---` tags nothing.
-          settle.call('nothing') if %w[table fence thematic_break].include?(block.kind)
+          # A tag comment followed by a table, a fence, an image or a `---` tags
+          # nothing.
+          settle.call('nothing') if %w[table fence image thematic_break].include?(block.kind)
           case block.kind
           when 'comment'
             # Not prose, not a delimiter: it leaves the open example and any
@@ -104,7 +105,7 @@ module Varar
             attachment_open = true
             delimiter_pending = false
 
-          when 'table', 'fence'
+          when 'table', 'fence', 'image'
             if attachment_open && last_example_idx >= 0
               prev = examples[last_example_idx]
               new_span = Offsets.span_at(idx, prev.span.start_offset, block.span.end_offset)

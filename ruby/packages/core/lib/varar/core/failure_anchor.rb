@@ -23,8 +23,7 @@ module Varar
       def failure_anchor(error, fallback)
         case error
         when CellMismatchError
-          failing = error.cells.find { |c| !c.ok }
-          failing ? failing.span : fallback
+          error.cells.empty? ? fallback : error.cells.first.span
         else
           fallback
         end
