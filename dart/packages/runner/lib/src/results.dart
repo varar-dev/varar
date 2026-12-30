@@ -65,6 +65,13 @@ final class ResultsCollector {
   final _sources = <String, String>{};
   final _examples = <String, List<ExampleResult>>{};
   final _documents = <String, Map<String, String>>{};
+  // The files failures produced (ADR 0023): each mismatched image as the
+  // sensor returned it, and a picture of the difference.
+  final _produced = <FileContent>[];
+
+  /// Keep the files [error] produced, to be written with the results: the run
+  /// result names them by path, so they are written beside it.
+  void produce(Object error) => _produced.addAll(producedFiles(error));
 
   void record(
     String oathPath,
@@ -97,6 +104,16 @@ final class ResultsCollector {
         // see above
       }
     }
+    for (final file in _produced) {
+      try {
+        final out = File([root, ...file.path.split('/')].join(Platform.pathSeparator));
+        out.parent.createSync(recursive: true);
+        out.writeAsBytesSync(file.bytes);
+      } on FileSystemException {
+        // see above
+      }
+    }
+    _produced.clear();
     _sources.clear();
     _examples.clear();
     _documents.clear();

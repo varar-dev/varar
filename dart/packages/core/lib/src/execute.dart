@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'cell_diff.dart';
+import 'comparator.dart';
 import 'doc_string_diff.dart';
 import 'errors.dart';
 import 'failure_anchor.dart';
@@ -55,6 +56,12 @@ typedef ReleaseContext =
       ExampleScope scope,
     );
 
+/// Turns an image's path from the project root into the path a comparator can
+/// open (ADR 0023). The core resolves nothing against a filesystem; a shell
+/// that knows where the project is does. Without it a comparator gets the
+/// path as planned.
+typedef ResolveImage = String Function(String path);
+
 final class QueuedExample {
   const QueuedExample(this.name, this.run, this.lines);
   final String name;
@@ -73,6 +80,7 @@ List<QueuedExample> collectExamples(
   CreateContext? createContext,
   ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
+  ResolveImage? resolveImage,
 }) {
   final queue = <QueuedExample>[];
   executePlan(
@@ -82,6 +90,7 @@ List<QueuedExample> collectExamples(
     createContext: createContext,
     releaseContext: releaseContext,
     observer: observer,
+    resolveImage: resolveImage,
   );
   return queue;
 }
@@ -101,6 +110,7 @@ void executePlan(
   CreateContext? createContext,
   ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
+  ResolveImage? resolveImage,
 }) {
   for (final d in plan.diagnostics) {
     reporter?.diagnostic(d);
@@ -110,7 +120,15 @@ void executePlan(
     final ex = plan.examples[exampleIndex];
     sink.example(
       ex.name,
-      () => _runExample(ex, exampleIndex, path, createContext, releaseContext, observer),
+      () => _runExample(
+        ex,
+        exampleIndex,
+        path,
+        createContext,
+        releaseContext,
+        observer,
+        resolveImage,
+      ),
       {for (final s in ex.steps) s.matchSpan.startLine}.toList(),
     );
   }
@@ -123,6 +141,7 @@ Future<void> _runExample(
   CreateContext? createContext,
   ReleaseContext? releaseContext,
   void Function(StepObservation)? observer,
+  ResolveImage? resolveImage,
 ) async {
   // One state value per step file within this example, created lazily.
   final stateByFile = <String, Object?>{};
@@ -147,9 +166,9 @@ Future<void> _runExample(
   for (var i = 0; i < ex.steps.length; i++) {
     final step = ex.steps[i];
     final file = step.stepDef.expressionSourceFile;
-    // A trailing data table or doc string is passed as the LAST handler
-    // argument: a table as rows of cells (header row first), a doc string as a
-    // plain string.
+    // A trailing data table, doc string or image is passed as the LAST
+    // handler argument: a table as rows of cells (header row first), a doc
+    // string as a plain string, an image as an ImageReference (ADR 0023).
     final table = step.dataTable;
     final docString = step.docString;
     final extra = <Object?>[
@@ -164,6 +183,11 @@ Future<void> _runExample(
         created.add(file);
         stateByFile[file] = createContext == null ? null : await createContext(file, scope);
       }
+      // Inside the try: an image that is no file in the project, or whose
+      // media type cannot be told, fails the step.
+      final planned = step.image;
+      final image = planned == null ? null : _imageReference(planned, resolveImage);
+      if (image != null) extra.add(image);
       final returned = await step.stepDef.handler(stateByFile[file], [...step.args, ...extra]);
       lastReturn = returned;
       switch (step.stepDef.kind) {
@@ -173,7 +197,9 @@ Future<void> _runExample(
           if (returned != null) stateByFile[file] = returned;
         case StepKind.sensor:
           // Header-bound rows are compared after the loop via ex.rowChecks.
-          if (ex.rowChecks == null) _checkSensorReturn(step, returned, extra.length);
+          if (ex.rowChecks == null) {
+            await _checkSensorReturn(step, returned, extra.length, image, path);
+          }
       }
     } catch (err, stackTrace) {
       thrown = _failureAt(err, stackTrace, step, path);
@@ -195,10 +221,7 @@ Future<void> _runExample(
       );
     } else {
       try {
-        final bad = [
-          for (final d in compareRow(lastReturn, rowChecks))
-            if (!d.ok) d,
-        ];
+        final bad = compareRow(lastReturn, rowChecks);
         if (bad.isNotEmpty) rowError = CellMismatchError(bad);
       } on ReturnShapeError catch (e) {
         rowError = e;
@@ -248,11 +271,17 @@ Future<void> _runExample(
 }
 
 // A sensor's comparison slots are its expression parameters followed by the
-// trailing data table or doc string, if any. Zero slots: a returned value is a
+// trailing data table, doc string or image, if any. Zero slots: a returned value is a
 // mistake. One slot: the return IS that slot's value (never read as a list, so
 // a parameter type transforming to a list is compared as-is). Two or more: a
 // list, one element per slot. With one or more slots the return is REQUIRED.
-void _checkSensorReturn(PlannedStep step, Object? returned, int extraCount) {
+Future<void> _checkSensorReturn(
+  PlannedStep step,
+  Object? returned,
+  int extraCount,
+  ImageReference? image,
+  String oathPath,
+) async {
   final slotCount = step.args.length + extraCount;
   if (slotCount == 0) {
     if (returned != null) {
@@ -284,30 +313,72 @@ void _checkSensorReturn(PlannedStep step, Object? returned, int extraCount) {
     slots = returned;
   }
   // Inline parameters: slots[0..args.length) vs the captured args.
-  final paramDiffs = [
-    for (final d in compareParams(
-      slots.sublist(0, step.args.length),
-      step.args,
-      step.paramSpans,
-      step.paramTexts,
-      step.formats,
-    ))
-      if (!d.ok) d,
-  ];
+  final paramDiffs = compareParams(
+    slots.sublist(0, step.args.length),
+    step.args,
+    step.paramSpans,
+    step.paramTexts,
+    step.formats,
+  );
   if (paramDiffs.isNotEmpty) throw CellMismatchError(paramDiffs);
-  // A trailing table / doc string occupies the last slot.
+  // A trailing table / doc string / image occupies the last slot.
+  final plannedImage = step.image;
   final table = step.dataTable;
   final docString = step.docString;
   if (table != null) {
-    final bad = [
-      for (final d in compareTable(slots[step.args.length], table))
-        if (!d.ok) d,
-    ];
+    final bad = compareTable(slots[step.args.length], table);
     if (bad.isNotEmpty) throw CellMismatchError(bad);
   } else if (docString != null) {
     final diff = compareDocString(slots[step.args.length], docString.content, docString.span);
     if (diff != null) throw CellMismatchError([diff]);
+  } else if (plannedImage != null && image != null) {
+    // The project's comparator decides (ADR 0023); the core only knows which
+    // one to ask and where the image is.
+    final comparator = plannedImage.comparator;
+    if (comparator == null) {
+      throw ComparatorError(
+        'no comparator is registered for ${image.mediaType} (${image.target}): '
+        'Varar compares no images itself, so the project registers one',
+      );
+    }
+    final answer = await comparator.compare(image, slots[step.args.length]);
+    if (answer != null) {
+      throw CellMismatchError([
+        imageMismatch(answer, image, plannedImage.path ?? image.path, plannedImage.span, oathPath),
+      ]);
+    }
   }
+}
+
+// The image as a comparator (or a stimulus) gets it. An image block's target
+// is a file beside varar.config.json or below it, with an extension that says
+// what it is; anything else fails the step.
+ImageReference _imageReference(PlannedImage image, ResolveImage? resolve) {
+  final path = image.path;
+  if (path == null) {
+    final name = image.target.substring(image.target.lastIndexOf('/') + 1);
+    throw ComparatorError(
+      "${image.target} is not a file beside the oath: an image block's target must be a "
+      'relative path, such as ./images/${name.isEmpty ? 'welcome.png' : name}',
+    );
+  }
+  if (path == '..' || path.startsWith('../')) {
+    throw ComparatorError(
+      "${image.target} is outside the project: an image block's target must be a file "
+      'beside varar.config.json or below it',
+    );
+  }
+  final mediaType = image.mediaType;
+  if (mediaType == null) {
+    throw ComparatorError('cannot tell the media type of ${image.target} from its extension');
+  }
+  return ImageReference(
+    target: image.target,
+    path: resolve == null ? path : resolve(path),
+    mediaType: mediaType,
+    alt: image.alt,
+    title: image.title,
+  );
 }
 
 // Wrap a caught error with where it points. A step spliced in by a reference

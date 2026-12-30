@@ -37,6 +37,16 @@ Registry build(Map<String, Object?> c) => buildRegistry(
         kind: StepKind.values.byName(s['kind']! as String),
       ),
   ],
+  // Absent in the cases that are not about comparators (ADR 0023).
+  comparators: [
+    for (final m in ((c['comparators'] as List?) ?? const []).cast<Map<String, Object?>>())
+      ComparatorRegistration(
+        mediaType: m['mediaType']! as String,
+        compare: (expected, returned) => null,
+        sourceFile: m['sourceFile']! as String,
+        sourceLine: m['sourceLine']! as int,
+      ),
+  ],
 );
 
 void main() {

@@ -185,7 +185,8 @@
         "typescript": "comparator.ts",
         "python": "comparator.py",
         "go": "comparator.go",
-        "ruby": "comparator.rb"
+        "ruby": "comparator.rb",
+        "dart": "comparator.dart"
       }
     },
     {

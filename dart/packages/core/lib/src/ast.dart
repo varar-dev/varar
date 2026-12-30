@@ -143,6 +143,34 @@ final class Fence extends Block {
   };
 }
 
+/// A paragraph that is nothing but one image (ADR 0023): the slot of the step
+/// before it. [target] is the destination as written, without `<…>`;
+/// [targetSpan] is where it sits in the source.
+final class Image extends Block {
+  const Image({
+    required Span span,
+    required this.alt,
+    required this.target,
+    required this.targetSpan,
+    this.title,
+  }) : super(span);
+  final String alt;
+  final String target;
+  final Span targetSpan;
+  final String? title;
+  @override
+  String get kind => 'image';
+  @override
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'span': span.toJson(),
+    'alt': alt,
+    'target': target,
+    'targetSpan': targetSpan.toJson(),
+    if (title != null) 'title': title,
+  };
+}
+
 final class ThematicBreak extends Block {
   const ThematicBreak({required Span span}) : super(span);
   @override
@@ -252,7 +280,7 @@ final class Doc {
   final String source;
   final List<Example> examples;
 
-  /// Tables and fences that attach to no candidate.
+  /// Tables, fences and images that attach to no candidate.
   final List<Block> orphanAttachments;
 
   /// Every heading in the document, in order (ADR 0016).

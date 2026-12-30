@@ -23,9 +23,9 @@ String _renderOwn(Object failure) {
     return [
       'Cell mismatch at $where — ${failure.stepText}',
       for (final cell in cause.cells)
-        if (!cell.ok)
-          '  ${failure.path}:${cell.span.startLine}:${cell.span.startCol} | ${cell.column} — '
-              'expected: ${cell.expected}, actual: ${cell.actual}',
+        '  ${failure.path}:${cell.span.startLine}:${cell.span.startCol} | ${cell.label} — '
+            'expected: ${cell.expected.text}, actual: ${cell.actual.text}'
+            '${cell.difference == null ? '' : ' (${cell.difference!.summary})'}',
     ].join('\n');
   }
   return '${failure.message}\n  at $where — ${failure.stepText}';
