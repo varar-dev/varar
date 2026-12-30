@@ -23,7 +23,7 @@
     "check": "pnpm lint:fix && pnpm typecheck && pnpm test:coverage && pnpm knip && pnpm jscpd && pnpm check:pack"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.12",
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "jscpd": "^5.4.3",
