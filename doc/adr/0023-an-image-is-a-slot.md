@@ -86,37 +86,52 @@ comparator('image/png', async (expected, actual) => { … })
 - Tolerances, ignored regions and the like are the comparator's own, fixed
   where it is registered. The oath says nothing about them.
 
-### The media type comes from the target, and only from the target
+### The target is a file beside the oath
+
+An image block's target must be a **relative path to a file**, such as
+`./images/welcome.png` or `../shared/logo.png`. It is resolved against the
+oath's own location.
+
+- The image is versioned with the oath that shows it. The promise and the
+  picture change in the same commit.
+- A tool can write to it. Accepting a new image means replacing a file.
+- A run needs no network, and never depends on what a server returns today.
+
+Anything else is an error that fails the step the image follows: a URL with a
+scheme (`https:`, `data:`, `file:`), a protocol-relative `//host/…`, and a path
+from the root (`/…`).
+
+### The media type comes from the file name
 
 The core has one fixed extension table (`png`, `jpg`/`jpeg`, `gif`, `webp`,
-`avif`, `svg`, `bmp`, `tif`/`tiff`), the same in every port. The extension is
-read from the target's path with `?query` and `#fragment` dropped; a `data:`
-URI states its own type. No file is opened and nothing is sniffed, so the
-answer is the same everywhere and known when the oath is planned. A target
-whose extension says nothing fails the step it follows.
+`avif`, `svg`, `bmp`, `tif`/`tiff`), the same in every port. No file is opened
+and nothing is sniffed, so the answer is the same everywhere and known when
+the oath is planned. A target whose extension says nothing fails the step it
+follows.
 
-### The comparator does all reading
+### The comparator does the reading
 
 Varar hands over a reference and the sensor's return value, untouched:
 
 ```ts
 type ImageReference = {
   target: string      // as written in the oath
-  uri: string         // where it is
+  path: string        // the file, as the shell located it
   mediaType: string
   alt: string
   title?: string
 }
 ```
 
-- A target with a scheme (`https:`, `data:`) is passed through as `uri`.
-- Any other target is a path. The core resolves it against the oath's own path
-  (a leading `/` means the workspace root, as GitHub renders it), giving a path
-  relative to the workspace root. The shell turns that into a URI the
-  comparator can open, through a new `resolveImage` port on the executor: a
-  `file:` URI on a filesystem. The core does string arithmetic only.
-- Nothing checks that the image exists. A missing image is the comparator's to
-  report, normally as a mismatch.
+- The core resolves the target against the oath's own path, giving a path
+  relative to the workspace root. That is string arithmetic; the core does not
+  know where the workspace is. The shell does, and says so through a new
+  `resolveImage` port on the executor: on a filesystem `path` is absolute.
+- Nothing checks that the file exists. A missing image is the comparator's to
+  report, normally as a mismatch, so that the first run of a new example
+  produces the image to accept.
+- The comparator decodes the file. Varar hands over a location, not bytes: it
+  would otherwise read every image a stimulus never looks at.
 - `actual` is whatever the sensor returned: bytes, a stream, a path, a URL, a
   canvas. The comparator and the project's sensors agree on that between
   themselves.
@@ -174,12 +189,14 @@ three files, anchored to the image's span, and can show them side by side,
 swipe between them or overlay them. A terminal gets the paths in the error
 message.
 
-### A run never writes the image in the oath
+### Accepting an image replaces the file
 
-A missing or outdated image is a failure. The `actual` artifact is what the
-image should become, and **accepting** it is a separate, explicit act: an
-editor code action or a command that copies the artifact over the target.
-There is no update flag that makes a run pass by rewriting what it checks.
+A missing or outdated image is a failure, and the `actual` artifact is what the
+image should become. Because the target is always a file in the repository,
+**accepting** it is always possible and always the same act: copy the artifact
+over the target. An editor code action, a command, or an update flag on the run
+can each do that; which of them exist is open (see below). A plain run never
+writes the image.
 
 ## Alternatives rejected
 
@@ -211,9 +228,15 @@ There is no update flag that makes a run pass by rewriting what it checks.
 - **Artifacts as data URIs in the run result.** Self-contained, and megabytes.
 - **A new error kind for images.** Every consumer of `cells` would need a
   second branch for something that is, to them, one more cell.
-- **An update mode**, like snapshot testing's `-u`. It makes the green run and
-  the rewritten baseline the same event, which is how wrong baselines get
-  committed.
+- **Remote images** (`https:`), and inline ones (`data:`). An earlier draft of
+  this ADR passed any target through to the comparator. A remote image is not
+  versioned with the oath, cannot be written to when it is accepted, and makes
+  a run depend on the network; a `data:` URI is unreadable in the source. With
+  them gone the comparator gets a file path instead of a URI it must dispatch
+  on, and the media type is a file extension and nothing else.
+- **Paths from the root** (`/assets/logo.png`). GitHub resolves them against
+  the repository root, other renderers against other roots. A relative path
+  means one thing everywhere.
 
 ## Implementation
 
@@ -226,8 +249,9 @@ The TypeScript spike:
 - **Structurer**: an `image` attaches to the open candidate like a table or a
   fence, else it is an orphan attachment.
 - **Plan**: `PlannedStep.image` carries the target, the workspace-relative
-  `uri`, the media type (`media-type.ts`) and the comparator resolved from the
-  registry, the way a step carries its definition.
+  `path` (absent when the target is not a relative file), the media type
+  (`media-type.ts`) and the comparator resolved from the registry, the way a
+  step carries its definition.
 - **Registry**: `Registry.comparators`; `buildRegistry` takes them and rejects
   a malformed key or a duplicate.
 - **Execute**: the image is pushed as the trailing argument; for a sensor,
@@ -237,7 +261,7 @@ The TypeScript spike:
   the shell the same paths with their bytes.
 - **`@varar/varar`**: `comparator(mediaType, compare)`.
 - **`@varar/vitest`**: the plugin inlines the project directory; the runtime
-  resolves image paths against it to `file:` URIs, and the failing example
+  resolves image paths against it to absolute paths, and the failing example
   writes its artifacts (the bytes cannot cross to the reporter, whose channel
   is JSON) and appends their paths to the error message.
 - **Dogfood**: `examples/typescript-vitest/varar/bar-chart.md`, with a PNG
@@ -261,8 +285,6 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
   paragraph, so it is not drift; it is a comparison that passes or fails.
 - **The run result's `sourceHash` does not cover the image.** A consumer can
   tell that the oath changed since the run, not that the image did.
-- The image in the oath may be remote. Whether a run may reach the network is
-  the comparator's decision, and so is caching.
 - **Ports deferred.** Until a port implements this, an image block after a
   step is a prose paragraph there. No conformance corpus pins any of it yet,
   which by this repository's own rule means it will drift; see below.
@@ -274,11 +296,14 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
    duplicate and malformed keys, and the `artifacts` field in
    `run-results/expected.json`. They turn every other port red, so they land
    with the first second port, or with a per-port skip list.
-2. **Plan-time diagnostics.** "No comparator for this media type" and "unknown
-   extension" are known when the oath is planned. As diagnostics the editor
-   would show them without a run. The spike raises them when the step runs.
-3. **Accepting.** The code action and the command that copy the `actual`
-   artifact over the target. For a remote target there is nothing to copy to.
+2. **Plan-time diagnostics.** "Not a relative file", "no comparator for this
+   media type" and "unknown extension" are known when the oath is planned. As
+   diagnostics the editor would show them without a run. The spike raises them
+   when the step runs.
+3. **Accepting.** Which of the three exist: a code action, a command, an update
+   flag (`VARAR_UPDATE` already accepts drift). A flag makes the green run and
+   the rewritten image the same event, so it should at least say which files it
+   wrote. None is built.
 4. **Showing the diff.** The language server and the website read `artifacts`
    but render nothing yet.
 5. **Stale artifacts.** A later green run rewrites the result, which then
@@ -292,6 +317,11 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
    alternative to `bytes` would avoid that.
 8. **The browser.** The website's runner has no filesystem; `resolveImage`
    defaults to the workspace-relative path and artifacts are dropped.
-9. **The other ports' API.** `comparator(media_type, fn)` in Python and Ruby
+9. **Escaping.** A Markdown destination is a URL, so a file name with a space
+   is written `<my chart.png>` or `my%20chart.png`. The spike handles the
+   first and does not decode the second.
+10. **Above the workspace.** `../../elsewhere.png` can climb out of the
+    project. Allowed today, as it is for a reference block.
+11. **The other ports' API.** `comparator(media_type, fn)` in Python and Ruby
    is direct. Java and .NET need a functional interface and a value type for
    the answer; Rust and Go need a decision on what `actual: unknown` is.

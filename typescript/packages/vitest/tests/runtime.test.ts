@@ -1,7 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   type CellDiff,
   CellMismatchError,
@@ -250,7 +249,7 @@ test('a failed image comparison writes its artifacts where the run result says t
   const bytes = new Uint8Array([1, 2, 3])
   const seen: string[] = []
   comparator('image/png', (expected) => {
-    seen.push(expected.uri)
+    seen.push(expected.path)
     return { actual: 'not it', artifacts: [{ role: 'actual', mediaType: 'image/png', bytes }] }
   })
   const { sensor } = steps()
@@ -273,7 +272,7 @@ test('a failed image comparison writes its artifacts where the run result says t
     (e: Error) => e,
   )
   const path = '.varar/artifacts/varar/look.md/3-actual.png'
-  expect(seen).toEqual([pathToFileURL(join(root, 'varar/shot.png')).href])
+  expect(seen).toEqual([join(root, 'varar/shot.png')])
   expect(new Uint8Array(readFileSync(join(root, path)))).toEqual(bytes)
   expect(meta.vararResult).toMatchObject({
     failure: { cells: [{ artifacts: [{ role: 'actual', mediaType: 'image/png', path }] }] },

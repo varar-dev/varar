@@ -18,7 +18,7 @@ import {
   tagMergesIntoExample,
 } from './diagnostics.ts'
 import { findHits, type Hit, resolveHits } from './matcher.ts'
-import { hasScheme, mediaTypeOf } from './media-type.ts'
+import { isRelativeFile, mediaTypeOf } from './media-type.ts'
 import {
   joinPosix,
   type OathWorkspace,
@@ -119,14 +119,16 @@ export type PlannedStep = {
     readonly span: Span
   }
   // The image block after the step (ADR 0023): the last argument of the
-  // handler, and for a sensor its last comparison slot. `mediaType` is absent
-  // when the target's extension does not say — the step then fails when it runs.
+  // handler, and for a sensor its last comparison slot. `path` is absent when
+  // the target is not a relative file, `mediaType` when its extension does not
+  // say — the step then fails when it runs.
   readonly image?: PlannedImage
 }
 
 export type PlannedImage = {
   readonly target: string
-  readonly uri: string
+  // The file, from the workspace root: the target resolved against the oath.
+  readonly path?: string
   readonly mediaType?: string
   readonly alt: string
   readonly title?: string
@@ -750,7 +752,9 @@ function planCandidate(
         ...(attachments.get(idx - 1) ?? {}),
         image: {
           target: here.target,
-          uri: imageUri(here.target, doc.path),
+          ...(isRelativeFile(here.target)
+            ? { path: joinPosix(dirnameOf(doc.path), here.target) }
+            : {}),
           ...(mediaType !== undefined ? { mediaType } : {}),
           alt: here.alt,
           ...(here.title !== undefined ? { title: here.title } : {}),
@@ -808,14 +812,9 @@ function planCandidate(
   }
 }
 
-// Where an image block's target is (ADR 0023): itself when it has a scheme,
-// else a path from the workspace root — resolved against the oath's directory,
-// or, with a leading `/`, taken from the root as GitHub renders it.
-function imageUri(target: string, oathPath: string): string {
-  if (hasScheme(target)) return target
-  if (target.startsWith('/')) return joinPosix('', target)
+function dirnameOf(oathPath: string): string {
   const slash = oathPath.lastIndexOf('/')
-  return joinPosix(slash === -1 ? '' : oathPath.slice(0, slash), target)
+  return slash === -1 ? '' : oathPath.slice(0, slash)
 }
 
 type BlockPlan = {

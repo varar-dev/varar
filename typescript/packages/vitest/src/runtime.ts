@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import {
   buildWorkspace,
   type CellDiff,
@@ -194,7 +194,7 @@ export function collectVararExamples(
   roots.set(path, root)
   const contexts = {
     ...contextFactory(group),
-    resolveImage: (imagePath: string) => pathToFileURL(resolve(root, imagePath)).href,
+    resolveImage: (imagePath: string) => resolve(root, imagePath),
   }
   const examples = examplesWithRuns(p, contexts, reporter).map(({ example, run }) => ({
     name: example.name,

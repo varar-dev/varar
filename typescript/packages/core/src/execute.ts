@@ -2,7 +2,6 @@ import { CellMismatchError, compareRow, compareTable, ReturnShapeError } from '.
 import { ComparatorError, compareImage, type ImageReference } from './comparator.ts'
 import { compareDocString } from './doc-string-diff.ts'
 import { attachFailureAnchor, attachFailureDocPath, failureAnchor } from './failure-anchor.ts'
-import { hasScheme } from './media-type.ts'
 import { compareParams } from './param-diff.ts'
 import type { ExecutionPlan, PlannedImage, PlannedStep } from './plan.ts'
 import type { Reporter, TestSink } from './ports.ts'
@@ -58,11 +57,10 @@ export type ExecutePorts = {
     failure: unknown,
     scope: ExampleScope,
   ) => ReadonlyArray<unknown> | undefined | Promise<ReadonlyArray<unknown> | undefined>
-  // Where an image block's workspace-relative path is, as a URI the project's
-  // comparator can open (ADR 0023) — a shell on a filesystem answers a `file:`
-  // URI. The core knows the path only relative to the workspace root, and not
-  // where that is. Not asked about a target that has a scheme. Defaults to the
-  // path itself.
+  // Where an image block's file is, for the project's comparator to open (ADR
+  // 0023) — a shell on a filesystem answers an absolute path. The core knows
+  // the path only relative to the workspace root, and not where that is.
+  // Defaults to the path itself.
   readonly resolveImage?: (path: string) => string
   // Optional per-step observer for instrumentation (conformance trace mode).
   // Called once per executed step; steps after a failure are not observed.
@@ -349,12 +347,17 @@ function imageReference(
   image: PlannedImage,
   resolve: ExecutePorts['resolveImage'],
 ): ImageReference {
+  if (image.path === undefined) {
+    throw new ComparatorError(
+      `${image.target} is not a file beside the oath: an image block's target must be a relative path, such as ./images/${image.target.slice(image.target.lastIndexOf('/') + 1) || 'welcome.png'}`,
+    )
+  }
   if (image.mediaType === undefined) {
     throw new ComparatorError(`cannot tell the media type of ${image.target} from its extension`)
   }
   return {
     target: image.target,
-    uri: resolve && !hasScheme(image.uri) ? resolve(image.uri) : image.uri,
+    path: resolve ? resolve(image.path) : image.path,
     mediaType: image.mediaType,
     alt: image.alt,
     ...(image.title !== undefined ? { title: image.title } : {}),

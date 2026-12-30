@@ -15,10 +15,9 @@ import type { Span } from './span.ts'
 export type ImageReference = {
   // The link destination exactly as the oath has it.
   readonly target: string
-  // Where the image is: `target` itself when it has a scheme (`https:`,
-  // `data:`); otherwise what the shell made of the image's path — a `file:`
-  // URI on a filesystem. Nothing has checked that it exists.
-  readonly uri: string
+  // The image file, as the shell located it: an absolute path on a
+  // filesystem. Nothing has checked that it exists.
+  readonly path: string
   readonly mediaType: string
   readonly alt: string
   readonly title?: string

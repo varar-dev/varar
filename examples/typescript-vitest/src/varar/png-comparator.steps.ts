@@ -13,10 +13,10 @@ comparator('image/png', async (expected, actual) => {
     throw new Error('a sensor followed by a PNG must return the bytes of a PNG')
   }
   const artifacts = [{ role: 'actual', mediaType: 'image/png', bytes: actual }]
-  const baseline = await read(expected.uri)
+  const baseline = await readFile(expected.path).catch(() => undefined)
   if (baseline === undefined) return { actual: 'an image, but there is none in the oath yet', artifacts }
 
-  const want = PNG.sync.read(Buffer.from(baseline))
+  const want = PNG.sync.read(baseline)
   const got = PNG.sync.read(Buffer.from(actual))
   if (want.width !== got.width || want.height !== got.height) {
     return { actual: `${got.width}×${got.height} pixels, not ${want.width}×${want.height}`, artifacts }
@@ -29,10 +29,3 @@ comparator('image/png', async (expected, actual) => {
     artifacts: [...artifacts, { role: 'diff', mediaType: 'image/png', bytes: PNG.sync.write(diff) }],
   }
 })
-
-// The oath can point at a file beside it, or anywhere a URL reaches.
-async function read(uri: string): Promise<Uint8Array | undefined> {
-  if (uri.startsWith('file:')) return readFile(new URL(uri)).catch(() => undefined)
-  const response = await fetch(uri)
-  return response.ok ? new Uint8Array(await response.arrayBuffer()) : undefined
-}

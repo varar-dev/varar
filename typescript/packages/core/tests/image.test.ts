@@ -90,10 +90,8 @@ test('a pointy-bracketed destination is unwrapped', () => {
 
 test('the media type is told from the target alone', () => {
   expect(mediaTypeOf('chart.png')).toBe('image/png')
-  expect(mediaTypeOf('img/Chart.JPG?raw=true#top')).toBe('image/jpeg')
-  expect(mediaTypeOf('https://example.com/a/b.svg')).toBe('image/svg+xml')
-  expect(mediaTypeOf('data:image/webp;base64,AAAA')).toBe('image/webp')
-  expect(mediaTypeOf('data:,hello')).toBe('text/plain')
+  expect(mediaTypeOf('img/Chart.JPG')).toBe('image/jpeg')
+  expect(mediaTypeOf('../a/b.svg')).toBe('image/svg+xml')
   expect(mediaTypeOf('chart')).toBeUndefined()
   expect(mediaTypeOf('chart.xyz')).toBeUndefined()
   expect(mediaTypeOf('.png')).toBeUndefined()
@@ -109,7 +107,7 @@ test('the plan attaches the image to the step before it, resolved against the oa
     undefined,
     {
       target: 'img/chart.png',
-      uri: 'varar/img/chart.png',
+      path: 'varar/img/chart.png',
       mediaType: 'image/png',
       alt: 'Three bars',
       span: expect.objectContaining({ startLine: 5, startCol: 15 }),
@@ -117,16 +115,36 @@ test('the plan attaches the image to the step before it, resolved against the oa
   ])
 })
 
-test('a target with a scheme, or from the root, is not resolved against the oath', () => {
+test('the target is a file relative to the oath, and nothing else has a path', () => {
   const uri = (target: string) => {
     const registry = buildRegistry({ parameterTypes: [], steps: [chart(undefined)] })
     const source = `The chart looks like this:\n\n![x](${target})\n`
     const p = plan(parse('varar/deep/chart.md', source), registry, emptyWorkspace())
-    return p.examples[0]?.steps[0]?.image?.uri
+    return p.examples[0]?.steps[0]?.image?.path
   }
+  expect(uri('./images/chart.png')).toBe('varar/deep/images/chart.png')
   expect(uri('../chart.png')).toBe('varar/chart.png')
-  expect(uri('/assets/chart.png')).toBe('assets/chart.png')
-  expect(uri('https://example.com/chart.png')).toBe('https://example.com/chart.png')
+  for (const target of [
+    '/assets/chart.png',
+    'https://example.com/chart.png',
+    '//example.com/chart.png',
+    'data:image/png;base64,AAAA',
+    'file:///tmp/chart.png',
+  ]) {
+    expect(uri(target)).toBeUndefined()
+  }
+})
+
+test('an image that is not a file beside the oath fails the step it follows', async () => {
+  const error = await run(
+    'The chart looks like this:\n\n![x](https://example.com/chart.png)\n',
+    [chart('x')],
+    [{ mediaType: 'image/png', compare: () => {} }],
+  )
+  expect(error).toBeInstanceOf(ComparatorError)
+  expect((error as Error).message).toBe(
+    "https://example.com/chart.png is not a file beside the oath: an image block's target must be a relative path, such as ./images/chart.png",
+  )
 })
 
 test('a matching paragraph after an image continues the example, as after a table', () => {
@@ -142,14 +160,14 @@ test('the comparator gets the image and what the sensor returned, untouched', as
     OATH,
     [sales, chart(returned)],
     [{ mediaType: 'image/png', compare: (expected, actual) => void seen.push([expected, actual]) }],
-    (path) => `file:///work/${path}`,
+    (path) => `/work/${path}`,
   )
   expect(error).toBeUndefined()
   expect(seen).toEqual([
     [
       {
         target: 'img/chart.png',
-        uri: 'file:///work/varar/img/chart.png',
+        path: '/work/varar/img/chart.png',
         mediaType: 'image/png',
         alt: 'Three bars',
       },
@@ -262,7 +280,7 @@ test('a stimulus gets the image as its last argument, and nothing is compared', 
   ])
   expect(error).toBeUndefined()
   expect(seen).toEqual([
-    { target: 'photo.jpg', uri: 'varar/photo.jpg', mediaType: 'image/jpeg', alt: 'x' },
+    { target: 'photo.jpg', path: 'varar/photo.jpg', mediaType: 'image/jpeg', alt: 'x' },
   ])
 })
 
