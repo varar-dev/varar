@@ -81,6 +81,18 @@ pub struct Fence {
     pub body_span: Span,
 }
 
+/// A paragraph that is nothing but one image (ADR 0023): the slot of the step
+/// before it. `target` is the destination as written, without `<…>`;
+/// `target_span` is where it sits in the source.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Image {
+    pub span: Span,
+    pub alt: String,
+    pub target: String,
+    pub target_span: Span,
+    pub title: Option<String>,
+}
+
 /// A thematic break (`---`/`***`/`___`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ThematicBreak {
@@ -107,6 +119,7 @@ pub enum Block {
     Blockquote(Blockquote),
     Table(Table),
     Fence(Fence),
+    Image(Image),
     ThematicBreak(ThematicBreak),
     Comment(Comment),
 }
@@ -156,17 +169,20 @@ impl Block {
             Block::Blockquote(b) => b.span,
             Block::Table(t) => t.span,
             Block::Fence(f) => f.span,
+            Block::Image(i) => i.span,
             Block::ThematicBreak(t) => t.span,
             Block::Comment(c) => c.span,
         }
     }
 }
 
-/// The block kinds that may appear as a [`Doc`] orphan attachment (`Table | Fence`).
+/// The block kinds that may appear as a [`Doc`] orphan attachment: a table, a
+/// fence, or an image block (ADR 0023) that no step claimed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TableOrFence {
     Table(Table),
     Fence(Fence),
+    Image(Image),
 }
 
 /// One matched example: the heading scope above it (outer→inner) plus its body

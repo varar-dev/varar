@@ -2,10 +2,11 @@
 
 use std::any::Any;
 use std::collections::HashMap;
+use std::path::Path;
 use std::rc::Rc;
 use varar_core::diagnostics::DiagnosticLevels;
 use varar_core::error::StepFailure;
-use varar_core::execute::{ExecutePorts, collect_examples};
+use varar_core::execute::{ExecutePorts, ImageResolver, collect_examples};
 use varar_core::parse::parse;
 use varar_core::plan::{ExecutionPlan, plan_with_levels};
 use varar_core::reference::OathWorkspace;
@@ -69,16 +70,21 @@ pub fn run_example(
     context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
     index: usize,
 ) -> Result<(), StepFailure> {
-    run_example_in_group(plan, context_factory, index, None)
+    run_example_in_group(plan, context_factory, index, None, None)
 }
 
 /// As [`run_example`], in a run that picked `group` with `VARAR_GROUP` (ADR
 /// 0020): the factory finds it on the run context.
+///
+/// `root` is the project's directory, the one varar.config.json is in: an
+/// image block's file (ADR 0023) is resolved against it, so the project's
+/// comparator gets a path it can open. `None` → the path as planned.
 pub fn run_example_in_group(
     plan: &ExecutionPlan,
     context_factory: &dyn Fn(&str, &RunContext) -> Rc<dyn Any>,
     index: usize,
     group: Option<&str>,
+    root: Option<&Path>,
 ) -> Result<(), StepFailure> {
     let ports = ExecutePorts {
         reporter: Box::new(|_| {}),
@@ -86,6 +92,9 @@ pub fn run_example_in_group(
         create_context: Some(Box::new(|file: &str, run: &RunContext| context_factory(file, run))),
         release_context: None,
         observer: None,
+        resolve_image: root.map(|root| -> ImageResolver {
+            Box::new(move |path: &str| root.join(path).to_string_lossy().into_owned())
+        }),
     };
     collect_examples(plan, &ports)[index].run()
 }

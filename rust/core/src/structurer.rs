@@ -141,8 +141,9 @@ pub fn structure_indexed(path: &str, source: &str, blocks: Vec<Block>, index: &S
                 attachment_open = true;
                 delimiter_pending = false;
             }
-            Block::Table(_) | Block::Fence(_) => {
-                // A tag comment followed by a table or a fence tags nothing.
+            Block::Table(_) | Block::Fence(_) | Block::Image(_) => {
+                // A tag comment followed by a table, a fence or an image tags
+                // nothing.
                 settle(&mut pending, &mut tag_comments, TagTarget::Nothing);
                 let target = if attachment_open {
                     last_example_idx
@@ -158,6 +159,7 @@ pub fn structure_indexed(path: &str, source: &str, blocks: Vec<Block>, index: &S
                     orphan_attachments.push(match block {
                         Block::Table(t) => TableOrFence::Table(t),
                         Block::Fence(f) => TableOrFence::Fence(f),
+                        Block::Image(i) => TableOrFence::Image(i),
                         _ => unreachable!(),
                     });
                 }

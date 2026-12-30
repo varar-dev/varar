@@ -5,6 +5,7 @@
 
 use crate::ast::{Block, Doc, Fence, Row, SegmentOffset, Table, TagTarget};
 use crate::cell_diff::RowCheck;
+use crate::comparator::{ComparatorRegistration, find_comparator};
 use crate::diagnostics::{
     Candidate, Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticLevels, Severity,
     ambiguous_anchor, ambiguous_match, error_fence_without_step, example_without_sensor,
@@ -12,9 +13,11 @@ use crate::diagnostics::{
     tag_attaches_to_nothing, tag_covers_no_example, tag_merges_into_example,
 };
 use crate::matcher::{Hit, ParamSpan, ResolvedSteps, find_hits_indexed, resolve_hits};
+use crate::media_type::{is_relative_file, media_type_of};
 use crate::offsets::{java_trim, utf16_len};
 use crate::reference::{
-    OathWorkspace, Reference, reference_of, section_candidates, section_key, slugify,
+    OathWorkspace, Reference, dirname_posix, join_posix, reference_of, section_candidates,
+    section_key, slugify,
 };
 use crate::registry::{FormatFn, Registry, StepRegistration};
 use crate::sentences::{block_offset, collapse_soft_breaks, split_sentences};
@@ -88,6 +91,28 @@ pub struct PlannedStep {
     pub formats: Vec<Option<FormatFn>>,
     pub data_table: Option<Table>,
     pub doc_string: Option<Fence>,
+    /// The image block after the step (ADR 0023): the last argument of the
+    /// handler, and for a sensor its last comparison slot.
+    pub image: Option<PlannedImage>,
+}
+
+/// An image block as planned. `path` is the file from the workspace root — the
+/// target resolved against the oath; the root is the directory
+/// varar.config.json is in, and a path that starts with `../` climbs out of
+/// it. `path` is `None` when the target is not a relative file, `media_type`
+/// when the extension does not say; either fails the step when it runs. `span`
+/// is the target as written: where a mismatch is anchored. `comparator` is the
+/// project's comparator for `media_type`, resolved here like a step's
+/// definition is; `None` when the project registered none for it.
+#[derive(Clone)]
+pub struct PlannedImage {
+    pub target: String,
+    pub path: Option<String>,
+    pub media_type: Option<String>,
+    pub alt: String,
+    pub title: Option<String>,
+    pub span: Span,
+    pub comparator: Option<ComparatorRegistration>,
 }
 
 static WHITESPACE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+").unwrap());
@@ -799,6 +824,7 @@ fn plan_candidate(
                     formats: hit.formats,
                     data_table: None,
                     doc_string: None,
+                    image: None,
                 })
                 .collect();
             steps_by_block.insert(idx, block_steps);
@@ -831,6 +857,7 @@ fn plan_candidate(
                 args: row_args,
                 data_table: None,
                 doc_string: None,
+                image: None,
                 ..bound.step.clone()
             };
             let row_checks: Vec<RowCheck> = header_cells
@@ -871,7 +898,8 @@ fn plan_candidate(
     });
 
     // Pass 2: table/fence immediately after a step-bearing block.
-    let mut attachments: BTreeMap<usize, (Option<Table>, Option<Fence>)> = BTreeMap::new();
+    type Attachment = (Option<Table>, Option<Fence>, Option<PlannedImage>);
+    let mut attachments: BTreeMap<usize, Attachment> = BTreeMap::new();
     for (idx, here) in body.iter().enumerate().skip(1) {
         match here {
             Block::Table(table) if steps_by_block.contains_key(&(idx - 1)) => {
@@ -881,6 +909,21 @@ fn plan_candidate(
                 if fence.info != "error" && steps_by_block.contains_key(&(idx - 1)) =>
             {
                 attachments.entry(idx - 1).or_default().1 = Some(fence.clone());
+            }
+            Block::Image(image) if steps_by_block.contains_key(&(idx - 1)) => {
+                let media_type = media_type_of(&image.target);
+                attachments.entry(idx - 1).or_default().2 = Some(PlannedImage {
+                    target: image.target.clone(),
+                    path: is_relative_file(&image.target)
+                        .then(|| join_posix(dirname_posix(&doc.path), &image.target)),
+                    media_type: media_type.map(str::to_string),
+                    alt: image.alt.clone(),
+                    title: image.title.clone(),
+                    span: image.target_span,
+                    comparator: media_type
+                        .and_then(|m| find_comparator(&ctx.registry.comparators, m))
+                        .cloned(),
+                });
             }
             _ => {}
         }
@@ -897,10 +940,11 @@ fn plan_candidate(
         let last = steps_at_idx.len() - 1;
         for (s, step) in steps_at_idx.iter().enumerate() {
             if s == last {
-                if let Some((data_table, doc_string)) = attach {
+                if let Some((data_table, doc_string, image)) = attach {
                     let mut with_attach = step.clone();
                     with_attach.data_table = data_table.clone();
                     with_attach.doc_string = doc_string.clone();
+                    with_attach.image = image.clone();
                     final_steps.push(with_attach);
                     continue;
                 }

@@ -25,6 +25,7 @@
 
 pub mod ast;
 pub mod cell_diff;
+pub mod comparator;
 pub mod conformance;
 pub mod diagnostics;
 pub mod doc_string_diff;
@@ -39,6 +40,7 @@ pub mod hash;
 pub mod json_escape;
 pub mod json_value;
 pub mod matcher;
+pub mod media_type;
 pub mod offsets;
 pub mod param_diff;
 pub mod parse;

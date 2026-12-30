@@ -187,7 +187,8 @@
         "go": "comparator.go",
         "ruby": "comparator.rb",
         "dart": "comparator.dart",
-        "dotnet": "Comparator.cs"
+        "dotnet": "Comparator.cs",
+        "rust": "comparator.rs"
       }
     },
     {
