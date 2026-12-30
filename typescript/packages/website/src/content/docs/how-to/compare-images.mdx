@@ -1,0 +1,333 @@
+---
+title: Compare images
+description: Put an image in an oath, return the image your software made from a sensor, and let a comparator you register decide whether they are the same.
+draft: true
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+This guide shows you how to check an image your software produces (a chart, a
+rendered page, a generated icon) against an image in the oath.
+
+Varar compares no images itself. You register a **comparator** for the kind of
+image, and it decides. That keeps the choice of image library, and of how
+strict the comparison is, in your project.
+
+The example draws a bar chart as an SVG and compares it as text. Every
+[example project](/reference/example-projects/) has it, as `bar-chart.md`.
+
+## Put the image in the oath
+
+Write the image in a paragraph of its own, after the sentence whose step
+produces it:
+
+```markdown
+Sales were 3, 5 and 2. The chart looks like this:
+
+![Three blue bars, 3, 5 and 2 units tall](bar-chart.svg)
+```
+
+The target is a file next to the oath, or in a directory below it such as
+`./images/bar-chart.svg`. Commit it with the oath. A URL, or a path that leaves
+the project, fails the step.
+
+## Return the image from the sensor
+
+The image is the sensor's last [slot](/reference/sensors/#cells-and-slots).
+Return what your software made for it, in whatever form your comparator reads:
+text, bytes, a bitmap object. Varar passes it on untouched.
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    sensor('The chart looks like this:', (state) => barChart(state.sales))
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    s.sensor("The chart looks like this:", (Ctx ctx, Image image) -> BarChart.barChart(ctx.sales()));
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    sensor("The chart looks like this:") { _: Image -> barChart(sales) }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    @sensor("The chart looks like this:")
+    def _(state, image):
+        return bar_chart(state["sales"])
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    sensor('The chart looks like this:') { |state, _image| BarChart.draw(state[:sales]) }
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    s.sensor("The chart looks like this:", |ctx: Ctx, _image: Image| Ok(bar_chart(&ctx.sales)));
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    s.Sensor("The chart looks like this:", (state, image) =>
+        Value.Of(BarChart.Draw([.. ((VList)state["sales"]).Items.Select(v => (int)AsInt(v))])));
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    s.Sensor("The chart looks like this:", func(ctx Ctx, image varar.Image) (string, error) {
+    	return BarChart(ctx.Sales), nil
+    })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    ..sensor('The chart looks like this:', (Ctx state) => barChart(state.sales))
+    ```
+  </TabItem>
+</Tabs>
+
+In C# a sensor returns a `Value`. To return something that is not one, such as
+a bitmap, wrap it with `Value.Opaque(...)`.
+
+## Register a comparator
+
+Register one comparator for the image's media type, in any step file. It gets
+the image the oath points at and what the sensor returned. It reads the file
+itself, and answers nothing when the two are the same image. When they differ
+it answers with a one-line summary and the image the sensor made.
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    import { readFile } from 'node:fs/promises'
+    import { comparator } from '@varar/varar'
+
+    comparator('image/svg+xml', async (expected, returned) => {
+      const baseline = await readFile(expected.path, 'utf8')
+      if (baseline === returned) return
+      return {
+        summary: 'the files differ',
+        actual: { mediaType: 'image/svg+xml', bytes: new TextEncoder().encode(String(returned)) },
+      }
+    })
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    s.comparator("image/svg+xml", (expected, returned) -> {
+        String baseline = Files.readString(Path.of(expected.path()));
+        if (baseline.equals(returned)) return Optional.empty();
+        return Optional.of(new ImageMismatch(
+                "the files differ", ImageContent.ofText("image/svg+xml", (String) returned)));
+    });
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    comparator("image/svg+xml") { expected, returned ->
+        val baseline = File(expected.path).readText()
+        if (baseline == returned) null
+        else ImageMismatch("the files differ", ImageContent.ofText("image/svg+xml", returned as String))
+    }
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    from pathlib import Path
+
+    from varar import ImageContent, ImageMismatch, comparator
+
+
+    @comparator("image/svg+xml")
+    def _(expected, returned):
+        baseline = Path(expected.path).read_text(encoding="utf-8")
+        if baseline == returned:
+            return None
+        return ImageMismatch("the files differ", ImageContent("image/svg+xml", returned.encode()))
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    comparator('image/svg+xml') do |expected, returned|
+      baseline = File.read(expected.path, encoding: 'UTF-8')
+      unless baseline == returned
+        Varar::ImageMismatch.new(
+          summary: 'the files differ',
+          actual: Varar::ImageContent.new(media_type: 'image/svg+xml', bytes: returned)
+        )
+      end
+    end
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    s.comparator("image/svg+xml", |expected: &Image, returned: &dyn Any| {
+        let drawn = returned
+            .downcast_ref::<String>()
+            .ok_or_else(|| HandlerError::new("the sensor must return the SVG as a String"))?;
+        let baseline = std::fs::read_to_string(&expected.path)
+            .map_err(|e| HandlerError::new(e.to_string()))?;
+        if &baseline == drawn {
+            return Ok(None);
+        }
+        Ok(Some(ImageMismatch::new(
+            "the files differ",
+            ImageContent::new("image/svg+xml", drawn.as_bytes()),
+        )))
+    });
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    s.Comparator("image/svg+xml", (expected, returned) =>
+    {
+        var drawn = ((VString)returned).Str;
+        var baseline = File.ReadAllText(expected.Path, Encoding.UTF8);
+        return baseline == drawn
+            ? null
+            : new ImageMismatch(
+                "the files differ",
+                new ImageContent("image/svg+xml", Encoding.UTF8.GetBytes(drawn)));
+    });
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    s.Comparator("image/svg+xml", func(expected varar.Image, returned any) (*varar.ImageMismatch, error) {
+    	drawn, ok := returned.(string)
+    	if !ok {
+    		return nil, errors.New("the sensor must return the SVG as a string")
+    	}
+    	baseline, err := os.ReadFile(expected.Path)
+    	if err != nil {
+    		return nil, err
+    	}
+    	if string(baseline) == drawn {
+    		return nil, nil
+    	}
+    	return &varar.ImageMismatch{
+    		Summary: "the files differ",
+    		Actual:  varar.ImageContent{MediaType: "image/svg+xml", Bytes: []byte(drawn)},
+    	}, nil
+    })
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    final svgComparator = steps()
+      ..comparator('image/svg+xml', (expected, returned) {
+        final baseline = File(expected.path).readAsStringSync();
+        if (baseline == returned) return null;
+        return ImageMismatch(
+          'the files differ',
+          ImageContent('image/svg+xml', Uint8List.fromList(utf8.encode(returned as String))),
+        );
+      });
+    ```
+  </TabItem>
+</Tabs>
+
+To use one comparator for every kind of image, register it for `image/*`. A
+comparator for an exact media type wins over it.
+
+Run the tests. The example passes when the chart your code draws is the file
+in the oath.
+
+## Read a failure
+
+When the two differ, the example fails at the image:
+
+```
+image: expected bar-chart.svg but was .varar/artifacts/varar/bar-chart.md/9-actual.svg (the files differ)
+```
+
+The second path is the image the sensor made. Varar wrote it there, named
+after the oath and the line of the image. Open the two files side by side to
+see what changed.
+
+## Show the difference as a picture
+
+For bitmaps, the summary is rarely enough. Have your comparator also answer
+with a picture of the difference, such as the one your image library draws
+with the changed pixels marked. Varar writes it beside the actual image, as
+`9-difference.png`, and names it in the [run result](/reference/run-results/#cellfailure).
+
+<Tabs syncKey="lang">
+  <TabItem label="TypeScript">
+    ```ts
+    return { summary, actual, difference: { mediaType: 'image/png', bytes: diffPng } }
+    ```
+  </TabItem>
+  <TabItem label="Java">
+    ```java
+    return Optional.of(new ImageMismatch(summary, actual, new ImageContent("image/png", diffPng)));
+    ```
+  </TabItem>
+  <TabItem label="Kotlin">
+    ```kotlin
+    ImageMismatch(summary, actual, ImageContent("image/png", diffPng))
+    ```
+  </TabItem>
+  <TabItem label="Python">
+    ```python
+    return ImageMismatch(summary, actual, difference=ImageContent("image/png", diff_png))
+    ```
+  </TabItem>
+  <TabItem label="Ruby">
+    ```ruby
+    Varar::ImageMismatch.new(
+      summary: summary, actual: actual,
+      difference: Varar::ImageContent.new(media_type: 'image/png', bytes: diff_png)
+    )
+    ```
+  </TabItem>
+  <TabItem label="Rust">
+    ```rust
+    Ok(Some(ImageMismatch::new(summary, actual).with_difference(ImageContent::new("image/png", diff_png))))
+    ```
+  </TabItem>
+  <TabItem label="C#">
+    ```csharp
+    return new ImageMismatch(summary, actual, new ImageContent("image/png", diffPng));
+    ```
+  </TabItem>
+  <TabItem label="Go">
+    ```go
+    return &varar.ImageMismatch{
+    	Summary:    summary,
+    	Actual:     actual,
+    	Difference: &varar.ImageContent{MediaType: "image/png", Bytes: diffPng},
+    }, nil
+    ```
+  </TabItem>
+  <TabItem label="Dart">
+    ```dart
+    return ImageMismatch(summary, actual, difference: ImageContent('image/png', diffPng));
+    ```
+  </TabItem>
+</Tabs>
+
+## Accept a changed image
+
+When the new image is the right one, copy the actual file over the one in the
+oath and commit it:
+
+```sh
+cp .varar/artifacts/varar/bar-chart.md/9-actual.svg varar/bar-chart.svg
+```
+
+There is no command for this yet.
+
+## Start without an image
+
+To record the first image, have the comparator answer with a mismatch when the
+file does not exist yet, instead of failing to read it. The first run then
+fails and writes the actual image, which you review and copy into place. The
+comparators in the example projects do this.
+
+See [Images](/reference/images/) for the exact rules: which targets are
+allowed, which media types Varar knows, and what a comparator receives.
