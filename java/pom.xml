@@ -57,7 +57,7 @@
          kotest 6.2.1. -->
     <kotlin.version>2.5.0</kotlin.version>
     <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
-    <kotest.version>6.2.7</kotest.version>
+    <kotest.version>6.3.0</kotest.version>
     <!-- Exact version parity with every other port
          (release/check-cucumber-expressions.sh). -->
     <cucumber-expressions.version>20.3.0</cucumber-expressions.version>

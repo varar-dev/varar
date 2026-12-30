@@ -7,7 +7,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.kotest:kotest-runner-junit5:6.1.0")
+    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
 }
 
 tasks.test {
