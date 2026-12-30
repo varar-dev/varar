@@ -7,7 +7,7 @@ Placeholder. To cover:
 - What is an oath
 - What is an example; where it begins and ends
 - How a sentence matches
-- Tables and doc strings
+- Tables, doc strings and images
 - Headings and names
 - Tags
 

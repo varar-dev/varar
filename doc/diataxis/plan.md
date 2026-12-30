@@ -209,6 +209,8 @@ writing code*.
 |---|---|---|---|---|
 | Working with an agent | Have the agent set Varar up, write oaths well, and build features oath-first | Add Varar to your project; Connect your coding agent; Build a feature oath-first | Editor and agent tools; Configuration | Why Varar |
 | Working as a team | Let people who do not code read, question and change the rules | Read and change an oath without writing code | Oaths and examples; Glossary | Why Varar |
+| Keeping an oath true | Update the oath when the software is right and the oath is out of date | Accept a mismatch | Editor and agent tools; Steps (`format`) | How Varar works |
+| Checking what is not text | Have an oath hold an image the software must reproduce | Compare images | Images; Steps (slots) | How Varar works |
 
 Later groups (not in the first version): checking tables, running at several
 levels, sharing setup, Flutter.
@@ -233,6 +235,7 @@ Mirrors what a user touches:
 
 - the Markdown document (what is an example, drift) → *Oaths and examples*
 - the step API (stimulus, sensor, state, parameter types) → *Steps*
+- image blocks and comparators → *Images*
 - the config file → *varar.config.json*
 - the tools (VS Code, language server, MCP, diagnostics) → *Editor and agent tools*
 - the vocabulary → *Glossary*
@@ -282,9 +285,12 @@ Guides
   - Build a feature oath-first         how-to/build-a-feature-oath-first
   - Read and change an oath without writing code
                                        how-to/change-an-oath-without-code
+  - Accept a mismatch (draft)          how-to/accept-a-mismatch
+  - Compare images (draft)             how-to/compare-images
 Reference
   - Oaths and examples                 reference/examples
   - Steps                              reference/steps
+  - Images (draft)                     reference/images
   - varar.config.json                  reference/configuration
   - Editor and agent tools             reference/editor-support
   - Glossary                           reference/glossary
@@ -294,7 +300,7 @@ Why Varar
 Old docs (collapsed, temporary)        old/**
 ```
 
-Thirteen pages. Backlog, each added only when written: *Varar for Cucumber
+Sixteen pages, three of them drafts until their feature is released. Backlog, each added only when written: *Varar for Cucumber
 users*, *Check a table*, *Run the same oaths at several levels*, *Run results*,
 *Diagnostics*, *MCP server*, *Example projects*.
 
@@ -428,6 +434,40 @@ are listed only as places to look up facts). Files are under
 - Old source: video episodes 4, 8, 10; `old/explanation/varar-overview`,
   `old/explanation/test-anatomy`, `old/explanation/oaths`.
 
+**13. Accept a mismatch**
+- File: `how-to/accept-a-mismatch.md` · How-to · `draft: true` (ADR 0024, unreleased)
+- Purpose: update an oath from the last test run, when the software is right
+  and the oath is out of date.
+- Contents: when to do it and when to fix the software instead; run the tests
+  first; in the editor ("Replace with actual", "Accept the image the run
+  produced"); with a coding agent (`accept_mismatch`); run again, one mismatch
+  per example per run; review and commit; when nothing is offered.
+- Depends on: 2a. Next: Compare images.
+- Old source: `old/how-to/accept-a-mismatch`.
+
+**14. Compare images**
+- File: `how-to/compare-images.md` · How-to · `draft: true` (ADR 0023, unreleased)
+- Purpose: have an oath hold an image the software must reproduce.
+- Contents: the image in a paragraph of its own under the sentence; return the
+  image from the sensor as its last slot; register a comparator (Varar ships
+  none); read a failure; the difference as a picture; accept a changed image;
+  start without an image.
+- Depends on: 2a. Next: Images; Accept a mismatch.
+- Old source: `old/how-to/compare-images`.
+
+**15. Images**
+- File: `reference/images.md` · Reference · `draft: true` (ADR 0023, unreleased)
+- Purpose: the rules for image blocks and comparators.
+- Contents: image blocks (what one is, allowed targets, media types);
+  comparators (what one receives and answers); produced files
+  (`.varar/artifacts/`) and how the run result names them; failures.
+- Depends on: 7. Next: Compare images.
+- Old source: `old/reference/images`, `old/reference/run-results`.
+
+The same two features also add bullets to pages 6 (images next to tables and
+doc strings), 7 (an image as a sensor's last slot; `format`), 9 (the two
+quick fixes; the `accept_mismatch` tool) and 10 (image block, comparator).
+
 ### Decisions (2026-12-27)
 
 - **Old pages** are public under `/old/`, bannered, out of search, the sitemap
@@ -449,6 +489,11 @@ are listed only as places to look up facts). Files are under
 - [x] Pharmacy example: `returns.md`, `pharmacy` and `returns.steps` in every
   `examples/` project except `typescript-vitest-levels`; `PharmacyEditor.astro`
   shows it, placed on `tutorials/try-varar`.
+- [x] 2026-12-30: the pages `main` gained for images (ADR 0023) and accepting
+  a mismatch (ADR 0024) moved to `old/`; placeholders 13 to 15 created.
+- [ ] Placeholders 13 to 15 are `draft: true`, so the sidebar lists them only
+  under `astro dev` (`unreleased()` in `astro.config.mjs`). When the release
+  removes `draft: true`, list their slugs in the sidebar directly.
 - [ ] Links to varar.dev from outside the website (`agents/` skills, READMEs,
   ADRs) still name old slugs. Fix each when its new page exists.
 - [ ] When a page is written, delete its old sources from `old/`. When `old/`

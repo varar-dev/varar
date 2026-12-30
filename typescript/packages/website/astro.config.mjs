@@ -41,6 +41,13 @@ const restorePrefs = () => ({
 })
 
 // https://astro.build/config
+// Pages with `draft: true` document a feature that is not released, and are
+// left out of a production build. A sidebar entry for a page that is not there
+// fails the build, so these show only under `astro dev`. When the release
+// removes `draft: true` from a page, list its slug in the sidebar directly.
+/** @param {string[]} slugs */
+const unreleased = (...slugs) => (process.argv.includes('dev') ? slugs : [])
+
 export default defineConfig({
   site: 'https://varar.dev',
   // Addresses that READMEs of released packages still link to.
@@ -116,6 +123,7 @@ export default defineConfig({
             'how-to/connect-a-coding-agent',
             'how-to/build-a-feature-oath-first',
             'how-to/change-an-oath-without-code',
+            ...unreleased('how-to/accept-a-mismatch', 'how-to/compare-images'),
           ],
         },
         {
@@ -123,6 +131,7 @@ export default defineConfig({
           items: [
             'reference/examples',
             'reference/steps',
+            ...unreleased('reference/images'),
             'reference/configuration',
             'reference/editor-support',
             'reference/glossary',

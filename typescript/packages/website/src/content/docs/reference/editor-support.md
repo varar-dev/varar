@@ -11,6 +11,7 @@ Placeholder. To cover:
 
 ## Editor features
 
+- Accepting a mismatch after a test run: "Replace with actual" on a cell, "Accept the image the run produced" on an image; when neither is offered
 
 ## Other editors
 
@@ -18,6 +19,7 @@ Placeholder. To cover:
 
 ## MCP tools
 
+- `accept_mismatch`: makes the oath say what the software did in the last run
 
 ## Diagnostic codes
 
