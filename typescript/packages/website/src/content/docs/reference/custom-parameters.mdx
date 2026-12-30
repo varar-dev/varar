@@ -202,8 +202,8 @@ The transformed value — not the raw text — is what a
 ### `format`
 
 The inverse of `parse`: turns a value back into the document's notation.
-It has exactly one job — rendering the **actual** value when a sensor's return
-doesn't match the document.
+It renders the **actual** value when a sensor's return doesn't match the
+document.
 
 Without `format`, a failure has to fall back to a generic rendering of your
 domain object:
@@ -219,7 +219,12 @@ CellMismatchError: cell 1: expected £2.55 but was £2.60
 ```
 
 `format` never affects whether a comparison passes — the verdict is always
-deep equality on the transformed values. It only affects how a failure reads.
+deep equality on the transformed values. It affects how a failure reads, and
+whether the mismatch can be [accepted](/how-to/accept-a-mismatch/): only a
+value written in the document's notation can be put back into the document.
+
+The built-in types have a format of their own. `{int}`, `{float}` and `{word}`
+are written as they are; `{string}` is written in quotes.
 
 ## How a mismatch is rendered
 
