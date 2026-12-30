@@ -43,11 +43,14 @@ pub fn compare_params_with_formats(
             },
             None => param_side(&expected[i], format),
         };
+        let actual = param_side(&returned[i], format);
         mismatches.push(CellMismatch {
             label: format!("cell {}", i + 1),
             span: param_spans[i],
             expected: expected_side,
-            actual: param_side(&returned[i], format),
+            // A text the type's `format` wrote is in the oath's notation (ADR 0024).
+            replacement: (!actual.fallback).then(|| actual.text.clone()),
+            actual,
             difference: None,
         });
     }

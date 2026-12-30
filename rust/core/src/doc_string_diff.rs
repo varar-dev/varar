@@ -9,6 +9,16 @@ use crate::value::Value;
 /// message reads `doc string: expected … but was …`.
 pub const DOC_STRING_LABEL: &str = "doc string";
 
+/// Whether a fenced block can hold this content as written: every line ends
+/// with a newline, and none could be read as the closing fence.
+fn fits_fence(content: &str) -> bool {
+    (content.is_empty() || content.ends_with('\n'))
+        && !content.split('\n').any(|line| {
+            let indent = line.len() - line.trim_start_matches(' ').len();
+            indent <= 3 && (line[indent..].starts_with("```") || line[indent..].starts_with("~~~"))
+        })
+}
+
 /// Compares a doc-string step's return against the fence body (exact equality,
 /// trailing newline included).
 ///
@@ -48,6 +58,7 @@ pub fn compare_doc_string(
             expected: side(content),
             actual: side(s),
             difference: None,
+            replacement: fits_fence(s).then(|| s.clone()),
         }))
     }
 }

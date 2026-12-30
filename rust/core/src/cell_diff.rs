@@ -56,6 +56,28 @@ pub struct CellMismatch {
     pub expected: Side,
     pub actual: Side,
     pub difference: Option<Difference>,
+    /// The exact text that, put at `span`, would make this cell pass (ADR
+    /// 0024). Present only when it is in the oath's own notation: a table
+    /// cell, a doc string's content, a parameter rendered by its type's
+    /// `format`. Absent for a fallback rendering, for an image (accepted by
+    /// copying a file), and for a text the cell cannot hold.
+    pub replacement: Option<String>,
+}
+
+/// Whether a table cell can hold this text as written: a cell reaches a step
+/// trimmed, ends at an unescaped `|`, and is one line.
+pub fn fits_table_cell(text: &str) -> bool {
+    if text != text.trim() || text.contains(['\r', '\n']) {
+        return false;
+    }
+    let mut previous = None;
+    for c in text.chars() {
+        if c == '|' && previous != Some('\\') {
+            return false;
+        }
+        previous = Some(c);
+    }
+    true
 }
 
 impl CellMismatch {
@@ -71,11 +93,13 @@ impl CellMismatch {
             text,
             fallback: false,
         };
+        let actual = actual.into();
         CellMismatch {
             label: label.into(),
             span,
             expected: side(expected.into()),
-            actual: side(actual.into()),
+            replacement: fits_table_cell(&actual).then(|| actual.clone()),
+            actual: side(actual),
             difference: None,
         }
     }

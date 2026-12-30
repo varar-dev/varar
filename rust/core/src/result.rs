@@ -12,6 +12,10 @@ pub struct CellFailure {
     pub from: usize,
     pub to: usize,
     pub actual: String,
+    /// The exact text to put between `from` and `to` for the cell to pass
+    /// (ADR 0024). `None` when the oath's notation for it is not known, and
+    /// for a file, which is accepted by copying it.
+    pub replacement: Option<String>,
     /// Set when the actual side is a file (ADR 0023): `actual` is then its
     /// path, relative to the directory the oath path is relative to.
     pub media_type: Option<String>,
@@ -34,6 +38,7 @@ impl CellFailure {
             from,
             to,
             actual: actual.into(),
+            replacement: None,
             media_type: None,
             difference: None,
         }
@@ -238,8 +243,19 @@ fn write_failure(out: &mut String, failure: &ExampleFailure, depth: usize) {
                 depth + 3,
                 "actual",
                 &cell.actual,
-                cell.media_type.is_some() || cell.difference.is_some(),
+                cell.replacement.is_some()
+                    || cell.media_type.is_some()
+                    || cell.difference.is_some(),
             );
+            if let Some(replacement) = &cell.replacement {
+                string_field(
+                    out,
+                    depth + 3,
+                    "replacement",
+                    replacement,
+                    cell.media_type.is_some() || cell.difference.is_some(),
+                );
+            }
             if let Some(media_type) = &cell.media_type {
                 string_field(out, depth + 3, "mediaType", media_type, cell.difference.is_some());
             }
