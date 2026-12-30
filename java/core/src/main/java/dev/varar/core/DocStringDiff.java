@@ -1,5 +1,7 @@
 package dev.varar.core;
 
+import java.util.regex.Pattern;
+
 /**
  * Doc-string comparison — port of {@code typescript/packages/core/src/doc-string-diff.ts}.
  *
@@ -32,10 +34,22 @@ public final class DocStringDiff {
         }
         if (s.equals(content)) return null;
         return new CellMismatch(
-                DOC_STRING_LABEL,
-                span,
-                new CellMismatch.Side(content, quote(content)),
-                new CellMismatch.Side(s, quote(s)));
+                        DOC_STRING_LABEL,
+                        span,
+                        new CellMismatch.Side(content, quote(content)),
+                        new CellMismatch.Side(s, quote(s)))
+                .withReplacement(fitsFence(s) ? s : null);
+    }
+
+    private static final Pattern FENCE_LINE = Pattern.compile("^ {0,3}(```|~~~)", Pattern.MULTILINE);
+
+    /**
+     * Whether a fenced block can hold this content as written: every line ends with a newline,
+     * and none could be read as the closing fence.
+     */
+    private static boolean fitsFence(String content) {
+        return (content.isEmpty() || content.endsWith("\n"))
+                && !FENCE_LINE.matcher(content).find();
     }
 
     private static String quote(String s) {

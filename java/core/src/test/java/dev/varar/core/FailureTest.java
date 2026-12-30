@@ -20,7 +20,7 @@ class FailureTest {
         CellDiff.CellMismatchException err = new CellDiff.CellMismatchException(
                 List.of(CellMismatch.ofText("n", Span.spanFromOffsets(source, 4, 5), "5", "4")));
         Result.ExampleFailure f = Failure.toFailure(err, "oath.md", 3);
-        assertEquals(List.of(new Result.CellFailure(4, 5, "4")), f.cells());
+        assertEquals(List.of(new Result.CellFailure(4, 5, "4", "4", null, null)), f.cells());
         assertEquals(String.class, f.message().getClass());
         assertEquals(String.class, f.stack().getClass());
     }
@@ -32,7 +32,9 @@ class FailureTest {
                 DocStringDiff.compareDocString("Goodbye!\n", "Hello!\n", Span.spanFromOffsets(source, 0, 7));
         Result.ExampleFailure f =
                 Failure.toFailure(new CellDiff.CellMismatchException(java.util.List.of(diff)), "oath.md", 3);
-        assertEquals(java.util.List.of(new Result.CellFailure(0, 7, "\"Goodbye!\\n\"")), f.cells());
+        assertEquals(
+                java.util.List.of(new Result.CellFailure(0, 7, "\"Goodbye!\\n\"", "Goodbye!\n", null, null)),
+                f.cells());
     }
 
     @Test

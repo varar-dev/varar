@@ -37,7 +37,7 @@ class RunResultsWireTest {
                                         14,
                                         "expected £2.50 but was £3.00\nand the library <refused>",
                                         "<stack>",
-                                        List.of(new Result.CellFailure(71, 77, "£3.00")),
+                                        List.of(new Result.CellFailure(71, 77, "£3.00", "£3.00", null, null)),
                                         new Result.AnchorRange(60, 90))),
                         new Result.ExampleResult(
                                 "Noor borrowed *Kindred*",

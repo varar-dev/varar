@@ -18,8 +18,7 @@ public final class ParamDiff {
     /**
      * One side of a parameter mismatch: the parameter type's {@code format} when it has one
      * (document notation — the only rendering conformance can pin), then the shared
-     * string/primitive chain ({@link CellDiff#renderCellValue}), marked as a fallback for
-     * anything that is not a string. A throwing formatter falls through rather than masking the
+     * string/primitive chain ({@link CellDiff#renderCellValue}), marked as a fallback. A throwing formatter falls through rather than masking the
      * real mismatch.
      */
     private static CellMismatch.Side side(Object value, Function<Object, String> format) {
@@ -30,7 +29,7 @@ public final class ParamDiff {
                 // fall through to the generic rendering
             }
         }
-        return new CellMismatch.Side(value, CellDiff.renderCellValue(value), !(value instanceof String));
+        return new CellMismatch.Side(value, CellDiff.renderCellValue(value), true);
     }
 
     /** As {@link #compareParams(List, List, List, List, List)} with no display formatters. */
@@ -68,8 +67,10 @@ public final class ParamDiff {
             CellMismatch.Side expectedSide = i < sourceTexts.size()
                     ? new CellMismatch.Side(expected.get(i), sourceTexts.get(i))
                     : side(expected.get(i), format);
-            diffs.add(new CellMismatch(
-                    "cell " + (i + 1), paramSpans.get(i), expectedSide, side(returned.get(i), format)));
+            CellMismatch.Side actual = side(returned.get(i), format);
+            // A text the type's format wrote is in the oath's notation (ADR 0024).
+            diffs.add(new CellMismatch("cell " + (i + 1), paramSpans.get(i), expectedSide, actual)
+                    .withReplacement(actual.fallback() ? null : actual.text()));
         }
         return List.copyOf(diffs);
     }

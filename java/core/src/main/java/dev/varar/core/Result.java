@@ -17,10 +17,18 @@ public final class Result {
     /**
      * One mismatched CELL as a source-offset range plus the runtime value. {@code from}/
      * {@code to} are absolute source offsets (== CodeMirror positions); {@code to} is exclusive.
+     * {@code replacement} is the exact text to put between them for the cell to pass (ADR 0024),
+     * null when the producer cannot say it in the oath's notation, and for a file.
      */
-    public record CellFailure(int from, int to, String actual, String mediaType, CellDifference difference) {
+    public record CellFailure(
+            int from, int to, String actual, String replacement, String mediaType, CellDifference difference) {
         public CellFailure(int from, int to, String actual) {
-            this(from, to, actual, null, null);
+            this(from, to, actual, null, null, null);
+        }
+
+        /** A cell with no replacement (ADR 0024): an image, or a text the producer cannot write. */
+        public CellFailure(int from, int to, String actual, String mediaType, CellDifference difference) {
+            this(from, to, actual, null, mediaType, difference);
         }
     }
 
@@ -239,6 +247,7 @@ public final class Result {
 
     private static Map<String, Object> cellToWire(CellFailure c) {
         Map<String, Object> out = orderedMap("from", c.from(), "to", c.to(), "actual", c.actual());
+        if (c.replacement() != null) out.put("replacement", c.replacement());
         if (c.mediaType() != null) out.put("mediaType", c.mediaType());
         if (c.difference() != null) {
             Map<String, Object> difference =

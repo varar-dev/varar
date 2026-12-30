@@ -188,6 +188,7 @@ public final class Conformance {
         cell.put("expected", c.expected().text());
         cell.put("actual", c.actual().text());
         cell.put("span", span(c.span()));
+        if (c.replacement() != null) cell.put("replacement", c.replacement());
         // As in the run result (ADR 0023): the media type when the actual side is a file, and
         // how the two sides differ.
         Result.CellFailure wire = Failure.cellFailure(c);
