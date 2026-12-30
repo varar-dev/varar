@@ -4,5 +4,5 @@
 # (CI's setup action only adds them to `stable`): fmt and clippy for the gate,
 # llvm-tools-preview for `make coverage-rust` (cargo-llvm-cov).
 [toolchain]
-channel = "1.100"
+channel = "1.101"
 components = ["rustfmt", "clippy", "llvm-tools-preview"]
