@@ -1,6 +1,6 @@
 # ADR 0024 — Accepting a mismatch edits the oath from the run result
 
-- **Status:** Proposed
+- **Status:** Proposed (implemented: the field in every port, accepting in `@varar/server`)
 - **Date:** 2026-12-30
 - **Deciders:** Aslak Hellesøy
 - **Tags:** spec, run-results, editor, mcp, cross-language
@@ -43,6 +43,7 @@ accept without running anything:
 // @varar/core, pure
 function acceptEdits(source: string, results: OathResults, select?: Selection): AcceptPlan
 
+// named planAccept in the code; `sources` answers a document's text by path
 type AcceptPlan = {
   edits: ReadonlyArray<{ path: string; from: number; to: number; text: string }>
   copies: ReadonlyArray<{ from: string; to: string }>
@@ -121,13 +122,18 @@ type CellFailure = {
 
 For that to cover ordinary oaths, **the built-in parameter types get a
 `format`**: `{int}`, `{float}` and `{word}` render as written, and `{string}`
-renders so that it fits its span (see open question 6). Today they have none,
-so every built-in parameter is a fallback.
+renders in quotes, because its span includes them: double quotes, single
+quotes when the text has a double quote and no single one, and double quotes
+with each `"` escaped when it has both. Before this they had none, so every
+built-in parameter was a fallback.
 
 ### What accepting does not do
 
-- **It does not re-align a table.** The cell's text is replaced and its padding
-  kept as far as it fits. Formatting the table is the editor's job.
+- **It does not re-align a table.** Only the cell's text is replaced.
+  Formatting the table is the editor's job.
+- **It does not write what a cell cannot hold.** A table cell's text with a
+  line break, a bare `|` or outer whitespace has no `replacement`; nor has a
+  doc string that does not end its last line or that holds a fence line.
 - **It does not accept what the run did not reach.** An example stops at its
   first failing step, so accepting an oath with several wrong steps takes
   several runs.
@@ -167,6 +173,16 @@ so every built-in parameter is a fallback.
   The website's in-browser runner has no files to copy (ADR 0023, open
   question 8).
 
+## Implementation
+
+- `conformance/bundles/39-replacement` pins, cell by cell, which mismatches
+  have a `replacement` and what it is. It caught one port marking an
+  unformatted string parameter as not a fallback.
+- `conformance/run-results/expected.json` has a cell with the field.
+- Core: `accept.ts` (`planAccept`, `applyEdits`). Server: `accept.ts`, the
+  `accept_mismatch` MCP tool, and the two code actions. The file-system port
+  gained `copy`.
+
 ## Open questions
 
 1. **Groups** (ADR 0020). A result under `.varar/<group>/` and the full run's
@@ -181,6 +197,3 @@ so every built-in parameter is a fallback.
    accept pads the other rows or leaves that to a formatter is undecided; this
    ADR says it leaves it.
 5. **A script-friendly way in.** Nothing here accepts from CI or a shell.
-6. **`{string}` and its quotes.** Whether a `{string}` parameter's span covers
-   the quotes decides whether its `format` writes them, and which quote it
-   writes when the value contains one. Not checked for this ADR.
