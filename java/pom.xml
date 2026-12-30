@@ -219,9 +219,9 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-source-plugin</artifactId>
-            <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-07-02:
-                 <release> 4.0.0-beta-1 is a beta; 3.4.0 is the latest stable. -->
-            <version>3.4.0</version>
+            <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-12-30:
+                 <release> 4.0.0-beta-2 is a beta; 3.5.0 is the latest stable. -->
+            <version>3.5.0</version>
             <executions>
               <execution>
                 <id>attach-sources</id>
