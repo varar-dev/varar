@@ -1,5 +1,10 @@
 package core
 
+import (
+	"regexp"
+	"strings"
+)
+
 // Doc-string comparison — port of doc-string-diff.ts / doc_string_diff.rs.
 
 // DocStringLabel is the label a doc-string cell carries,
@@ -28,10 +33,23 @@ func compareDocString(returned *Value, content string, span Span) (*CellMismatch
 	if s == content {
 		return nil, nil
 	}
-	return &CellMismatch{
+	mismatch := &CellMismatch{
 		Label:    DocStringLabel,
 		Span:     span,
 		Expected: Side{Value: content, Text: quote(content)},
 		Actual:   Side{Value: s, Text: quote(s)},
-	}, nil
+	}
+	if fitsFence(s) {
+		mismatch.Replacement = &s
+	}
+	return mismatch, nil
+}
+
+// closingFence finds a line that could be read as the end of a fenced block.
+var closingFence = regexp.MustCompile("(?m)^ {0,3}(```|~~~)")
+
+// fitsFence reports whether a fenced block can hold this content as written:
+// every line ends with a newline, and none could be read as the closing fence.
+func fitsFence(content string) bool {
+	return (content == "" || strings.HasSuffix(content, "\n")) && !closingFence.MatchString(content)
 }

@@ -239,7 +239,7 @@ func quote(s string) string {
 }
 
 func cellFailure(c CellMismatch) CellFailure {
-	cell := CellFailure{From: c.Span.StartOffset, To: c.Span.EndOffset, Actual: c.Actual.Text}
+	cell := CellFailure{From: c.Span.StartOffset, To: c.Span.EndOffset, Actual: c.Actual.Text, Replacement: c.Replacement}
 	if file := c.ActualFile(); file != nil {
 		cell.MediaType = file.MediaType
 	}

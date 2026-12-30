@@ -58,6 +58,7 @@ import (
 	b36 "github.com/varar-dev/varar/go/conformance/b36"
 	b37 "github.com/varar-dev/varar/go/conformance/b37"
 	b38 "github.com/varar-dev/varar/go/conformance/b38"
+	b39 "github.com/varar-dev/varar/go/conformance/b39"
 )
 
 type fixture struct {
@@ -108,6 +109,7 @@ var fixtures = map[string]fixture{
 	"36-example-without-sensor":     {register: b36.Register, state: oneState(b36.State)},
 	"37-image-comparison":           {register: b37.Register, state: oneState(b37.State)},
 	"38-comparator-wildcard":        {register: b38.Register, state: oneState(b38.State)},
+	"39-replacement":                {register: b39.Register, state: oneState(b39.State)},
 }
 
 // oneState adapts a single-step-file bundle's State func: whichever step file

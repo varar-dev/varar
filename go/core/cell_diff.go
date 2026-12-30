@@ -2,9 +2,12 @@ package core
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
+	"unicode"
 )
 
 // Table row/cell comparison — port of cell-diff.ts / cell_diff.rs.
@@ -48,16 +51,43 @@ type CellMismatch struct {
 	Expected   Side
 	Actual     Side
 	Difference *Difference
+	// Replacement is the exact text that, put at Span, would make the cell
+	// pass (ADR 0024). Set only when the core knows it is in the oath's own
+	// notation: a table cell, a doc string's content, a parameter rendered by
+	// its type's format. Nil for a fallback rendering, for an image (accepted
+	// by copying a file), and for a text the cell cannot hold.
+	Replacement *string
+}
+
+// unescapedPipe finds a `|` that would end a table cell.
+var unescapedPipe = regexp.MustCompile(`(^|[^\\])\|`)
+
+// fitsTableCell reports whether a table cell can hold this text as written: a
+// cell reaches a step trimmed, ends at an unescaped `|`, and is one line.
+func fitsTableCell(text string) bool {
+	return text == trimJS(text) && !strings.ContainsAny(text, "\r\n") && !unescapedPipe.MatchString(text)
+}
+
+// trimJS trims what the reference's String.prototype.trim does: Unicode white
+// space and line terminators, the byte order mark included.
+func trimJS(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool {
+		return r == 0xFEFF || (unicode.IsSpace(r) && r != 0x85)
+	})
 }
 
 // textMismatch is a cell compared as text: the text is the value.
 func textMismatch(label string, span Span, expected, actual string) CellMismatch {
-	return CellMismatch{
+	mismatch := CellMismatch{
 		Label:    label,
 		Span:     span,
 		Expected: Side{Value: expected, Text: expected},
 		Actual:   Side{Value: actual, Text: actual},
 	}
+	if fitsTableCell(actual) {
+		mismatch.Replacement = &actual
+	}
+	return mismatch
 }
 
 // Message is the cell as a failure words it: its label, its two texts, and how

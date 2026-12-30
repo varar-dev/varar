@@ -86,7 +86,12 @@ func TestToFailureExtractsTheMismatchedCells(t *testing.T) {
 	if len(f.Cells) != 1 {
 		t.Fatalf("got %d cells, want 1", len(f.Cells))
 	}
-	if f.Cells[0] != (CellFailure{From: 4, To: 5, Actual: "4"}) {
-		t.Errorf("cell %+v", f.Cells[0])
+	cell := f.Cells[0]
+	if cell.From != 4 || cell.To != 5 || cell.Actual != "4" {
+		t.Errorf("cell %+v", cell)
+	}
+	// A table cell's text is what the oath would have to say (ADR 0024).
+	if cell.Replacement == nil || *cell.Replacement != "4" {
+		t.Errorf("replacement %v, want 4", cell.Replacement)
 	}
 }
