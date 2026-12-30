@@ -455,8 +455,8 @@ importers:
         specifier: ^6.9.8
         version: 6.9.8
       '@codemirror/lsp-client':
-        specifier: ^6.3.1
-        version: 6.3.1
+        specifier: ^6.3.2
+        version: 6.3.2
       '@codemirror/state':
         specifier: ^6.7.6
         version: 6.7.6
@@ -923,8 +923,8 @@ packages:
   '@codemirror/lint@6.9.8':
     resolution: {integrity: sha512-qNvtcE73xUto/D1RvtgSRI4A1Hg8ekxlvtZpjHpdpisLBnhyu82EUEJMEgaxkjuQCA8vqnrylENWKOsEDCOHcw==}
 
-  '@codemirror/lsp-client@6.3.1':
-    resolution: {integrity: sha512-8uCLbozDGJKxEHKkPy3np4dNOvN1sLkRogsFkqm9QSK5nWwPktiqIeh+c9PWD1P3PUwnCgwfS1YWWNuuyts/dw==}
+  '@codemirror/lsp-client@6.3.2':
+    resolution: {integrity: sha512-XgXraCE0gBd5CZ0j2rvzdxFQla5PysLPSkbf+Lu6DFAy6yxPXubEr0gjs7eNNfJX5JtAU/5/8W0tU0+Ic7i17A==}
 
   '@codemirror/search@6.7.3':
     resolution: {integrity: sha512-pD3bONMUhzkg4+cTpk3mkh3UAveJbZ5fhqPlRhYsP7mgBPEGhyy+8aUvy7Nggsc8MlZMkS1SKGzC7iFGh4YkUw==}
@@ -4318,7 +4318,7 @@ snapshots:
       '@codemirror/view': 6.44.2
       crelt: 1.0.7
 
-  '@codemirror/lsp-client@6.3.1':
+  '@codemirror/lsp-client@6.3.2':
     dependencies:
       '@codemirror/autocomplete': 6.20.4
       '@codemirror/language': 6.13.1
