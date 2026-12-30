@@ -45,7 +45,7 @@
     "tree-sitter-typescript": "^0.23.2",
     "typescript": "^6.0.3",
     "vscode-languageserver": "^11.0.2",
-    "web-tree-sitter": "^0.27.2"
+    "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12"
