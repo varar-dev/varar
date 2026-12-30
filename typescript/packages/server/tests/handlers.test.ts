@@ -1326,7 +1326,7 @@ test('rename refuses to turn explanation into an example (#120), and says where'
   }
 })
 
-test('examples says where each example starts and ends, merged paragraphs as one', async () => {
+test('examples says where each example starts and ends, a list as one', async () => {
   const { dir, cleanup } = tempWorkspace((dir) => {
     writeFileSync(
       join(dir, 'varar.config.json'),
@@ -1341,13 +1341,12 @@ test('examples says where each example starts and ends, merged paragraphs as one
       [
         '# B', //            0
         '', //               1
-        'I have 5 cukes', // 2  one example: two matching paragraphs
-        '', //               3
-        'I am full', //      4
-        '', //               5
-        'Some prose.', //    6
-        '', //               7
-        'I have 2 cukes', // 8  another, after the prose
+        '- I have 5 cukes', // 2  one example: the items of a list
+        '- I am full', //      3
+        '', //                 4
+        'I have 2 cukes', //   5  a paragraph is an example of its own
+        '', //                 6
+        'I have 3 cukes', //   7  and so is the next
         '',
       ].join('\n'),
     )
@@ -1358,8 +1357,9 @@ test('examples says where each example starts and ends, merged paragraphs as one
       .examples(`file://${join(dir, 'b.md')}`)
       .map((e) => [e.range.start.line, e.range.end.line])
     expect(lines).toEqual([
-      [2, 4],
-      [8, 8],
+      [2, 3],
+      [5, 5],
+      [7, 7],
     ])
     expect(h.examples(`file://${join(dir, 'a.steps.ts')}`)).toEqual([])
   } finally {
