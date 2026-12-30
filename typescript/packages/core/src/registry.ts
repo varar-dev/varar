@@ -153,21 +153,6 @@ export function buildRegistry(input: {
   readonly comparators?: ReadonlyArray<ComparatorRegistration>
 }): Registry {
   let registry = createRegistry()
-  for (const comparator of input.comparators ?? []) {
-    const where = at(comparator.sourceFile, comparator.sourceLine)
-    if (!isMediaTypePattern(comparator.mediaType)) {
-      throw new Error(
-        `comparator for "${comparator.mediaType}" at ${where}: a comparator is registered for a media type (image/png) or a whole type (image/*)`,
-      )
-    }
-    const earlier = registry.comparators.find((c) => c.mediaType === comparator.mediaType)
-    if (earlier) {
-      throw new Error(
-        `duplicate comparator for ${comparator.mediaType} at ${at(earlier.sourceFile, earlier.sourceLine)} and ${where}: a media type has one comparator for the whole project`,
-      )
-    }
-    registry = { ...registry, comparators: [...registry.comparators, comparator] }
-  }
   const declared = new Map<string, ParameterTypeDefinition>()
   for (const definition of input.parameterTypes) {
     const { sourceFile, sourceLine, ...type } = definition
@@ -185,6 +170,21 @@ export function buildRegistry(input: {
     }
     declared.set(type.name, definition)
     registry = defineParameterType(registry, type)
+  }
+  for (const comparator of input.comparators ?? []) {
+    const where = at(comparator.sourceFile, comparator.sourceLine)
+    if (!isMediaTypePattern(comparator.mediaType)) {
+      throw new Error(
+        `comparator for "${comparator.mediaType}" at ${where}: a comparator is registered for a media type (image/png) or a whole type (image/*)`,
+      )
+    }
+    const earlier = registry.comparators.find((c) => c.mediaType === comparator.mediaType)
+    if (earlier) {
+      throw new Error(
+        `duplicate comparator for ${comparator.mediaType} at ${at(earlier.sourceFile, earlier.sourceLine)} and ${where}: a media type has one comparator for the whole project`,
+      )
+    }
+    registry = { ...registry, comparators: [...registry.comparators, comparator] }
   }
   for (const step of input.steps) {
     try {

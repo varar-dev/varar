@@ -1,6 +1,7 @@
 import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber-expressions'
 import type { Doc, Fence, Heading, Image, Table, TagComment } from './ast.ts'
-import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
+import { cellExtras, isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
+import { ComparatorError } from './comparator.ts'
 import type { DiagnosticCode, DiagnosticLevels, Severity } from './diagnostics.ts'
 import {
   collectExamples,
@@ -35,6 +36,9 @@ export type RegistryArtifact = {
   // Custom parameter types (name + source regexp). Empty until a bundle uses
   // defineParameterType — see the plan's deferred list.
   readonly parameterTypes: ReadonlyArray<{ readonly name: string; readonly regexp: string }>
+  // The media types a comparator is registered for (ADR 0023), sorted. Absent
+  // when the bundle registers none, which is every bundle but the image ones.
+  readonly comparators?: ReadonlyArray<string>
 }
 
 export type PlanArtifact = {
@@ -86,7 +90,24 @@ export type FailureArtifact =
         readonly expected: string
         readonly actual: string
         readonly span: Span
+        // As in the run result (ADR 0023): the media type when `actual` is the
+        // path of a file, and how the two sides differ.
+        readonly mediaType?: string
+        readonly difference?: {
+          readonly summary: string
+          readonly path?: string
+          readonly mediaType?: string
+        }
       }>
+    }
+  // The project's comparator wiring is wrong (ADR 0023): none registered, an
+  // image that is not a file in the project, an answer that is no answer. The
+  // words are Varar's own, so they are pinned.
+  | {
+      readonly kind: 'comparator'
+      readonly line: number
+      readonly anchor: Span
+      readonly message: string
     }
   | {
       readonly kind: 'return-shape'
@@ -212,6 +233,9 @@ export function toRegistryArtifact(
       parameterTypeNames: parameterTypeNames(s.compiled),
     })),
     parameterTypes: parameterTypes.map((p) => ({ name: p.name, regexp: p.regexp })),
+    ...(registry.comparators.length > 0
+      ? { comparators: registry.comparators.map((c) => c.mediaType).sort() }
+      : {}),
   }
 }
 
@@ -282,9 +306,12 @@ export function toFailureArtifact(error: unknown, matchSpan: Span): FailureArtif
         expected: c.expected.text,
         actual: c.actual.text,
         span: c.span,
+        ...cellExtras(c),
       })),
     }
   }
+  if (error instanceof ComparatorError)
+    return { kind: 'comparator', line, anchor, message: error.message }
   if (error instanceof ReturnShapeError)
     return { kind: 'return-shape', line, anchor, message: error.message }
   if (isUnexpectedPassError(error))

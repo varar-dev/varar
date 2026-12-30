@@ -1,0 +1,1005 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "The same picture",
+      "scopeStack": [
+        "Images",
+        "The same picture"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 11,
+        "endOffset": 325,
+        "startCol": 1,
+        "startLine": 9,
+        "startOffset": 257
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 9,
+            "endOffset": 274,
+            "startCol": 1,
+            "startLine": 9,
+            "startOffset": 257
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 9,
+              "endOffset": 274,
+              "startCol": 10,
+              "startLine": 9,
+              "startOffset": 266
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/circle.svg",
+            "span": {
+              "endCol": 28,
+              "endLine": 11,
+              "endOffset": 324,
+              "startCol": 11,
+              "startLine": 11,
+              "startOffset": 307
+            },
+            "target": "shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 9,
+            "endOffset": 295,
+            "startCol": 20,
+            "startLine": 9,
+            "startOffset": 276
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *square*. It looks like this:",
+      "name": "Another picture",
+      "scopeStack": [
+        "Images",
+        "Another picture"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 17,
+        "endOffset": 415,
+        "startCol": 1,
+        "startLine": 15,
+        "startOffset": 347
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*square*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 15,
+            "endOffset": 364,
+            "startCol": 1,
+            "startLine": 15,
+            "startOffset": 347
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 15,
+              "endOffset": 364,
+              "startCol": 10,
+              "startLine": 15,
+              "startOffset": 356
+            }
+          ],
+          "text": "I draw a *square*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/circle.svg",
+            "span": {
+              "endCol": 28,
+              "endLine": 17,
+              "endOffset": 414,
+              "startCol": 11,
+              "startLine": 17,
+              "startOffset": 397
+            },
+            "target": "shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 15,
+            "endOffset": 385,
+            "startCol": 20,
+            "startLine": 15,
+            "startOffset": 366
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *square*. As a bitmap it looks like this:",
+      "name": "A picture of the difference",
+      "scopeStack": [
+        "Images",
+        "A picture of the difference"
+      ],
+      "span": {
+        "endCol": 40,
+        "endLine": 23,
+        "endOffset": 540,
+        "startCol": 1,
+        "startLine": 21,
+        "startOffset": 449
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*square*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 21,
+            "endOffset": 466,
+            "startCol": 1,
+            "startLine": 21,
+            "startOffset": 449
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 21,
+              "endOffset": 466,
+              "startCol": 10,
+              "startLine": 21,
+              "startOffset": 458
+            }
+          ],
+          "text": "I draw a *square*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/png",
+            "path": "shapes/circle.png",
+            "span": {
+              "endCol": 28,
+              "endLine": 23,
+              "endOffset": 528,
+              "startCol": 11,
+              "startLine": 23,
+              "startOffset": 511
+            },
+            "target": "shapes/circle.png",
+            "title": "A circle"
+          },
+          "matchSpan": {
+            "endCol": 51,
+            "endLine": 21,
+            "endOffset": 499,
+            "startCol": 20,
+            "startLine": 21,
+            "startOffset": 468
+          },
+          "matchedExpression": "As a bitmap it looks like this:",
+          "paramSpans": [],
+          "text": "As a bitmap it looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *triangle*. It has 3 corners and looks like this:",
+      "name": "A number and a picture",
+      "scopeStack": [
+        "Images",
+        "A number and a picture"
+      ],
+      "span": {
+        "endCol": 37,
+        "endLine": 29,
+        "endOffset": 665,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 569
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*triangle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 27,
+            "endOffset": 588,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 569
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 20,
+              "endLine": 27,
+              "endOffset": 588,
+              "startCol": 10,
+              "startLine": 27,
+              "startOffset": 578
+            }
+          ],
+          "text": "I draw a *triangle*"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "image": {
+            "alt": "triangle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/a triangle.svg",
+            "span": {
+              "endCol": 35,
+              "endLine": 29,
+              "endOffset": 663,
+              "startCol": 14,
+              "startLine": 29,
+              "startOffset": 642
+            },
+            "target": "shapes/a triangle.svg"
+          },
+          "matchSpan": {
+            "endCol": 59,
+            "endLine": 27,
+            "endOffset": 627,
+            "startCol": 22,
+            "startLine": 27,
+            "startOffset": 590
+          },
+          "matchedExpression": "It has {int} corners and looks like this:",
+          "paramSpans": [
+            {
+              "endCol": 30,
+              "endLine": 27,
+              "endOffset": 598,
+              "startCol": 29,
+              "startLine": 27,
+              "startOffset": 597
+            }
+          ],
+          "text": "It has 3 corners and looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *square*. It has 3 corners and looks like this:",
+      "name": "A wrong number and a wrong picture",
+      "scopeStack": [
+        "Images",
+        "A wrong number and a wrong picture"
+      ],
+      "span": {
+        "endCol": 33,
+        "endLine": 35,
+        "endOffset": 796,
+        "startCol": 1,
+        "startLine": 33,
+        "startOffset": 706
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*square*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 33,
+            "endOffset": 723,
+            "startCol": 1,
+            "startLine": 33,
+            "startOffset": 706
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 33,
+              "endOffset": 723,
+              "startCol": 10,
+              "startLine": 33,
+              "startOffset": 715
+            }
+          ],
+          "text": "I draw a *square*"
+        },
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "3"
+            }
+          ],
+          "image": {
+            "alt": "triangle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/triangle.svg",
+            "span": {
+              "endCol": 32,
+              "endLine": 35,
+              "endOffset": 795,
+              "startCol": 13,
+              "startLine": 35,
+              "startOffset": 776
+            },
+            "target": "shapes/triangle.svg"
+          },
+          "matchSpan": {
+            "endCol": 57,
+            "endLine": 33,
+            "endOffset": 762,
+            "startCol": 20,
+            "startLine": 33,
+            "startOffset": 725
+          },
+          "matchedExpression": "It has {int} corners and looks like this:",
+          "paramSpans": [
+            {
+              "endCol": 28,
+              "endLine": 33,
+              "endOffset": 733,
+              "startCol": 27,
+              "startLine": 33,
+              "startOffset": 732
+            }
+          ],
+          "text": "It has 3 corners and looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I trace this:",
+      "name": "A picture as input",
+      "scopeStack": [
+        "Images",
+        "A picture as input"
+      ],
+      "span": {
+        "endCol": 33,
+        "endLine": 45,
+        "endOffset": 923,
+        "startCol": 1,
+        "startLine": 39,
+        "startOffset": 821
+      },
+      "steps": [
+        {
+          "args": [],
+          "image": {
+            "alt": "triangle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/triangle.svg",
+            "span": {
+              "endCol": 32,
+              "endLine": 41,
+              "endOffset": 867,
+              "startCol": 13,
+              "startLine": 41,
+              "startOffset": 848
+            },
+            "target": "shapes/triangle.svg"
+          },
+          "matchSpan": {
+            "endCol": 14,
+            "endLine": 39,
+            "endOffset": 834,
+            "startCol": 1,
+            "startLine": 39,
+            "startOffset": 821
+          },
+          "matchedExpression": "I trace this:",
+          "paramSpans": [],
+          "text": "I trace this:"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "triangle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/triangle.svg",
+            "span": {
+              "endCol": 32,
+              "endLine": 45,
+              "endOffset": 922,
+              "startCol": 13,
+              "startLine": 45,
+              "startOffset": 903
+            },
+            "target": "shapes/triangle.svg"
+          },
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 43,
+            "endOffset": 889,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 870
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. As a photo it looks like this:",
+      "name": "No comparator",
+      "scopeStack": [
+        "Images",
+        "No comparator"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 51,
+        "endOffset": 1022,
+        "startCol": 1,
+        "startLine": 49,
+        "startOffset": 943
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 49,
+            "endOffset": 960,
+            "startCol": 1,
+            "startLine": 49,
+            "startOffset": 943
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 49,
+              "endOffset": 960,
+              "startCol": 10,
+              "startLine": 49,
+              "startOffset": 952
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/jpeg",
+            "path": "shapes/circle.jpg",
+            "span": {
+              "endCol": 28,
+              "endLine": 51,
+              "endOffset": 1021,
+              "startCol": 11,
+              "startLine": 51,
+              "startOffset": 1004
+            },
+            "target": "shapes/circle.jpg"
+          },
+          "matchSpan": {
+            "endCol": 50,
+            "endLine": 49,
+            "endOffset": 992,
+            "startCol": 20,
+            "startLine": 49,
+            "startOffset": 962
+          },
+          "matchedExpression": "As a photo it looks like this:",
+          "paramSpans": [],
+          "text": "As a photo it looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "An extension that says nothing",
+      "scopeStack": [
+        "Images",
+        "An extension that says nothing"
+      ],
+      "span": {
+        "endCol": 31,
+        "endLine": 57,
+        "endOffset": 1129,
+        "startCol": 1,
+        "startLine": 55,
+        "startOffset": 1059
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 55,
+            "endOffset": 1076,
+            "startCol": 1,
+            "startLine": 55,
+            "startOffset": 1059
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 55,
+              "endOffset": 1076,
+              "startCol": 10,
+              "startLine": 55,
+              "startOffset": 1068
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "path": "shapes/circle.shape",
+            "span": {
+              "endCol": 30,
+              "endLine": 57,
+              "endOffset": 1128,
+              "startCol": 11,
+              "startLine": 57,
+              "startOffset": 1109
+            },
+            "target": "shapes/circle.shape"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 55,
+            "endOffset": 1097,
+            "startCol": 20,
+            "startLine": 55,
+            "startOffset": 1078
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "A picture on the web",
+      "scopeStack": [
+        "Images",
+        "A picture on the web"
+      ],
+      "span": {
+        "endCol": 49,
+        "endLine": 63,
+        "endOffset": 1244,
+        "startCol": 1,
+        "startLine": 61,
+        "startOffset": 1156
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 61,
+            "endOffset": 1173,
+            "startCol": 1,
+            "startLine": 61,
+            "startOffset": 1156
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 61,
+              "endOffset": 1173,
+              "startCol": 10,
+              "startLine": 61,
+              "startOffset": 1165
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "span": {
+              "endCol": 48,
+              "endLine": 63,
+              "endOffset": 1243,
+              "startCol": 11,
+              "startLine": 63,
+              "startOffset": 1206
+            },
+            "target": "https://example.com/shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 61,
+            "endOffset": 1194,
+            "startCol": 20,
+            "startLine": 61,
+            "startOffset": 1175
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "A picture from the root",
+      "scopeStack": [
+        "Images",
+        "A picture from the root"
+      ],
+      "span": {
+        "endCol": 30,
+        "endLine": 69,
+        "endOffset": 1343,
+        "startCol": 1,
+        "startLine": 67,
+        "startOffset": 1274
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 67,
+            "endOffset": 1291,
+            "startCol": 1,
+            "startLine": 67,
+            "startOffset": 1274
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 67,
+              "endOffset": 1291,
+              "startCol": 10,
+              "startLine": 67,
+              "startOffset": 1283
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "span": {
+              "endCol": 29,
+              "endLine": 69,
+              "endOffset": 1342,
+              "startCol": 11,
+              "startLine": 69,
+              "startOffset": 1324
+            },
+            "target": "/shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 67,
+            "endOffset": 1312,
+            "startCol": 20,
+            "startLine": 67,
+            "startOffset": 1293
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "A picture outside the project",
+      "scopeStack": [
+        "Images",
+        "A picture outside the project"
+      ],
+      "span": {
+        "endCol": 32,
+        "endLine": 75,
+        "endOffset": 1450,
+        "startCol": 1,
+        "startLine": 73,
+        "startOffset": 1379
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 73,
+            "endOffset": 1396,
+            "startCol": 1,
+            "startLine": 73,
+            "startOffset": 1379
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 73,
+              "endOffset": 1396,
+              "startCol": 10,
+              "startLine": 73,
+              "startOffset": 1388
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "path": "../shapes/circle.svg",
+            "span": {
+              "endCol": 31,
+              "endLine": 75,
+              "endOffset": 1449,
+              "startCol": 11,
+              "startLine": 75,
+              "startOffset": 1429
+            },
+            "target": "../shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 73,
+            "endOffset": 1417,
+            "startCol": 20,
+            "startLine": 73,
+            "startOffset": 1398
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. I forget what it looks like:",
+      "name": "Nothing returned",
+      "scopeStack": [
+        "Images",
+        "Nothing returned"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 81,
+        "endOffset": 1550,
+        "startCol": 1,
+        "startLine": 79,
+        "startOffset": 1473
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 79,
+            "endOffset": 1490,
+            "startCol": 1,
+            "startLine": 79,
+            "startOffset": 1473
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 79,
+              "endOffset": 1490,
+              "startCol": 10,
+              "startLine": 79,
+              "startOffset": 1482
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "circle",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/circle.svg",
+            "span": {
+              "endCol": 28,
+              "endLine": 81,
+              "endOffset": 1549,
+              "startCol": 11,
+              "startLine": 81,
+              "startOffset": 1532
+            },
+            "target": "shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 48,
+            "endLine": 79,
+            "endOffset": 1520,
+            "startCol": 20,
+            "startLine": 79,
+            "startOffset": 1492
+          },
+          "matchedExpression": "I forget what it looks like:",
+          "paramSpans": [],
+          "text": "I forget what it looks like:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this: ![circle](shapes/circle.svg)",
+      "name": "A picture in a sentence",
+      "scopeStack": [
+        "Images",
+        "A picture in a sentence"
+      ],
+      "span": {
+        "endCol": 29,
+        "endLine": 86,
+        "endOffset": 1647,
+        "startCol": 1,
+        "startLine": 85,
+        "startOffset": 1580
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 85,
+            "endOffset": 1597,
+            "startCol": 1,
+            "startLine": 85,
+            "startOffset": 1580
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 85,
+              "endOffset": 1597,
+              "startCol": 10,
+              "startLine": 85,
+              "startOffset": 1589
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 85,
+            "endOffset": 1618,
+            "startCol": 20,
+            "startLine": 85,
+            "startOffset": 1599
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    }
+  ]
+}

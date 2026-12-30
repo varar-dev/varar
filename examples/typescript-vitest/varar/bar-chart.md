@@ -6,4 +6,4 @@ compares no images itself.
 
 Sales were 3, 5 and 2. The chart looks like this:
 
-![Three blue bars, 3, 5 and 2 units tall](bar-chart.png)
+![Three blue bars, 3, 5 and 2 units tall](bar-chart.svg)

@@ -25,7 +25,7 @@ reads the same payload.
 
 ## The value every port builds
 
-Six examples, one per branch of the writer:
+Nine examples, one per branch of the writer:
 
 1. **passed** — no `failure` key at all.
 2. **failed with a mismatch** — `cells` and `anchor` both present, a `£` in the
@@ -45,6 +45,13 @@ Six examples, one per branch of the writer:
 7. **skipped** (ADR 0020) — the run picked a group this example is not in:
    `status: skipped`, with neither `failure` nor `releaseFailures`.
 
+8. **an image that differs, with a picture of the difference** (ADR 0023) —
+   the cell's `actual` is the path of the file the returned image was written
+   to, `mediaType` is present to say so, and `difference` holds a `summary` and
+   the `path` and `mediaType` of the picture.
+9. **an image that differs, with no picture** — `difference` holds a `summary`
+   alone; `path` and `mediaType` are absent from it, not `null`.
+
 The payload also carries the top-level `group` (ADR 0020): the group the run
 picked with `VARAR_GROUP`. A run that picked none has no `group` key, and
 writes to `.varar/<oath>.json`; a group run writes to
@@ -57,7 +64,9 @@ pinned here rather than left to each port. Numbers 5 and 6 are the reason for
 `version: 3`: a `failed` example without a `failure` is new, and a consumer
 that assumes one would drop the example. Number 7 and `group` arrived in the
 same unreleased version: a consumer that knows only `passed` and `failed`
-would misread a skipped example as one of them.
+would misread a skipped example as one of them. Numbers 8 and 9 add optional
+members to a cell and change nothing else, so the version stays 3: a consumer
+that does not know them shows the path where it showed a value.
 
 `stack` is fixed to `<stack>` here. On disk it is runtime-shaped (a V8 stack, a
 JVM trace, a rendered Rust location) and no consumer parses it — but it is part
@@ -68,4 +77,4 @@ of the payload, so the fixture carries it.
 TypeScript is the reference implementation: `expected.json` is what
 `JSON.stringify(results, null, 2) + "\n"` produces there. If the payload ever
 changes deliberately, change it in TypeScript first, regenerate, and let the
-other six ports go red until they follow.
+other ports go red until they follow.

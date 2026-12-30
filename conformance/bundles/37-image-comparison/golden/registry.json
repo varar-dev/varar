@@ -1,0 +1,41 @@
+{
+  "comparators": [
+    "image/png",
+    "image/svg+xml"
+  ],
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "I draw a {emph}",
+      "parameterTypeNames": [
+        "emph"
+      ]
+    },
+    {
+      "expression": "I trace this:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "It looks like this:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "As a bitmap it looks like this:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "As a photo it looks like this:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "It has {int} corners and looks like this:",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "I forget what it looks like:",
+      "parameterTypeNames": []
+    }
+  ]
+}

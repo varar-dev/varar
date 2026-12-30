@@ -1,24 +1,15 @@
-import { PNG } from 'pngjs'
-
 const BAR = 16
 const GAP = 8
 const UNIT = 8
-const BLUE = [38, 98, 168] as const
 
-// A bar per value, as the bytes of a PNG.
-export function barChart(values: ReadonlyArray<number>): Uint8Array {
+// A bar per value, as an SVG document.
+export function barChart(values: ReadonlyArray<number>): string {
   const width = GAP + values.length * (BAR + GAP)
   const height = GAP + Math.max(0, ...values) * UNIT + GAP
-  const png = new PNG({ width, height })
-  png.data.fill(255)
-  values.forEach((value, i) => {
-    const left = GAP + i * (BAR + GAP)
-    const top = height - GAP - value * UNIT
-    for (let y = top; y < height - GAP; y++) {
-      for (let x = left; x < left + BAR; x++) {
-        png.data.set(BLUE, (y * width + x) * 4)
-      }
-    }
+  const bars = values.map((value, i) => {
+    const x = GAP + i * (BAR + GAP)
+    const y = height - GAP - value * UNIT
+    return `  <rect x="${x}" y="${y}" width="${BAR}" height="${value * UNIT}" fill="#2662a8"/>\n`
   })
-  return PNG.sync.write(png)
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">\n${bars.join('')}</svg>\n`
 }

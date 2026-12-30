@@ -1,4 +1,4 @@
-import { type FileContent, isCellMismatchError } from './cell-diff.ts'
+import { cellExtras, type FileContent, isCellMismatchError, isFileContent } from './cell-diff.ts'
 import { readFailureAnchor, readFailureDocPath } from './failure-anchor.ts'
 import { isReleaseError, readReleaseFailures } from './release.ts'
 import type { CellFailure, ExampleResult, FailurePayload } from './result.ts'
@@ -26,17 +26,7 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
         from: c.span.startOffset,
         to: c.span.endOffset,
         actual: c.actual.text,
-        ...(isFileContent(c.actual.value) ? { mediaType: c.actual.value.mediaType } : {}),
-        ...(c.difference
-          ? {
-              difference: {
-                summary: c.difference.summary,
-                ...(c.difference.file
-                  ? { path: c.difference.file.path, mediaType: c.difference.file.mediaType }
-                  : {}),
-              },
-            }
-          : {}),
+        ...cellExtras(c),
       }))
     : undefined
 
@@ -59,13 +49,6 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
     ...(docPath !== undefined ? { docPath } : {}),
   }
 }
-
-const isFileContent = (value: unknown): value is FileContent =>
-  typeof value === 'object' &&
-  value !== null &&
-  typeof (value as FileContent).path === 'string' &&
-  typeof (value as FileContent).mediaType === 'string' &&
-  (value as FileContent).bytes instanceof Uint8Array
 
 // The files a failure produced (ADR 0023): a mismatched cell whose actual side
 // is a file, and a file that shows a difference. These are the paths

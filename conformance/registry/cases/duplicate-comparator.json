@@ -1,0 +1,17 @@
+{
+  "parameterTypes": [],
+  "steps": [],
+  "comparators": [
+    {
+      "mediaType": "image/png",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 3
+    },
+    {
+      "mediaType": "image/png",
+      "sourceFile": "varar/charts.steps",
+      "sourceLine": 5
+    }
+  ],
+  "error": "duplicate comparator for image/png at varar/images.steps:3 and varar/charts.steps:5: a media type has one comparator for the whole project"
+}

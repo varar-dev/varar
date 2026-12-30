@@ -1,0 +1,22 @@
+{
+  "parameterTypes": [],
+  "steps": [],
+  "comparators": [
+    {
+      "mediaType": "image/png",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 3
+    },
+    {
+      "mediaType": "image/*",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 9
+    },
+    {
+      "mediaType": "image/svg+xml",
+      "sourceFile": "varar/charts.steps",
+      "sourceLine": 4
+    }
+  ],
+  "error": null
+}

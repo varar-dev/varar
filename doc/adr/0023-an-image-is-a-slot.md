@@ -344,8 +344,14 @@ The TypeScript spike:
   resolves image paths against it to absolute paths, and the failing example
   writes the produced files (the bytes cannot cross to the reporter, whose
   channel is JSON).
-- **Dogfood**: `examples/typescript-vitest/varar/bar-chart.md`, with a PNG
-  comparator built on `pixelmatch` and `pngjs` in the project's own step files.
+- **Dogfood**: `examples/typescript-vitest/varar/bar-chart.md`, with an SVG
+  comparator in the project's own step files. The chart is an SVG so that every
+  port's example can draw the same file with string formatting and compare it
+  exactly: image libraries differ too much between languages for one PNG
+  baseline to mean the same thing in all of them.
+- **Corpora**: bundles `37-image-comparison` and `38-comparator-wildcard`, whose
+  comparators decode nothing and open nothing; `registry/cases/comparator-*` and
+  `duplicate-comparator*`; and two examples in `run-results/expected.json`.
 
 A plan artifact (`toPlanArtifact`) includes a step's `image` without the
 comparator, so a conformance bundle can pin the parsing and the resolution.

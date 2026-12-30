@@ -53,6 +53,39 @@ export type CellMismatch<T = unknown> = {
   readonly difference?: Difference
 }
 
+// A mismatched cell's wire extras, shared by the run result and the conformance
+// trace (ADR 0023): the media type when the actual side is a file — `actual` is
+// then its path — and how the two sides differ.
+export function cellExtras(c: CellMismatch): {
+  readonly mediaType?: string
+  readonly difference?: {
+    readonly summary: string
+    readonly path?: string
+    readonly mediaType?: string
+  }
+} {
+  return {
+    ...(isFileContent(c.actual.value) ? { mediaType: c.actual.value.mediaType } : {}),
+    ...(c.difference
+      ? {
+          difference: {
+            summary: c.difference.summary,
+            ...(c.difference.file
+              ? { path: c.difference.file.path, mediaType: c.difference.file.mediaType }
+              : {}),
+          },
+        }
+      : {}),
+  }
+}
+
+export const isFileContent = (value: unknown): value is FileContent =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as FileContent).path === 'string' &&
+  typeof (value as FileContent).mediaType === 'string' &&
+  (value as FileContent).bytes instanceof Uint8Array
+
 // A cell compared as text: both sides are the strings themselves.
 export function textMismatch(
   label: string,

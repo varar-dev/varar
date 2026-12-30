@@ -1,0 +1,12 @@
+{
+  "inexpressible": {
+    "java": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "kotlin": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "python": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "ruby": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "rust": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "csharp": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "go": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only",
+    "dart": "not ported yet: image blocks and comparators (ADR 0023) exist in TypeScript only"
+  }
+}
