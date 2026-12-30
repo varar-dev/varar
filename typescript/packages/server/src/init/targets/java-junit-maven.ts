@@ -2,7 +2,7 @@ import { commonSteps } from '../shared.ts'
 import type { InitPlan, InitStep, InitTarget, ProjectView } from '../types.ts'
 import { JAVA_STEPS, JAVA_STEPS_PATH, JUNIT_VERSION, javaSuite, STEPS_GLOB } from './jvm.ts'
 
-const SUREFIRE_VERSION = '3.6.1'
+const SUREFIRE_VERSION = '3.7.0'
 
 // One entry of <dependencies>, indented for a pom that indents by `unit`.
 function dependency(unit: string, artifact: readonly [string, string, string]): string {
