@@ -352,6 +352,11 @@ function imageReference(
       `${image.target} is not a file beside the oath: an image block's target must be a relative path, such as ./images/${image.target.slice(image.target.lastIndexOf('/') + 1) || 'welcome.png'}`,
     )
   }
+  if (image.path === '..' || image.path.startsWith('../')) {
+    throw new ComparatorError(
+      `${image.target} is outside the workspace: an image block's target must be a file inside it`,
+    )
+  }
   if (image.mediaType === undefined) {
     throw new ComparatorError(`cannot tell the media type of ${image.target} from its extension`)
   }

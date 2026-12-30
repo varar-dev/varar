@@ -128,6 +128,8 @@ export type PlannedStep = {
 export type PlannedImage = {
   readonly target: string
   // The file, from the workspace root: the target resolved against the oath.
+  // Starts with `../` when it climbs out of the workspace, which fails the
+  // step when it runs.
   readonly path?: string
   readonly mediaType?: string
   readonly alt: string

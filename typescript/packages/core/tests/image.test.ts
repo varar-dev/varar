@@ -242,6 +242,26 @@ test('a sensor before an image with no comparator registered fails, naming the m
   )
 })
 
+test('an image outside the workspace fails the step it follows', async () => {
+  const error = await run(
+    'The chart looks like this:\n\n![x](../../chart.png)\n',
+    [chart('x')],
+    [{ mediaType: 'image/png', compare: () => {} }],
+  )
+  expect(error).toBeInstanceOf(ComparatorError)
+  expect((error as Error).message).toBe(
+    "../../chart.png is outside the workspace: an image block's target must be a file inside it",
+  )
+  // Climbing is fine while it stays inside: varar/chart.md → chart.png.
+  expect(
+    await run(
+      'The chart looks like this:\n\n![x](../chart.png)\n',
+      [chart('x')],
+      [{ mediaType: 'image/png', compare: () => {} }],
+    ),
+  ).toBeUndefined()
+})
+
 test('an image whose extension says nothing fails the step it follows', async () => {
   const error = await run('The chart looks like this:\n\n![x](chart.xyz)\n', [chart('x')])
   expect(error).toBeInstanceOf(ComparatorError)

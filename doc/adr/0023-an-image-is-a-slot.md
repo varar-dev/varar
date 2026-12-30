@@ -88,9 +88,9 @@ comparator('image/png', async (expected, actual) => { … })
 
 ### The target is a file beside the oath
 
-An image block's target must be a **relative path to a file**, such as
-`./images/welcome.png` or `../shared/logo.png`. It is resolved against the
-oath's own location.
+An image block's target must be a **relative path to a file inside the
+workspace**, such as `./images/welcome.png` or `../shared/logo.png`. It is
+resolved against the oath's own location.
 
 - The image is versioned with the oath that shows it. The promise and the
   picture change in the same commit.
@@ -98,8 +98,14 @@ oath's own location.
 - A run needs no network, and never depends on what a server returns today.
 
 Anything else is an error that fails the step the image follows: a URL with a
-scheme (`https:`, `data:`, `file:`), a protocol-relative `//host/…`, and a path
-from the root (`/…`).
+scheme (`https:`, `data:`, `file:`), a protocol-relative `//host/…`, a path
+from the root (`/…`), and a relative path that climbs out of the workspace
+(`../../elsewhere.png` from an oath one directory down). A file outside the
+workspace is not in the repository the oath is in, or not reliably.
+
+An oath can itself sit above the workspace root (`docs` globs may reach
+`../shared/*.md`). An image beside such an oath is outside the workspace too,
+and is refused.
 
 ### The media type comes from the file name
 
@@ -296,7 +302,7 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
    duplicate and malformed keys, and the `artifacts` field in
    `run-results/expected.json`. They turn every other port red, so they land
    with the first second port, or with a per-port skip list.
-2. **Plan-time diagnostics.** "Not a relative file", "no comparator for this
+2. **Plan-time diagnostics.** "Not a file inside the workspace", "no comparator for this
    media type" and "unknown extension" are known when the oath is planned. As
    diagnostics the editor would show them without a run. The spike raises them
    when the step runs.
@@ -320,8 +326,6 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
 9. **Escaping.** A Markdown destination is a URL, so a file name with a space
    is written `<my chart.png>` or `my%20chart.png`. The spike handles the
    first and does not decode the second.
-10. **Above the workspace.** `../../elsewhere.png` can climb out of the
-    project. Allowed today, as it is for a reference block.
-11. **The other ports' API.** `comparator(media_type, fn)` in Python and Ruby
+10. **The other ports' API.** `comparator(media_type, fn)` in Python and Ruby
    is direct. Java and .NET need a functional interface and a value type for
    the answer; Rust and Go need a decision on what `actual: unknown` is.
