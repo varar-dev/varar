@@ -1,5 +1,18 @@
 {
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "example-without-sensor",
+      "severity": "warning",
+      "span": {
+        "endCol": 29,
+        "endLine": 92,
+        "endOffset": 1726,
+        "startCol": 1,
+        "startLine": 91,
+        "startOffset": 1679
+      }
+    }
+  ],
   "examples": [
     {
       "expectedOutcome": "pass",
@@ -232,6 +245,82 @@
     },
     {
       "expectedOutcome": "pass",
+      "key": "I draw a *circle*. It looks like this:",
+      "name": "Offsets count UTF-16 units",
+      "scopeStack": [
+        "Images",
+        "Offsets count UTF-16 units"
+      ],
+      "span": {
+        "endCol": 27,
+        "endLine": 29,
+        "endOffset": 639,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 573
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "emph",
+              "value": "*circle*"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 18,
+            "endLine": 27,
+            "endOffset": 590,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 573
+          },
+          "matchedExpression": "I draw a {emph}",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 27,
+              "endOffset": 590,
+              "startCol": 10,
+              "startLine": 27,
+              "startOffset": 582
+            }
+          ],
+          "text": "I draw a *circle*"
+        },
+        {
+          "args": [],
+          "image": {
+            "alt": "🔵 g",
+            "mediaType": "image/svg+xml",
+            "path": "shapes/circle.svg",
+            "span": {
+              "endCol": 26,
+              "endLine": 29,
+              "endOffset": 638,
+              "startCol": 9,
+              "startLine": 29,
+              "startOffset": 621
+            },
+            "target": "shapes/circle.svg"
+          },
+          "matchSpan": {
+            "endCol": 39,
+            "endLine": 27,
+            "endOffset": 611,
+            "startCol": 20,
+            "startLine": 27,
+            "startOffset": 592
+          },
+          "matchedExpression": "It looks like this:",
+          "paramSpans": [],
+          "text": "It looks like this:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
       "key": "I draw a *triangle*. It has 3 corners and looks like this:",
       "name": "A number and a picture",
       "scopeStack": [
@@ -240,11 +329,11 @@
       ],
       "span": {
         "endCol": 37,
-        "endLine": 29,
-        "endOffset": 665,
+        "endLine": 35,
+        "endOffset": 764,
         "startCol": 1,
-        "startLine": 27,
-        "startOffset": 569
+        "startLine": 33,
+        "startOffset": 668
       },
       "steps": [
         {
@@ -256,21 +345,21 @@
           ],
           "matchSpan": {
             "endCol": 20,
-            "endLine": 27,
-            "endOffset": 588,
+            "endLine": 33,
+            "endOffset": 687,
             "startCol": 1,
-            "startLine": 27,
-            "startOffset": 569
+            "startLine": 33,
+            "startOffset": 668
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 20,
-              "endLine": 27,
-              "endOffset": 588,
+              "endLine": 33,
+              "endOffset": 687,
               "startCol": 10,
-              "startLine": 27,
-              "startOffset": 578
+              "startLine": 33,
+              "startOffset": 677
             }
           ],
           "text": "I draw a *triangle*"
@@ -288,31 +377,31 @@
             "path": "shapes/a triangle.svg",
             "span": {
               "endCol": 35,
-              "endLine": 29,
-              "endOffset": 663,
+              "endLine": 35,
+              "endOffset": 762,
               "startCol": 14,
-              "startLine": 29,
-              "startOffset": 642
+              "startLine": 35,
+              "startOffset": 741
             },
             "target": "shapes/a triangle.svg"
           },
           "matchSpan": {
             "endCol": 59,
-            "endLine": 27,
-            "endOffset": 627,
+            "endLine": 33,
+            "endOffset": 726,
             "startCol": 22,
-            "startLine": 27,
-            "startOffset": 590
+            "startLine": 33,
+            "startOffset": 689
           },
           "matchedExpression": "It has {int} corners and looks like this:",
           "paramSpans": [
             {
               "endCol": 30,
-              "endLine": 27,
-              "endOffset": 598,
+              "endLine": 33,
+              "endOffset": 697,
               "startCol": 29,
-              "startLine": 27,
-              "startOffset": 597
+              "startLine": 33,
+              "startOffset": 696
             }
           ],
           "text": "It has 3 corners and looks like this:"
@@ -330,11 +419,11 @@
       ],
       "span": {
         "endCol": 33,
-        "endLine": 35,
-        "endOffset": 796,
+        "endLine": 41,
+        "endOffset": 895,
         "startCol": 1,
-        "startLine": 33,
-        "startOffset": 706
+        "startLine": 39,
+        "startOffset": 805
       },
       "steps": [
         {
@@ -346,21 +435,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 33,
-            "endOffset": 723,
+            "endLine": 39,
+            "endOffset": 822,
             "startCol": 1,
-            "startLine": 33,
-            "startOffset": 706
+            "startLine": 39,
+            "startOffset": 805
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 33,
-              "endOffset": 723,
+              "endLine": 39,
+              "endOffset": 822,
               "startCol": 10,
-              "startLine": 33,
-              "startOffset": 715
+              "startLine": 39,
+              "startOffset": 814
             }
           ],
           "text": "I draw a *square*"
@@ -378,31 +467,31 @@
             "path": "shapes/triangle.svg",
             "span": {
               "endCol": 32,
-              "endLine": 35,
-              "endOffset": 795,
+              "endLine": 41,
+              "endOffset": 894,
               "startCol": 13,
-              "startLine": 35,
-              "startOffset": 776
+              "startLine": 41,
+              "startOffset": 875
             },
             "target": "shapes/triangle.svg"
           },
           "matchSpan": {
             "endCol": 57,
-            "endLine": 33,
-            "endOffset": 762,
+            "endLine": 39,
+            "endOffset": 861,
             "startCol": 20,
-            "startLine": 33,
-            "startOffset": 725
+            "startLine": 39,
+            "startOffset": 824
           },
           "matchedExpression": "It has {int} corners and looks like this:",
           "paramSpans": [
             {
               "endCol": 28,
-              "endLine": 33,
-              "endOffset": 733,
+              "endLine": 39,
+              "endOffset": 832,
               "startCol": 27,
-              "startLine": 33,
-              "startOffset": 732
+              "startLine": 39,
+              "startOffset": 831
             }
           ],
           "text": "It has 3 corners and looks like this:"
@@ -420,11 +509,11 @@
       ],
       "span": {
         "endCol": 33,
-        "endLine": 45,
-        "endOffset": 923,
+        "endLine": 51,
+        "endOffset": 1022,
         "startCol": 1,
-        "startLine": 39,
-        "startOffset": 821
+        "startLine": 45,
+        "startOffset": 920
       },
       "steps": [
         {
@@ -435,21 +524,21 @@
             "path": "shapes/triangle.svg",
             "span": {
               "endCol": 32,
-              "endLine": 41,
-              "endOffset": 867,
+              "endLine": 47,
+              "endOffset": 966,
               "startCol": 13,
-              "startLine": 41,
-              "startOffset": 848
+              "startLine": 47,
+              "startOffset": 947
             },
             "target": "shapes/triangle.svg"
           },
           "matchSpan": {
             "endCol": 14,
-            "endLine": 39,
-            "endOffset": 834,
+            "endLine": 45,
+            "endOffset": 933,
             "startCol": 1,
-            "startLine": 39,
-            "startOffset": 821
+            "startLine": 45,
+            "startOffset": 920
           },
           "matchedExpression": "I trace this:",
           "paramSpans": [],
@@ -463,21 +552,21 @@
             "path": "shapes/triangle.svg",
             "span": {
               "endCol": 32,
-              "endLine": 45,
-              "endOffset": 922,
+              "endLine": 51,
+              "endOffset": 1021,
               "startCol": 13,
-              "startLine": 45,
-              "startOffset": 903
+              "startLine": 51,
+              "startOffset": 1002
             },
             "target": "shapes/triangle.svg"
           },
           "matchSpan": {
             "endCol": 20,
-            "endLine": 43,
-            "endOffset": 889,
+            "endLine": 49,
+            "endOffset": 988,
             "startCol": 1,
-            "startLine": 43,
-            "startOffset": 870
+            "startLine": 49,
+            "startOffset": 969
           },
           "matchedExpression": "It looks like this:",
           "paramSpans": [],
@@ -496,11 +585,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 51,
-        "endOffset": 1022,
+        "endLine": 57,
+        "endOffset": 1121,
         "startCol": 1,
-        "startLine": 49,
-        "startOffset": 943
+        "startLine": 55,
+        "startOffset": 1042
       },
       "steps": [
         {
@@ -512,21 +601,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 49,
-            "endOffset": 960,
+            "endLine": 55,
+            "endOffset": 1059,
             "startCol": 1,
-            "startLine": 49,
-            "startOffset": 943
+            "startLine": 55,
+            "startOffset": 1042
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 49,
-              "endOffset": 960,
+              "endLine": 55,
+              "endOffset": 1059,
               "startCol": 10,
-              "startLine": 49,
-              "startOffset": 952
+              "startLine": 55,
+              "startOffset": 1051
             }
           ],
           "text": "I draw a *circle*"
@@ -539,21 +628,21 @@
             "path": "shapes/circle.jpg",
             "span": {
               "endCol": 28,
-              "endLine": 51,
-              "endOffset": 1021,
+              "endLine": 57,
+              "endOffset": 1120,
               "startCol": 11,
-              "startLine": 51,
-              "startOffset": 1004
+              "startLine": 57,
+              "startOffset": 1103
             },
             "target": "shapes/circle.jpg"
           },
           "matchSpan": {
             "endCol": 50,
-            "endLine": 49,
-            "endOffset": 992,
+            "endLine": 55,
+            "endOffset": 1091,
             "startCol": 20,
-            "startLine": 49,
-            "startOffset": 962
+            "startLine": 55,
+            "startOffset": 1061
           },
           "matchedExpression": "As a photo it looks like this:",
           "paramSpans": [],
@@ -572,11 +661,11 @@
       ],
       "span": {
         "endCol": 31,
-        "endLine": 57,
-        "endOffset": 1129,
+        "endLine": 63,
+        "endOffset": 1228,
         "startCol": 1,
-        "startLine": 55,
-        "startOffset": 1059
+        "startLine": 61,
+        "startOffset": 1158
       },
       "steps": [
         {
@@ -588,21 +677,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 55,
-            "endOffset": 1076,
+            "endLine": 61,
+            "endOffset": 1175,
             "startCol": 1,
-            "startLine": 55,
-            "startOffset": 1059
+            "startLine": 61,
+            "startOffset": 1158
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 55,
-              "endOffset": 1076,
+              "endLine": 61,
+              "endOffset": 1175,
               "startCol": 10,
-              "startLine": 55,
-              "startOffset": 1068
+              "startLine": 61,
+              "startOffset": 1167
             }
           ],
           "text": "I draw a *circle*"
@@ -614,21 +703,21 @@
             "path": "shapes/circle.shape",
             "span": {
               "endCol": 30,
-              "endLine": 57,
-              "endOffset": 1128,
+              "endLine": 63,
+              "endOffset": 1227,
               "startCol": 11,
-              "startLine": 57,
-              "startOffset": 1109
+              "startLine": 63,
+              "startOffset": 1208
             },
             "target": "shapes/circle.shape"
           },
           "matchSpan": {
             "endCol": 39,
-            "endLine": 55,
-            "endOffset": 1097,
+            "endLine": 61,
+            "endOffset": 1196,
             "startCol": 20,
-            "startLine": 55,
-            "startOffset": 1078
+            "startLine": 61,
+            "startOffset": 1177
           },
           "matchedExpression": "It looks like this:",
           "paramSpans": [],
@@ -647,11 +736,11 @@
       ],
       "span": {
         "endCol": 49,
-        "endLine": 63,
-        "endOffset": 1244,
+        "endLine": 69,
+        "endOffset": 1343,
         "startCol": 1,
-        "startLine": 61,
-        "startOffset": 1156
+        "startLine": 67,
+        "startOffset": 1255
       },
       "steps": [
         {
@@ -663,21 +752,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 61,
-            "endOffset": 1173,
+            "endLine": 67,
+            "endOffset": 1272,
             "startCol": 1,
-            "startLine": 61,
-            "startOffset": 1156
+            "startLine": 67,
+            "startOffset": 1255
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 61,
-              "endOffset": 1173,
+              "endLine": 67,
+              "endOffset": 1272,
               "startCol": 10,
-              "startLine": 61,
-              "startOffset": 1165
+              "startLine": 67,
+              "startOffset": 1264
             }
           ],
           "text": "I draw a *circle*"
@@ -689,21 +778,21 @@
             "mediaType": "image/svg+xml",
             "span": {
               "endCol": 48,
-              "endLine": 63,
-              "endOffset": 1243,
+              "endLine": 69,
+              "endOffset": 1342,
               "startCol": 11,
-              "startLine": 63,
-              "startOffset": 1206
+              "startLine": 69,
+              "startOffset": 1305
             },
             "target": "https://example.com/shapes/circle.svg"
           },
           "matchSpan": {
             "endCol": 39,
-            "endLine": 61,
-            "endOffset": 1194,
+            "endLine": 67,
+            "endOffset": 1293,
             "startCol": 20,
-            "startLine": 61,
-            "startOffset": 1175
+            "startLine": 67,
+            "startOffset": 1274
           },
           "matchedExpression": "It looks like this:",
           "paramSpans": [],
@@ -722,11 +811,11 @@
       ],
       "span": {
         "endCol": 30,
-        "endLine": 69,
-        "endOffset": 1343,
+        "endLine": 75,
+        "endOffset": 1442,
         "startCol": 1,
-        "startLine": 67,
-        "startOffset": 1274
+        "startLine": 73,
+        "startOffset": 1373
       },
       "steps": [
         {
@@ -738,21 +827,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 67,
-            "endOffset": 1291,
+            "endLine": 73,
+            "endOffset": 1390,
             "startCol": 1,
-            "startLine": 67,
-            "startOffset": 1274
+            "startLine": 73,
+            "startOffset": 1373
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 67,
-              "endOffset": 1291,
+              "endLine": 73,
+              "endOffset": 1390,
               "startCol": 10,
-              "startLine": 67,
-              "startOffset": 1283
+              "startLine": 73,
+              "startOffset": 1382
             }
           ],
           "text": "I draw a *circle*"
@@ -764,21 +853,21 @@
             "mediaType": "image/svg+xml",
             "span": {
               "endCol": 29,
-              "endLine": 69,
-              "endOffset": 1342,
+              "endLine": 75,
+              "endOffset": 1441,
               "startCol": 11,
-              "startLine": 69,
-              "startOffset": 1324
+              "startLine": 75,
+              "startOffset": 1423
             },
             "target": "/shapes/circle.svg"
           },
           "matchSpan": {
             "endCol": 39,
-            "endLine": 67,
-            "endOffset": 1312,
+            "endLine": 73,
+            "endOffset": 1411,
             "startCol": 20,
-            "startLine": 67,
-            "startOffset": 1293
+            "startLine": 73,
+            "startOffset": 1392
           },
           "matchedExpression": "It looks like this:",
           "paramSpans": [],
@@ -797,11 +886,11 @@
       ],
       "span": {
         "endCol": 32,
-        "endLine": 75,
-        "endOffset": 1450,
+        "endLine": 81,
+        "endOffset": 1549,
         "startCol": 1,
-        "startLine": 73,
-        "startOffset": 1379
+        "startLine": 79,
+        "startOffset": 1478
       },
       "steps": [
         {
@@ -813,21 +902,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 73,
-            "endOffset": 1396,
+            "endLine": 79,
+            "endOffset": 1495,
             "startCol": 1,
-            "startLine": 73,
-            "startOffset": 1379
+            "startLine": 79,
+            "startOffset": 1478
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 73,
-              "endOffset": 1396,
+              "endLine": 79,
+              "endOffset": 1495,
               "startCol": 10,
-              "startLine": 73,
-              "startOffset": 1388
+              "startLine": 79,
+              "startOffset": 1487
             }
           ],
           "text": "I draw a *circle*"
@@ -840,21 +929,21 @@
             "path": "../shapes/circle.svg",
             "span": {
               "endCol": 31,
-              "endLine": 75,
-              "endOffset": 1449,
+              "endLine": 81,
+              "endOffset": 1548,
               "startCol": 11,
-              "startLine": 75,
-              "startOffset": 1429
+              "startLine": 81,
+              "startOffset": 1528
             },
             "target": "../shapes/circle.svg"
           },
           "matchSpan": {
             "endCol": 39,
-            "endLine": 73,
-            "endOffset": 1417,
+            "endLine": 79,
+            "endOffset": 1516,
             "startCol": 20,
-            "startLine": 73,
-            "startOffset": 1398
+            "startLine": 79,
+            "startOffset": 1497
           },
           "matchedExpression": "It looks like this:",
           "paramSpans": [],
@@ -873,11 +962,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 81,
-        "endOffset": 1550,
+        "endLine": 87,
+        "endOffset": 1649,
         "startCol": 1,
-        "startLine": 79,
-        "startOffset": 1473
+        "startLine": 85,
+        "startOffset": 1572
       },
       "steps": [
         {
@@ -889,21 +978,21 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 79,
-            "endOffset": 1490,
+            "endLine": 85,
+            "endOffset": 1589,
             "startCol": 1,
-            "startLine": 79,
-            "startOffset": 1473
+            "startLine": 85,
+            "startOffset": 1572
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 79,
-              "endOffset": 1490,
+              "endLine": 85,
+              "endOffset": 1589,
               "startCol": 10,
-              "startLine": 79,
-              "startOffset": 1482
+              "startLine": 85,
+              "startOffset": 1581
             }
           ],
           "text": "I draw a *circle*"
@@ -916,21 +1005,21 @@
             "path": "shapes/circle.svg",
             "span": {
               "endCol": 28,
-              "endLine": 81,
-              "endOffset": 1549,
+              "endLine": 87,
+              "endOffset": 1648,
               "startCol": 11,
-              "startLine": 81,
-              "startOffset": 1532
+              "startLine": 87,
+              "startOffset": 1631
             },
             "target": "shapes/circle.svg"
           },
           "matchSpan": {
             "endCol": 48,
-            "endLine": 79,
-            "endOffset": 1520,
+            "endLine": 85,
+            "endOffset": 1619,
             "startCol": 20,
-            "startLine": 79,
-            "startOffset": 1492
+            "startLine": 85,
+            "startOffset": 1591
           },
           "matchedExpression": "I forget what it looks like:",
           "paramSpans": [],
@@ -941,7 +1030,7 @@
     },
     {
       "expectedOutcome": "pass",
-      "key": "I draw a *circle*. It looks like this: ![circle](shapes/circle.svg)",
+      "key": "I draw a *circle*. ![circle](shapes/circle.svg)",
       "name": "A picture in a sentence",
       "scopeStack": [
         "Images",
@@ -949,11 +1038,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 86,
-        "endOffset": 1647,
+        "endLine": 92,
+        "endOffset": 1726,
         "startCol": 1,
-        "startLine": 85,
-        "startOffset": 1580
+        "startLine": 91,
+        "startOffset": 1679
       },
       "steps": [
         {
@@ -965,38 +1054,24 @@
           ],
           "matchSpan": {
             "endCol": 18,
-            "endLine": 85,
-            "endOffset": 1597,
+            "endLine": 91,
+            "endOffset": 1696,
             "startCol": 1,
-            "startLine": 85,
-            "startOffset": 1580
+            "startLine": 91,
+            "startOffset": 1679
           },
           "matchedExpression": "I draw a {emph}",
           "paramSpans": [
             {
               "endCol": 18,
-              "endLine": 85,
-              "endOffset": 1597,
+              "endLine": 91,
+              "endOffset": 1696,
               "startCol": 10,
-              "startLine": 85,
-              "startOffset": 1589
+              "startLine": 91,
+              "startOffset": 1688
             }
           ],
           "text": "I draw a *circle*"
-        },
-        {
-          "args": [],
-          "matchSpan": {
-            "endCol": 39,
-            "endLine": 85,
-            "endOffset": 1618,
-            "startCol": 20,
-            "startLine": 85,
-            "startOffset": 1599
-          },
-          "matchedExpression": "It looks like this:",
-          "paramSpans": [],
-          "text": "It looks like this:"
         }
       ],
       "tags": []

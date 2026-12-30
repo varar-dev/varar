@@ -266,7 +266,7 @@ test('a sensor before an image with no comparator registered fails, naming the m
   const error = await run(OATH, [sales, chart('x')])
   expect(error).toBeInstanceOf(ComparatorError)
   expect((error as Error).message).toBe(
-    "no comparator is registered for image/png (img/chart.png): Varar compares no images itself — register one with comparator('image/png', …)",
+    'no comparator is registered for image/png (img/chart.png): Varar compares no images itself, so the project registers one',
   )
 })
 

@@ -213,17 +213,74 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 569,
+              "sourceOffset": 573,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 39,
+            "endLine": 27,
+            "endOffset": 611,
+            "startCol": 1,
+            "startLine": 27,
+            "startOffset": 573
+          },
+          "text": "I draw a *circle*. It looks like this:"
+        },
+        {
+          "alt": "🔵 g",
+          "kind": "image",
+          "span": {
+            "endCol": 27,
+            "endLine": 29,
+            "endOffset": 639,
+            "startCol": 1,
+            "startLine": 29,
+            "startOffset": 613
+          },
+          "target": "shapes/circle.svg",
+          "targetSpan": {
+            "endCol": 26,
+            "endLine": 29,
+            "endOffset": 638,
+            "startCol": 9,
+            "startLine": 29,
+            "startOffset": 621
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Images",
+        "Offsets count UTF-16 units"
+      ],
+      "span": {
+        "endCol": 27,
+        "endLine": 29,
+        "endOffset": 639,
+        "startCol": 1,
+        "startLine": 27,
+        "startOffset": 573
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 668,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 59,
-            "endLine": 27,
-            "endOffset": 627,
+            "endLine": 33,
+            "endOffset": 726,
             "startCol": 1,
-            "startLine": 27,
-            "startOffset": 569
+            "startLine": 33,
+            "startOffset": 668
           },
           "text": "I draw a *triangle*. It has 3 corners and looks like this:"
         },
@@ -232,20 +289,20 @@
           "kind": "image",
           "span": {
             "endCol": 37,
-            "endLine": 29,
-            "endOffset": 665,
+            "endLine": 35,
+            "endOffset": 764,
             "startCol": 1,
-            "startLine": 29,
-            "startOffset": 629
+            "startLine": 35,
+            "startOffset": 728
           },
           "target": "shapes/a triangle.svg",
           "targetSpan": {
             "endCol": 35,
-            "endLine": 29,
-            "endOffset": 663,
+            "endLine": 35,
+            "endOffset": 762,
             "startCol": 14,
-            "startLine": 29,
-            "startOffset": 642
+            "startLine": 35,
+            "startOffset": 741
           }
         }
       ],
@@ -256,11 +313,11 @@
       ],
       "span": {
         "endCol": 37,
-        "endLine": 29,
-        "endOffset": 665,
+        "endLine": 35,
+        "endOffset": 764,
         "startCol": 1,
-        "startLine": 27,
-        "startOffset": 569
+        "startLine": 33,
+        "startOffset": 668
       },
       "tags": []
     },
@@ -270,17 +327,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 706,
+              "sourceOffset": 805,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 57,
-            "endLine": 33,
-            "endOffset": 762,
+            "endLine": 39,
+            "endOffset": 861,
             "startCol": 1,
-            "startLine": 33,
-            "startOffset": 706
+            "startLine": 39,
+            "startOffset": 805
           },
           "text": "I draw a *square*. It has 3 corners and looks like this:"
         },
@@ -289,20 +346,20 @@
           "kind": "image",
           "span": {
             "endCol": 33,
-            "endLine": 35,
-            "endOffset": 796,
+            "endLine": 41,
+            "endOffset": 895,
             "startCol": 1,
-            "startLine": 35,
-            "startOffset": 764
+            "startLine": 41,
+            "startOffset": 863
           },
           "target": "shapes/triangle.svg",
           "targetSpan": {
             "endCol": 32,
-            "endLine": 35,
-            "endOffset": 795,
+            "endLine": 41,
+            "endOffset": 894,
             "startCol": 13,
-            "startLine": 35,
-            "startOffset": 776
+            "startLine": 41,
+            "startOffset": 875
           }
         }
       ],
@@ -313,11 +370,11 @@
       ],
       "span": {
         "endCol": 33,
-        "endLine": 35,
-        "endOffset": 796,
+        "endLine": 41,
+        "endOffset": 895,
         "startCol": 1,
-        "startLine": 33,
-        "startOffset": 706
+        "startLine": 39,
+        "startOffset": 805
       },
       "tags": []
     },
@@ -327,17 +384,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 821,
+              "sourceOffset": 920,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 14,
-            "endLine": 39,
-            "endOffset": 834,
+            "endLine": 45,
+            "endOffset": 933,
             "startCol": 1,
-            "startLine": 39,
-            "startOffset": 821
+            "startLine": 45,
+            "startOffset": 920
           },
           "text": "I trace this:"
         },
@@ -346,20 +403,20 @@
           "kind": "image",
           "span": {
             "endCol": 33,
-            "endLine": 41,
-            "endOffset": 868,
+            "endLine": 47,
+            "endOffset": 967,
             "startCol": 1,
-            "startLine": 41,
-            "startOffset": 836
+            "startLine": 47,
+            "startOffset": 935
           },
           "target": "shapes/triangle.svg",
           "targetSpan": {
             "endCol": 32,
-            "endLine": 41,
-            "endOffset": 867,
+            "endLine": 47,
+            "endOffset": 966,
             "startCol": 13,
-            "startLine": 41,
-            "startOffset": 848
+            "startLine": 47,
+            "startOffset": 947
           }
         }
       ],
@@ -370,11 +427,11 @@
       ],
       "span": {
         "endCol": 33,
-        "endLine": 41,
-        "endOffset": 868,
+        "endLine": 47,
+        "endOffset": 967,
         "startCol": 1,
-        "startLine": 39,
-        "startOffset": 821
+        "startLine": 45,
+        "startOffset": 920
       },
       "tags": []
     },
@@ -384,17 +441,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 870,
+              "sourceOffset": 969,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 20,
-            "endLine": 43,
-            "endOffset": 889,
+            "endLine": 49,
+            "endOffset": 988,
             "startCol": 1,
-            "startLine": 43,
-            "startOffset": 870
+            "startLine": 49,
+            "startOffset": 969
           },
           "text": "It looks like this:"
         },
@@ -403,20 +460,20 @@
           "kind": "image",
           "span": {
             "endCol": 33,
-            "endLine": 45,
-            "endOffset": 923,
+            "endLine": 51,
+            "endOffset": 1022,
             "startCol": 1,
-            "startLine": 45,
-            "startOffset": 891
+            "startLine": 51,
+            "startOffset": 990
           },
           "target": "shapes/triangle.svg",
           "targetSpan": {
             "endCol": 32,
-            "endLine": 45,
-            "endOffset": 922,
+            "endLine": 51,
+            "endOffset": 1021,
             "startCol": 13,
-            "startLine": 45,
-            "startOffset": 903
+            "startLine": 51,
+            "startOffset": 1002
           }
         }
       ],
@@ -427,11 +484,11 @@
       ],
       "span": {
         "endCol": 33,
-        "endLine": 45,
-        "endOffset": 923,
+        "endLine": 51,
+        "endOffset": 1022,
         "startCol": 1,
-        "startLine": 43,
-        "startOffset": 870
+        "startLine": 49,
+        "startOffset": 969
       },
       "tags": []
     },
@@ -441,17 +498,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 943,
+              "sourceOffset": 1042,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 50,
-            "endLine": 49,
-            "endOffset": 992,
+            "endLine": 55,
+            "endOffset": 1091,
             "startCol": 1,
-            "startLine": 49,
-            "startOffset": 943
+            "startLine": 55,
+            "startOffset": 1042
           },
           "text": "I draw a *circle*. As a photo it looks like this:"
         },
@@ -460,20 +517,20 @@
           "kind": "image",
           "span": {
             "endCol": 29,
-            "endLine": 51,
-            "endOffset": 1022,
+            "endLine": 57,
+            "endOffset": 1121,
             "startCol": 1,
-            "startLine": 51,
-            "startOffset": 994
+            "startLine": 57,
+            "startOffset": 1093
           },
           "target": "shapes/circle.jpg",
           "targetSpan": {
             "endCol": 28,
-            "endLine": 51,
-            "endOffset": 1021,
+            "endLine": 57,
+            "endOffset": 1120,
             "startCol": 11,
-            "startLine": 51,
-            "startOffset": 1004
+            "startLine": 57,
+            "startOffset": 1103
           }
         }
       ],
@@ -484,11 +541,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 51,
-        "endOffset": 1022,
+        "endLine": 57,
+        "endOffset": 1121,
         "startCol": 1,
-        "startLine": 49,
-        "startOffset": 943
+        "startLine": 55,
+        "startOffset": 1042
       },
       "tags": []
     },
@@ -498,17 +555,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1059,
+              "sourceOffset": 1158,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 39,
-            "endLine": 55,
-            "endOffset": 1097,
+            "endLine": 61,
+            "endOffset": 1196,
             "startCol": 1,
-            "startLine": 55,
-            "startOffset": 1059
+            "startLine": 61,
+            "startOffset": 1158
           },
           "text": "I draw a *circle*. It looks like this:"
         },
@@ -517,20 +574,20 @@
           "kind": "image",
           "span": {
             "endCol": 31,
-            "endLine": 57,
-            "endOffset": 1129,
+            "endLine": 63,
+            "endOffset": 1228,
             "startCol": 1,
-            "startLine": 57,
-            "startOffset": 1099
+            "startLine": 63,
+            "startOffset": 1198
           },
           "target": "shapes/circle.shape",
           "targetSpan": {
             "endCol": 30,
-            "endLine": 57,
-            "endOffset": 1128,
+            "endLine": 63,
+            "endOffset": 1227,
             "startCol": 11,
-            "startLine": 57,
-            "startOffset": 1109
+            "startLine": 63,
+            "startOffset": 1208
           }
         }
       ],
@@ -541,11 +598,11 @@
       ],
       "span": {
         "endCol": 31,
-        "endLine": 57,
-        "endOffset": 1129,
+        "endLine": 63,
+        "endOffset": 1228,
         "startCol": 1,
-        "startLine": 55,
-        "startOffset": 1059
+        "startLine": 61,
+        "startOffset": 1158
       },
       "tags": []
     },
@@ -555,17 +612,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1156,
+              "sourceOffset": 1255,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 39,
-            "endLine": 61,
-            "endOffset": 1194,
+            "endLine": 67,
+            "endOffset": 1293,
             "startCol": 1,
-            "startLine": 61,
-            "startOffset": 1156
+            "startLine": 67,
+            "startOffset": 1255
           },
           "text": "I draw a *circle*. It looks like this:"
         },
@@ -574,20 +631,20 @@
           "kind": "image",
           "span": {
             "endCol": 49,
-            "endLine": 63,
-            "endOffset": 1244,
+            "endLine": 69,
+            "endOffset": 1343,
             "startCol": 1,
-            "startLine": 63,
-            "startOffset": 1196
+            "startLine": 69,
+            "startOffset": 1295
           },
           "target": "https://example.com/shapes/circle.svg",
           "targetSpan": {
             "endCol": 48,
-            "endLine": 63,
-            "endOffset": 1243,
+            "endLine": 69,
+            "endOffset": 1342,
             "startCol": 11,
-            "startLine": 63,
-            "startOffset": 1206
+            "startLine": 69,
+            "startOffset": 1305
           }
         }
       ],
@@ -598,11 +655,11 @@
       ],
       "span": {
         "endCol": 49,
-        "endLine": 63,
-        "endOffset": 1244,
+        "endLine": 69,
+        "endOffset": 1343,
         "startCol": 1,
-        "startLine": 61,
-        "startOffset": 1156
+        "startLine": 67,
+        "startOffset": 1255
       },
       "tags": []
     },
@@ -612,17 +669,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1274,
+              "sourceOffset": 1373,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 39,
-            "endLine": 67,
-            "endOffset": 1312,
+            "endLine": 73,
+            "endOffset": 1411,
             "startCol": 1,
-            "startLine": 67,
-            "startOffset": 1274
+            "startLine": 73,
+            "startOffset": 1373
           },
           "text": "I draw a *circle*. It looks like this:"
         },
@@ -631,20 +688,20 @@
           "kind": "image",
           "span": {
             "endCol": 30,
-            "endLine": 69,
-            "endOffset": 1343,
+            "endLine": 75,
+            "endOffset": 1442,
             "startCol": 1,
-            "startLine": 69,
-            "startOffset": 1314
+            "startLine": 75,
+            "startOffset": 1413
           },
           "target": "/shapes/circle.svg",
           "targetSpan": {
             "endCol": 29,
-            "endLine": 69,
-            "endOffset": 1342,
+            "endLine": 75,
+            "endOffset": 1441,
             "startCol": 11,
-            "startLine": 69,
-            "startOffset": 1324
+            "startLine": 75,
+            "startOffset": 1423
           }
         }
       ],
@@ -655,11 +712,11 @@
       ],
       "span": {
         "endCol": 30,
-        "endLine": 69,
-        "endOffset": 1343,
+        "endLine": 75,
+        "endOffset": 1442,
         "startCol": 1,
-        "startLine": 67,
-        "startOffset": 1274
+        "startLine": 73,
+        "startOffset": 1373
       },
       "tags": []
     },
@@ -669,17 +726,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1379,
+              "sourceOffset": 1478,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 39,
-            "endLine": 73,
-            "endOffset": 1417,
+            "endLine": 79,
+            "endOffset": 1516,
             "startCol": 1,
-            "startLine": 73,
-            "startOffset": 1379
+            "startLine": 79,
+            "startOffset": 1478
           },
           "text": "I draw a *circle*. It looks like this:"
         },
@@ -688,20 +745,20 @@
           "kind": "image",
           "span": {
             "endCol": 32,
-            "endLine": 75,
-            "endOffset": 1450,
+            "endLine": 81,
+            "endOffset": 1549,
             "startCol": 1,
-            "startLine": 75,
-            "startOffset": 1419
+            "startLine": 81,
+            "startOffset": 1518
           },
           "target": "../shapes/circle.svg",
           "targetSpan": {
             "endCol": 31,
-            "endLine": 75,
-            "endOffset": 1449,
+            "endLine": 81,
+            "endOffset": 1548,
             "startCol": 11,
-            "startLine": 75,
-            "startOffset": 1429
+            "startLine": 81,
+            "startOffset": 1528
           }
         }
       ],
@@ -712,11 +769,11 @@
       ],
       "span": {
         "endCol": 32,
-        "endLine": 75,
-        "endOffset": 1450,
+        "endLine": 81,
+        "endOffset": 1549,
         "startCol": 1,
-        "startLine": 73,
-        "startOffset": 1379
+        "startLine": 79,
+        "startOffset": 1478
       },
       "tags": []
     },
@@ -726,17 +783,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1473,
+              "sourceOffset": 1572,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 48,
-            "endLine": 79,
-            "endOffset": 1520,
+            "endLine": 85,
+            "endOffset": 1619,
             "startCol": 1,
-            "startLine": 79,
-            "startOffset": 1473
+            "startLine": 85,
+            "startOffset": 1572
           },
           "text": "I draw a *circle*. I forget what it looks like:"
         },
@@ -745,20 +802,20 @@
           "kind": "image",
           "span": {
             "endCol": 29,
-            "endLine": 81,
-            "endOffset": 1550,
+            "endLine": 87,
+            "endOffset": 1649,
             "startCol": 1,
-            "startLine": 81,
-            "startOffset": 1522
+            "startLine": 87,
+            "startOffset": 1621
           },
           "target": "shapes/circle.svg",
           "targetSpan": {
             "endCol": 28,
-            "endLine": 81,
-            "endOffset": 1549,
+            "endLine": 87,
+            "endOffset": 1648,
             "startCol": 11,
-            "startLine": 81,
-            "startOffset": 1532
+            "startLine": 87,
+            "startOffset": 1631
           }
         }
       ],
@@ -769,11 +826,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 81,
-        "endOffset": 1550,
+        "endLine": 87,
+        "endOffset": 1649,
         "startCol": 1,
-        "startLine": 79,
-        "startOffset": 1473
+        "startLine": 85,
+        "startOffset": 1572
       },
       "tags": []
     },
@@ -783,19 +840,19 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1580,
+              "sourceOffset": 1679,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 29,
-            "endLine": 86,
-            "endOffset": 1647,
+            "endLine": 92,
+            "endOffset": 1726,
             "startCol": 1,
-            "startLine": 85,
-            "startOffset": 1580
+            "startLine": 91,
+            "startOffset": 1679
           },
-          "text": "I draw a *circle*. It looks like this:\n![circle](shapes/circle.svg)"
+          "text": "I draw a *circle*.\n![circle](shapes/circle.svg)"
         }
       ],
       "precededByDelimiter": true,
@@ -805,11 +862,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 86,
-        "endOffset": 1647,
+        "endLine": 92,
+        "endOffset": 1726,
         "startCol": 1,
-        "startLine": 85,
-        "startOffset": 1580
+        "startLine": 91,
+        "startOffset": 1679
       },
       "tags": []
     },
@@ -819,17 +876,17 @@
           "kind": "paragraph",
           "segmentMap": [
             {
-              "sourceOffset": 1675,
+              "sourceOffset": 1754,
               "textOffset": 0
             }
           ],
           "span": {
             "endCol": 38,
-            "endLine": 90,
-            "endOffset": 1712,
+            "endLine": 96,
+            "endOffset": 1791,
             "startCol": 1,
-            "startLine": 90,
-            "startOffset": 1675
+            "startLine": 96,
+            "startOffset": 1754
           },
           "text": "Some circles are rounder than others."
         },
@@ -838,20 +895,20 @@
           "kind": "image",
           "span": {
             "endCol": 29,
-            "endLine": 92,
-            "endOffset": 1742,
+            "endLine": 98,
+            "endOffset": 1821,
             "startCol": 1,
-            "startLine": 92,
-            "startOffset": 1714
+            "startLine": 98,
+            "startOffset": 1793
           },
           "target": "shapes/circle.svg",
           "targetSpan": {
             "endCol": 28,
-            "endLine": 92,
-            "endOffset": 1741,
+            "endLine": 98,
+            "endOffset": 1820,
             "startCol": 11,
-            "startLine": 92,
-            "startOffset": 1724
+            "startLine": 98,
+            "startOffset": 1803
           }
         }
       ],
@@ -862,11 +919,11 @@
       ],
       "span": {
         "endCol": 29,
-        "endLine": 92,
-        "endOffset": 1742,
+        "endLine": 98,
+        "endOffset": 1821,
         "startCol": 1,
-        "startLine": 90,
-        "startOffset": 1675
+        "startLine": 96,
+        "startOffset": 1754
       },
       "tags": []
     }
@@ -928,12 +985,25 @@
       "kind": "heading",
       "level": 2,
       "span": {
-        "endCol": 26,
+        "endCol": 30,
         "endLine": 25,
-        "endOffset": 567,
+        "endOffset": 571,
         "startCol": 1,
         "startLine": 25,
         "startOffset": 542
+      },
+      "text": "Offsets count UTF-16 units"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 26,
+        "endLine": 31,
+        "endOffset": 666,
+        "startCol": 1,
+        "startLine": 31,
+        "startOffset": 641
       },
       "text": "A number and a picture"
     },
@@ -942,11 +1012,11 @@
       "level": 2,
       "span": {
         "endCol": 38,
-        "endLine": 31,
-        "endOffset": 704,
+        "endLine": 37,
+        "endOffset": 803,
         "startCol": 1,
-        "startLine": 31,
-        "startOffset": 667
+        "startLine": 37,
+        "startOffset": 766
       },
       "text": "A wrong number and a wrong picture"
     },
@@ -955,11 +1025,11 @@
       "level": 2,
       "span": {
         "endCol": 22,
-        "endLine": 37,
-        "endOffset": 819,
+        "endLine": 43,
+        "endOffset": 918,
         "startCol": 1,
-        "startLine": 37,
-        "startOffset": 798
+        "startLine": 43,
+        "startOffset": 897
       },
       "text": "A picture as input"
     },
@@ -968,11 +1038,11 @@
       "level": 2,
       "span": {
         "endCol": 17,
-        "endLine": 47,
-        "endOffset": 941,
+        "endLine": 53,
+        "endOffset": 1040,
         "startCol": 1,
-        "startLine": 47,
-        "startOffset": 925
+        "startLine": 53,
+        "startOffset": 1024
       },
       "text": "No comparator"
     },
@@ -981,11 +1051,11 @@
       "level": 2,
       "span": {
         "endCol": 34,
-        "endLine": 53,
-        "endOffset": 1057,
+        "endLine": 59,
+        "endOffset": 1156,
         "startCol": 1,
-        "startLine": 53,
-        "startOffset": 1024
+        "startLine": 59,
+        "startOffset": 1123
       },
       "text": "An extension that says nothing"
     },
@@ -994,11 +1064,11 @@
       "level": 2,
       "span": {
         "endCol": 24,
-        "endLine": 59,
-        "endOffset": 1154,
+        "endLine": 65,
+        "endOffset": 1253,
         "startCol": 1,
-        "startLine": 59,
-        "startOffset": 1131
+        "startLine": 65,
+        "startOffset": 1230
       },
       "text": "A picture on the web"
     },
@@ -1007,11 +1077,11 @@
       "level": 2,
       "span": {
         "endCol": 27,
-        "endLine": 65,
-        "endOffset": 1272,
+        "endLine": 71,
+        "endOffset": 1371,
         "startCol": 1,
-        "startLine": 65,
-        "startOffset": 1246
+        "startLine": 71,
+        "startOffset": 1345
       },
       "text": "A picture from the root"
     },
@@ -1020,11 +1090,11 @@
       "level": 2,
       "span": {
         "endCol": 33,
-        "endLine": 71,
-        "endOffset": 1377,
+        "endLine": 77,
+        "endOffset": 1476,
         "startCol": 1,
-        "startLine": 71,
-        "startOffset": 1345
+        "startLine": 77,
+        "startOffset": 1444
       },
       "text": "A picture outside the project"
     },
@@ -1033,11 +1103,11 @@
       "level": 2,
       "span": {
         "endCol": 20,
-        "endLine": 77,
-        "endOffset": 1471,
+        "endLine": 83,
+        "endOffset": 1570,
         "startCol": 1,
-        "startLine": 77,
-        "startOffset": 1452
+        "startLine": 83,
+        "startOffset": 1551
       },
       "text": "Nothing returned"
     },
@@ -1046,11 +1116,11 @@
       "level": 2,
       "span": {
         "endCol": 27,
-        "endLine": 83,
-        "endOffset": 1578,
+        "endLine": 89,
+        "endOffset": 1677,
         "startCol": 1,
-        "startLine": 83,
-        "startOffset": 1552
+        "startLine": 89,
+        "startOffset": 1651
       },
       "text": "A picture in a sentence"
     },
@@ -1059,11 +1129,11 @@
       "level": 2,
       "span": {
         "endCol": 25,
-        "endLine": 88,
-        "endOffset": 1673,
+        "endLine": 94,
+        "endOffset": 1752,
         "startCol": 1,
-        "startLine": 88,
-        "startOffset": 1649
+        "startLine": 94,
+        "startOffset": 1728
       },
       "text": "A picture after prose"
     },
@@ -1072,11 +1142,11 @@
       "level": 2,
       "span": {
         "endCol": 29,
-        "endLine": 94,
-        "endOffset": 1772,
+        "endLine": 100,
+        "endOffset": 1851,
         "startCol": 1,
-        "startLine": 94,
-        "startOffset": 1744
+        "startLine": 100,
+        "startOffset": 1823
       },
       "text": "A picture after a heading"
     }
@@ -1087,20 +1157,20 @@
       "kind": "image",
       "span": {
         "endCol": 29,
-        "endLine": 96,
-        "endOffset": 1802,
+        "endLine": 102,
+        "endOffset": 1881,
         "startCol": 1,
-        "startLine": 96,
-        "startOffset": 1774
+        "startLine": 102,
+        "startOffset": 1853
       },
       "target": "shapes/circle.svg",
       "targetSpan": {
         "endCol": 28,
-        "endLine": 96,
-        "endOffset": 1801,
+        "endLine": 102,
+        "endOffset": 1880,
         "startCol": 11,
-        "startLine": 96,
-        "startOffset": 1784
+        "startLine": 102,
+        "startOffset": 1863
       }
     }
   ],

@@ -121,7 +121,7 @@ export async function compareImage(
 ): Promise<CellMismatch<ImageFile> | null> {
   if (!comparator) {
     throw new ComparatorError(
-      `no comparator is registered for ${expected.mediaType} (${expected.target}): Varar compares no images itself — register one with comparator('${expected.mediaType}', …)`,
+      `no comparator is registered for ${expected.mediaType} (${expected.target}): Varar compares no images itself, so the project registers one`,
     )
   }
   const mismatch = await comparator.compare(expected, returned)

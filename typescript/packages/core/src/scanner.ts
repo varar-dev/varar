@@ -248,14 +248,19 @@ function imageOf(lineStarts: LineIndex, paragraph: Block): Block | undefined {
   if (!m) return undefined
   const written = m[2] ?? ''
   const target = written.startsWith('<') ? written.slice(1, -1) : written
+  // `![` + alt + `](` come before the destination, so a search from there
+  // cannot land on the same text inside the alt.
+  const alt = m[1] ?? ''
   const start =
-    paragraph.span.startOffset + paragraph.text.indexOf(text) + text.indexOf(written, m[1]?.length)
+    paragraph.span.startOffset +
+    paragraph.text.indexOf(text) +
+    text.indexOf(written, alt.length + 4)
   const targetStart = written.startsWith('<') ? start + 1 : start
   const title = m[3] ?? m[4]
   return {
     kind: 'image',
     span: paragraph.span,
-    alt: m[1] ?? '',
+    alt,
     target,
     targetSpan: spanAt(lineStarts, targetStart, targetStart + target.length),
     ...(title !== undefined ? { title } : {}),

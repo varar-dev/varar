@@ -22,6 +22,12 @@ I draw a *square*. As a bitmap it looks like this:
 
 ![circle](shapes/circle.png "A circle")
 
+## Offsets count UTF-16 units
+
+I draw a *circle*. It looks like this:
+
+![🔵 g](shapes/circle.svg)
+
 ## A number and a picture
 
 I draw a *triangle*. It has 3 corners and looks like this:
@@ -82,7 +88,7 @@ I draw a *circle*. I forget what it looks like:
 
 ## A picture in a sentence
 
-I draw a *circle*. It looks like this:
+I draw a *circle*.
 ![circle](shapes/circle.svg)
 
 ## A picture after prose

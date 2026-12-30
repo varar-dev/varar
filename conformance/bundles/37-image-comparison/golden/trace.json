@@ -151,6 +151,66 @@
       ]
     },
     {
+      "name": "Offsets count UTF-16 units",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Offsets count UTF-16 units",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Offsets count UTF-16 units",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Offsets count UTF-16 units",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Offsets count UTF-16 units",
+          "failure": {
+            "anchor": {
+              "endCol": 26,
+              "endLine": 29,
+              "endOffset": 638,
+              "startCol": 9,
+              "startLine": 29,
+              "startOffset": 621
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/29-actual.svg",
+                "difference": {
+                  "summary": "a circle, not a 🔵 g"
+                },
+                "expected": "shapes/circle.svg",
+                "label": "image",
+                "mediaType": "image/svg+xml",
+                "span": {
+                  "endCol": 26,
+                  "endLine": 29,
+                  "endOffset": 638,
+                  "startCol": 9,
+                  "startLine": 29,
+                  "startOffset": 621
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 27,
+            "message": "image: expected shapes/circle.svg but was .varar/artifacts/example.md/29-actual.svg (a circle, not a 🔵 g)"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
       "name": "A number and a picture",
       "outcome": "pass",
       "steps": [
@@ -202,11 +262,11 @@
           "failure": {
             "anchor": {
               "endCol": 28,
-              "endLine": 33,
-              "endOffset": 733,
+              "endLine": 39,
+              "endOffset": 832,
               "startCol": 27,
-              "startLine": 33,
-              "startOffset": 732
+              "startLine": 39,
+              "startOffset": 831
             },
             "cells": [
               {
@@ -215,16 +275,16 @@
                 "label": "cell 1",
                 "span": {
                   "endCol": 28,
-                  "endLine": 33,
-                  "endOffset": 733,
+                  "endLine": 39,
+                  "endOffset": 832,
                   "startCol": 27,
-                  "startLine": 33,
-                  "startOffset": 732
+                  "startLine": 39,
+                  "startOffset": 831
                 }
               }
             ],
             "kind": "cell-mismatch",
-            "line": 33,
+            "line": 39,
             "message": "cell 1: expected 3 but was 4"
           },
           "matchedExpression": "It has {int} corners and looks like this:",
@@ -286,15 +346,15 @@
           "failure": {
             "anchor": {
               "endCol": 50,
-              "endLine": 49,
-              "endOffset": 992,
+              "endLine": 55,
+              "endOffset": 1091,
               "startCol": 20,
-              "startLine": 49,
-              "startOffset": 962
+              "startLine": 55,
+              "startOffset": 1061
             },
             "kind": "comparator",
-            "line": 49,
-            "message": "no comparator is registered for image/jpeg (shapes/circle.jpg): Varar compares no images itself — register one with comparator('image/jpeg', …)"
+            "line": 55,
+            "message": "no comparator is registered for image/jpeg (shapes/circle.jpg): Varar compares no images itself, so the project registers one"
           },
           "matchedExpression": "As a photo it looks like this:",
           "ordinal": 2,
@@ -327,14 +387,14 @@
           "failure": {
             "anchor": {
               "endCol": 39,
-              "endLine": 55,
-              "endOffset": 1097,
+              "endLine": 61,
+              "endOffset": 1196,
               "startCol": 20,
-              "startLine": 55,
-              "startOffset": 1078
+              "startLine": 61,
+              "startOffset": 1177
             },
             "kind": "comparator",
-            "line": 55,
+            "line": 61,
             "message": "cannot tell the media type of shapes/circle.shape from its extension"
           },
           "matchedExpression": "It looks like this:",
@@ -368,14 +428,14 @@
           "failure": {
             "anchor": {
               "endCol": 39,
-              "endLine": 61,
-              "endOffset": 1194,
+              "endLine": 67,
+              "endOffset": 1293,
               "startCol": 20,
-              "startLine": 61,
-              "startOffset": 1175
+              "startLine": 67,
+              "startOffset": 1274
             },
             "kind": "comparator",
-            "line": 61,
+            "line": 67,
             "message": "https://example.com/shapes/circle.svg is not a file beside the oath: an image block's target must be a relative path, such as ./images/circle.svg"
           },
           "matchedExpression": "It looks like this:",
@@ -409,14 +469,14 @@
           "failure": {
             "anchor": {
               "endCol": 39,
-              "endLine": 67,
-              "endOffset": 1312,
+              "endLine": 73,
+              "endOffset": 1411,
               "startCol": 20,
-              "startLine": 67,
-              "startOffset": 1293
+              "startLine": 73,
+              "startOffset": 1392
             },
             "kind": "comparator",
-            "line": 67,
+            "line": 73,
             "message": "/shapes/circle.svg is not a file beside the oath: an image block's target must be a relative path, such as ./images/circle.svg"
           },
           "matchedExpression": "It looks like this:",
@@ -450,14 +510,14 @@
           "failure": {
             "anchor": {
               "endCol": 39,
-              "endLine": 73,
-              "endOffset": 1417,
+              "endLine": 79,
+              "endOffset": 1516,
               "startCol": 20,
-              "startLine": 73,
-              "startOffset": 1398
+              "startLine": 79,
+              "startOffset": 1497
             },
             "kind": "comparator",
-            "line": 73,
+            "line": 79,
             "message": "../shapes/circle.svg is outside the project: an image block's target must be a file beside varar.config.json or below it"
           },
           "matchedExpression": "It looks like this:",
@@ -491,14 +551,14 @@
           "failure": {
             "anchor": {
               "endCol": 48,
-              "endLine": 79,
-              "endOffset": 1520,
+              "endLine": 85,
+              "endOffset": 1619,
               "startCol": 20,
-              "startLine": 79,
-              "startOffset": 1492
+              "startLine": 85,
+              "startOffset": 1591
             },
             "kind": "return-shape",
-            "line": 79,
+            "line": 85,
             "message": "a sensor with 1 slot(s) must return one value per slot, got nothing"
           },
           "matchedExpression": "I forget what it looks like:",
@@ -510,7 +570,7 @@
     },
     {
       "name": "A picture in a sentence",
-      "outcome": "fail",
+      "outcome": "pass",
       "steps": [
         {
           "contextKey": {
@@ -522,30 +582,6 @@
           "ordinal": 1,
           "outcome": "pass",
           "stepText": "I draw a *circle*"
-        },
-        {
-          "contextKey": {
-            "exampleName": "A picture in a sentence",
-            "stepFile": "shapes.steps"
-          },
-          "exampleName": "A picture in a sentence",
-          "failure": {
-            "anchor": {
-              "endCol": 39,
-              "endLine": 85,
-              "endOffset": 1618,
-              "startCol": 20,
-              "startLine": 85,
-              "startOffset": 1599
-            },
-            "kind": "return-shape",
-            "line": 85,
-            "message": "this sensor has no parameters, data table or doc string — nothing to compare a return value against (throw to fail, return nothing to pass)"
-          },
-          "matchedExpression": "It looks like this:",
-          "ordinal": 2,
-          "outcome": "fail",
-          "stepText": "It looks like this:"
         }
       ]
     }
