@@ -5,47 +5,50 @@ namespace Varar.Core;
 public static class ParamDiff
 {
     /// <summary>
-    /// Compare a sensor's returned inline actuals against the captured arguments. Port of
-    /// <c>param-diff.ts</c>: <paramref name="sourceTexts"/> supplies the diff's expected display and
-    /// <paramref name="formats"/> renders the actual side (document notation) when present.
+    /// Compare a sensor's returned inline actuals against the captured arguments, answering the
+    /// cells that differ. Port of <c>param-diff.ts</c>: <paramref name="sourceTexts"/> supplies the
+    /// expected side's text and <paramref name="formats"/> renders the actual side (document
+    /// notation) when present.
     /// </summary>
-    public static ImmutableArray<CellDiff> CompareParams(
+    public static ImmutableArray<CellMismatch> CompareParams(
         IReadOnlyList<Value> returned,
         ImmutableArray<Value> expected,
         ImmutableArray<Span> paramSpans,
         IReadOnlyList<string> sourceTexts,
         ImmutableArray<ParameterFormat?> formats)
     {
-        var diffs = ImmutableArray.CreateBuilder<CellDiff>();
+        var mismatches = ImmutableArray.CreateBuilder<CellMismatch>();
         for (int i = 0; i < expected.Length; i++)
         {
-            bool ok = returned[i].Equals(expected[i]);
+            if (returned[i].Equals(expected[i]))
+            {
+                continue;
+            }
+
             var format = i < formats.Length ? formats[i] : null;
-            var (actualText, viaFormat) = RenderParamValue(returned[i], format);
-            var expectedText = i < sourceTexts.Count
-                ? sourceTexts[i]
-                : RenderParamValue(expected[i], format).Text;
-            diffs.Add(new CellDiff(
+            var expectedSide = i < sourceTexts.Count
+                ? new Side(expected[i], sourceTexts[i])
+                : ParamSide(expected[i], format);
+            mismatches.Add(new CellMismatch(
                 $"cell {i + 1}",
                 paramSpans[i],
-                expectedText,
-                actualText,
-                ok,
-                expected[i],
-                returned[i],
-                viaFormat));
+                expectedSide,
+                ParamSide(returned[i], format)));
         }
 
-        return diffs.ToImmutable();
+        return mismatches.ToImmutable();
     }
 
-    private static (string Text, bool ViaFormat) RenderParamValue(Value value, ParameterFormat? format)
+    // One side of a parameter mismatch. The parameter type's format wins when it has one (document
+    // notation — the only rendering conformance can pin), then the shared rendering, marked as a
+    // fallback.
+    private static Side ParamSide(Value value, ParameterFormat? format)
     {
         if (format is not null)
         {
             try
             {
-                return (format(value), true);
+                return new Side(value, format(value));
             }
             catch
             {
@@ -53,6 +56,6 @@ public static class ParamDiff
             }
         }
 
-        return (CellDiffs.RenderCellValue(value), false);
+        return new Side(value, CellDiffs.RenderCellValue(value), Fallback: true);
     }
 }

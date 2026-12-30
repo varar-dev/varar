@@ -28,10 +28,7 @@ public static class Failures
         ImmutableArray<CellFailure>? cells = null;
         if (error is CellMismatchError mismatch)
         {
-            var failing = mismatch.Cells
-                .Where(c => !c.Ok)
-                .Select(c => new CellFailure(c.Span.StartOffset, c.Span.EndOffset, c.Actual))
-                .ToImmutableArray();
+            var failing = mismatch.Cells.Select(CellFailureOf).ToImmutableArray();
             if (failing.Length > 0)
             {
                 cells = failing;
@@ -47,6 +44,48 @@ public static class Failures
             // The failing step may have been spliced in from another oath (ADR 0016); every offset
             // above is then relative to THAT document.
             DocPath: FailureAnchor.AttachedDocPath(error));
+    }
+
+    /// <summary>
+    /// One mismatched cell as the run result has it. When the actual side is a file (ADR 0023),
+    /// <c>Actual</c> is its path and <c>MediaType</c> what it is; <c>Difference</c> is how the two
+    /// sides differ.
+    /// </summary>
+    public static CellFailure CellFailureOf(CellMismatch cell) => new(
+        cell.Span.StartOffset,
+        cell.Span.EndOffset,
+        cell.Actual.Text,
+        cell.ActualFile?.MediaType,
+        cell.Difference is null
+            ? null
+            : new CellDifference(cell.Difference.Summary, cell.Difference.File?.Path, cell.Difference.File?.MediaType));
+
+    /// <summary>
+    /// The files a failure produced (ADR 0023): each mismatched image's actual side, and the
+    /// picture of its difference when there is one. The shell writes them, relative to the project.
+    /// </summary>
+    public static ImmutableArray<FileContent> ProducedFiles(Exception? error)
+    {
+        if (error is not CellMismatchError mismatch)
+        {
+            return [];
+        }
+
+        var files = ImmutableArray.CreateBuilder<FileContent>();
+        foreach (var cell in mismatch.Cells)
+        {
+            if (cell.ActualFile is { } actual)
+            {
+                files.Add(actual);
+            }
+
+            if (cell.Difference?.File is { } difference)
+            {
+                files.Add(difference);
+            }
+        }
+
+        return files.ToImmutable();
     }
 
     /// <summary>

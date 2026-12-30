@@ -48,10 +48,18 @@ public static class Runner
 
     /// <summary>
     /// Run a single example by index, releasing its states when it ends (ADR 0021); returns what
-    /// the example reports (null = pass) — see <see cref="Execute.RunExample(ExecutionPlan, PlannedExample, ExampleContexts, List{StepObservation})"/>.
+    /// the example reports (null = pass) — see <see cref="Execute.RunExample(ExecutionPlan, PlannedExample, ExampleContexts, List{StepObservation}, Func{string, string})"/>.
     /// </summary>
-    public static Exception? RunExample(ExecutionPlan plan, ExampleContexts contexts, int index) =>
-        Execute.RunExample(plan, plan.Examples[index], contexts, []);
+    /// <param name="root">The project's directory, the one <c>varar.config.json</c> is in: an image
+    /// block's file (ADR 0023) is resolved against it, so the project's comparator gets a path it
+    /// can open. Null leaves the path as planned, relative to the project.</param>
+    public static Exception? RunExample(ExecutionPlan plan, ExampleContexts contexts, int index, string? root = null) =>
+        Execute.RunExample(
+            plan,
+            plan.Examples[index],
+            contexts,
+            [],
+            root is null ? null : path => Path.Combine(root, path.Replace('/', Path.DirectorySeparatorChar)));
 
     /// <summary>
     /// Build a registry by folding every <c>static void Register(Steps)</c> in the assembly. The
@@ -101,15 +109,12 @@ public static class Runner
         {
             case CellMismatchError cm:
                 var lines = new List<string> { $"Cell mismatch in {path}:" };
-                var failing = cm.Cells.Where(c => !c.Ok).ToList();
-                if (failing.Count == 0)
+                foreach (var cell in cm.Cells)
                 {
-                    lines.Add("  (no failing cells)");
-                }
-
-                foreach (var cell in failing)
-                {
-                    lines.Add($"  line {cell.Span.StartLine} | column '{cell.Column}' — expected: \"{cell.Expected}\", actual: \"{cell.Actual}\"");
+                    var difference = cell.Difference is null ? string.Empty : $" ({cell.Difference.Summary})";
+                    lines.Add(
+                        $"  line {cell.Span.StartLine} | {cell.Label} — expected: \"{cell.Expected.Text}\", " +
+                        $"actual: \"{cell.Actual.Text}\"{difference}");
                 }
 
                 return string.Join("\n", lines);

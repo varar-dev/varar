@@ -88,6 +88,46 @@ public class RunResultsWireTests
 
             // Not in the group the run picked (ADR 0020): it did not run, so it has no failure.
             new ExampleResult("Lea borrowed *Persuasion*", ExampleStatus.Skipped, [31, 32]),
+
+            // An image that differs (ADR 0023): the cell's actual side is a file the run produced,
+            // and so is the picture of the difference.
+            new ExampleResult(
+                "The reading room looks like this",
+                ExampleStatus.Failed,
+                [35, 37],
+                new ExampleFailure(
+                    35,
+                    "image: expected varar/images/reading-room.png but was " +
+                    ".varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)",
+                    "<stack>",
+                    ImmutableArray.Create(new CellFailure(
+                        120,
+                        162,
+                        ".varar/artifacts/varar/library.md/37-actual.png",
+                        "image/png",
+                        new CellDifference(
+                            "128 of 4480 pixels differ",
+                            ".varar/artifacts/varar/library.md/37-difference.png",
+                            "image/png"))),
+                    new AnchorRange(120, 162))),
+
+            // A difference in words alone.
+            new ExampleResult(
+                "The floor plan looks like this",
+                ExampleStatus.Failed,
+                [41, 43],
+                new ExampleFailure(
+                    41,
+                    "image: expected varar/images/floor-plan.svg but was " +
+                    ".varar/artifacts/varar/library.md/43-actual.svg (the files differ)",
+                    "<stack>",
+                    ImmutableArray.Create(new CellFailure(
+                        200,
+                        240,
+                        ".varar/artifacts/varar/library.md/43-actual.svg",
+                        "image/svg+xml",
+                        new CellDifference("the files differ"))),
+                    new AnchorRange(200, 240))),
         ],
         [new ReferencedDocument("varar/shared/loans.md", "fnv1a:2f0e1d3c")],
         "browser");

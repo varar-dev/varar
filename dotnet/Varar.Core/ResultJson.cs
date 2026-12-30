@@ -118,6 +118,29 @@ public static class ResultJson
                 writer.WriteNumber("from", cell.From);
                 writer.WriteNumber("to", cell.To);
                 writer.WriteString("actual", cell.Actual);
+                // Present only when the actual side is a file (ADR 0023).
+                if (cell.MediaType is not null)
+                {
+                    writer.WriteString("mediaType", cell.MediaType);
+                }
+
+                if (cell.Difference is { } difference)
+                {
+                    writer.WriteStartObject("difference");
+                    writer.WriteString("summary", difference.Summary);
+                    if (difference.Path is not null)
+                    {
+                        writer.WriteString("path", difference.Path);
+                    }
+
+                    if (difference.MediaType is not null)
+                    {
+                        writer.WriteString("mediaType", difference.MediaType);
+                    }
+
+                    writer.WriteEndObject();
+                }
+
                 writer.WriteEndObject();
             }
 

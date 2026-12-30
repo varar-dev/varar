@@ -173,10 +173,10 @@ public class RunnerTests
     {
         var span = new Span(0, 2, 3, 1, 3, 3);
         var error = new CellMismatchError(ImmutableArray.Create(
-            new CellDiff("score", span, "10", "99", false)));
+            CellMismatch.OfText("score", span, "10", "99")));
         var rendered = Runner.Runner.RenderFailure(error, "w.md");
         Assert.Contains("Cell mismatch in w.md", rendered);
-        Assert.Contains("column 'score'", rendered);
+        Assert.Contains("| score —", rendered);
         Assert.Contains("expected: \"10\"", rendered);
         Assert.Contains("actual: \"99\"", rendered);
     }

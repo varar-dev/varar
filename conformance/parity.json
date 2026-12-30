@@ -186,7 +186,8 @@
         "python": "comparator.py",
         "go": "comparator.go",
         "ruby": "comparator.rb",
-        "dart": "comparator.dart"
+        "dart": "comparator.dart",
+        "dotnet": "Comparator.cs"
       }
     },
     {

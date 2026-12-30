@@ -106,7 +106,7 @@ public static partial class Reference_
     private static string NormalizeSlug(string s) =>
         NotSlug().Replace(s.Trim().ToLowerInvariant(), string.Empty).Replace(' ', '-');
 
-    private static string DirnamePosix(string path)
+    internal static string DirnamePosix(string path)
     {
         var i = path.LastIndexOf('/');
         return i == -1 ? string.Empty : path[..i];

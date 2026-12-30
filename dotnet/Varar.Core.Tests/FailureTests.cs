@@ -51,12 +51,11 @@ public class FailureTests
     }
 
     [Fact]
-    public void OnlyTheFailingCellsAreExtracted()
+    public void TheMismatchedCellsAreExtracted()
     {
         const string source = "a | 5 |";
         var cells = ImmutableArray.Create(
-            new CellDiff("n", Span.FromOffsets(source, 4, 5), "5", "4", false),
-            new CellDiff("ok", Span.FromOffsets(source, 0, 1), "a", "a", true));
+            CellMismatch.OfText("n", Span.FromOffsets(source, 4, 5), "5", "4"));
         var f = Failures.ToFailure(new CellMismatchError(cells), "oath.md", 3);
         Assert.NotNull(f.Cells);
         Assert.Equal(new CellFailure(4, 5, "4"), Assert.Single(f.Cells!.Value));
