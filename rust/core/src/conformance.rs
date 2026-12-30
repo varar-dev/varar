@@ -3,8 +3,8 @@
 //! Covers all four projections (var-doc, registry, plan, trace).
 
 use crate::ast::{
-    Block, Blockquote, Comment, Doc, Example, Fence, Heading, Image, ListItem, Paragraph, Row,
-    SegmentOffset, Table, TableOrFence, TagComment, TagTarget, ThematicBreak,
+    Attachment, Block, Blockquote, Comment, Doc, Example, Fence, Heading, Image, ListItem,
+    Paragraph, Row, SegmentOffset, Table, TagComment, TagTarget, ThematicBreak,
 };
 use crate::diagnostics::{Diagnostic, DiagnosticLevels, Severity};
 use crate::error::{StepError, StepFailure};
@@ -51,10 +51,7 @@ pub fn to_doc_artifact(doc: &Doc) -> Value {
     obj(vec![
         ("path", Value::from(doc.path.as_str())),
         ("examples", Value::List(doc.examples.iter().map(example).collect())),
-        (
-            "orphanAttachments",
-            Value::List(doc.orphan_attachments.iter().map(table_or_fence).collect()),
-        ),
+        ("orphanAttachments", Value::List(doc.orphan_attachments.iter().map(attachment).collect())),
         ("headings", Value::List(doc.headings.iter().map(heading).collect())),
         // The tag comments and what each tags (ADR 0020). Pinned so a port that
         // parses comments but attaches tags differently goes red.
@@ -194,11 +191,11 @@ fn block(b: &Block) -> Value {
     }
 }
 
-fn table_or_fence(tf: &TableOrFence) -> Value {
+fn attachment(tf: &Attachment) -> Value {
     match tf {
-        TableOrFence::Table(t) => table(t),
-        TableOrFence::Fence(f) => fence(f),
-        TableOrFence::Image(i) => image(i),
+        Attachment::Table(t) => table(t),
+        Attachment::Fence(f) => fence(f),
+        Attachment::Image(i) => image(i),
     }
 }
 

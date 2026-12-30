@@ -179,7 +179,7 @@ impl Block {
 /// The block kinds that may appear as a [`Doc`] orphan attachment: a table, a
 /// fence, or an image block (ADR 0023) that no step claimed.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TableOrFence {
+pub enum Attachment {
     Table(Table),
     Fence(Fence),
     Image(Image),
@@ -211,7 +211,7 @@ pub struct Doc {
     pub path: String,
     pub source: String,
     pub examples: Vec<Example>,
-    pub orphan_attachments: Vec<TableOrFence>,
+    pub orphan_attachments: Vec<Attachment>,
     /// Every heading in the document, in source order — the same nodes the
     /// scanner produced. The planner reads them to tell whether a reference
     /// anchor names exactly one section (ADR 0016).

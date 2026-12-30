@@ -1,7 +1,7 @@
 //! Groups the flat scanner output into [`Example`]s, tracking a heading scope
 //! stack — port of `structurer.ts` / `Structurer.java`.
 
-use crate::ast::{Block, Doc, Example, Heading, TableOrFence, TagComment, TagTarget};
+use crate::ast::{Attachment, Block, Doc, Example, Heading, TagComment, TagTarget};
 use crate::span::{SourceIndex, Span};
 use regex::Regex;
 use std::collections::BTreeSet;
@@ -73,7 +73,7 @@ struct Scope {
 /// [`structure`] with the [`SourceIndex`] of `source` already built.
 pub fn structure_indexed(path: &str, source: &str, blocks: Vec<Block>, index: &SourceIndex) -> Doc {
     let mut examples: Vec<Example> = Vec::new();
-    let mut orphan_attachments: Vec<TableOrFence> = Vec::new();
+    let mut orphan_attachments: Vec<Attachment> = Vec::new();
     let mut headings: Vec<Heading> = Vec::new();
     let mut scope_stack: Vec<Scope> = Vec::new();
     let mut tag_comments: Vec<TagComment> = Vec::new();
@@ -157,9 +157,9 @@ pub fn structure_indexed(path: &str, source: &str, blocks: Vec<Block>, index: &S
                     examples[idx].body.push(block);
                 } else {
                     orphan_attachments.push(match block {
-                        Block::Table(t) => TableOrFence::Table(t),
-                        Block::Fence(f) => TableOrFence::Fence(f),
-                        Block::Image(i) => TableOrFence::Image(i),
+                        Block::Table(t) => Attachment::Table(t),
+                        Block::Fence(f) => Attachment::Fence(f),
+                        Block::Image(i) => Attachment::Image(i),
                         _ => unreachable!(),
                     });
                 }

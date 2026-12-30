@@ -5,8 +5,8 @@
 //! are dropped: the Rust enums *are* the compiler-enforced closed sets.
 
 use varar_core::ast::{
-    Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset,
-    Table, TableOrFence, ThematicBreak,
+    Attachment, Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row,
+    SegmentOffset, Table, ThematicBreak,
 };
 use varar_core::span::Span;
 
@@ -177,7 +177,7 @@ fn doc_exposes_fields() {
         preceded_by_delimiter: true,
         tags: vec![],
     };
-    let orphan = TableOrFence::Fence(Fence {
+    let orphan = Attachment::Fence(Fence {
         span: SPAN,
         info: String::new(),
         body: String::new(),
