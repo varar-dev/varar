@@ -60,6 +60,18 @@ export type Fence = {
   readonly bodySpan: Span
 }
 
+// An image block (ADR 0023): a paragraph that is nothing but one Markdown
+// image, `![alt](target "title")`. It attaches to the step before it the way a
+// table or a doc string does. `target` is the link destination as written.
+export type Image = {
+  readonly kind: 'image'
+  readonly span: Span
+  readonly alt: string
+  readonly target: string
+  readonly targetSpan: Span
+  readonly title?: string
+}
+
 export type ThematicBreak = {
   readonly kind: 'thematic_break'
   readonly span: Span
@@ -82,6 +94,7 @@ export type Block =
   | Blockquote
   | Table
   | Fence
+  | Image
   | ThematicBreak
   | Comment
 
@@ -105,7 +118,7 @@ export type Example = {
   readonly scopeStack: ReadonlyArray<string>
   readonly span: Span
   // Always non-empty. First entry is the candidate primary block
-  // (paragraph / list_item / blockquote). Any trailing tables or fences are
+  // (paragraph / list_item / blockquote). Any trailing tables, fences or images are
   // appended by the structurer so the planner can attach them to the last
   // matched step.
   readonly body: ReadonlyArray<Block>
@@ -125,7 +138,7 @@ export type Doc = {
   readonly path: string
   readonly source: string
   readonly examples: ReadonlyArray<Example>
-  readonly orphanAttachments: ReadonlyArray<Table | Fence>
+  readonly orphanAttachments: ReadonlyArray<Table | Fence | Image>
   // Every heading in the document, in order: the outline a reference block's
   // anchor is resolved against (ADR 0016). Candidates still carry the chain
   // above them in `scopeStack`; this is the list itself, so the planner can

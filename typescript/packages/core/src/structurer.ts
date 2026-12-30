@@ -1,4 +1,4 @@
-import type { Block, Doc, Example, Fence, Heading, Table, TagComment } from './ast.ts'
+import type { Block, Doc, Example, Fence, Heading, Image, Table, TagComment } from './ast.ts'
 
 import { type LineIndex, lineIndex, type Span, spanAt } from './span.ts'
 
@@ -29,7 +29,7 @@ function union(...lists: ReadonlyArray<ReadonlyArray<string>>): ReadonlyArray<st
 // markers: they wrap whatever candidate blocks fall under them into nested
 // `describe` groups at runtime.
 //
-// Tables and fences immediately following a candidate (with no intervening
+// Tables, fences and images (ADR 0023) immediately following a candidate (with no intervening
 // heading or thematic break) attach to that candidate's body so the planner can
 // hand them to the last matched step. Otherwise they're orphans.
 //
@@ -45,7 +45,7 @@ export function structure(
   lineStarts: LineIndex = lineIndex(source),
 ): Doc {
   const examples: Example[] = []
-  const orphanAttachments: (Table | Fence)[] = []
+  const orphanAttachments: (Table | Fence | Image)[] = []
   const headings: Heading[] = []
   const scopeStack: { level: number; text: string; tags: ReadonlyArray<string> }[] = []
   const tagComments: TagComment[] = []
@@ -69,7 +69,12 @@ export function structure(
 
   for (const block of blocks) {
     // A tag comment followed by a table, a fence or a `---` tags nothing.
-    if (block.kind === 'table' || block.kind === 'fence' || block.kind === 'thematic_break') {
+    if (
+      block.kind === 'table' ||
+      block.kind === 'fence' ||
+      block.kind === 'image' ||
+      block.kind === 'thematic_break'
+    ) {
       settle('nothing')
     }
     switch (block.kind) {
@@ -117,7 +122,8 @@ export function structure(
         break
       }
       case 'table':
-      case 'fence': {
+      case 'fence':
+      case 'image': {
         if (attachmentOpen && lastExampleIdx >= 0) {
           const prev = examples[lastExampleIdx]
           if (prev) {

@@ -1,5 +1,5 @@
 import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber-expressions'
-import type { Doc, Fence, Heading, Table, TagComment } from './ast.ts'
+import type { Doc, Fence, Heading, Image, Table, TagComment } from './ast.ts'
 import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
 import type { DiagnosticCode, DiagnosticLevels, Severity } from './diagnostics.ts'
 import {
@@ -9,7 +9,7 @@ import {
   type StepObservation,
 } from './execute.ts'
 import { failureAnchor } from './failure-anchor.ts'
-import { plan as buildPlan, type ExecutionPlan } from './plan.ts'
+import { plan as buildPlan, type ExecutionPlan, type PlannedImage } from './plan.ts'
 import { emptyWorkspace, type OathWorkspace } from './reference.ts'
 import type { Registry } from './registry.ts'
 import { messageOf, readReleaseFailures } from './release.ts'
@@ -20,7 +20,7 @@ import type { Span } from './span.ts'
 export type DocArtifact = {
   readonly path: string
   readonly examples: Doc['examples']
-  readonly orphanAttachments: ReadonlyArray<Table | Fence>
+  readonly orphanAttachments: ReadonlyArray<Table | Fence | Image>
   // The outline (ADR 0016). Pinned so a port whose structurer drops or
   // misreads a heading goes red before its reference resolution does.
   readonly headings: ReadonlyArray<Heading>
@@ -61,6 +61,9 @@ export type PlanArtifact = {
         readonly contentType: string
         readonly span: Span
       }
+      // The image block after the step (ADR 0023), without the comparator the
+      // plan resolved for it: that is the project's code, not the document's.
+      readonly image?: Omit<PlannedImage, 'comparator'>
     }>
   }>
   readonly diagnostics: ReadonlyArray<{
@@ -156,6 +159,11 @@ export function canonicalStringify(value: unknown): string {
   return `${JSON.stringify(sortKeys(value), null, 2)}\n`
 }
 
+function imageArtifact(image: PlannedImage): Omit<PlannedImage, 'comparator'> {
+  const { comparator: _comparator, ...rest } = image
+  return rest
+}
+
 // `path/to/foo.steps.ts` -> `foo.steps` ; `s.ts` -> `s`. Normalizes step-def
 // file references so TS and Python fixtures serialize identically. Internal
 // (not exported) — used only within this module.
@@ -234,6 +242,7 @@ export function toPlanArtifact(plan: ExecutionPlan): PlanArtifact {
           ...(step.docPath ? { docPath: step.docPath } : {}),
           ...(step.dataTable ? { dataTable: step.dataTable } : {}),
           ...(step.docString ? { docString: step.docString } : {}),
+          ...(step.image ? { image: imageArtifact(step.image) } : {}),
         }
       }),
     })),

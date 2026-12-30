@@ -1,3 +1,7 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import {
   type CellDiff,
   CellMismatchError,
@@ -5,7 +9,7 @@ import {
   type Diagnostic,
   type OathBaseline,
 } from '@varar/core'
-import { steps } from '@varar/varar'
+import { comparator, steps } from '@varar/varar'
 import { _resetBuilder } from '@varar/varar/registry'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { collectVararExamples, stepsOutsideGlobsMessage, vararTestBody } from '../src/runtime.ts'
@@ -239,4 +243,41 @@ test('stays quiet when every steps() call comes from a matched step file', () =>
     cwd: '/p',
   })
   expect(message).toBeUndefined()
+})
+
+test('a failed image comparison writes its artifacts where the run result says they are', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'varar-artifacts-'))
+  const bytes = new Uint8Array([1, 2, 3])
+  const seen: string[] = []
+  comparator('image/png', (expected) => {
+    seen.push(expected.uri)
+    return { actual: 'not it', artifacts: [{ role: 'actual', mediaType: 'image/png', bytes }] }
+  })
+  const { sensor } = steps()
+  sensor('It looks like this:', () => 'an image')
+  const source = 'It looks like this:\n\n![x](shot.png)\n'
+  const examples = collectVararExamples('varar/look.md', source, {
+    reporter: { diagnostic: () => {} },
+    root,
+  })
+  const { ctx, meta } = fakeCtx()
+  const error: Error = await vararTestBody(
+    examples,
+    0,
+    'It looks like this:',
+    'varar/look.md',
+  )(ctx).then(
+    () => {
+      throw new Error('expected the example to fail')
+    },
+    (e: Error) => e,
+  )
+  const path = '.varar/artifacts/varar/look.md/3-actual.png'
+  expect(seen).toEqual([pathToFileURL(join(root, 'varar/shot.png')).href])
+  expect(new Uint8Array(readFileSync(join(root, path)))).toEqual(bytes)
+  expect(meta.vararResult).toMatchObject({
+    failure: { cells: [{ artifacts: [{ role: 'actual', mediaType: 'image/png', path }] }] },
+  })
+  expect(error.message).toBe(`image: expected shot.png but was not it\n  ${path}`)
+  rmSync(root, { recursive: true })
 })

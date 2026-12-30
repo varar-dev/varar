@@ -178,6 +178,14 @@
       }
     },
     {
+      "name": "comparator",
+      "what": "an image block is a step's trailing slot, compared by the comparator the project registered for its media type (ADR 0023)",
+      "why": "TypeScript only, for now: ADR 0023 is proposed and this is its spike. The other ports follow when it is accepted, together with the corpora that pin it.",
+      "files": {
+        "typescript": "comparator.ts"
+      }
+    },
+    {
       "name": "run-diagnostics",
       "what": "run results \u2192 editor diagnostics",
       "why": "TypeScript only, on purpose: one language server serves every language, and it is written in TypeScript. The other ports produce run results (see run-result-payload); only this port renders them.",

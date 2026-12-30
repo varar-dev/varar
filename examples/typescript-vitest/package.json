@@ -10,9 +10,12 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "@types/pngjs": "^6.0.5",
     "@varar/core": "workspace:*",
     "@varar/varar": "workspace:*",
     "@varar/vitest": "workspace:*",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   },

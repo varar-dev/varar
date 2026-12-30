@@ -1,4 +1,5 @@
 import type { Row, Table } from './ast.ts'
+import type { Artifact } from './comparator.ts'
 import type { Span } from './span.ts'
 
 // One checked column of one header-bound row: the input the comparison needs.
@@ -29,6 +30,9 @@ export type CellDiff = {
   // pair is document notation, and adapters should prefer it over the raw
   // values in their expected/actual projection.
   readonly formatted?: boolean
+  // What a comparator made to show an image mismatch (ADR 0023). The shell
+  // writes them; the run result names where.
+  readonly artifacts?: ReadonlyArray<Artifact>
 }
 
 // Display rules 2–4 of the mismatch-rendering chain (rule 1, the parameter

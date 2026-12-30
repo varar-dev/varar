@@ -5,6 +5,17 @@ export type CellFailure = {
   readonly from: number
   readonly to: number
   readonly actual: string
+  // What a comparator made to show an image mismatch (ADR 0023), written by
+  // the producer: `path` is relative to the directory `oathPath` is relative
+  // to, POSIX separators. Absent for every other kind of cell.
+  readonly artifacts?: ReadonlyArray<ArtifactFile>
+}
+
+export type ArtifactFile = {
+  // `actual`, `diff`, or a word of the comparator's own.
+  readonly role: string
+  readonly mediaType: string
+  readonly path: string
 }
 
 // What failed: a step's failure, or a release error (ADR 0021). A release

@@ -7,6 +7,7 @@ export type {
   Example,
   Fence,
   Heading,
+  Image,
   ListItem,
   Paragraph,
   Row,
@@ -22,6 +23,14 @@ export {
   isCellMismatchError,
   ReturnShapeError,
 } from './cell-diff.ts'
+export type {
+  Artifact,
+  Comparator,
+  ComparatorRegistration,
+  ImageMismatch,
+  ImageReference,
+} from './comparator.ts'
+export { ComparatorError, IMAGE_COLUMN } from './comparator.ts'
 export type {
   BundleArtifacts,
   DocArtifact,
@@ -99,7 +108,7 @@ export {
   renderExpression,
   renderExpressionForSite,
 } from './expression-segments.ts'
-export { toExampleFailures, toFailure } from './failure.ts'
+export { failureArtifacts, toExampleFailures, toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'
 export { findHits, resolveHits } from './matcher.ts'
@@ -107,7 +116,7 @@ export type { NearMiss, NearMissFix } from './near-miss.ts'
 export { findNearMisses } from './near-miss.ts'
 export { compareParams } from './param-diff.ts'
 export { parse } from './parse.ts'
-export type { ExecutionPlan, PlannedExample, PlannedStep } from './plan.ts'
+export type { ExecutionPlan, PlannedExample, PlannedImage, PlannedStep } from './plan.ts'
 export { deriveExampleKey, plan } from './plan.ts'
 export type { BaselineStore, Reporter, TestSink } from './ports.ts'
 export {
@@ -136,7 +145,7 @@ export {
   ReleaseError,
   readReleaseFailures,
 } from './release.ts'
-export type { CellFailure, ExampleResult, OathResults } from './result.ts'
+export type { ArtifactFile, CellFailure, ExampleResult, OathResults } from './result.ts'
 export type { RunDiagnostic } from './run-diagnostics.ts'
 export { runResultDiagnostics } from './run-diagnostics.ts'
 export { scan } from './scanner.ts'

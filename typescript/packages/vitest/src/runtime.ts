@@ -1,5 +1,6 @@
-import { basename, extname, relative } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { basename, dirname, extname, relative, resolve } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import {
   buildWorkspace,
   type CellDiff,
@@ -7,6 +8,7 @@ import {
   deriveOathBaseline,
   detectDrift,
   driftDiagnostics,
+  failureArtifacts,
   isCellMismatchError,
   isReleaseError,
   isSelectionError,
@@ -69,6 +71,11 @@ export type CollectPorts = {
   // 0020). Null or absent: every example runs.
   readonly group?: string | null
   readonly selector?: ResolvedSelector | null
+  // The project directory oath paths are relative to, inlined by the plugin.
+  // An image block's path is resolved against it, and a comparator's artifacts
+  // are written under it (ADR 0023). This process's working directory need not
+  // be it (a workspace run from the repository root), which is the fallback.
+  readonly root?: string
 }
 
 // Baselines derived at collection time, keyed by oath path, waiting for a test
@@ -84,6 +91,10 @@ const pendingDocuments = new Map<string, Readonly<Record<string, string>>>()
 
 // The new examples of each oath's derived baseline, parked beside it.
 const pendingNewExamples = new Map<string, ReadonlyArray<NewExample>>()
+
+// Each collected oath's project directory, for the test body that writes a
+// failed comparison's artifacts under it.
+const roots = new Map<string, string>()
 
 // The key the file-level task meta carries the derived baseline under. The
 // reporter reads it back through vitest's TestModule.meta().
@@ -179,7 +190,13 @@ export function collectVararExamples(
   }
   const selected = selectedKeys(path, p.examples, ports.selector ?? undefined)
   const group = ports.group ?? undefined
-  const examples = examplesWithRuns(p, contextFactory(group), reporter).map(({ example, run }) => ({
+  const root = ports.root ?? process.cwd()
+  roots.set(path, root)
+  const contexts = {
+    ...contextFactory(group),
+    resolveImage: (imagePath: string) => pathToFileURL(resolve(root, imagePath)).href,
+  }
+  const examples = examplesWithRuns(p, contexts, reporter).map(({ example, run }) => ({
     name: example.name,
     key: example.key,
     selected: selected === undefined || selected.has(example.key),
@@ -380,6 +397,24 @@ function attachExpectedActual(error: unknown): void {
   }
 }
 
+// Write what a comparator made to show an image mismatch (ADR 0023) where the
+// run result says it is, and name the files in the error so a terminal shows
+// them too. Written here, by the example that failed, rather than by the
+// reporter: the bytes would otherwise have to cross to the main process on
+// task meta, which is JSON.
+function writeArtifacts(error: unknown, path: string): void {
+  const files = failureArtifacts(error, path)
+  if (files.length === 0) return
+  for (const file of files) {
+    const out = resolve(roots.get(path) ?? process.cwd(), file.path)
+    mkdirSync(dirname(out), { recursive: true })
+    writeFileSync(out, file.bytes)
+  }
+  if (error instanceof Error) {
+    error.message += `\n${files.map((f) => `  ${f.path}`).join('\n')}`
+  }
+}
+
 // The body of the single bookkeeping test a fully-consumed oath registers: it
 // contributes no standalone example (every section it holds is referenced from
 // another oath — ADR 0016), but it is still a discovered oath, so its drift
@@ -428,6 +463,7 @@ export function vararTestBody(
         lines,
         ...toExampleFailures(error, path, lines[0] ?? 0),
       }
+      writeArtifacts(error, path)
       attachExpectedActual(error)
       throw withReleaseFailures(error)
     }

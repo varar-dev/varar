@@ -1,5 +1,6 @@
 import type { Block, Doc, Fence, SegmentOffset, Table } from './ast.ts'
 import type { RowCheck } from './cell-diff.ts'
+import { type ComparatorRegistration, findComparator } from './comparator.ts'
 import {
   ambiguousAnchor,
   ambiguousMatch,
@@ -17,7 +18,9 @@ import {
   tagMergesIntoExample,
 } from './diagnostics.ts'
 import { findHits, type Hit, resolveHits } from './matcher.ts'
+import { hasScheme, mediaTypeOf } from './media-type.ts'
 import {
+  joinPosix,
   type OathWorkspace,
   type Reference,
   referenceOf,
@@ -115,6 +118,23 @@ export type PlannedStep = {
     readonly contentType: string
     readonly span: Span
   }
+  // The image block after the step (ADR 0023): the last argument of the
+  // handler, and for a sensor its last comparison slot. `mediaType` is absent
+  // when the target's extension does not say — the step then fails when it runs.
+  readonly image?: PlannedImage
+}
+
+export type PlannedImage = {
+  readonly target: string
+  readonly uri: string
+  readonly mediaType?: string
+  readonly alt: string
+  readonly title?: string
+  // The target as written: where a mismatch is anchored.
+  readonly span: Span
+  // The project's comparator for `mediaType`, resolved here like a step's
+  // definition is. Absent when the project registered none for it.
+  readonly comparator?: ComparatorRegistration
 }
 
 export function plan(
@@ -702,12 +722,13 @@ function planCandidate(
   // is consumed here (never attached to a step as a doc string).
   const errorFence = ex.body.find((b): b is Fence => b.kind === 'fence' && b.info === 'error')
 
-  // Pass 2: look for table/fence immediately after a step-bearing block.
+  // Pass 2: look for table/fence/image immediately after a step-bearing block.
   const attachments = new Map<
     number,
     {
       dataTable?: Table
       docString?: { readonly content: string; readonly contentType: string; readonly span: Span }
+      image?: PlannedImage
     }
   >()
   for (let idx = 1; idx < ex.body.length; idx++) {
@@ -720,6 +741,22 @@ function planCandidate(
       attachments.set(idx - 1, {
         ...(attachments.get(idx - 1) ?? {}),
         docString: { content: fence.body, contentType: fence.info, span: fence.bodySpan },
+      })
+    } else if (here.kind === 'image' && stepsByBlock.has(idx - 1)) {
+      const mediaType = mediaTypeOf(here.target)
+      const comparator =
+        mediaType === undefined ? undefined : findComparator(ctx.registry.comparators, mediaType)
+      attachments.set(idx - 1, {
+        ...(attachments.get(idx - 1) ?? {}),
+        image: {
+          target: here.target,
+          uri: imageUri(here.target, doc.path),
+          ...(mediaType !== undefined ? { mediaType } : {}),
+          alt: here.alt,
+          ...(here.title !== undefined ? { title: here.title } : {}),
+          span: here.targetSpan,
+          ...(comparator ? { comparator } : {}),
+        },
       })
     }
   }
@@ -769,6 +806,16 @@ function planCandidate(
         }
       : {}),
   }
+}
+
+// Where an image block's target is (ADR 0023): itself when it has a scheme,
+// else a path from the workspace root — resolved against the oath's directory,
+// or, with a leading `/`, taken from the root as GitHub renders it.
+function imageUri(target: string, oathPath: string): string {
+  if (hasScheme(target)) return target
+  if (target.startsWith('/')) return joinPosix('', target)
+  const slash = oathPath.lastIndexOf('/')
+  return joinPosix(slash === -1 ? '' : oathPath.slice(0, slash), target)
 }
 
 type BlockPlan = {
