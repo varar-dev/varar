@@ -27,7 +27,7 @@
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
     "@fontsource/atkinson-hyperlegible": "^6.0.0",
-    "@fontsource/atkinson-hyperlegible-mono": "^5.3.0",
+    "@fontsource/atkinson-hyperlegible-mono": "^6.0.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/stix-two-text": "^5.3.0",
     "@lezer/highlight": "^1.2.5",
