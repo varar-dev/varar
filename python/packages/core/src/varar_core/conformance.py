@@ -321,7 +321,7 @@ def to_failure_artifact(error: object, match_span: Span) -> dict[str, Any]:
             "message": str(error),
             "cells": [
                 {
-                    "column": c.column,
+                    "label": c.column,
                     "expected": c.expected,
                     "actual": c.actual,
                     "span": _span(c.span),

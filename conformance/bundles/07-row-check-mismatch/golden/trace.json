@@ -22,8 +22,8 @@
             "cells": [
               {
                 "actual": "99",
-                "column": "score",
                 "expected": "10",
+                "label": "score",
                 "span": {
                   "endCol": 5,
                   "endLine": 9,

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  type CellDiff,
+  type CellMismatch,
   CellMismatchError,
   compareDocString,
   type Diagnostic,
@@ -159,12 +159,11 @@ const sp = (startOffset: number, endOffset: number) => ({
   endCol: 1,
 })
 const span = sp(0, 1)
-const cell = (at: ReturnType<typeof sp>, expected: string, actual: string): CellDiff => ({
-  column: 'c',
+const cell = (at: ReturnType<typeof sp>, expected: string, actual: string): CellMismatch => ({
+  label: 'c',
   span: at,
-  expected,
-  actual,
-  ok: expected === actual,
+  expected: { value: expected, text: expected },
+  actual: { value: actual, text: actual },
 })
 
 async function rethrown(error: Error): Promise<Error & { expected?: string; actual?: string }> {
@@ -244,13 +243,13 @@ test('stays quiet when every steps() call comes from a matched step file', () =>
   expect(message).toBeUndefined()
 })
 
-test('a failed image comparison writes its artifacts where the run result says they are', async () => {
+test('a failed image comparison writes the image the sensor made where the run result says it is', async () => {
   const root = mkdtempSync(join(tmpdir(), 'varar-artifacts-'))
   const bytes = new Uint8Array([1, 2, 3])
   const seen: string[] = []
   comparator('image/png', (expected) => {
     seen.push(expected.path)
-    return { actual: 'not it', artifacts: [{ role: 'actual', mediaType: 'image/png', bytes }] }
+    return { summary: 'not it', actual: { mediaType: 'image/png', bytes } }
   })
   const { sensor } = steps()
   sensor('It looks like this:', () => 'an image')
@@ -275,8 +274,10 @@ test('a failed image comparison writes its artifacts where the run result says t
   expect(seen).toEqual([join(root, 'varar/shot.png')])
   expect(new Uint8Array(readFileSync(join(root, path)))).toEqual(bytes)
   expect(meta.vararResult).toMatchObject({
-    failure: { cells: [{ artifacts: [{ role: 'actual', mediaType: 'image/png', path }] }] },
+    failure: {
+      cells: [{ actual: path, mediaType: 'image/png', difference: { summary: 'not it' } }],
+    },
   })
-  expect(error.message).toBe(`image: expected shot.png but was not it\n  ${path}`)
+  expect(error.message).toBe(`image: expected shot.png but was ${path} (not it)`)
   rmSync(root, { recursive: true })
 })

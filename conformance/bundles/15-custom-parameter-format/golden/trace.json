@@ -22,8 +22,8 @@
             "cells": [
               {
                 "actual": "£2.60",
-                "column": "cell 1",
                 "expected": "£2.55",
+                "label": "cell 1",
                 "span": {
                   "endCol": 22,
                   "endLine": 5,

@@ -261,7 +261,7 @@ func ToFailureArtifact(failure *StepFailure, matchSpan Span) Value {
 
 func failureCell(c CellDiff) Value {
 	return obj(
-		kv("column", StrValue(c.Column)),
+		kv("label", StrValue(c.Column)),
 		kv("expected", StrValue(c.Expected)),
 		kv("actual", StrValue(c.Actual)),
 		kv("span", spanValue(c.Span)),

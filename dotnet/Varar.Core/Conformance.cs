@@ -123,7 +123,7 @@ public static class Conformance
                 entries.Add(new("kind", Value.Of("cell-mismatch")));
                 entries.Add(new("message", Value.Of(cm.Message)));
                 entries.Add(new("cells", Value.List(cm.Cells.Where(c => !c.Ok).Select(c => Map(
-                    ("column", Value.Of(c.Column)),
+                    ("label", Value.Of(c.Column)),
                     ("expected", Value.Of(c.Expected)),
                     ("actual", Value.Of(c.Actual)),
                     ("span", SpanValue(c.Span)))))));

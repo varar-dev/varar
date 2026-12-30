@@ -15,7 +15,7 @@ export type {
   Table,
   ThematicBreak,
 } from './ast.ts'
-export type { CellDiff, RowCheck } from './cell-diff.ts'
+export type { CellMismatch, Difference, FileContent, RowCheck, Side } from './cell-diff.ts'
 export {
   CellMismatchError,
   compareRow,
@@ -24,13 +24,14 @@ export {
   ReturnShapeError,
 } from './cell-diff.ts'
 export type {
-  Artifact,
   Comparator,
   ComparatorRegistration,
+  ImageContent,
+  ImageFile,
   ImageMismatch,
   ImageReference,
 } from './comparator.ts'
-export { ComparatorError, IMAGE_COLUMN } from './comparator.ts'
+export { ComparatorError, IMAGE_LABEL } from './comparator.ts'
 export type {
   BundleArtifacts,
   DocArtifact,
@@ -65,7 +66,7 @@ export {
   driftDetected,
   nearMiss,
 } from './diagnostics.ts'
-export { compareDocString, DOC_STRING_COLUMN } from './doc-string-diff.ts'
+export { compareDocString, DOC_STRING_LABEL } from './doc-string-diff.ts'
 export type { Drift, LockFile, NewExample, OathBaseline } from './drift.ts'
 export {
   deriveOathBaseline,
@@ -108,7 +109,7 @@ export {
   renderExpression,
   renderExpressionForSite,
 } from './expression-segments.ts'
-export { failureArtifacts, toExampleFailures, toFailure } from './failure.ts'
+export { producedFiles, toExampleFailures, toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'
 export { findHits, resolveHits } from './matcher.ts'
@@ -145,7 +146,7 @@ export {
   ReleaseError,
   readReleaseFailures,
 } from './release.ts'
-export type { ArtifactFile, CellFailure, ExampleResult, OathResults } from './result.ts'
+export type { CellFailure, ExampleResult, OathResults } from './result.ts'
 export type { RunDiagnostic } from './run-diagnostics.ts'
 export { runResultDiagnostics } from './run-diagnostics.ts'
 export { scan } from './scanner.ts'

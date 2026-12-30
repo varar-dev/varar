@@ -1,15 +1,15 @@
 import { expect, test } from 'vitest'
 import { isCellMismatchError, ReturnShapeError } from '../src/cell-diff.ts'
 import {
-  artifactPath,
   type Comparator,
   ComparatorError,
   findComparator,
   type ImageReference,
+  producedPath,
 } from '../src/comparator.ts'
 import { toPlanArtifact } from '../src/conformance.ts'
 import { type ExecutePorts, executePlan } from '../src/execute.ts'
-import { failureArtifacts, toFailure } from '../src/failure.ts'
+import { producedFiles, toFailure } from '../src/failure.ts'
 import { extensionOf, mediaTypeOf } from '../src/media-type.ts'
 import { parse } from '../src/parse.ts'
 import { plan } from '../src/plan.ts'
@@ -177,28 +177,42 @@ test('the comparator gets the image and what the sensor returned, untouched', as
   expect(seen[0]?.[1]).toBe(returned)
 })
 
-test('a mismatch is one cell at the target, carrying the comparator’s artifacts', async () => {
-  const diff = { role: 'diff', mediaType: 'image/png', bytes: new Uint8Array([9]) }
+test('a mismatch is one cell whose two sides are files, with a picture of the difference', async () => {
+  const drawn = { mediaType: 'image/png', bytes: new Uint8Array([1]) }
+  const marked = { mediaType: 'image/png', bytes: new Uint8Array([9]) }
   const error = await run(
     OATH,
     [sales, chart('whatever')],
     [
       {
         mediaType: 'image/*',
-        compare: async () => ({ actual: '12 of 400 pixels differ', artifacts: [diff] }),
+        compare: async () => ({
+          summary: '12 of 400 pixels differ',
+          actual: drawn,
+          difference: marked,
+        }),
       },
     ],
   )
   if (!isCellMismatchError(error)) throw new Error(`expected a CellMismatchError, got ${error}`)
-  expect(error.message).toBe('image: expected img/chart.png but was 12 of 400 pixels differ')
+  const actualPath = '.varar/artifacts/varar/chart.md/5-actual.png'
+  const differencePath = '.varar/artifacts/varar/chart.md/5-difference.png'
+  expect(error.message).toBe(
+    `image: expected img/chart.png but was ${actualPath} (12 of 400 pixels differ)`,
+  )
   expect(error.cells).toEqual([
     {
-      column: 'image',
+      label: 'image',
       span: expect.objectContaining({ startLine: 5, startCol: 15, endCol: 28 }),
-      expected: 'img/chart.png',
-      actual: '12 of 400 pixels differ',
-      ok: false,
-      artifacts: [diff],
+      expected: {
+        value: { path: 'varar/img/chart.png', mediaType: 'image/png' },
+        text: 'img/chart.png',
+      },
+      actual: { value: { path: actualPath, ...drawn }, text: actualPath },
+      difference: {
+        summary: '12 of 400 pixels differ',
+        file: { path: differencePath, ...marked },
+      },
     },
   ])
   const failure = toFailure(error, 'varar/chart.md', 3)
@@ -207,20 +221,34 @@ test('a mismatch is one cell at the target, carrying the comparator’s artifact
     {
       from: 65,
       to: 78,
-      actual: '12 of 400 pixels differ',
-      artifacts: [
-        {
-          role: 'diff',
-          mediaType: 'image/png',
-          path: '.varar/artifacts/varar/chart.md/5-diff.png',
-        },
-      ],
+      actual: actualPath,
+      mediaType: 'image/png',
+      difference: {
+        summary: '12 of 400 pixels differ',
+        path: differencePath,
+        mediaType: 'image/png',
+      },
     },
   ])
-  expect(failureArtifacts(error, 'varar/chart.md')).toEqual([
-    { path: '.varar/artifacts/varar/chart.md/5-diff.png', bytes: diff.bytes },
+  expect(producedFiles(error)).toEqual([
+    { path: actualPath, ...drawn },
+    { path: differencePath, ...marked },
   ])
-  expect(failureArtifacts(new Error('boom'), 'varar/chart.md')).toEqual([])
+  expect(producedFiles(new Error('boom'))).toEqual([])
+})
+
+test('a comparator need not draw the difference', async () => {
+  const drawn = { mediaType: 'image/png', bytes: new Uint8Array([1]) }
+  const error = await run(
+    OATH,
+    [sales, chart('x')],
+    [{ mediaType: 'image/png', compare: () => ({ summary: 'another size', actual: drawn }) }],
+  )
+  if (!isCellMismatchError(error)) throw new Error(`expected a CellMismatchError, got ${error}`)
+  expect(error.cells[0]?.difference).toEqual({ summary: 'another size' })
+  expect(toFailure(error, 'varar/chart.md', 3).cells?.[0]?.difference).toEqual({
+    summary: 'another size',
+  })
 })
 
 test('an exact media type wins over its wildcard, whatever the order', () => {
@@ -304,20 +332,23 @@ test('a stimulus gets the image as its last argument, and nothing is compared', 
   ])
 })
 
-test('a comparator that answers something else, or a bad artifact role, is a wiring error', async () => {
+test('a comparator that answers something else is a wiring error', async () => {
   const answering = (answer: unknown) =>
     run(OATH, [sales, chart('x')], [{ mediaType: 'image/png', compare: () => answer as never }])
-  const artifact = (role: string) => ({ role, mediaType: 'image/png', bytes: new Uint8Array() })
-  expect(((await answering(false)) as Error).message).toBe(
-    'the comparator for image/png must answer nothing, or { actual, artifacts? } with a string `actual`',
-  )
-  expect(
-    ((await answering({ actual: 'x', artifacts: [artifact('../etc')] })) as Error).message,
-  ).toBe('artifact role "../etc" must be lower-case letters, digits and hyphens')
-  expect(
-    ((await answering({ actual: 'x', artifacts: [artifact('diff'), artifact('diff')] })) as Error)
-      .message,
-  ).toBe('two artifacts have the role "diff"')
+  const message =
+    'the comparator for image/png must answer nothing, or { summary, actual, difference? } where `actual` and `difference` are { mediaType, bytes }'
+  const actual = { mediaType: 'image/png', bytes: new Uint8Array() }
+  for (const answer of [
+    false,
+    { summary: 'x' },
+    { actual },
+    { summary: 'x', actual: { mediaType: 'image/png', bytes: 'not bytes' } },
+    { summary: 'x', actual, difference: 'a picture' },
+  ]) {
+    const error = await answering(answer)
+    expect(error).toBeInstanceOf(ComparatorError)
+    expect((error as Error).message).toBe(message)
+  }
   expect(await answering(null)).toBeUndefined()
 })
 
@@ -345,10 +376,9 @@ test('one comparator per media type for the whole project', () => {
   )
 })
 
-test('an artifact is named by the cell’s line and its role', () => {
+test('a produced file is named by the cell’s line and what it is', () => {
   const span = { startLine: 12, startCol: 1, endLine: 12, endCol: 2, startOffset: 0, endOffset: 1 }
-  const artifact = { role: 'actual', mediaType: 'image/svg+xml', bytes: new Uint8Array() }
-  expect(artifactPath('varar/a.md', span, artifact)).toBe(
+  expect(producedPath('varar/a.md', span, 'actual', 'image/svg+xml')).toBe(
     '.varar/artifacts/varar/a.md/12-actual.svg',
   )
 })

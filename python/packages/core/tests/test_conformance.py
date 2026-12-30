@@ -56,7 +56,7 @@ def test_to_failure_artifact_projects_cell_mismatch_error_anchored_at_first_fail
         "line": 7,
         "anchor": _CELL_SPAN_DICT,
         "message": "score: expected 9 but was 6",
-        "cells": [{"column": "score", "expected": "9", "actual": "6", "span": _CELL_SPAN_DICT}],
+        "cells": [{"label": "score", "expected": "9", "actual": "6", "span": _CELL_SPAN_DICT}],
     }
 
 
@@ -70,7 +70,7 @@ def test_to_failure_artifact_projects_a_doc_string_cell_as_a_cell_mismatch():
         "message": 'doc string: expected "a" but was "b"',
         "cells": [
             {
-                "column": "doc string",
+                "label": "doc string",
                 "expected": '"a"',
                 "actual": '"b"',
                 "span": _CELL_SPAN_DICT,

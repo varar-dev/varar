@@ -146,64 +146,123 @@ type ImageReference = {
   canvas. The comparator and the project's sensors agree on that between
   themselves.
 
-### A mismatch is one cell, with artifacts
+### A cell mismatch has two typed sides
+
+Adding images showed that the type every comparison ended in had grown by
+accretion: `expected` and `actual` as display strings, `expectedValue` and
+`actualValue` beside them for one of the paths, a `formatted` flag saying which
+pair to prefer, and an `ok` flag every caller filtered on. An image would have
+added a list of artifacts with free-form roles. It is replaced by one generic
+shape:
+
+```ts
+type CellMismatch<T = unknown> = {
+  label: string            // 'score', 'cell 2', 'doc string', 'image'
+  span: Span               // where the cell is in the oath
+  expected: Side<T>
+  actual: Side<T>
+  difference?: Difference  // how they differ, when there is more to say
+}
+
+// what is there, and how the oath writes it
+type Side<T> = { value: T; text: string; fallback?: true }
+
+type Difference = { summary: string; file?: FileContent }
+type FileContent = { path: string; mediaType: string; bytes: Uint8Array }
+```
+
+- **`value` is what was compared, `text` is that value in the oath's
+  notation.** On the expected side `text` is what the oath says; on the actual
+  side it is what the oath would have to say to pass. `fallback` marks a text
+  that is only a best-effort rendering (a parameter whose type has no
+  `format`), which is when a test framework's structural differ should be
+  given the values instead.
+- **A mismatch is a mismatch.** The comparisons answer only the cells that
+  differ, so there is no `ok`.
+- **What `T` is:**
+
+  | cell | `T` | `value` | `text` |
+  | --- | --- | --- | --- |
+  | table cell, header-bound row | `string` | the cell | the same |
+  | parameter | what the type parses | the parsed value | the matched text; `format(value)` |
+  | doc string | `string` | the content | the content, quoted |
+  | image | a file | path and media type | the path |
+
+### For an image, both sides are files
+
+The expected side is the file the oath points at. The actual side is **a file
+too**: the image the sensor made, written beside the run result. So `actual`
+means for an image what it means for every other cell: what the oath would
+have to hold for the comparison to pass. Nothing is bolted on.
 
 A comparator answers nothing when the two are equal, and otherwise:
 
 ```ts
 type ImageMismatch = {
-  actual: string                       // "412 of 9000 pixels differ"
-  artifacts?: ReadonlyArray<Artifact>  // what shows the difference
+  summary: string            // "412 of 9000 pixels differ"
+  actual: ImageContent       // the image the sensor made
+  difference?: ImageContent  // a picture of where they differ
 }
-type Artifact = { role: string; mediaType: string; bytes: Uint8Array }
+type ImageContent = { mediaType: string; bytes: Uint8Array }
 ```
 
-The image is **one cell**. The core turns the answer into an ordinary
-`CellDiff` (column `image`, `expected` the target as written, `actual` the
-comparator's line, span the target in the image block) and throws the same
-`CellMismatchError` as for every other cell. Everything that already renders a
-cell mismatch (the test framework's diff, the editor squiggle, the run result)
-works unchanged.
+`actual` is required: a comparator has decoded the sensor's image to compare
+it, and without it there is nothing to accept. The core turns the answer into
+a `CellMismatch` (label `image`, span the target in the image block) and
+throws the same `CellMismatchError` as for every other cell:
 
-`role` is `actual`, `diff`, or a word of the comparator's own (lower-case
-letters, digits, hyphens; unique within one answer).
+```
+image: expected bar-chart.png but was .varar/artifacts/varar/bar-chart.md/9-actual.png (128 of 4480 pixels differ)
+```
 
-### Artifacts are files beside the run result
+### The files are beside the run result
 
-The run result (ADR 0014) names each artifact on the failed cell:
+The core decides where the two files go, purely, and the shell writes them:
+`.varar/artifacts/<oathPath>/<line>-actual.<extension>` and
+`…-difference.<extension>`, with the line of the image's target and the
+extension from the media-type table. Deterministic names mean a re-run
+overwrites.
+
+In the run result (ADR 0014) the failed cell reads like any other, with two
+optional additions:
 
 ```json
 "cells": [{
   "from": 290, "to": 303,
-  "actual": "128 of 4480 pixels differ",
-  "artifacts": [
-    { "role": "actual", "mediaType": "image/png",
-      "path": ".varar/artifacts/varar/bar-chart.md/9-actual.png" },
-    { "role": "diff", "mediaType": "image/png",
-      "path": ".varar/artifacts/varar/bar-chart.md/9-diff.png" }
-  ]
+  "actual": ".varar/artifacts/varar/bar-chart.md/9-actual.png",
+  "mediaType": "image/png",
+  "difference": {
+    "summary": "128 of 4480 pixels differ",
+    "path": ".varar/artifacts/varar/bar-chart.md/9-difference.png",
+    "mediaType": "image/png"
+  }
 }]
 ```
 
-- `path` is relative to the directory `oathPath` is relative to.
-- The core decides the path, purely:
-  `.varar/artifacts/<oathPath>/<line>-<role>.<extension>`, with the line of the
-  image's target and the extension from the same table. The shell writes the
-  bytes there. Deterministic names mean a re-run overwrites.
-- `artifacts` is optional and additive. A consumer that does not know it reads
-  the result as before.
+- `mediaType` on a cell says that `actual` is the path of a file, not text.
+  Paths are relative to the directory `oathPath` is relative to.
+- `difference` is not specific to images: any cell may one day say how its two
+  sides differ.
+- Both are optional and additive, so the format stays at version 3. A consumer
+  that does not know them shows the path as the actual value.
 
 This is what gives "a nice way to see the diff": an editor or the website has
-the expected image (the target, in the oath), the actual one and the diff as
-three files, anchored to the image's span, and can show them side by side,
-swipe between them or overlay them. A terminal gets the paths in the error
-message.
+the expected image (the target, in the oath), the actual one and the picture
+of the difference as three files, anchored to the image's span, and can show
+them side by side, swipe between them or overlay them.
+
+### The wire says `label`
+
+The conformance trace (`golden/trace.json`) named a mismatched cell by
+`column`, which a parameter, a doc string and an image are not. It is `label`
+now, in the goldens and in every port's projection. Each port's own in-memory
+type keeps its shape until the port takes up this ADR.
 
 ### Accepting an image replaces the file
 
-A missing or outdated image is a failure, and the `actual` artifact is what the
+A missing or outdated image is a failure, and the actual file is what the
 image should become. Because the target is always a file in the repository,
-**accepting** it is always possible and always the same act: copy the artifact
+**accepting** it is always possible and always the same act: copy that file
 over the target. An editor code action, a command, or an update flag on the run
 can each do that; which of them exist is open (see below). A plain run never
 writes the image.
@@ -235,9 +294,16 @@ writes the image.
   reader. An unknown extension is rare enough to be an error.
 - **Tolerance in the Markdown.** It is the same for every image of a kind, and
   it is not part of the promise a reader cares about.
-- **Artifacts as data URIs in the run result.** Self-contained, and megabytes.
+- **Files as data URIs in the run result.** Self-contained, and megabytes.
 - **A new error kind for images.** Every consumer of `cells` would need a
   second branch for something that is, to them, one more cell.
+- **A list of artifacts on the cell**, each with a role (`actual`, `diff`, or
+  the comparator's own word). The first draft of this ADR. It made the image
+  the one cell whose `actual` was not its actual value, and left roles for
+  consumers to interpret.
+- **A union of cell kinds** (text, value, image), each with only its own
+  fields. Every consumer would switch on the kind to read what all of them
+  have: a label, a place, and two sides.
 - **Remote images** (`https:`), and inline ones (`data:`). An earlier draft of
   this ADR passed any target through to the comparator. A remote image is not
   versioned with the oath, cannot be written to when it is accepted, and makes
@@ -264,16 +330,20 @@ The TypeScript spike:
   step carries its definition.
 - **Registry**: `Registry.comparators`; `buildRegistry` takes them and rejects
   a malformed key or a duplicate.
+- **Cells** (`cell-diff.ts`, `param-diff.ts`, `doc-string-diff.ts`):
+  `CellDiff` is `CellMismatch<T>`, and `compareRow`, `compareTable` and
+  `compareParams` answer mismatches only.
 - **Execute**: the image is pushed as the trailing argument; for a sensor,
   `compareImage` (`comparator.ts`) asks the comparator and builds the cell.
   `ExecutePorts.resolveImage` is the new port.
-- **Failure**: `toFailure` names the artifact paths; `failureArtifacts` gives
-  the shell the same paths with their bytes.
+- **Failure**: `toFailure` writes `mediaType` and `difference` on the cell;
+  `producedFiles` gives the shell the files to write.
+- **Other ports**: one line each, the `label` key in the conformance trace.
 - **`@varar/varar`**: `comparator(mediaType, compare)`.
 - **`@varar/vitest`**: the plugin inlines the project directory; the runtime
   resolves image paths against it to absolute paths, and the failing example
-  writes its artifacts (the bytes cannot cross to the reporter, whose channel
-  is JSON) and appends their paths to the error message.
+  writes the produced files (the bytes cannot cross to the reporter, whose
+  channel is JSON).
 - **Dogfood**: `examples/typescript-vitest/varar/bar-chart.md`, with a PNG
   comparator built on `pixelmatch` and `pngjs` in the project's own step files.
 
@@ -303,7 +373,7 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
 
 1. **Corpora.** A bundle for the image block (AST, plan, a mismatch trace with
    a comparator the bundle's step file registers), a `registry/` case for the
-   duplicate and malformed keys, and the `artifacts` field in
+   duplicate and malformed keys, and the `mediaType` and `difference` fields in
    `run-results/expected.json`. They turn every other port red, so they land
    with the first second port, or with a per-port skip list.
 2. **Plan-time diagnostics.** "Not a file in the project", "no comparator for this
@@ -314,22 +384,25 @@ comparator, so a conformance bundle can pin the parsing and the resolution.
    flag (`VARAR_UPDATE` already accepts drift). A flag makes the green run and
    the rewritten image the same event, so it should at least say which files it
    wrote. None is built.
-4. **Showing the diff.** The language server and the website read `artifacts`
-   but render nothing yet.
-5. **Stale artifacts.** A later green run rewrites the result, which then
-   points at nothing, but the files stay under `.varar/artifacts/`. Who deletes
-   them, and when, given that a filtered run must not delete another oath's?
+4. **Showing the diff.** The language server and the website render nothing
+   yet. The terminal names the actual file, not the picture of the difference.
+5. **Stale files.** A later green run rewrites the result, which then points
+   at nothing, but the files stay under `.varar/artifacts/`. Who deletes them,
+   and when, given that a filtered run must not delete another oath's?
 6. **Groups** (ADR 0020). A group's result goes under `.varar/<group>/`; the
-   artifact path does not include the group, so two levels overwrite each
-   other's artifacts.
-7. **Artifacts as paths.** A comparator that already has files on disk (a
-   Playwright screenshot) has to read them back into bytes. `path` as an
+   produced files' paths do not include the group, so two levels overwrite
+   each other's.
+7. **Content as a path.** A comparator that already has files on disk (a
+   Playwright screenshot) has to read them back into bytes. A path as an
    alternative to `bytes` would avoid that.
-8. **The browser.** The website's runner has no filesystem; `resolveImage`
-   defaults to the workspace-relative path and artifacts are dropped.
-9. **Escaping.** A Markdown destination is a URL, so a file name with a space
+8. **`difference` for text.** A long doc string could carry a line diff as its
+   `difference`. Nothing produces one.
+9. **The browser.** The website's runner has no filesystem; `resolveImage`
+   defaults to the workspace-relative path and produced files are dropped.
+10. **Escaping.** A Markdown destination is a URL, so a file name with a space
    is written `<my chart.png>` or `my%20chart.png`. The spike handles the
    first and does not decode the second.
-10. **The other ports' API.** `comparator(media_type, fn)` in Python and Ruby
+11. **The other ports' API.** That includes when each port's own cell type
+    takes the two-sided shape. `comparator(media_type, fn)` in Python and Ruby
    is direct. Java and .NET need a functional interface and a value type for
    the answer; Rust and Go need a decision on what `actual: unknown` is.

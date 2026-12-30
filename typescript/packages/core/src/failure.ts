@@ -1,5 +1,4 @@
-import { isCellMismatchError } from './cell-diff.ts'
-import { artifactPath } from './comparator.ts'
+import { type FileContent, isCellMismatchError } from './cell-diff.ts'
 import { readFailureAnchor, readFailureDocPath } from './failure-anchor.ts'
 import { isReleaseError, readReleaseFailures } from './release.ts'
 import type { CellFailure, ExampleResult, FailurePayload } from './result.ts'
@@ -23,22 +22,22 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
   const message = e?.message != null ? String(e.message) : String(error)
 
   const cells: ReadonlyArray<CellFailure> | undefined = isCellMismatchError(error)
-    ? error.cells
-        .filter((c) => !c.ok)
-        .map((c) => ({
-          from: c.span.startOffset,
-          to: c.span.endOffset,
-          actual: c.actual,
-          ...(c.artifacts && c.artifacts.length > 0
-            ? {
-                artifacts: c.artifacts.map((a) => ({
-                  role: a.role,
-                  mediaType: a.mediaType,
-                  path: artifactPath(oathPath, c.span, a),
-                })),
-              }
-            : {}),
-        }))
+    ? error.cells.map((c) => ({
+        from: c.span.startOffset,
+        to: c.span.endOffset,
+        actual: c.actual.text,
+        ...(isFileContent(c.actual.value) ? { mediaType: c.actual.value.mediaType } : {}),
+        ...(c.difference
+          ? {
+              difference: {
+                summary: c.difference.summary,
+                ...(c.difference.file
+                  ? { path: c.difference.file.path, mediaType: c.difference.file.mediaType }
+                  : {}),
+              },
+            }
+          : {}),
+      }))
     : undefined
 
   // executePlan attached the anchor when it caught the error, so this is the
@@ -61,17 +60,23 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
   }
 }
 
-// The files a failure's artifacts are to be written to (ADR 0023): the paths
+const isFileContent = (value: unknown): value is FileContent =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as FileContent).path === 'string' &&
+  typeof (value as FileContent).mediaType === 'string' &&
+  (value as FileContent).bytes instanceof Uint8Array
+
+// The files a failure produced (ADR 0023): a mismatched cell whose actual side
+// is a file, and a file that shows a difference. These are the paths
 // `toFailure` names in the payload, with the bytes that go there. The shell
 // writes them; nothing here does.
-export function failureArtifacts(
-  error: unknown,
-  oathPath: string,
-): ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> {
+export function producedFiles(error: unknown): ReadonlyArray<FileContent> {
   if (!isCellMismatchError(error)) return []
-  return error.cells.flatMap((c) =>
-    (c.artifacts ?? []).map((a) => ({ path: artifactPath(oathPath, c.span, a), bytes: a.bytes })),
-  )
+  return error.cells.flatMap((c) => [
+    ...(isFileContent(c.actual.value) ? [c.actual.value] : []),
+    ...(c.difference?.file ? [c.difference.file] : []),
+  ])
 }
 
 // What an example that threw reports in its run result: `failure` for what

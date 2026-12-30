@@ -217,7 +217,7 @@ module Varar
             'kind' => 'cell-mismatch', 'line' => line, 'anchor' => anchor,
             'message' => error.message,
             'cells' => error.cells.reject(&:ok).map do |c|
-              { 'column' => c.column, 'expected' => c.expected, 'actual' => c.actual, 'span' => span_hash(c.span) }
+              { 'label' => c.column, 'expected' => c.expected, 'actual' => c.actual, 'span' => span_hash(c.span) }
             end
           }
         when ReturnShapeError

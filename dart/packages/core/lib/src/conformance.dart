@@ -104,7 +104,7 @@ Map<String, Object?> toFailureArtifact(Object? error, Span matchSpan) {
         for (final c in cause.cells)
           if (!c.ok)
             {
-              'column': c.column,
+              'label': c.column,
               'expected': c.expected,
               'actual': c.actual,
               'span': c.span.toJson(),

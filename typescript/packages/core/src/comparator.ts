@@ -1,4 +1,4 @@
-import type { CellDiff } from './cell-diff.ts'
+import type { CellMismatch, FileContent } from './cell-diff.ts'
 import { extensionOf } from './media-type.ts'
 import type { Span } from './span.ts'
 
@@ -23,21 +23,21 @@ export type ImageReference = {
   readonly title?: string
 }
 
-// Something a comparator made to show a mismatch — the image the sensor
-// returned, a visual diff. The shell writes it next to the run result, which
-// names it. `role` says what it is (`actual`, `diff`, or the comparator's own
-// word) and becomes part of its file name.
-export type Artifact = {
-  readonly role: string
+// An image as a comparator hands it back: the bytes, and what they are.
+export type ImageContent = {
   readonly mediaType: string
   readonly bytes: Uint8Array
 }
 
-// What a comparator answers when the two differ. `actual` is the one line a
-// person reads where the image is ("412 of 9000 pixels differ").
+// What a comparator answers when the two differ:
+// - `summary`: the one line a person reads ("412 of 9000 pixels differ");
+// - `actual`: the image the sensor made, as a file could hold it — what the
+//   image in the oath would have to be for the comparison to pass;
+// - `difference`: optionally, a picture of where they differ.
 export type ImageMismatch = {
-  readonly actual: string
-  readonly artifacts?: ReadonlyArray<Artifact>
+  readonly summary: string
+  readonly actual: ImageContent
+  readonly difference?: ImageContent
 }
 
 // `actual` is whatever the sensor returned, untouched: bytes, a stream, a URL,
@@ -85,22 +85,40 @@ export function findComparator(
   )
 }
 
-// The column label an image carries in a CellDiff, so its mismatch message
-// reads `image: expected chart.png but was 412 of 9000 pixels differ`.
-export const IMAGE_COLUMN = 'image'
+// The label an image cell carries, so its mismatch message reads
+// `image: expected chart.png but was .varar/…/9-actual.png (412 of 9000 pixels differ)`.
+export const IMAGE_LABEL = 'image'
 
-const ROLE = /^[a-z0-9][a-z0-9-]*$/
+// An image, as one side of a cell: a file in the workspace. The expected side
+// is the file the oath points at. The actual side is a file the run produced,
+// so it carries the bytes the shell is to write there.
+export type ImageFile = {
+  readonly path: string
+  readonly mediaType: string
+  readonly bytes?: Uint8Array
+}
 
-// Ask the project's comparator about one image slot. An image is ONE CELL: a
-// difference is an ordinary CellDiff whose `expected` is the target as written
-// and whose `actual` is the comparator's line, so the executor throws the same
-// CellMismatchError as for any other cell. Null when they are equal.
+const isContent = (value: unknown): value is ImageContent =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as ImageContent).mediaType === 'string' &&
+  (value as ImageContent).bytes instanceof Uint8Array
+
+// Ask the project's comparator about one image slot. An image is ONE CELL whose
+// two sides are files: the one in the oath, and the one the sensor made, which
+// the shell writes beside the run result. So a difference is an ordinary cell
+// mismatch and the executor throws the same CellMismatchError as for any other
+// cell. Null when they are equal.
+//
+// `oathPath` is the running oath's, `line` the image's: together they name the
+// files a mismatch produces, so a re-run overwrites them.
 export async function compareImage(
   returned: unknown,
   expected: ImageReference,
-  span: Span,
+  cell: { readonly path: string; readonly span: Span },
   comparator: ComparatorRegistration | undefined,
-): Promise<CellDiff | null> {
+  oathPath: string,
+): Promise<CellMismatch<ImageFile> | null> {
   if (!comparator) {
     throw new ComparatorError(
       `no comparator is registered for ${expected.mediaType} (${expected.target}): Varar compares no images itself — register one with comparator('${expected.mediaType}', …)`,
@@ -108,38 +126,43 @@ export async function compareImage(
   }
   const mismatch = await comparator.compare(expected, returned)
   if (mismatch === undefined || mismatch === null) return null
-  if (typeof mismatch !== 'object' || typeof mismatch.actual !== 'string') {
+  if (
+    typeof mismatch !== 'object' ||
+    typeof mismatch.summary !== 'string' ||
+    !isContent(mismatch.actual) ||
+    (mismatch.difference !== undefined && !isContent(mismatch.difference))
+  ) {
     throw new ComparatorError(
-      `the comparator for ${comparator.mediaType} must answer nothing, or { actual, artifacts? } with a string \`actual\``,
+      `the comparator for ${comparator.mediaType} must answer nothing, or { summary, actual, difference? } where \`actual\` and \`difference\` are { mediaType, bytes }`,
     )
   }
-  const artifacts = mismatch.artifacts ?? []
-  const roles = new Set<string>()
-  for (const artifact of artifacts) {
-    if (!ROLE.test(artifact.role)) {
-      throw new ComparatorError(
-        `artifact role ${JSON.stringify(artifact.role)} must be lower-case letters, digits and hyphens`,
-      )
-    }
-    if (roles.has(artifact.role)) {
-      throw new ComparatorError(`two artifacts have the role "${artifact.role}"`)
-    }
-    roles.add(artifact.role)
-  }
+  const file = (role: string, content: ImageContent): FileContent => ({
+    path: producedPath(oathPath, cell.span, role, content.mediaType),
+    mediaType: content.mediaType,
+    bytes: content.bytes,
+  })
+  const actual = file('actual', mismatch.actual)
   return {
-    column: IMAGE_COLUMN,
-    span,
-    expected: expected.target,
-    actual: mismatch.actual,
-    ok: false,
-    ...(artifacts.length > 0 ? { artifacts } : {}),
+    label: IMAGE_LABEL,
+    span: cell.span,
+    expected: { value: { path: cell.path, mediaType: expected.mediaType }, text: expected.target },
+    actual: { value: actual, text: actual.path },
+    difference: {
+      summary: mismatch.summary,
+      ...(mismatch.difference ? { file: file('difference', mismatch.difference) } : {}),
+    },
   }
 }
 
-// Where an artifact of a mismatched cell is written, relative to the workspace
+// Where a file a mismatched cell produced is written, relative to the workspace
 // root: under `.varar/artifacts/`, in a directory named after the oath, named
-// by the cell's line and the artifact's role. The run result names the same
-// path, so the core decides it and the shell only writes there.
-export function artifactPath(oathPath: string, span: Span, artifact: Artifact): string {
-  return `.varar/artifacts/${oathPath}/${span.startLine}-${artifact.role}.${extensionOf(artifact.mediaType)}`
+// by the cell's line and what the file is. The run result names the same path,
+// so the core decides it and the shell only writes there.
+export function producedPath(
+  oathPath: string,
+  span: Span,
+  role: string,
+  mediaType: string,
+): string {
+  return `.varar/artifacts/${oathPath}/${span.startLine}-${role}.${extensionOf(mediaType)}`
 }

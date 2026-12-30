@@ -82,7 +82,7 @@ export type FailureArtifact =
       readonly anchor: Span
       readonly message: string
       readonly cells: ReadonlyArray<{
-        readonly column: string
+        readonly label: string
         readonly expected: string
         readonly actual: string
         readonly span: Span
@@ -277,9 +277,12 @@ export function toFailureArtifact(error: unknown, matchSpan: Span): FailureArtif
       line,
       anchor,
       message: error.message,
-      cells: error.cells
-        .filter((c) => !c.ok)
-        .map((c) => ({ column: c.column, expected: c.expected, actual: c.actual, span: c.span })),
+      cells: error.cells.map((c) => ({
+        label: c.label,
+        expected: c.expected.text,
+        actual: c.actual.text,
+        span: c.span,
+      })),
     }
   }
   if (error instanceof ReturnShapeError)

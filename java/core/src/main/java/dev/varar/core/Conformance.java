@@ -172,7 +172,7 @@ public final class Conformance {
 
     private static Map<String, Object> failureCell(CellDiff c) {
         Map<String, Object> cell = new LinkedHashMap<>();
-        cell.put("column", c.column());
+        cell.put("label", c.column());
         cell.put("expected", c.expected());
         cell.put("actual", c.actual());
         cell.put("span", span(c.span()));

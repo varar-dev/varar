@@ -3,12 +3,11 @@ import { basename, dirname, extname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildWorkspace,
-  type CellDiff,
+  type CellMismatch,
   type DiagnosticLevels,
   deriveOathBaseline,
   detectDrift,
   driftDiagnostics,
-  failureArtifacts,
   isCellMismatchError,
   isReleaseError,
   isSelectionError,
@@ -17,6 +16,7 @@ import {
   type OathBaseline,
   type OathWorkspace,
   parse,
+  producedFiles,
   type Reporter,
   type ResolvedSelector,
   readReleaseFailures,
@@ -346,10 +346,10 @@ function attachBaseline(ctx: TaskContext, path: string): void {
 // The surrounding step text stays out of the pair — the editor squiggles and
 // the error message already locate each cell, so the diff carries only what
 // differs, which keeps VS Code's one-line inline decoration legible.
-function renderCells(cells: ReadonlyArray<CellDiff>, key: 'expected' | 'actual'): string {
+function renderCells(cells: ReadonlyArray<CellMismatch>, key: 'expected' | 'actual'): string {
   return cells.length === 1
-    ? (cells[0] as CellDiff)[key]
-    : `[${cells.map((c) => JSON.stringify(c[key])).join(', ')}]`
+    ? (cells[0] as CellMismatch)[key].text
+    : `[${cells.map((c) => JSON.stringify(c[key].text)).join(', ')}]`
 }
 
 // vitest shows one error per test. When releasing the state also failed (ADR
@@ -377,19 +377,12 @@ function withReleaseFailures(error: unknown): unknown {
 function attachExpectedActual(error: unknown): void {
   const e = error as { expected?: unknown; actual?: unknown }
   if (isCellMismatchError(error)) {
-    const bad = error.cells
-      .filter((c) => !c.ok)
-      .sort((a, b) => a.span.startOffset - b.span.startOffset)
+    const bad = [...error.cells].sort((a, b) => a.span.startOffset - b.span.startOffset)
     if (bad.length === 0) return
-    const single = bad.length === 1 ? (bad[0] as CellDiff) : undefined
-    if (
-      single &&
-      !single.formatted &&
-      'actualValue' in single &&
-      typeof single.actualValue === 'object'
-    ) {
-      e.expected = single.expectedValue
-      e.actual = single.actualValue
+    const single = bad.length === 1 ? (bad[0] as CellMismatch) : undefined
+    if (single?.actual.fallback && typeof single.actual.value === 'object') {
+      e.expected = single.expected.value
+      e.actual = single.actual.value
       return
     }
     e.expected = renderCells(bad, 'expected')
@@ -397,21 +390,15 @@ function attachExpectedActual(error: unknown): void {
   }
 }
 
-// Write what a comparator made to show an image mismatch (ADR 0023) where the
-// run result says it is, and name the files in the error so a terminal shows
-// them too. Written here, by the example that failed, rather than by the
+// Write the files a mismatch produced — the image a sensor made, a picture of
+// the difference (ADR 0023) — where the run result says they are. Written here, by the example that failed, rather than by the
 // reporter: the bytes would otherwise have to cross to the main process on
 // task meta, which is JSON.
-function writeArtifacts(error: unknown, path: string): void {
-  const files = failureArtifacts(error, path)
-  if (files.length === 0) return
-  for (const file of files) {
+function writeProducedFiles(error: unknown, path: string): void {
+  for (const file of producedFiles(error)) {
     const out = resolve(roots.get(path) ?? process.cwd(), file.path)
     mkdirSync(dirname(out), { recursive: true })
     writeFileSync(out, file.bytes)
-  }
-  if (error instanceof Error) {
-    error.message += `\n${files.map((f) => `  ${f.path}`).join('\n')}`
   }
 }
 
@@ -463,7 +450,7 @@ export function vararTestBody(
         lines,
         ...toExampleFailures(error, path, lines[0] ?? 0),
       }
-      writeArtifacts(error, path)
+      writeProducedFiles(error, path)
       attachExpectedActual(error)
       throw withReleaseFailures(error)
     }

@@ -405,7 +405,7 @@ pub fn to_failure_artifact(failure: Option<&StepFailure>, match_span: Span) -> V
 
 fn failure_cell(c: &crate::cell_diff::CellDiff) -> Value {
     obj(vec![
-        ("column", Value::from(c.column.as_str())),
+        ("label", Value::from(c.column.as_str())),
         ("expected", Value::from(c.expected.as_str())),
         ("actual", Value::from(c.actual.as_str())),
         ("span", span(c.span)),

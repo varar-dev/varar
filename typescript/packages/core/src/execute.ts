@@ -211,19 +211,17 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                   // The text each parameter matched, sliced at plan time from
                   // the document the step was written in — which, for a step
                   // spliced in by a reference block, is not `plan.doc`.
-                  const paramDiffs = compareParams(
+                  const paramMismatches = compareParams(
                     inlineReturned,
                     step.args,
                     step.paramSpans,
                     step.paramTexts,
                     step.formats,
-                  ).filter((d) => !d.ok)
-                  if (paramDiffs.length > 0) throw new CellMismatchError(paramDiffs)
+                  )
+                  if (paramMismatches.length > 0) throw new CellMismatchError(paramMismatches)
                   // Trailing table / doc string occupies the last slot.
                   if (step.dataTable) {
-                    const bad = compareTable(slots[step.args.length], step.dataTable).filter(
-                      (d) => !d.ok,
-                    )
+                    const bad = compareTable(slots[step.args.length], step.dataTable)
                     if (bad.length > 0) throw new CellMismatchError(bad)
                   } else if (step.docString) {
                     const diff = compareDocString(
@@ -238,8 +236,9 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                     const diff = await compareImage(
                       slots[step.args.length],
                       image,
-                      step.image.span,
+                      { path: step.image.path ?? image.path, span: step.image.span },
                       step.image.comparator,
+                      path,
                     )
                     if (diff) throw new CellMismatchError([diff])
                   }
@@ -279,7 +278,7 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                   'a header-bound row step must return a row object with one value per bound cell, got nothing',
                 )
               : undefined
-          const bad = compareRow(lastReturn, ex.rowChecks).filter((d) => !d.ok)
+          const bad = compareRow(lastReturn, ex.rowChecks)
           if (rowError || bad.length > 0) {
             const lastStep = ex.steps[ex.steps.length - 1] as PlannedStep
             const augmented = augmentStack(rowError ?? new CellMismatchError(bad), lastStep, path)
