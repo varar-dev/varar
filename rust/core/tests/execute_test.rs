@@ -156,6 +156,7 @@ fn threads_full_replacement_state_and_sensor_compares_return_against_last_captur
         create_context: Some(Box::new(|_, _| Rc::new(Value::Int(0)) as Rc<dyn Any>)),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     let queued = collect_examples(&p, &ports);
     assert_eq!(1, queued.len());
@@ -179,8 +180,8 @@ fn an_inline_sensor_mismatch_throws_cell_mismatch_at_its_param_span() {
         panic!("expected cell mismatch")
     };
     assert_eq!(1, cells.len());
-    assert_eq!("42", cells[0].expected);
-    assert_eq!("41", cells[0].actual);
+    assert_eq!("42", cells[0].expected.text);
+    assert_eq!("41", cells[0].actual.text);
     let source = &p.doc.source;
     assert_eq!("42", utf16_slice(source, cells[0].span.start_offset, cells[0].span.end_offset));
 }
@@ -356,6 +357,7 @@ fn create_context_is_called_fresh_once_per_example() {
         create_context: Some(create),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     for q in collect_examples(&p, &ports) {
         q.run().unwrap();
@@ -403,6 +405,7 @@ fn state_is_threaded_across_steps_sharing_the_same_file_no_new_context_per_step(
         create_context: Some(create),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     collect_examples(&p, &ports)[0].run().unwrap();
     assert_eq!(1, *calls.borrow());
@@ -552,9 +555,9 @@ fn a_mismatching_header_bound_row_throws_cell_mismatch_at_the_cell_span() {
         panic!("expected cell mismatch")
     };
     assert_eq!(1, cells.len());
-    assert_eq!("score", cells[0].column);
-    assert_eq!("50", cells[0].expected);
-    assert_eq!("999", cells[0].actual);
+    assert_eq!("score", cells[0].label);
+    assert_eq!("50", cells[0].expected.text);
+    assert_eq!("999", cells[0].actual.text);
     let source = &p.doc.source;
     assert_eq!("50", utf16_slice(source, cells[0].span.start_offset, cells[0].span.end_offset));
 }
@@ -586,8 +589,8 @@ fn a_whole_table_sensor_returning_a_mismatched_table_throws_cell_mismatch_at_the
         panic!("expected cell mismatch")
     };
     assert_eq!(1, cells.len());
-    assert_eq!("VAR", cells[0].expected);
-    assert_eq!("WRONG", cells[0].actual);
+    assert_eq!("VAR", cells[0].expected.text);
+    assert_eq!("WRONG", cells[0].actual.text);
 }
 
 #[test]
@@ -654,10 +657,10 @@ fn a_doc_string_sensor_returning_a_different_string_throws_cell_mismatch_at_the_
         panic!("expected a cell mismatch")
     };
     let diff = &cells[0];
-    assert_eq!("doc string", diff.column);
+    assert_eq!("doc string", diff.label);
     // Quoted, so a whitespace-only difference stays visible.
-    assert_eq!("\"Hello, world!\\n\"", diff.expected);
-    assert_eq!("\"Goodbye!\\n\"", diff.actual);
+    assert_eq!("\"Hello, world!\\n\"", diff.expected.text);
+    assert_eq!("\"Goodbye!\\n\"", diff.actual.text);
 }
 
 #[test]
@@ -790,6 +793,7 @@ fn observer_receives_a_fail_observation_when_a_sensor_panics() {
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
+        resolve_image: None,
     };
     assert!(collect_examples(&p, &ports)[0].run().is_err());
     assert_eq!(1, obs.borrow().len());
@@ -819,6 +823,7 @@ fn observer_receives_a_pass_observation_per_executed_step() {
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
+        resolve_image: None,
     };
     collect_examples(&p, &ports)[0].run().unwrap();
     assert_eq!(
@@ -850,6 +855,7 @@ fn observer_receives_a_fail_observation_when_a_step_throws() {
         create_context: None,
         release_context: None,
         observer: Some(Box::new(move |o| obs2.borrow_mut().push(o))),
+        resolve_image: None,
     };
     assert!(collect_examples(&p, &ports)[0].run().is_err());
     assert_eq!(1, obs.borrow().len());

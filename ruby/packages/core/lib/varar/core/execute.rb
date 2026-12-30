@@ -2,6 +2,7 @@
 
 require 'varar/core/span'
 require 'varar/core/cell_diff'
+require 'varar/core/comparator'
 require 'varar/core/doc_string_diff'
 require 'varar/core/param_diff'
 require 'varar/core/failure_anchor'
@@ -33,11 +34,12 @@ module Varar
       module_function
 
       # Collect all examples into an ordered Array of QueuedExamples.
-      def collect_examples(plan, create_context:, release_context: nil, observer: nil, reporter: nil)
+      def collect_examples(plan, create_context:, release_context: nil, observer: nil, reporter: nil,
+                           resolve_image: nil)
         queue = []
         sink = ->(name, run, _info) { queue << QueuedExample.new(name: name, run: run) }
         execute_plan(plan, sink: sink, create_context: create_context, release_context: release_context,
-                           observer: observer, reporter: reporter)
+                           observer: observer, reporter: reporter, resolve_image: resolve_image)
         queue
       end
 
@@ -58,9 +60,16 @@ module Varar
       # `scope` is a fresh, opaque object per example run, so a shell that
       # remembers what a factory acquired can tell one example's resources from
       # another's. The core never reads it.
-      def execute_plan(plan, sink:, create_context:, release_context: nil, observer: nil, reporter: nil)
+      #
+      # +resolve_image+ is `(path) -> path`: it turns an image's path from the
+      # workspace root into the path a comparator can open (ADR 0023). The core
+      # resolves nothing against a filesystem; a shell that knows where the
+      # project is does. Without it a comparator gets the path as planned.
+      def execute_plan(plan, sink:, create_context:, release_context: nil, observer: nil, reporter: nil,
+                       resolve_image: nil)
         plan.diagnostics.each { |d| reporter.call(d) } if reporter
-        ports = { create: create_context || ->(_file, _scope) { {} }, release: release_context }
+        ports = { create: create_context || ->(_file, _scope) { {} }, release: release_context,
+                  resolve_image: resolve_image }
         oath_path = plan.doc.path
 
         plan.examples.each_with_index do |ex, example_index|
@@ -92,6 +101,10 @@ module Varar
             end
 
             begin
+              # The image block after the step (ADR 0023) is the handler's last
+              # argument. A target that is no file in the project fails the step.
+              image = step.image && image_reference(step.image, ports[:resolve_image])
+              extra << image if image
               # A factory that raises fails the step that needed its state.
               unless created.include?(file)
                 created << file
@@ -119,7 +132,7 @@ module Varar
                   state_by_file[file] = state
                 end
               when 'sensor'
-                compare_sensor_return(ex, step, returned, extra) if ex.row_checks.nil?
+                compare_sensor_return(step, returned, extra, image, oath_path) if ex.row_checks.nil?
               else
                 raise ReturnShapeError, "unknown step kind: #{step.step_def.kind}"
               end
@@ -141,7 +154,7 @@ module Varar
                           ReturnShapeError.new('a header-bound row step must return a row object ' \
                                                'with one value per bound cell, got nothing')
                         end
-            bad = CellDiffs.compare_row(last_return, ex.row_checks).reject(&:ok)
+            bad = CellDiffs.compare_row(last_return, ex.row_checks)
             if row_error || !bad.empty?
               last_step = ex.steps.last
               augmented = augment_stack(row_error || CellMismatchError.new(bad), last_step, oath_path)
@@ -193,7 +206,7 @@ module Varar
       # return is REQUIRED — returning nothing used to skip the comparison
       # silently, so a typo turned an assertion into a no-op. Raises the
       # appropriate diff error.
-      def compare_sensor_return(_ex, step, returned, extra)
+      def compare_sensor_return(step, returned, extra, image, oath_path)
         slot_count = step.args.length + extra.length
         if slot_count.zero?
           return if returned.nil?
@@ -228,17 +241,53 @@ module Varar
         # document the step was written in — which, for a step spliced in by
         # a reference block, is not plan.doc.
         param_diffs = ParamDiff.compare_params(inline_returned, step.args, step.param_spans, step.param_texts,
-                                               step.formats).reject(&:ok)
+                                               step.formats)
         raise CellMismatchError, param_diffs unless param_diffs.empty?
 
         if step.data_table
-          bad = CellDiffs.compare_table(slots[step.args.length], step.data_table).reject(&:ok)
+          bad = CellDiffs.compare_table(slots[step.args.length], step.data_table)
           raise CellMismatchError, bad unless bad.empty?
         elsif step.doc_string
           diff = DocStringDiffs.compare_doc_string(slots[step.args.length], step.doc_string.content,
                                                    step.doc_string.span)
           raise CellMismatchError, [diff] unless diff.nil?
+        elsif image
+          compare_image(slots[step.args.length], image, step.image, oath_path)
         end
+      end
+
+      # Hand the image the oath points at, and what the sensor returned for it,
+      # to the project's comparator. Varar compares no images itself.
+      def compare_image(returned, image, planned, oath_path)
+        comparator = planned.comparator
+        raise Comparators.no_comparator_error(image) if comparator.nil?
+
+        answer = comparator.compare.call(image, returned)
+        mismatch = Comparators.image_mismatch(answer, image, planned.path, planned.span, comparator, oath_path)
+        raise CellMismatchError, [mismatch] unless mismatch.nil?
+      end
+
+      # The image as a comparator (or a stimulus) gets it. An image block's
+      # target is a file beside varar.config.json or below it, with an
+      # extension that says what it is; anything else fails the step.
+      def image_reference(image, resolve)
+        if image.path.nil?
+          name = image.target[((image.target.rindex('/') || -1) + 1)..]
+          raise ComparatorError,
+                "#{image.target} is not a file beside the oath: an image block's target must be a " \
+                "relative path, such as ./images/#{name.empty? ? 'welcome.png' : name}"
+        end
+        if image.path == '..' || image.path.start_with?('../')
+          raise ComparatorError,
+                "#{image.target} is outside the project: an image block's target must be a file " \
+                'beside varar.config.json or below it'
+        end
+        if image.media_type.nil?
+          raise ComparatorError, "cannot tell the media type of #{image.target} from its extension"
+        end
+
+        ImageReference.new(target: image.target, path: resolve ? resolve.call(image.path) : image.path,
+                           media_type: image.media_type, alt: image.alt, title: image.title)
       end
 
       def observation(ex, example_index, ordinal, file, outcome, error = nil)

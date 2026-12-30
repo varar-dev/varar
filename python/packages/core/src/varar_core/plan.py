@@ -12,7 +12,9 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from varar_core.ast import Block, Example, Fence, SegmentOffset, Table, Doc
+from varar_core.ast import Block, Example, Fence, Image, SegmentOffset, Table, Doc
+from varar_core.comparator import ComparatorRegistration, find_comparator
+from varar_core.media_type import is_relative_file, media_type_of
 from varar_core.cell_diff import RowCheck
 from varar_core.diagnostics import (
     DEFAULT_DIAGNOSTIC_LEVELS,
@@ -34,6 +36,7 @@ from varar_core.diagnostics import (
 )
 from varar_core.matcher import Hit, find_hits, resolve_hits
 from varar_core.reference import (
+    join_posix,
     OathWorkspace,
     Reference,
     reference_of,
@@ -87,6 +90,28 @@ class PlannedStep:
     doc_path: str | None = None
     data_table: Table | None = None
     doc_string: DocString | None = None
+    # The image block after the step (ADR 0023): the last argument of the
+    # handler, and for a sensor its last comparison slot.
+    image: PlannedImage | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class PlannedImage:
+    target: str
+    alt: str
+    # The target as written: where a mismatch is anchored.
+    span: Span
+    # The file, from the workspace root: the target resolved against the oath.
+    # The root is the directory ``varar.config.json`` is in. A path that starts
+    # with ``../`` climbs out of it, which fails the step when it runs. None
+    # when the target is not a relative file — the step then fails too.
+    path: str | None = None
+    # None when the extension does not say: the step fails when it runs.
+    media_type: str | None = None
+    title: str | None = None
+    # The project's comparator for ``media_type``, resolved here like a step's
+    # definition is. None when the project registered none for it.
+    comparator: ComparatorRegistration | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -957,12 +982,13 @@ def _plan_candidate(
     )
 
     # ------------------------------------------------------------------
-    # Pass 2: attach trailing table / fence to the last step in a block.
+    # Pass 2: attach trailing table / fence / image to the last step in a block.
     # ------------------------------------------------------------------
     attachments: dict[
         int,
         tuple[Table | None, DocString | None],
     ] = {}
+    images: dict[int, PlannedImage] = {}
 
     for idx in range(1, len(ex.body)):
         here = ex.body[idx]
@@ -984,6 +1010,26 @@ def _plan_candidate(
                     span=fence.body_span,  # type: ignore[arg-type]
                 ),
             )
+        elif here.kind == "image" and (idx - 1) in steps_by_block:
+            image: Image = here  # type: ignore[assignment]
+            media_type = media_type_of(image.target)
+            images[idx - 1] = PlannedImage(
+                target=image.target,
+                alt=image.alt,
+                span=image.target_span,  # type: ignore[arg-type]
+                path=(
+                    join_posix(_dirname_of(doc.path), image.target)
+                    if is_relative_file(image.target)
+                    else None
+                ),
+                media_type=media_type,
+                title=image.title,
+                comparator=(
+                    None
+                    if media_type is None
+                    else find_comparator(ctx.registry.comparators, media_type)
+                ),
+            )
 
     # ------------------------------------------------------------------
     # Pass 3: rebuild the final step list, applying attachments.
@@ -992,10 +1038,18 @@ def _plan_candidate(
     for idx in range(len(ex.body)):
         block_steps = steps_by_block.get(idx, [])
         attach = attachments.get(idx)
+        planned_image = images.get(idx)
         for s_idx, step in enumerate(block_steps):
-            if s_idx == len(block_steps) - 1 and attach is not None:
-                data_table, doc_string = attach
-                final_steps.append(replace(step, data_table=data_table, doc_string=doc_string))
+            if s_idx == len(block_steps) - 1 and (attach is not None or planned_image is not None):
+                data_table, doc_string = attach if attach is not None else (None, None)
+                final_steps.append(
+                    replace(
+                        step,
+                        data_table=data_table,
+                        doc_string=doc_string,
+                        image=planned_image,
+                    )
+                )
             else:
                 final_steps.append(step)
 
@@ -1027,3 +1081,8 @@ def _plan_candidate(
         list_item=bool(ex.body) and ex.body[0].kind == "list_item",
         attached=len(ex.body) > 1,
     )
+
+
+def _dirname_of(oath_path: str) -> str:
+    slash = oath_path.rfind("/")
+    return "" if slash == -1 else oath_path[:slash]

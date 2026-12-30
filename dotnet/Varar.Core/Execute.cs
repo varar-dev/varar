@@ -39,11 +39,15 @@ public static class Execute
     /// release errors beside it (<see cref="Releases.Read"/>), or a <see cref="ReleaseError"/> when
     /// every step passed and only releasing failed.
     /// </summary>
+    /// <param name="resolveImage">Turns an image's path from the workspace root into the path a
+    /// comparator can open (ADR 0023). The core resolves nothing against a filesystem; a shell that
+    /// knows where the project is does. Without it a comparator gets the path as planned.</param>
     public static Exception? RunExample(
         ExecutionPlan plan,
         PlannedExample ex,
         ExampleContexts contexts,
-        List<StepObservation> observations)
+        List<StepObservation> observations,
+        Func<string, string>? resolveImage = null)
     {
         var steps = ex.Steps;
         var stateByFile = new Dictionary<string, Value>(StringComparer.Ordinal);
@@ -71,6 +75,15 @@ public static class Execute
 
             try
             {
+                // The image block after the step (ADR 0023) is the handler's last argument. A
+                // target that is no file in the project fails the step, before its state is made.
+                ImageReference? image = null;
+                if (step.Image is not null)
+                {
+                    image = ImageReferenceOf(step.Image, resolveImage);
+                    callArgs.Add(image);
+                }
+
                 // A factory that throws fails the step that needed its state (and the example
                 // stops there, so it is never called twice).
                 if (!stateByFile.TryGetValue(file, out var state))
@@ -108,7 +121,7 @@ public static class Execute
                     case StepKind.Sensor:
                         if (ex.RowChecks.IsDefaultOrEmpty)
                         {
-                            CheckSensorReturn(step, returned);
+                            CheckSensorReturn(step, returned, image, plan.Doc.Path);
                         }
 
                         break;
@@ -140,7 +153,7 @@ public static class Execute
         // Header-bound row checks (deferred to after the loop).
         if (thrown is null && !ex.RowChecks.IsDefaultOrEmpty)
         {
-            var bad = CellDiffs.CompareRow(lastReturn, ex.RowChecks).Where(d => !d.Ok).ToImmutableArray();
+            var bad = CellDiffs.CompareRow(lastReturn, ex.RowChecks);
             // Like a slotted sensor, a header-bound row step must answer the row it is bound to:
             // no return means nothing was compared.
             Exception? rowError = lastReturn is null
@@ -213,9 +226,41 @@ public static class Execute
         return releaseErrors.Count > 0 ? new ReleaseError(releaseErrors) : null;
     }
 
-    private static void CheckSensorReturn(PlannedStep step, Value? returned)
+    // An image block's target is a file beside varar.config.json or below it, with an extension
+    // that says what it is; anything else fails the step.
+    private static ImageReference ImageReferenceOf(PlannedImage image, Func<string, string>? resolve)
     {
-        int extraCount = step.DataTable is not null || step.DocString is not null ? 1 : 0;
+        if (image.Path is null)
+        {
+            var name = image.Target[(image.Target.LastIndexOf('/') + 1)..];
+            throw new ComparatorError(
+                $"{image.Target} is not a file beside the oath: an image block's target must be a relative path, " +
+                $"such as ./images/{(name.Length > 0 ? name : "welcome.png")}");
+        }
+
+        if (image.Path == ".." || image.Path.StartsWith("../", StringComparison.Ordinal))
+        {
+            throw new ComparatorError(
+                $"{image.Target} is outside the project: an image block's target must be a file beside " +
+                "varar.config.json or below it");
+        }
+
+        if (image.MediaType is null)
+        {
+            throw new ComparatorError($"cannot tell the media type of {image.Target} from its extension");
+        }
+
+        return new ImageReference(
+            image.Target,
+            resolve is null ? image.Path : resolve(image.Path),
+            image.MediaType,
+            image.Alt,
+            image.Title);
+    }
+
+    private static void CheckSensorReturn(PlannedStep step, Value? returned, ImageReference? image, string oathPath)
+    {
+        int extraCount = step.DataTable is not null || step.DocString is not null || image is not null ? 1 : 0;
         int slotCount = step.Args.Length + extraCount;
         if (slotCount == 0)
         {
@@ -264,9 +309,7 @@ public static class Execute
             // ParamTexts were sliced at plan time from the document the step was written
             // in — which, for a step spliced in by a reference block, is not plan.Doc.
             IReadOnlyList<string> paramTexts = step.ParamTexts.IsDefault ? [] : step.ParamTexts;
-            var bad = ParamDiff.CompareParams(slots.Take(argCount).ToList(), step.Args, step.ParamSpans, paramTexts, step.Formats)
-                .Where(d => !d.Ok)
-                .ToImmutableArray();
+            var bad = ParamDiff.CompareParams(slots.Take(argCount).ToList(), step.Args, step.ParamSpans, paramTexts, step.Formats);
             if (bad.Length > 0)
             {
                 throw new CellMismatchError(bad);
@@ -275,7 +318,7 @@ public static class Execute
 
         if (step.DataTable is not null)
         {
-            var bad = CellDiffs.CompareTable(slots[argCount], step.DataTable).Where(d => !d.Ok).ToImmutableArray();
+            var bad = CellDiffs.CompareTable(slots[argCount], step.DataTable);
             if (bad.Length > 0)
             {
                 throw new CellMismatchError(bad);
@@ -284,6 +327,22 @@ public static class Execute
         else if (step.DocString is not null)
         {
             var diff = DocStringDiffs.CompareDocString(slots[argCount], step.DocString.Content, step.DocString.Span);
+            if (diff is not null)
+            {
+                throw new CellMismatchError([diff]);
+            }
+        }
+        else if (image is not null && step.Image is not null)
+        {
+            // The project's comparator decides (ADR 0023); the core only knows which one to ask
+            // and where the image is.
+            var diff = Comparators.CompareImage(
+                slots[argCount],
+                image,
+                step.Image.Path ?? image.Path,
+                step.Image.Span,
+                step.Image.Comparator,
+                oathPath);
             if (diff is not null)
             {
                 throw new CellMismatchError([diff]);

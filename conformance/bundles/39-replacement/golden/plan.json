@@ -1,0 +1,528 @@
+{
+  "diagnostics": [],
+  "examples": [
+    {
+      "expectedOutcome": "pass",
+      "key": "The shelf holds 5 books",
+      "name": "A number",
+      "scopeStack": [
+        "Replacement",
+        "A number"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 8,
+        "endOffset": 196,
+        "startCol": 1,
+        "startLine": 8,
+        "startOffset": 172
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "int",
+              "value": "5"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 8,
+            "endOffset": 195,
+            "startCol": 1,
+            "startLine": 8,
+            "startOffset": 172
+          },
+          "matchedExpression": "The shelf holds {int} books",
+          "paramSpans": [
+            {
+              "endCol": 18,
+              "endLine": 8,
+              "endOffset": 189,
+              "startCol": 17,
+              "startLine": 8,
+              "startOffset": 188
+            }
+          ],
+          "text": "The shelf holds 5 books"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The title is \"Dune\"",
+      "name": "A string is written in quotes",
+      "scopeStack": [
+        "Replacement",
+        "A string is written in quotes"
+      ],
+      "span": {
+        "endCol": 21,
+        "endLine": 12,
+        "endOffset": 252,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 232
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Dune\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 12,
+            "endOffset": 251,
+            "startCol": 1,
+            "startLine": 12,
+            "startOffset": 232
+          },
+          "matchedExpression": "The title is {string}",
+          "paramSpans": [
+            {
+              "endCol": 20,
+              "endLine": 12,
+              "endOffset": 251,
+              "startCol": 14,
+              "startLine": 12,
+              "startOffset": 245
+            }
+          ],
+          "text": "The title is \"Dune\""
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The author is \"Herbert\"",
+      "name": "A string with a double quote is written in single quotes",
+      "scopeStack": [
+        "Replacement",
+        "A string with a double quote is written in single quotes"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 16,
+        "endOffset": 339,
+        "startCol": 1,
+        "startLine": 16,
+        "startOffset": 315
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Herbert\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 24,
+            "endLine": 16,
+            "endOffset": 338,
+            "startCol": 1,
+            "startLine": 16,
+            "startOffset": 315
+          },
+          "matchedExpression": "The author is {string}",
+          "paramSpans": [
+            {
+              "endCol": 24,
+              "endLine": 16,
+              "endOffset": 338,
+              "startCol": 15,
+              "startLine": 16,
+              "startOffset": 329
+            }
+          ],
+          "text": "The author is \"Herbert\""
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The motto is \"Fear\"",
+      "name": "A string with both quotes escapes the double ones",
+      "scopeStack": [
+        "Replacement",
+        "A string with both quotes escapes the double ones"
+      ],
+      "span": {
+        "endCol": 21,
+        "endLine": 20,
+        "endOffset": 415,
+        "startCol": 1,
+        "startLine": 20,
+        "startOffset": 395
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "string",
+              "value": "\"Fear\""
+            }
+          ],
+          "matchSpan": {
+            "endCol": 20,
+            "endLine": 20,
+            "endOffset": 414,
+            "startCol": 1,
+            "startLine": 20,
+            "startOffset": 395
+          },
+          "matchedExpression": "The motto is {string}",
+          "paramSpans": [
+            {
+              "endCol": 20,
+              "endLine": 20,
+              "endOffset": 414,
+              "startCol": 14,
+              "startLine": 20,
+              "startOffset": 408
+            }
+          ],
+          "text": "The motto is \"Fear\""
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "Books of the genre fantasy are here",
+      "name": "A word",
+      "scopeStack": [
+        "Replacement",
+        "A word"
+      ],
+      "span": {
+        "endCol": 37,
+        "endLine": 24,
+        "endOffset": 464,
+        "startCol": 1,
+        "startLine": 24,
+        "startOffset": 428
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "word",
+              "value": "fantasy"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 36,
+            "endLine": 24,
+            "endOffset": 463,
+            "startCol": 1,
+            "startLine": 24,
+            "startOffset": 428
+          },
+          "matchedExpression": "Books of the genre {word} are here",
+          "paramSpans": [
+            {
+              "endCol": 27,
+              "endLine": 24,
+              "endOffset": 454,
+              "startCol": 20,
+              "startLine": 24,
+              "startOffset": 447
+            }
+          ],
+          "text": "Books of the genre fantasy are here"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The shelf mark is A1",
+      "name": "A parameter type without a format has no replacement",
+      "scopeStack": [
+        "Replacement",
+        "A parameter type without a format has no replacement"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 28,
+        "endOffset": 544,
+        "startCol": 1,
+        "startLine": 28,
+        "startOffset": 523
+      },
+      "steps": [
+        {
+          "args": [
+            {
+              "parameterType": "mark",
+              "value": "A1"
+            }
+          ],
+          "matchSpan": {
+            "endCol": 21,
+            "endLine": 28,
+            "endOffset": 543,
+            "startCol": 1,
+            "startLine": 28,
+            "startOffset": 523
+          },
+          "matchedExpression": "The shelf mark is {mark}",
+          "paramSpans": [
+            {
+              "endCol": 21,
+              "endLine": 28,
+              "endOffset": 543,
+              "startCol": 19,
+              "startLine": 28,
+              "startOffset": 541
+            }
+          ],
+          "text": "The shelf mark is A1"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The blurb reads:",
+      "name": "A doc string",
+      "scopeStack": [
+        "Replacement",
+        "A doc string"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 36,
+        "endOffset": 608,
+        "startCol": 1,
+        "startLine": 32,
+        "startOffset": 563
+      },
+      "steps": [
+        {
+          "args": [],
+          "docString": {
+            "content": "A boy and a desert.\n",
+            "contentType": "",
+            "span": {
+              "endCol": 1,
+              "endLine": 36,
+              "endOffset": 605,
+              "startCol": 1,
+              "startLine": 35,
+              "startOffset": 585
+            }
+          },
+          "matchSpan": {
+            "endCol": 17,
+            "endLine": 32,
+            "endOffset": 579,
+            "startCol": 1,
+            "startLine": 32,
+            "startOffset": 563
+          },
+          "matchedExpression": "The blurb reads:",
+          "paramSpans": [],
+          "text": "The blurb reads:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The dedication reads:",
+      "name": "A doc string that does not end its last line has no replacement",
+      "scopeStack": [
+        "Replacement",
+        "A doc string that does not end its last line has no replacement"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 44,
+        "endOffset": 728,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 678
+      },
+      "steps": [
+        {
+          "args": [],
+          "docString": {
+            "content": "For the ecologists.\n",
+            "contentType": "",
+            "span": {
+              "endCol": 1,
+              "endLine": 44,
+              "endOffset": 725,
+              "startCol": 1,
+              "startLine": 43,
+              "startOffset": 705
+            }
+          },
+          "matchSpan": {
+            "endCol": 22,
+            "endLine": 40,
+            "endOffset": 699,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 678
+          },
+          "matchedExpression": "The dedication reads:",
+          "paramSpans": [],
+          "text": "The dedication reads:"
+        }
+      ],
+      "tags": []
+    },
+    {
+      "expectedOutcome": "pass",
+      "key": "The catalogue lists:",
+      "name": "A table cell, and one that cannot be written in a cell",
+      "scopeStack": [
+        "Replacement",
+        "A table cell, and one that cannot be written in a cell"
+      ],
+      "span": {
+        "endCol": 24,
+        "endLine": 53,
+        "endOffset": 907,
+        "startCol": 1,
+        "startLine": 48,
+        "startOffset": 789
+      },
+      "steps": [
+        {
+          "args": [],
+          "dataTable": {
+            "header": {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 50,
+                  "endOffset": 818,
+                  "startCol": 3,
+                  "startLine": 50,
+                  "startOffset": 813
+                },
+                {
+                  "endCol": 15,
+                  "endLine": 50,
+                  "endOffset": 825,
+                  "startCol": 11,
+                  "startLine": 50,
+                  "startOffset": 821
+                }
+              ],
+              "cells": [
+                "title",
+                "note"
+              ],
+              "span": {
+                "endCol": 24,
+                "endLine": 50,
+                "endOffset": 834,
+                "startCol": 1,
+                "startLine": 50,
+                "startOffset": 811
+              }
+            },
+            "kind": "table",
+            "rows": [
+              {
+                "cellSpans": [
+                  {
+                    "endCol": 7,
+                    "endLine": 52,
+                    "endOffset": 865,
+                    "startCol": 3,
+                    "startLine": 52,
+                    "startOffset": 861
+                  },
+                  {
+                    "endCol": 23,
+                    "endLine": 52,
+                    "endOffset": 881,
+                    "startCol": 11,
+                    "startLine": 52,
+                    "startOffset": 869
+                  }
+                ],
+                "cells": [
+                  "Dune",
+                  "first of six"
+                ],
+                "span": {
+                  "endCol": 25,
+                  "endLine": 52,
+                  "endOffset": 883,
+                  "startCol": 1,
+                  "startLine": 52,
+                  "startOffset": 859
+                }
+              },
+              {
+                "cellSpans": [
+                  {
+                    "endCol": 7,
+                    "endLine": 53,
+                    "endOffset": 890,
+                    "startCol": 3,
+                    "startLine": 53,
+                    "startOffset": 886
+                  },
+                  {
+                    "endCol": 18,
+                    "endLine": 53,
+                    "endOffset": 901,
+                    "startCol": 11,
+                    "startLine": 53,
+                    "startOffset": 894
+                  }
+                ],
+                "cells": [
+                  "Emma",
+                  "a novel"
+                ],
+                "span": {
+                  "endCol": 24,
+                  "endLine": 53,
+                  "endOffset": 907,
+                  "startCol": 1,
+                  "startLine": 53,
+                  "startOffset": 884
+                }
+              }
+            ],
+            "span": {
+              "endCol": 24,
+              "endLine": 53,
+              "endOffset": 907,
+              "startCol": 1,
+              "startLine": 50,
+              "startOffset": 811
+            }
+          },
+          "matchSpan": {
+            "endCol": 21,
+            "endLine": 48,
+            "endOffset": 809,
+            "startCol": 1,
+            "startLine": 48,
+            "startOffset": 789
+          },
+          "matchedExpression": "The catalogue lists:",
+          "paramSpans": [],
+          "text": "The catalogue lists:"
+        }
+      ],
+      "tags": []
+    }
+  ]
+}

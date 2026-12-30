@@ -24,6 +24,7 @@
 use std::any::Any;
 use std::rc::Rc;
 
+use varar_core::comparator::{ComparatorRegistration, ImageMismatch, ImageReference};
 use varar_core::error::HandlerError;
 use varar_core::error::RegistryError;
 use varar_core::handler::{Handler, StepOutput};
@@ -31,7 +32,7 @@ use varar_core::registry::{
     Definitions, FormatFn, ParameterTypeDefinition, Registry, StepDefinition, build_registry,
 };
 use varar_core::step_kind::StepKind;
-use varar_core::value::Value;
+use varar_core::value::{Opaque, Value};
 
 use crate::value_conv::{FromSlot, ToSlot};
 
@@ -125,6 +126,23 @@ where
     }
 }
 
+impl<C, A, B, D, F> IntoStimulus<C, (A, B, D)> for F
+where
+    C: Clone + 'static,
+    A: FromSlot,
+    B: FromSlot,
+    D: FromSlot,
+    F: Fn(C, A, B, D) -> Result<C, HandlerError> + 'static,
+{
+    fn into_handler(self) -> Handler {
+        Handler::new(move |state, args| {
+            arity(&args, 3)?;
+            let (a, b, d) = (slot::<A>(&args, 0)?, slot::<B>(&args, 1)?, slot::<D>(&args, 2)?);
+            Ok(StepOutput::State(Rc::new(self(state_as::<C>(&state)?, a, b, d)?)))
+        })
+    }
+}
+
 // --- sensors: (C, slots…) -> Result<slots…> ---------------------------------
 
 impl<C, F> IntoSensor<C, ()> for F
@@ -171,6 +189,58 @@ where
             let (a, b) = (slot::<A>(&args, 0)?, slot::<B>(&args, 1)?);
             let (ga, gb) = self(state_as::<C>(&state)?, a, b)?;
             Ok(StepOutput::Compared(Some(Value::List(vec![ga.to_slot(), gb.to_slot()]))))
+        })
+    }
+}
+
+// --- sensors before an image: (C, slots…, Image) -> Result<slots…, drawn> ---
+
+/// Inference-only marker for a sensor whose last slot is an image block (ADR
+/// 0023): `Slots` are the slots before it, `R` what the sensor returns for the
+/// image. It never appears in author code.
+pub struct WithImage<Slots, R>(std::marker::PhantomData<(Slots, R)>);
+
+/// What a sensor returned for an image, for the project's comparator to read:
+/// any type at all. Returning `()` is returning nothing.
+fn drawn<R: Any + Send + Sync>(value: R) -> Option<Value> {
+    if std::any::TypeId::of::<R>() == std::any::TypeId::of::<()>() {
+        return None;
+    }
+    Some(Value::Opaque(Opaque::new(value)))
+}
+
+impl<C, R, F> IntoSensor<C, WithImage<(), R>> for F
+where
+    C: Clone + 'static,
+    R: Any + Send + Sync,
+    F: Fn(C, ImageReference) -> Result<R, HandlerError> + 'static,
+{
+    fn into_handler(self) -> Handler {
+        Handler::new(move |state, args| {
+            arity(&args, 1)?;
+            let image = slot::<ImageReference>(&args, 0)?;
+            // One slot, the image: the return IS what the sensor made.
+            Ok(StepOutput::Compared(drawn(self(state_as::<C>(&state)?, image)?)))
+        })
+    }
+}
+
+impl<C, A, R, F> IntoSensor<C, WithImage<(A,), R>> for F
+where
+    C: Clone + 'static,
+    A: FromSlot + ToSlot,
+    R: Any + Send + Sync,
+    F: Fn(C, A, ImageReference) -> Result<(A, R), HandlerError> + 'static,
+{
+    fn into_handler(self) -> Handler {
+        Handler::new(move |state, args| {
+            arity(&args, 2)?;
+            let (a, image) = (slot::<A>(&args, 0)?, slot::<ImageReference>(&args, 1)?);
+            let (ga, made) = self(state_as::<C>(&state)?, a, image)?;
+            Ok(StepOutput::Compared(Some(Value::List(vec![
+                ga.to_slot(),
+                Value::Opaque(Opaque::new(made)),
+            ]))))
         })
     }
 }
@@ -292,6 +362,34 @@ impl<C: Clone + 'static> Steps<C> {
                 source_file: loc.file().to_string(),
                 source_line: loc.line() as usize,
             });
+        self
+    }
+
+    /// Register the project's comparator for `media_type` — `"image/png"`, or a
+    /// whole type, `"image/*"` (ADR 0023).
+    ///
+    /// Varar compares no images itself. When an image follows a sensor in an
+    /// oath, the comparator for the image's media type is called with the image
+    /// the oath points at and whatever the sensor returned for it, untouched. It
+    /// does all the reading, and answers `Ok(None)` when the two are the same
+    /// image, or an [`ImageMismatch`] when they are not. An error fails the step.
+    ///
+    /// A media type has one comparator for the whole project, whichever step
+    /// file registers it; the exact type wins over the whole type.
+    #[track_caller]
+    pub fn comparator(
+        &mut self,
+        media_type: &str,
+        compare: impl Fn(&ImageReference, &dyn Any) -> Result<Option<ImageMismatch>, HandlerError>
+        + 'static,
+    ) -> &mut Steps<C> {
+        let loc = std::panic::Location::caller();
+        self.definitions = self.definitions.with_comparator(ComparatorRegistration {
+            media_type: media_type.to_string(),
+            compare: Rc::new(compare),
+            source_file: loc.file().to_string(),
+            source_line: loc.line() as usize,
+        });
         self
     }
 

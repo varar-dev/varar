@@ -66,6 +66,18 @@ public sealed record Fence(Span Span, string Info, string Body, Span BodySpan) :
     public override Span Span { get; } = Span;
 }
 
+/// <summary>
+/// A paragraph that is nothing but one image (ADR 0023): the slot of the step before it.
+/// <c>Target</c> is the destination as written, without <c>&lt;…&gt;</c>; <c>TargetSpan</c> is where
+/// it sits in the source. <c>Title</c> is null when the image has none.
+/// </summary>
+public sealed record Image(Span Span, string Alt, string Target, Span TargetSpan, string? Title = null) : Block
+{
+    public override string Kind => "image";
+
+    public override Span Span { get; } = Span;
+}
+
 public sealed record ThematicBreak(Span Span) : Block
 {
     public override string Kind => "thematic_break";

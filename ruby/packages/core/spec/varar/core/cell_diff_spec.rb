@@ -21,9 +21,44 @@ module Varar
         doc.examples[0].body.find { |b| b.is_a?(Table) }
       end
 
+      # ADR 0024: the text that, put in the oath, would make the cell pass.
+      describe 'replacement' do
+        it 'is the actual text of a table cell, when a cell can hold it' do
+          fits = described_class.compare_row({ 'score' => 6 }, checks)
+          expect(fits.map(&:replacement)).to eq(['6'])
+          [' 6', "6\n", 'a | b', "\u00A06"].each do |text|
+            cannot = described_class.compare_row({ 'score' => text }, checks)
+            expect(cannot.map(&:replacement)).to eq([nil])
+          end
+          escaped = described_class.compare_row({ 'score' => 'a \\| b' }, checks)
+          expect(escaped.map(&:replacement)).to eq(['a \\| b'])
+        end
+
+        it "is a doc string's content, when a fence can hold it" do
+          diff = DocStringDiffs.compare_doc_string("bye\n", "hello\n", span)
+          expect(diff.replacement).to eq("bye\n")
+          expect(DocStringDiffs.compare_doc_string('bye', "hello\n", span).replacement).to be_nil
+          expect(DocStringDiffs.compare_doc_string("a\n```\n", "hello\n", span).replacement).to be_nil
+        end
+
+        it 'is the text a parameter type formats, and absent for a fallback' do
+          formatted = ParamDiff.compare_params([6], [5], [span], ['5'], [->(v) { "##{v}" }])
+          expect(formatted.map(&:replacement)).to eq(['#6'])
+          expect(ParamDiff.compare_params([6], [5], [span], ['5']).map(&:replacement)).to eq([nil])
+        end
+
+        it 'writes a {string} in the quotes it needs' do
+          expect(Registries.format_string('Dune')).to eq('"Dune"')
+          expect(Registries.format_string('the "other"')).to eq(%q('the "other"'))
+          expect(Registries.format_string(%q("Fear" isn't))).to eq('"\\"Fear\\" isn\'t"')
+        end
+      end
+
       describe '.compare_row' do
-        it 'checks only the returned columns' do
-          expect(described_class.compare_row({ 'score' => 9 }, checks).map(&:column)).to eq(['score'])
+        it 'checks only the returned columns, answering the cells that differ' do
+          expect(described_class.compare_row({ 'score' => 9 }, checks)).to eq([])
+          diffs = described_class.compare_row({ 'score' => 6 }, checks)
+          expect(diffs.map { |d| [d.label, d.expected.text, d.actual.text] }).to eq([%w[score 9 6]])
         end
 
         it 'a returned key that is not a column is a shape error' do
@@ -40,8 +75,8 @@ module Varar
       describe '.compare_table' do
         it 'a record checks only the columns it returns' do
           diffs = described_class.compare_table([{ 'after' => 'VAR' }, { 'after' => 'BDX' }], table)
-          expect(diffs.map { |d| [d.column, d.expected, d.actual, d.ok] })
-            .to eq([['after', 'VAR', 'VAR', true], ['after', 'BDD', 'BDX', false]])
+          # Only the cell that differs is answered.
+          expect(diffs.map { |d| [d.label, d.expected.text, d.actual.text] }).to eq([%w[after BDD BDX]])
         end
 
         it 'a record key that is not a column is a shape error' do

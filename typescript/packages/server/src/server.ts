@@ -1,3 +1,4 @@
+import { planAccept } from '@varar/core'
 import {
   type CodeAction,
   CodeActionKind,
@@ -86,7 +87,9 @@ export function registerHandlers(
         completionProvider: { resolveProvider: false },
         // "Accept as prose" on a drift diagnostic, executed via a server command.
         codeActionProvider: { codeActionKinds: [CodeActionKind.QuickFix, CodeActionKind.Refactor] },
-        executeCommandProvider: { commands: ['varar.acceptDrift', 'varar.addToGroup'] },
+        executeCommandProvider: {
+          commands: ['varar.acceptDrift', 'varar.addToGroup', 'varar.acceptImage'],
+        },
         // Rename a step from either end — the expression in its step file, or
         // a sentence it matches — and every sentence follows. The VS Code
         // extension drives the same engine through var/planRename so it can
@@ -267,6 +270,50 @@ export function registerHandlers(
         },
       })
     }
+    // A mismatched cell of the last run (ADR 0024): replace its text with what
+    // the software produced, or copy the image the run wrote over the one the
+    // oath points at. Planned against the open buffer, so a result of a source
+    // that has since changed offers nothing.
+    const open = documents.get(params.textDocument.uri)
+    if (open && runResults && rootUri) {
+      const text = open.getText()
+      const root = `${rootUri.replace(/\/$/, '')}/`
+      for (const r of runResults.resultsFor(params.textDocument.uri)) {
+        const path = r.forDocument ?? r.results.oathPath
+        const accept = planAccept(r.results, (p) => (p === path ? text : undefined), {
+          path,
+          from: open.offsetAt(params.range.start),
+          to: open.offsetAt(params.range.end),
+        })
+        for (const e of accept.edits) {
+          actions.push({
+            title: `Replace with actual: ${e.text.length > 40 ? `${e.text.slice(0, 40)}…` : e.text}`,
+            kind: CodeActionKind.QuickFix,
+            edit: {
+              changes: {
+                [params.textDocument.uri]: [
+                  {
+                    range: { start: open.positionAt(e.from), end: open.positionAt(e.to) },
+                    newText: e.text,
+                  },
+                ],
+              },
+            },
+          })
+        }
+        for (const c of accept.copies) {
+          actions.push({
+            title: `Accept the image the run produced (${c.to})`,
+            kind: CodeActionKind.QuickFix,
+            command: {
+              title: 'Accept image',
+              command: 'varar.acceptImage',
+              arguments: [`${root}${c.from}`, `${root}${c.to}`],
+            },
+          })
+        }
+      }
+    }
     // A near miss (#118) carries its fix: the capitalised word inserted as an
     // alternative at the start of the step's expression, in the step file.
     for (const d of params.context.diagnostics) {
@@ -315,6 +362,15 @@ export function registerHandlers(
       else if (result.changed)
         void connection.window.showInformationMessage(`Added to group "${group}".`)
       else void connection.window.showInformationMessage(`Group "${group}" already has it.`)
+      return
+    }
+    if (params.command === 'varar.acceptImage' && store) {
+      const [from, to] = (params.arguments ?? []) as [string, string]
+      try {
+        await store.fs().copy(uriToPath(from), uriToPath(to))
+      } catch (e) {
+        void connection.window.showErrorMessage(`Could not accept the image: ${String(e)}`)
+      }
       return
     }
     if (params.command !== 'varar.acceptDrift' || !store) return
@@ -377,6 +433,7 @@ export function registerHandlers(
       text: string
       uri?: string
       position?: { line: number; character: number }
+      role?: 'stimulus' | 'sensor'
     }) => {
       await settled()
       if (!handlers) return null
@@ -384,6 +441,7 @@ export function registerHandlers(
         text: params.text,
         ...(params.uri !== undefined ? { uri: params.uri } : {}),
         ...(params.position !== undefined ? { position: params.position } : {}),
+        ...(params.role !== undefined ? { role: params.role } : {}),
       })
     },
   )

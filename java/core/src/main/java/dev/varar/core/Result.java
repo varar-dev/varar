@@ -17,8 +17,28 @@ public final class Result {
     /**
      * One mismatched CELL as a source-offset range plus the runtime value. {@code from}/
      * {@code to} are absolute source offsets (== CodeMirror positions); {@code to} is exclusive.
+     * {@code replacement} is the exact text to put between them for the cell to pass (ADR 0024),
+     * null when the producer cannot say it in the oath's notation, and for a file.
      */
-    public record CellFailure(int from, int to, String actual) {}
+    public record CellFailure(
+            int from, int to, String actual, String replacement, String mediaType, CellDifference difference) {
+        public CellFailure(int from, int to, String actual) {
+            this(from, to, actual, null, null, null);
+        }
+
+        /** A cell with no replacement (ADR 0024): an image, or a text the producer cannot write. */
+        public CellFailure(int from, int to, String actual, String mediaType, CellDifference difference) {
+            this(from, to, actual, null, mediaType, difference);
+        }
+    }
+
+    /**
+     * How a cell's two sides differ (ADR 0023): in words, and optionally as a file — a picture of
+     * the difference between two images. {@code path}/{@code mediaType} are null when there is no
+     * file. On a {@link CellFailure}, {@code mediaType} is set when the actual side is a file:
+     * {@code actual} is then its path, relative to the directory the oath path is relative to.
+     */
+    public record CellDifference(String summary, String path, String mediaType) {}
 
     /**
      * An example's run outcome. Mirrors TS's {@code 'passed' | 'failed' | 'skipped'} string-literal
@@ -207,9 +227,7 @@ public final class Result {
         if (failure.cells() != null && !failure.cells().isEmpty()) {
             out.put(
                     "cells",
-                    failure.cells().stream()
-                            .map(c -> (Object) orderedMap("from", c.from(), "to", c.to(), "actual", c.actual()))
-                            .toList());
+                    failure.cells().stream().map(c -> (Object) cellToWire(c)).toList());
         }
         if (failure.anchor() != null) {
             out.put(
@@ -223,6 +241,22 @@ public final class Result {
         // Present only on a step a reference block spliced in from another oath (ADR 0016).
         if (failure.docPath() != null) {
             out.put("docPath", failure.docPath());
+        }
+        return out;
+    }
+
+    private static Map<String, Object> cellToWire(CellFailure c) {
+        Map<String, Object> out = orderedMap("from", c.from(), "to", c.to(), "actual", c.actual());
+        if (c.replacement() != null) out.put("replacement", c.replacement());
+        if (c.mediaType() != null) out.put("mediaType", c.mediaType());
+        if (c.difference() != null) {
+            Map<String, Object> difference =
+                    orderedMap("summary", c.difference().summary());
+            if (c.difference().path() != null) {
+                difference.put("path", c.difference().path());
+                difference.put("mediaType", c.difference().mediaType());
+            }
+            out.put("difference", difference);
         }
         return out;
     }

@@ -18,7 +18,7 @@ def test_all_elements_equal_every_cell_ok() -> None:
         [_span(14, 15), _span(31, 34)],
         ["3", "big"],
     )
-    assert all(d.ok for d in diffs)
+    assert diffs == ()
 
 
 def test_one_mismatching_element_cell_not_ok_with_expected_actual() -> None:
@@ -28,12 +28,13 @@ def test_one_mismatching_element_cell_not_ok_with_expected_actual() -> None:
         [_span(14, 15), _span(31, 34)],
         ["3", "big"],
     )
-    assert diffs[0].column == "cell 1"
-    assert diffs[0].expected == "3"
-    assert diffs[0].actual == "4"
-    assert diffs[0].ok is False
-    assert diffs[1].column == "cell 2"
-    assert diffs[1].ok is True
+    # Only the cell that differs is answered.
+    assert [d.label for d in diffs] == ["cell 1"]
+    assert (diffs[0].expected.text, diffs[0].actual.text) == ("3", "4")
+    assert (diffs[0].expected.value, diffs[0].actual.value) == (3, 4)
+    # No parameter format: the actual text is a rendering of last resort.
+    assert diffs[0].actual.fallback is True
+    assert diffs[0].expected.fallback is False
 
 
 def test_object_actuals_compare_structurally_across_references() -> None:
@@ -43,4 +44,24 @@ def test_object_actuals_compare_structurally_across_references() -> None:
         [_span(0, 2)],
         ["NO"],
     )
-    assert diffs[0].ok is True
+    assert diffs == ()
+
+
+def test_a_formatted_actual_is_the_replacement_and_a_fallback_has_none() -> None:
+    # ADR 0024.
+    spans = [_span(14, 15)]
+    assert compare_params([4], [3], spans, ["3"], [str])[0].replacement == "4"
+    assert compare_params([4], [3], spans, ["3"])[0].replacement is None
+
+
+def test_the_built_in_types_have_a_format() -> None:
+    from varar_core.registry import create_registry, format_string
+
+    formats = create_registry().formats
+    assert formats["int"](6) == "6"
+    assert formats["float"](2.5) == "2.5"
+    assert formats["word"]("w") == "w"
+    assert formats["string"] is format_string
+    assert format_string("Dune's end") == '"Dune\'s end"'
+    assert format_string('the "other"') == "'the \"other\"'"
+    assert format_string('"Fear" isn\'t') == '"\\"Fear\\" isn\'t"'

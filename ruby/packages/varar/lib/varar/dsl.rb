@@ -4,8 +4,8 @@ require 'varar/internal'
 
 # `steps` as a top-level method, available in any step file after
 # `require "varar"` (idiomatic for BDD step DSLs, like Cucumber-Ruby's
-# Given/When/Then). It takes a block in which bare `stimulus`, `sensor` and
-# `param` register the file's steps:
+# Given/When/Then). It takes a block in which bare `stimulus`, `sensor`,
+# `param` and `comparator` register the file's steps:
 #
 #   steps(-> { { greeting: '' } }) do
 #     stimulus('I greet {string}') { |state, name| state.merge(greeting: "Hello, #{name}!") }

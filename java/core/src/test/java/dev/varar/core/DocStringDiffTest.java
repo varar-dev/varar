@@ -1,7 +1,6 @@
 package dev.varar.core;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -26,17 +25,16 @@ class DocStringDiffTest {
     void compareDocStringDifferentContentReturnsACellLabelledDocString() {
         // A doc string is one cell, compared whole. expected/actual are quoted so a
         // whitespace-only difference stays visible.
-        CellDiff diff = DocStringDiff.compareDocString("bye\n", "hello\n", SPAN);
-        assertEquals(DocStringDiff.DOC_STRING_COLUMN, diff.column());
+        CellMismatch diff = DocStringDiff.compareDocString("bye\n", "hello\n", SPAN);
+        assertEquals(DocStringDiff.DOC_STRING_LABEL, diff.label());
         assertEquals(SPAN, diff.span());
-        assertEquals("\"hello\\n\"", diff.expected());
-        assertEquals("\"bye\\n\"", diff.actual());
-        assertFalse(diff.ok());
+        assertEquals("\"hello\\n\"", diff.expected().text());
+        assertEquals("\"bye\\n\"", diff.actual().text());
     }
 
     @Test
     void aDocStringCellReadsLikeAnyOtherCellMismatch() {
-        CellDiff diff = DocStringDiff.compareDocString("bye\n", "hello\n", SPAN);
+        CellMismatch diff = DocStringDiff.compareDocString("bye\n", "hello\n", SPAN);
         assertEquals(
                 "doc string: expected \"hello\\n\" but was \"bye\\n\"",
                 new CellDiff.CellMismatchException(java.util.List.of(diff)).getMessage());

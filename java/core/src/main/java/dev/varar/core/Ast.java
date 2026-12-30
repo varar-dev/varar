@@ -41,7 +41,7 @@ public final class Ast {
      * narrowing, with the compiler enforcing exhaustiveness.
      */
     public sealed interface Block
-            permits Heading, Paragraph, ListItem, Blockquote, Table, Fence, ThematicBreak, Comment {}
+            permits Heading, Paragraph, ListItem, Blockquote, Table, Fence, Image, ThematicBreak, Comment {}
 
     /** A markdown heading ({@code #}..{@code ######}); {@code level} is 1-6. */
     public record Heading(int level, String text, Span span) implements Block {}
@@ -81,17 +81,25 @@ public final class Ast {
      * orphan attachment — mirrors the TS union type {@code Table | Fence}
      * (ast.ts:79-84).
      */
-    public sealed interface TableOrFence permits Table, Fence {}
+    public sealed interface Attachment permits Table, Fence, Image {}
 
     /** A markdown table: a header {@link Row} plus zero or more data rows. */
-    public record Table(Span span, Row header, List<Row> rows) implements Block, TableOrFence {
+    public record Table(Span span, Row header, List<Row> rows) implements Block, Attachment {
         public Table {
             rows = List.copyOf(rows);
         }
     }
 
     /** A fenced code block; {@code info} is the text after the opening fence (e.g. a language tag). */
-    public record Fence(Span span, String info, String body, Span bodySpan) implements Block, TableOrFence {}
+    public record Fence(Span span, String info, String body, Span bodySpan) implements Block, Attachment {}
+
+    /**
+     * A paragraph that is nothing but one image (ADR 0023): the slot of the step before it. {@code
+     * target} is the destination as written, without {@code <…>}; {@code targetSpan} is where it
+     * sits in the source. {@code title} is null when the image has none.
+     */
+    public record Image(Span span, String alt, String target, Span targetSpan, String title)
+            implements Block, Attachment {}
 
     /** A thematic break ({@code ---}/{@code ***}/{@code ___}). */
     public record ThematicBreak(Span span) implements Block {}
@@ -171,7 +179,7 @@ public final class Ast {
             String path,
             String source,
             List<Example> examples,
-            List<TableOrFence> orphanAttachments,
+            List<Attachment> orphanAttachments,
             List<Heading> headings,
             List<TagComment> tagComments) {
         public Doc {
@@ -186,7 +194,7 @@ public final class Ast {
                 String path,
                 String source,
                 List<Example> examples,
-                List<TableOrFence> orphanAttachments,
+                List<Attachment> orphanAttachments,
                 List<Heading> headings) {
             this(path, source, examples, orphanAttachments, headings, List.of());
         }

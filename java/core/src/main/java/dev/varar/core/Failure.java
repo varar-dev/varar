@@ -43,11 +43,8 @@ public final class Failure {
         List<Result.CellFailure> cells = null;
         if (CellDiff.isCellMismatchException(error)) {
             List<Result.CellFailure> failing = new ArrayList<>();
-            for (CellDiff c : ((CellDiff.CellMismatchException) error).cells()) {
-                if (!c.ok()) {
-                    failing.add(new Result.CellFailure(
-                            c.span().startOffset(), c.span().endOffset(), c.actual()));
-                }
+            for (CellMismatch c : ((CellDiff.CellMismatchException) error).cells()) {
+                failing.add(cellFailure(c));
             }
             if (!failing.isEmpty()) cells = List.copyOf(failing);
         }
@@ -92,6 +89,43 @@ public final class Failure {
     }
 
     /** Recovers the 1-based failing line from an injected {@code "<oathPath>:<line>)"} frame. */
+    /** One mismatched cell as the run result carries it (ADR 0014, ADR 0023). */
+    static Result.CellFailure cellFailure(CellMismatch c) {
+        CellMismatch.FileContent file = c.actualFile();
+        Result.CellDifference difference = null;
+        if (c.difference() != null) {
+            CellMismatch.FileContent picture = c.difference().file();
+            difference = new Result.CellDifference(
+                    c.difference().summary(),
+                    picture == null ? null : picture.path(),
+                    picture == null ? null : picture.mediaType());
+        }
+        return new Result.CellFailure(
+                c.span().startOffset(),
+                c.span().endOffset(),
+                c.actual().text(),
+                c.replacement(),
+                file == null ? null : file.mediaType(),
+                difference);
+    }
+
+    /**
+     * The files a failure produced (ADR 0023): each mismatched image's actual side, and the
+     * picture of its difference when there is one. The shell writes them, relative to the
+     * project; the core writes nothing.
+     */
+    public static List<CellMismatch.FileContent> producedFiles(Throwable error) {
+        if (!CellDiff.isCellMismatchException(error)) return List.of();
+        List<CellMismatch.FileContent> files = new ArrayList<>();
+        for (CellMismatch c : ((CellDiff.CellMismatchException) error).cells()) {
+            if (c.actualFile() != null) files.add(c.actualFile());
+            if (c.difference() != null && c.difference().file() != null) {
+                files.add(c.difference().file());
+            }
+        }
+        return List.copyOf(files);
+    }
+
     private static Integer failingLine(String stack, String oathPath) {
         Pattern pattern = Pattern.compile(Pattern.quote(oathPath) + ":(\\d+)\\)");
         Matcher m = pattern.matcher(stack);

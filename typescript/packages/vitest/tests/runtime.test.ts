@@ -1,11 +1,14 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
-  type CellDiff,
+  type CellMismatch,
   CellMismatchError,
   compareDocString,
   type Diagnostic,
   type OathBaseline,
 } from '@varar/core'
-import { steps } from '@varar/varar'
+import { comparator, steps } from '@varar/varar'
 import { _resetBuilder } from '@varar/varar/registry'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { collectVararExamples, stepsOutsideGlobsMessage, vararTestBody } from '../src/runtime.ts'
@@ -156,12 +159,11 @@ const sp = (startOffset: number, endOffset: number) => ({
   endCol: 1,
 })
 const span = sp(0, 1)
-const cell = (at: ReturnType<typeof sp>, expected: string, actual: string): CellDiff => ({
-  column: 'c',
+const cell = (at: ReturnType<typeof sp>, expected: string, actual: string): CellMismatch => ({
+  label: 'c',
   span: at,
-  expected,
-  actual,
-  ok: expected === actual,
+  expected: { value: expected, text: expected },
+  actual: { value: actual, text: actual },
 })
 
 async function rethrown(error: Error): Promise<Error & { expected?: string; actual?: string }> {
@@ -239,4 +241,43 @@ test('stays quiet when every steps() call comes from a matched step file', () =>
     cwd: '/p',
   })
   expect(message).toBeUndefined()
+})
+
+test('a failed image comparison writes the image the sensor made where the run result says it is', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'varar-artifacts-'))
+  const bytes = new Uint8Array([1, 2, 3])
+  const seen: string[] = []
+  comparator('image/png', (expected) => {
+    seen.push(expected.path)
+    return { summary: 'not it', actual: { mediaType: 'image/png', bytes } }
+  })
+  const { sensor } = steps()
+  sensor('It looks like this:', () => 'an image')
+  const source = 'It looks like this:\n\n![x](shot.png)\n'
+  const examples = collectVararExamples('varar/look.md', source, {
+    reporter: { diagnostic: () => {} },
+    root,
+  })
+  const { ctx, meta } = fakeCtx()
+  const error: Error = await vararTestBody(
+    examples,
+    0,
+    'It looks like this:',
+    'varar/look.md',
+  )(ctx).then(
+    () => {
+      throw new Error('expected the example to fail')
+    },
+    (e: Error) => e,
+  )
+  const path = '.varar/artifacts/varar/look.md/3-actual.png'
+  expect(seen).toEqual([join(root, 'varar/shot.png')])
+  expect(new Uint8Array(readFileSync(join(root, path)))).toEqual(bytes)
+  expect(meta.vararResult).toMatchObject({
+    failure: {
+      cells: [{ actual: path, mediaType: 'image/png', difference: { summary: 'not it' } }],
+    },
+  })
+  expect(error.message).toBe(`image: expected shot.png but was ${path} (not it)`)
+  rmSync(root, { recursive: true })
 })

@@ -18,6 +18,7 @@ module Varar
     @steps = []
     @context_factories_by_file = {}
     @custom_types = []
+    @comparators = []
 
     class << self
       # Register a file's state factory and return a Builder whose
@@ -49,6 +50,15 @@ module Varar
         @custom_types << Core::ParameterTypeDefinition.new(
           name: name, regexp: regexp, parse: parse, format: format,
           source_file: source_file, source_line: source_line
+        )
+        nil
+      end
+
+      # Accumulate one comparator (ADR 0023): the media type it compares, and
+      # where it was registered, for the error when a media type has two.
+      def add_comparator(media_type, compare, source_file = nil, source_line = nil)
+        @comparators << Core::ComparatorRegistration.new(
+          media_type: media_type, compare: compare, source_file: source_file, source_line: source_line
         )
         nil
       end
@@ -93,7 +103,8 @@ module Varar
       # build_registry, which raises for author-wiring errors (worded as
       # conformance/registry pins): a parameter type declared twice or under a
       # built-in's name, a duplicate step expression, and a step naming a
-      # parameter type nobody declares.
+      # parameter type nobody declares — and a comparator registered for what
+      # is no media type, or for a media type that already has one.
       def build_registry
         steps = @steps.map do |step|
           Core::StepDefinition.new(
@@ -104,7 +115,7 @@ module Varar
             kind: step[:kind]
           )
         end
-        Core::Registries.build_registry(parameter_types: @custom_types, steps: steps)
+        Core::Registries.build_registry(parameter_types: @custom_types, steps: steps, comparators: @comparators)
       end
 
       # Clear all accumulated state (between isolated runs / harness bundles).
@@ -112,6 +123,7 @@ module Varar
         @steps = []
         @context_factories_by_file = {}
         @custom_types = []
+        @comparators = []
       end
 
       # Conformance-harness accessor: custom parameter types projected to the
@@ -145,6 +157,23 @@ module Varar
       def param(name, regexp, parse: nil, format: nil)
         site = caller_locations(1, 1).first
         Internal.add_custom_type(name, regexp, parse, format, site.path, site.lineno)
+      end
+
+      # Register the project's comparator for +media_type+ — `image/png`, or a
+      # whole type, `image/*` (ADR 0023).
+      #
+      # Varar compares no images itself. When an image follows a sensor in an
+      # oath, the comparator for the image's media type is called with the
+      # image the oath points at (its `target`, `path`, `media_type`, `alt`
+      # and `title`) and whatever the sensor returned for it, untouched. It
+      # does all the reading, and answers nil when the two are the same image,
+      # or a Varar::ImageMismatch when they are not. Raising fails the step.
+      #
+      # A media type has one comparator for the whole project, whichever step
+      # file registers it; the exact type wins over the whole type.
+      def comparator(media_type, &compare)
+        site = caller_locations(1, 1).first
+        Internal.add_comparator(media_type, compare, site.path, site.lineno)
       end
     end
   end

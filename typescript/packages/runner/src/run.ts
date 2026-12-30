@@ -16,7 +16,8 @@ import {
 export function examplesWithRuns(
   executionPlan: ExecutionPlan,
   // Creates each example's state, and releases what it acquired (ADR 0021).
-  contexts: Pick<ExecutePorts, 'createContext' | 'releaseContext'>,
+  // `resolveImage` says where the workspace's images are (ADR 0023).
+  contexts: Pick<ExecutePorts, 'createContext' | 'releaseContext' | 'resolveImage'>,
   reporter: Reporter,
 ): ReadonlyArray<{ readonly example: PlannedExample; readonly run: () => void | Promise<void> }> {
   const queued = collectExamples(executionPlan, { ...contexts, reporter })

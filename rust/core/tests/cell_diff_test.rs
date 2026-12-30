@@ -4,7 +4,7 @@ mod common;
 
 use common::{vlist, vmap};
 use varar_core::ast::{Block, Table};
-use varar_core::cell_diff::{CellDiff, RowCheck, compare_row, compare_table};
+use varar_core::cell_diff::{CellMismatch, RowCheck, compare_row, compare_table};
 use varar_core::error::StepError;
 use varar_core::offsets::utf16_slice;
 use varar_core::parse::parse;
@@ -45,21 +45,21 @@ fn table_of(source: &str) -> Table {
 }
 
 #[test]
-fn a_returned_column_that_matches_its_cell_is_ok() {
+fn a_returned_column_that_matches_its_cell_is_no_mismatch() {
     let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks()).unwrap();
-    assert_eq!(vec![CellDiff::new("score", SPAN, "9", "9", true)], diffs);
+    assert_eq!(Vec::<CellMismatch>::new(), diffs);
 }
 
 #[test]
 fn a_returned_column_that_differs_is_not_ok_with_expected_and_actual() {
     let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(6))])), &checks()).unwrap();
-    assert_eq!(vec![CellDiff::new("score", SPAN, "9", "6", false)], diffs);
+    assert_eq!(vec![CellMismatch::text("score", SPAN, "9", "6")], diffs);
 }
 
 #[test]
 fn columns_that_are_not_returned_are_inputs_not_checked() {
-    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(9))])), &checks()).unwrap();
-    let cols: Vec<String> = diffs.iter().map(|d| d.column.clone()).collect();
+    let diffs = compare_row(Some(&vmap(vec![("score", Value::Int(6))])), &checks()).unwrap();
+    let cols: Vec<String> = diffs.iter().map(|d| d.label.clone()).collect();
     assert_eq!(vec!["score".to_string()], cols);
 }
 
@@ -88,20 +88,20 @@ fn a_returned_row_with_no_column_of_the_table_is_a_shape_error() {
 
 #[test]
 fn null_non_map_return_checks_nothing() {
-    assert_eq!(Vec::<CellDiff>::new(), compare_row(None, &checks()).unwrap());
-    assert_eq!(Vec::<CellDiff>::new(), compare_row(Some(&Value::Int(42)), &checks()).unwrap());
+    assert_eq!(Vec::<CellMismatch>::new(), compare_row(None, &checks()).unwrap());
+    assert_eq!(Vec::<CellMismatch>::new(), compare_row(Some(&Value::Int(42)), &checks()).unwrap());
 }
 
 #[test]
 fn cell_mismatch_carries_the_cells_and_is_detectable() {
-    let err = StepError::CellMismatch(vec![CellDiff::new("score", SPAN, "9", "6", false)]);
+    let err = StepError::CellMismatch(vec![CellMismatch::text("score", SPAN, "9", "6")]);
     assert!(err.as_cell_mismatch().is_some());
     assert!(
         StepError::Handler(varar_core::error::HandlerError::new("x"))
             .as_cell_mismatch()
             .is_none()
     );
-    assert_eq!("6", err.as_cell_mismatch().unwrap()[0].actual);
+    assert_eq!("6", err.as_cell_mismatch().unwrap()[0].actual.text);
     assert!(err.message().contains("score"));
 }
 
@@ -116,8 +116,7 @@ fn compare_table_array_of_arrays_full_match_all_ok() {
         &table,
     )
     .unwrap();
-    assert_eq!(4, diffs.len());
-    assert!(diffs.iter().all(|d| d.ok));
+    assert!(diffs.is_empty());
 }
 
 #[test]
@@ -137,7 +136,7 @@ fn compare_table_array_of_records_full_match_all_ok() {
         &table,
     )
     .unwrap();
-    assert!(diffs.iter().all(|d| d.ok));
+    assert!(diffs.is_empty());
 }
 
 #[test]
@@ -151,11 +150,11 @@ fn compare_table_one_wrong_cell_not_ok_with_expected_actual_span() {
         &table,
     )
     .unwrap();
-    let bad: Vec<&CellDiff> = diffs.iter().filter(|d| !d.ok).collect();
+    let bad = &diffs;
     assert_eq!(1, bad.len());
-    assert_eq!("after", bad[0].column);
-    assert_eq!("VAR", bad[0].expected);
-    assert_eq!("WRONG", bad[0].actual);
+    assert_eq!("after", bad[0].label);
+    assert_eq!("VAR", bad[0].expected.text);
+    assert_eq!("WRONG", bad[0].actual.text);
     assert_eq!("VAR", utf16_slice(TABLE_SRC, bad[0].span.start_offset, bad[0].span.end_offset));
 }
 
@@ -163,13 +162,13 @@ fn compare_table_one_wrong_cell_not_ok_with_expected_actual_span() {
 fn compare_table_numbers_are_stringified_before_compare() {
     let table = table_of("# T\n\nthese:\n\n| n |\n| - |\n| 7 |");
     let diffs = compare_table(Some(&vlist(vec![vlist(vec![Value::Int(7)])])), &table).unwrap();
-    assert!(diffs.iter().all(|d| d.ok));
+    assert!(diffs.is_empty());
 }
 
 #[test]
 fn compare_table_null_return_checks_nothing() {
     let table = table_of(TABLE_SRC);
-    assert_eq!(Vec::<CellDiff>::new(), compare_table(None, &table).unwrap());
+    assert_eq!(Vec::<CellMismatch>::new(), compare_table(None, &table).unwrap());
 }
 
 // #114: a record checks only the columns it has, so a table can carry columns
@@ -185,14 +184,14 @@ fn compare_table_a_record_checks_only_the_columns_it_returns() {
         &table,
     )
     .unwrap();
-    let got: Vec<(&str, &str, &str, bool)> = diffs
+    let got: Vec<(&str, &str, &str)> = diffs
         .iter()
-        .map(|d| (d.column.as_str(), d.expected.as_str(), d.actual.as_str(), d.ok))
+        .map(|d| (d.label.as_str(), d.expected.text.as_str(), d.actual.text.as_str()))
         .collect();
     assert_eq!(
         vec![
-            ("after", "VAR", "VAR", true),
-            ("after", "BDD", "BDX", false)
+            // Only the cell that differs is answered.
+            ("after", "BDD", "BDX")
         ],
         got
     );
@@ -224,8 +223,9 @@ fn compare_table_a_record_with_no_column_of_the_table_is_a_shape_error() {
 #[test]
 fn compare_table_shape_type_errors_throw_return_shape() {
     let table = table_of(TABLE_SRC);
-    let is_shape =
-        |r: Result<Vec<CellDiff>, StepError>| matches!(r.unwrap_err(), StepError::ReturnShape(_));
+    let is_shape = |r: Result<Vec<CellMismatch>, StepError>| {
+        matches!(r.unwrap_err(), StepError::ReturnShape(_))
+    };
     assert!(is_shape(compare_table(Some(&Value::from("nope")), &table))); // not a list
     assert!(is_shape(compare_table(
         Some(&vlist(vec![vlist(vec![Value::from("var"), Value::from("VAR")])])),

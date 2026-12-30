@@ -101,6 +101,11 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
      */
     private Map<String, String> referencedSources;
 
+    /** Keeps the files a failure produced (ADR 0023), for {@link #after} to write. */
+    void produce(Throwable error) {
+        results.produce(error);
+    }
+
     /** Records one example's outcome, for {@link #after} to persist. */
     void recordResult(Result.ExampleResult result) {
         if (referencedSources == null) referencedSources = readReferencedSources();
@@ -161,7 +166,7 @@ final class OathFileDescriptor extends AbstractTestDescriptor implements Node<Oa
         // between examples, in or out of document order.
         // Plan diagnostics are not reported from here: each error-severity one is already a
         // failing DiagnosticDescriptor child, added at discovery (ADR 0016).
-        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.contexts(), new Run.RecordingReporter());
+        exampleRuns = Run.examplesWithRuns(plan, loadedSteps.contexts(), new Run.RecordingReporter(), root);
         referencedSources = readReferencedSources();
         return context;
     }

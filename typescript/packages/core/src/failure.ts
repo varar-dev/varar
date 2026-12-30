@@ -1,4 +1,4 @@
-import { isCellMismatchError } from './cell-diff.ts'
+import { cellExtras, type FileContent, isCellMismatchError, isFileContent } from './cell-diff.ts'
 import { readFailureAnchor, readFailureDocPath } from './failure-anchor.ts'
 import { isReleaseError, readReleaseFailures } from './release.ts'
 import type { CellFailure, ExampleResult, FailurePayload } from './result.ts'
@@ -22,9 +22,12 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
   const message = e?.message != null ? String(e.message) : String(error)
 
   const cells: ReadonlyArray<CellFailure> | undefined = isCellMismatchError(error)
-    ? error.cells
-        .filter((c) => !c.ok)
-        .map((c) => ({ from: c.span.startOffset, to: c.span.endOffset, actual: c.actual }))
+    ? error.cells.map((c) => ({
+        from: c.span.startOffset,
+        to: c.span.endOffset,
+        actual: c.actual.text,
+        ...cellExtras(c),
+      }))
     : undefined
 
   // executePlan attached the anchor when it caught the error, so this is the
@@ -45,6 +48,18 @@ export function toFailure(error: unknown, oathPath: string, fallbackLine: number
     ...(anchor ? { anchor: { from: anchor.startOffset, to: anchor.endOffset } } : {}),
     ...(docPath !== undefined ? { docPath } : {}),
   }
+}
+
+// The files a failure produced (ADR 0023): a mismatched cell whose actual side
+// is a file, and a file that shows a difference. These are the paths
+// `toFailure` names in the payload, with the bytes that go there. The shell
+// writes them; nothing here does.
+export function producedFiles(error: unknown): ReadonlyArray<FileContent> {
+  if (!isCellMismatchError(error)) return []
+  return error.cells.flatMap((c) => [
+    ...(isFileContent(c.actual.value) ? [c.actual.value] : []),
+    ...(c.difference?.file ? [c.difference.file] : []),
+  ])
 }
 
 // What an example that threw reports in its run result: `failure` for what

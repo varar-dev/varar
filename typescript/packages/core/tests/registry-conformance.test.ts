@@ -22,6 +22,13 @@ type Case = {
     readonly sourceFile: string
     readonly sourceLine: number
   }>
+  // The media types comparators are registered for (ADR 0023). Absent in the
+  // cases that are not about comparators.
+  readonly comparators?: ReadonlyArray<{
+    readonly mediaType: string
+    readonly sourceFile: string
+    readonly sourceLine: number
+  }>
   readonly error: string | null
 }
 
@@ -34,6 +41,10 @@ const build = (c: Case) =>
       expressionSourceFile: s.sourceFile,
       expressionSourceLine: s.sourceLine,
       handler: () => undefined,
+    })),
+    comparators: (c.comparators ?? []).map((comparator) => ({
+      ...comparator,
+      compare: () => undefined,
     })),
   })
 

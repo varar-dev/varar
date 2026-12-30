@@ -65,10 +65,42 @@ List<Block> scan(String source, [LineIndex? lineStarts]) {
       continue;
     }
     final (paragraph, next) = _consumeParagraph(source, starts, lines, i);
-    blocks.add(paragraph);
+    blocks.add(_imageOf(starts, paragraph) ?? paragraph);
     i = next;
   }
   return blocks;
+}
+
+// ADR 0023: a paragraph that is nothing but one image. The destination has no
+// whitespace or parentheses (or sits in `<…>`); the optional title is in double
+// or single quotes. A paragraph with anything else in it stays a paragraph.
+final _imageRe = RegExp(
+  r"""^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$""",
+);
+
+Image? _imageOf(LineIndex lineStarts, Block paragraph) {
+  if (paragraph is! Paragraph) return null;
+  final text = paragraph.text.trim();
+  final m = _imageRe.firstMatch(text);
+  if (m == null) return null;
+  final written = m.group(2) ?? '';
+  final bracketed = written.startsWith('<');
+  final target = bracketed ? written.substring(1, written.length - 1) : written;
+  // `![` + alt + `](` come before the destination, so a search from there
+  // cannot land on the same text inside the alt.
+  final alt = m.group(1) ?? '';
+  final start =
+      paragraph.span.startOffset +
+      paragraph.text.indexOf(text) +
+      text.indexOf(written, alt.length + 4) +
+      (bracketed ? 1 : 0);
+  return Image(
+    span: paragraph.span,
+    alt: alt,
+    target: target,
+    targetSpan: spanAt(lineStarts, start, start + target.length),
+    title: m.group(3) ?? m.group(4),
+  );
 }
 
 List<_RawLine> _splitLines(String source) {

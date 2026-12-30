@@ -9,7 +9,9 @@
 //! `Map` equality is order-insensitive (`BTreeMap`), matching `Map.of(...)`
 //! vs `LinkedHashMap` equality in the Java tests.
 
+use std::any::Any;
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// A dynamic JSON-ish value. `BTreeMap` gives order-insensitive map equality and
 /// a free recursive key-sort for canonical JSON.
@@ -24,6 +26,38 @@ pub enum Value {
     String(String),
     List(Vec<Value>),
     Map(BTreeMap<String, Value>),
+    /// A Rust value the core carries and never reads (ADR 0023): the image a
+    /// step is handed, and what a sensor returns for one. Only the project's
+    /// comparator knows what it is.
+    Opaque(Opaque),
+}
+
+/// Any Rust value, passed through the core untouched. Two are equal when they
+/// are the same value, not when they hold equal ones: the core cannot look.
+#[derive(Clone)]
+pub struct Opaque(pub Arc<dyn Any + Send + Sync>);
+
+impl Opaque {
+    pub fn new(value: impl Any + Send + Sync) -> Opaque {
+        Opaque(Arc::new(value))
+    }
+
+    /// The value, as a comparator reads it.
+    pub fn as_any(&self) -> &dyn Any {
+        &*self.0
+    }
+}
+
+impl PartialEq for Opaque {
+    fn eq(&self, other: &Opaque) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl std::fmt::Debug for Opaque {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<opaque>")
+    }
 }
 
 impl Value {
@@ -38,6 +72,7 @@ impl Value {
             Value::String(_) => "String",
             Value::List(_) => "List",
             Value::Map(_) => "Map",
+            Value::Opaque(_) => "Opaque",
         }
     }
 

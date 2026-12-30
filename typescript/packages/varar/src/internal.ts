@@ -1,5 +1,7 @@
 import {
   buildRegistry as buildRegistryCore,
+  type Comparator,
+  type ComparatorRegistration,
   type ExampleScope,
   type Registry,
   type StepHandler,
@@ -31,8 +33,10 @@ let stepEntries: Entry[] = []
 // stepfiles never see each other's context.
 const contextFactoriesByFile = new Map<string, (run: RunContext) => unknown | Promise<unknown>>()
 let customTypes: CustomTypeDef[] = []
-// Files that called the top-level param(), which need not call steps().
+// Files that called the top-level param() or comparator(), which need not
+// call steps().
 const paramFiles = new Set<string>()
+let comparators: ComparatorRegistration[] = []
 
 function registerStep(expression: string, handler: StepHandler, kind: StepKind): void {
   const { sourceFile, sourceLine } = callerLocation()
@@ -301,6 +305,21 @@ export function param<const Name extends string, T = string>(
   return definition as unknown as Param<Name, T>
 }
 
+// Register what compares a sensor's return with an image in the oath (ADR
+// 0023). Varar compares no images itself: a step whose sentence is followed by
+// an image block hands the image (where it is, its media type) and whatever
+// the sensor returned to the comparator registered for that media type —
+// `image/png`, or `image/*` for every image type not registered exactly. The
+// comparator reads both sides however it likes and answers nothing when they
+// are equal, or `{ actual, artifacts? }`: one line saying how they differ, and
+// the images that show it. One comparator per media type for the whole
+// project; call it from a file the `steps` globs match, like steps().
+export function comparator(mediaType: string, compare: Comparator): void {
+  const location = callerLocation()
+  comparators.push({ mediaType, compare, ...location })
+  paramFiles.add(location.sourceFile)
+}
+
 // The two context ports the core's executePlan calls (ADR 0021): create a step
 // file's state for one example, and release what its factory `use`d once the
 // example ends. `scope` tells one example's run from another's.
@@ -360,6 +379,7 @@ export function buildRegistry(): Registry {
       handler: e.handler,
       kind: e.kind,
     })),
+    comparators,
   })
 }
 
@@ -388,6 +408,7 @@ export function _resetBuilder(): void {
   contextFactoriesByFile.clear()
   customTypes = []
   paramFiles.clear()
+  comparators = []
 }
 
 // Parse one stack frame into its file path and line, stripping the engine's

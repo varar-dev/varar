@@ -83,6 +83,9 @@ type Results struct {
 	// Per oath: the other documents its steps were spliced in from (ADR 0016),
 	// as path→source.
 	documents map[string]map[string]string
+	// The files failures produced (ADR 0023): each mismatched image as the
+	// sensor returned it, and a picture of the difference.
+	produced []core.FileContent
 }
 
 // NewResults is an empty collector for a run that picked no group.
@@ -122,6 +125,12 @@ func (r *Results) Record(oathPath, source string, result core.ExampleResult, ref
 	}
 }
 
+// Produce keeps the files a failure produced, to be written with the results:
+// the run result names them by path, so they are written beside it.
+func (r *Results) Produce(files []core.FileContent) {
+	r.produced = append(r.produced, files...)
+}
+
 // FlushAll writes every oath held, and forgets them. Write errors are ignored
 // on purpose: a read-only workspace must not fail a test run whose results are
 // otherwise fine — the editor simply shows nothing for it.
@@ -145,6 +154,13 @@ func (r *Results) FlushAll(root string) {
 			Examples:   examples,
 		})
 	}
+	for _, file := range r.produced {
+		out := filepath.Join(root, filepath.FromSlash(file.Path))
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err == nil {
+			_ = os.WriteFile(out, file.Bytes, 0o644)
+		}
+	}
+	r.produced = nil
 	r.order = nil
 	r.sources = map[string]string{}
 	r.examples = map[string][]core.ExampleResult{}

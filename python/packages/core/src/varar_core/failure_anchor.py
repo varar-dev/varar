@@ -16,7 +16,7 @@ from varar_core.span import Span
 
 def failure_anchor(error: object, fallback: Span) -> Span:
     if is_cell_mismatch_error(error):
-        return next((c.span for c in error.cells if not c.ok), fallback)
+        return next((c.span for c in error.cells), fallback)
     return fallback
 
 

@@ -108,6 +108,12 @@ mod b34;
 mod b35;
 #[path = "../../../conformance/bundles/36-example-without-sensor/total.steps.rs"]
 mod b36;
+#[path = "../../../conformance/bundles/37-image-comparison/shapes.steps.rs"]
+mod b37;
+#[path = "../../../conformance/bundles/38-comparator-wildcard/shapes.steps.rs"]
+mod b38;
+#[path = "../../../conformance/bundles/39-replacement/replacement.steps.rs"]
+mod b39;
 
 // Each step file has its OWN context type, so the fixtures cannot share one
 // function-pointer type. This macro erases that difference: it registers the
@@ -215,6 +221,9 @@ fn fixture(bundle: &str) -> (Registry, ContextFactory) {
         "34-tagged-empty-oath" => bundle!(b34),
         "35-soft-line-breaks" => bundle!(b35),
         "36-example-without-sensor" => bundle!(b36),
+        "37-image-comparison" => bundle!(b37),
+        "38-comparator-wildcard" => bundle!(b38),
+        "39-replacement" => bundle!(b39),
         other => panic!("no Rust step fixture for bundle {other}"),
     }
 }

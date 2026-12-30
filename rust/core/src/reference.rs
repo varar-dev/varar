@@ -99,7 +99,7 @@ fn normalize_slug(s: &str) -> String {
         .replace(' ', "-")
 }
 
-fn dirname_posix(path: &str) -> &str {
+pub(crate) fn dirname_posix(path: &str) -> &str {
     match path.rfind('/') {
         Some(i) => &path[..i],
         None => "",

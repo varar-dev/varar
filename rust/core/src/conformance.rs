@@ -3,13 +3,13 @@
 //! Covers all four projections (var-doc, registry, plan, trace).
 
 use crate::ast::{
-    Block, Blockquote, Comment, Doc, Example, Fence, Heading, ListItem, Paragraph, Row,
-    SegmentOffset, Table, TableOrFence, TagComment, TagTarget, ThematicBreak,
+    Attachment, Block, Blockquote, Comment, Doc, Example, Fence, Heading, Image, ListItem,
+    Paragraph, Row, SegmentOffset, Table, TagComment, TagTarget, ThematicBreak,
 };
 use crate::diagnostics::{Diagnostic, DiagnosticLevels, Severity};
 use crate::error::{StepError, StepFailure};
 use crate::execute::{ExecutePorts, StepObservation, StepOutcome, collect_examples};
-use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep, plan_with_levels};
+use crate::plan::{ExecutionPlan, PlannedExample, PlannedImage, PlannedStep, plan_with_levels};
 use crate::reference::OathWorkspace;
 use crate::registry::Registry;
 use crate::release::RunContext;
@@ -51,10 +51,7 @@ pub fn to_doc_artifact(doc: &Doc) -> Value {
     obj(vec![
         ("path", Value::from(doc.path.as_str())),
         ("examples", Value::List(doc.examples.iter().map(example).collect())),
-        (
-            "orphanAttachments",
-            Value::List(doc.orphan_attachments.iter().map(table_or_fence).collect()),
-        ),
+        ("orphanAttachments", Value::List(doc.orphan_attachments.iter().map(attachment).collect())),
         ("headings", Value::List(doc.headings.iter().map(heading).collect())),
         // The tag comments and what each tags (ADR 0020). Pinned so a port that
         // parses comments but attaches tags differently goes red.
@@ -188,16 +185,51 @@ fn block(b: &Block) -> Value {
         Block::Blockquote(b) => blockquote(b),
         Block::Table(t) => table(t),
         Block::Fence(f) => fence(f),
+        Block::Image(i) => image(i),
         Block::ThematicBreak(t) => thematic_break(t),
         Block::Comment(c) => comment(c),
     }
 }
 
-fn table_or_fence(tf: &TableOrFence) -> Value {
+fn attachment(tf: &Attachment) -> Value {
     match tf {
-        TableOrFence::Table(t) => table(t),
-        TableOrFence::Fence(f) => fence(f),
+        Attachment::Table(t) => table(t),
+        Attachment::Fence(f) => fence(f),
+        Attachment::Image(i) => image(i),
     }
+}
+
+fn image(i: &Image) -> Value {
+    let mut pairs = vec![
+        ("kind", Value::from("image")),
+        ("span", span(i.span)),
+        ("alt", Value::from(i.alt.as_str())),
+        ("target", Value::from(i.target.as_str())),
+        ("targetSpan", span(i.target_span)),
+    ];
+    if let Some(title) = &i.title {
+        pairs.push(("title", Value::from(title.as_str())));
+    }
+    obj(pairs)
+}
+
+/// The planned image without its comparator, which is a function.
+fn planned_image(i: &PlannedImage) -> Value {
+    let mut pairs = vec![
+        ("target", Value::from(i.target.as_str())),
+        ("alt", Value::from(i.alt.as_str())),
+        ("span", span(i.span)),
+    ];
+    if let Some(path) = &i.path {
+        pairs.push(("path", Value::from(path.as_str())));
+    }
+    if let Some(media_type) = &i.media_type {
+        pairs.push(("mediaType", Value::from(media_type.as_str())));
+    }
+    if let Some(title) = &i.title {
+        pairs.push(("title", Value::from(title.as_str())));
+    }
+    obj(pairs)
 }
 
 fn example(e: &Example) -> Value {
@@ -252,10 +284,23 @@ pub fn to_registry_artifact(registry: &Registry) -> Value {
             ])
         })
         .collect();
-    obj(vec![
+    let mut pairs = vec![
         ("steps", Value::List(steps)),
         ("parameterTypes", Value::List(parameter_types)),
-    ])
+    ];
+    // The media types a comparator is registered for (ADR 0023), sorted.
+    // Absent when the bundle registers none.
+    if !registry.comparators.is_empty() {
+        let mut media_types: Vec<&str> = registry
+            .comparators
+            .iter()
+            .map(|c| c.media_type.as_str())
+            .collect();
+        media_types.sort_unstable();
+        pairs
+            .push(("comparators", Value::List(media_types.into_iter().map(Value::from).collect())));
+    }
+    obj(pairs)
 }
 
 // -----------------------------------------------------------------------------
@@ -340,6 +385,9 @@ fn planned_step(_source: &str, step: &PlannedStep) -> Value {
     if let Some(f) = &step.doc_string {
         pairs.push(("docString", doc_string(f)));
     }
+    if let Some(i) = &step.image {
+        pairs.push(("image", planned_image(i)));
+    }
     obj(pairs)
 }
 
@@ -384,7 +432,7 @@ pub fn to_failure_artifact(failure: Option<&StepFailure>, match_span: Span) -> V
     let err = failure.map(|f| &f.error);
     match err {
         Some(StepError::CellMismatch(cells)) => {
-            let failing: Vec<Value> = cells.iter().filter(|c| !c.ok).map(failure_cell).collect();
+            let failing: Vec<Value> = cells.iter().map(failure_cell).collect();
             obj(vec![
                 ("kind", Value::from("cell-mismatch")),
                 ("line", vint(line)),
@@ -396,6 +444,9 @@ pub fn to_failure_artifact(failure: Option<&StepFailure>, match_span: Span) -> V
         Some(e @ StepError::ReturnShape(_)) => {
             kind_line_anchor("return-shape", line, anchor, Some(e.message()))
         }
+        Some(e @ StepError::Comparator(_)) => {
+            kind_line_anchor("comparator", line, anchor, Some(e.message()))
+        }
         Some(e @ StepError::UnexpectedPass) => {
             kind_line_anchor("unexpected-pass", line, anchor, Some(e.message()))
         }
@@ -403,13 +454,34 @@ pub fn to_failure_artifact(failure: Option<&StepFailure>, match_span: Span) -> V
     }
 }
 
-fn failure_cell(c: &crate::cell_diff::CellDiff) -> Value {
-    obj(vec![
-        ("column", Value::from(c.column.as_str())),
-        ("expected", Value::from(c.expected.as_str())),
-        ("actual", Value::from(c.actual.as_str())),
+fn failure_cell(c: &crate::cell_diff::CellMismatch) -> Value {
+    let mut pairs = vec![
+        ("label", Value::from(c.label.as_str())),
+        ("expected", Value::from(c.expected.text.as_str())),
+        ("actual", Value::from(c.actual.text.as_str())),
         ("span", span(c.span)),
-    ])
+    ];
+    // What the oath would have to say for the cell to pass (ADR 0024).
+    if let Some(replacement) = &c.replacement {
+        pairs.push(("replacement", Value::from(replacement.as_str())));
+    }
+    // As in the run result (ADR 0023): the media type when the actual side is
+    // a file, and how the two sides differ.
+    let wire = crate::failure::cell_failure(c);
+    if let Some(media_type) = &wire.media_type {
+        pairs.push(("mediaType", Value::from(media_type.as_str())));
+    }
+    if let Some(difference) = &wire.difference {
+        let mut fields = vec![("summary", Value::from(difference.summary.as_str()))];
+        if let Some(path) = &difference.path {
+            fields.push(("path", Value::from(path.as_str())));
+        }
+        if let Some(media_type) = &difference.media_type {
+            fields.push(("mediaType", Value::from(media_type.as_str())));
+        }
+        pairs.push(("difference", obj(fields)));
+    }
+    obj(pairs)
 }
 
 fn kind_line_anchor(kind: &str, line: usize, anchor: Value, message: Option<String>) -> Value {
@@ -482,6 +554,7 @@ pub fn run_conformance_with_levels(
                 .or_default()
                 .push(o);
         })),
+        resolve_image: None,
     };
 
     let queue = collect_examples(&execution, &ports);

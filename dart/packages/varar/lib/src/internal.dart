@@ -17,7 +17,8 @@ import 'run_context.dart';
 ///
 /// Handlers are ordinary Dart closures. After the state come the expression's
 /// parameters in order, then the trailing data table (`List<List<String>>`,
-/// header row first) or doc string (`String`) if the step has one. A handler
+/// header row first), doc string (`String`) or image (`ImageReference`) if the
+/// step has one. A handler
 /// may declare fewer parameters than the step provides — the rest are dropped —
 /// so a step that needs nothing can be written `() {}`.
 final class Steps<C> {
@@ -29,6 +30,7 @@ final class Steps<C> {
   final String _file;
   final _entries = <_Entry>[];
   final _params = <_Param>[];
+  final _comparators = <ComparatorRegistration>[];
 
   /// Define a step that drives the software: it arranges state or acts on it.
   /// Return the complete next state, or nothing to leave it unchanged.
@@ -37,7 +39,8 @@ final class Steps<C> {
 
   /// Define a step that observes. What it returns is compared against the
   /// Markdown: one value per slot (the expression's parameters, then the
-  /// trailing table or doc string) — bare for one slot, a list for several.
+  /// trailing table, doc string or image) — bare for one slot, a list for
+  /// several.
   /// Throw to fail without a comparison.
   void sensor(String expression, Function handler) =>
       _entries.add(_Entry(expression, handler, StepKind.sensor, _callerLocation().$2));
@@ -51,6 +54,29 @@ final class Steps<C> {
   /// the actual side of a mismatch.
   void param(String name, Pattern regexp, [Function? parse, Function? format]) =>
       _params.add(_Param(name, regexp, parse, format, _callerLocation()));
+
+  /// Register [compare] as the project's comparator for [mediaType] —
+  /// `image/png`, or a whole type, `image/*` (ADR 0023).
+  ///
+  /// Varar compares no images itself. When an image follows a sensor in an
+  /// oath, the comparator for the image's media type is called with the image
+  /// the oath points at and whatever the sensor returned for it, untouched. It
+  /// does all the reading, and answers null when the two are the same image,
+  /// or an [ImageMismatch] when they are not. Throwing fails the step.
+  ///
+  /// A media type has one comparator for the whole project, whichever step
+  /// file registers it; the exact type wins over the whole type.
+  void comparator(String mediaType, Comparator compare) {
+    final (file, line) = _callerLocation();
+    _comparators.add(
+      ComparatorRegistration(
+        mediaType: mediaType,
+        compare: compare,
+        sourceFile: file,
+        sourceLine: line,
+      ),
+    );
+  }
 
   // The core calls every handler as (state, args). The author wrote a plain
   // closure, so apply it to as many leading arguments as it declares. A method
@@ -173,6 +199,7 @@ LoadedSteps loadSteps(Iterable<Steps<Object?>> all, {String? group}) {
             kind: e.kind,
           ),
     ],
+    comparators: [for (final s in byFile.values) ...s._comparators],
   );
   // One run context per (example, step file): the scope tells one example's
   // run from another's, even when examples run concurrently.

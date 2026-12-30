@@ -5,14 +5,15 @@ Pure comparison of a doc-string step's return value against the fence body.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
-from varar_core.cell_diff import CellDiff, ReturnShapeError
+from varar_core.cell_diff import CellMismatch, ReturnShapeError, Side
 from varar_core.span import Span
 
-# The column label a doc-string cell carries in a CellDiff, so its mismatch
-# message reads ``doc string: expected … but was …``.
-DOC_STRING_COLUMN = "doc string"
+# The label a doc-string cell carries, so its mismatch message reads
+# ``doc string: expected … but was …``.
+DOC_STRING_LABEL = "doc string"
 
 
 def _quote(s: str) -> str:
@@ -26,22 +27,31 @@ def _quote(s: str) -> str:
     return json.dumps(s)
 
 
+_FENCE_LINE = re.compile(r"^ {0,3}(```|~~~)", re.MULTILINE)
+
+
+def _fits_fence(content: str) -> bool:
+    """Whether a fenced block can hold this content as written: every line ends
+    with a newline, and none could be read as the closing fence."""
+    return (content == "" or content.endswith("\n")) and _FENCE_LINE.search(content) is None
+
+
 def compare_doc_string(
     returned: Any,
     content: str,
     span: Span,
-) -> CellDiff | None:
+) -> CellMismatch | None:
     """Compare a doc-string step's return against the fence body.
 
     A doc string is ONE CELL, compared whole, so a difference is an ordinary
-    CellDiff and the executor raises the same CellMismatchError as any other
-    cell. ``expected``/``actual`` are JSON-quoted: a doc string routinely differs
+    CellMismatch and the executor raises the same CellMismatchError as any other
+    cell. The two texts are JSON-quoted; the values are the strings themselves: a doc string routinely differs
     only in whitespace, and bare text would render a missing trailing newline as
     no difference at all.
 
     - ``None``    → no check (returns None)
     - equal str   → returns None (pass)
-    - unequal str → returns a CellDiff labelled "doc string"
+    - unequal str → returns a CellMismatch labelled "doc string"
     - non-string  → raises ReturnShapeError
     """
     if returned is None:
@@ -52,10 +62,10 @@ def compare_doc_string(
         )
     if returned == content:
         return None
-    return CellDiff(
-        column=DOC_STRING_COLUMN,
+    return CellMismatch(
+        label=DOC_STRING_LABEL,
         span=span,
-        expected=_quote(content),
-        actual=_quote(returned),
-        ok=False,
+        expected=Side(value=content, text=_quote(content)),
+        actual=Side(value=returned, text=_quote(returned)),
+        replacement=returned if _fits_fence(returned) else None,
     )

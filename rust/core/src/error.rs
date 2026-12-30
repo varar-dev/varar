@@ -3,7 +3,7 @@
 //! `ReturnShapeException`, `UnexpectedPassException`, author `AssertionError`).
 //! `Result`/panic-catch replace throw; `instanceof` dispatch becomes `match`.
 
-use crate::cell_diff::CellDiff;
+use crate::cell_diff::CellMismatch;
 use crate::result::AnchorRange;
 use std::any::Any;
 
@@ -40,9 +40,13 @@ impl HandlerError {
 pub enum StepError {
     /// One or more compared cells differ — an inline capture, a table cell, a
     /// header-bound row's cell, or a doc string (only the failing cells).
-    CellMismatch(Vec<CellDiff>),
+    CellMismatch(Vec<CellMismatch>),
     /// Wrong return type/shape — an author mistake, not a value diff.
     ReturnShape(String),
+    /// The project's comparator wiring is wrong (ADR 0023): none registered
+    /// for the media type, or an image that is not a file in the project. An
+    /// author mistake, not a difference between two images.
+    Comparator(String),
     /// An `error`-fenced example ran without failing.
     UnexpectedPass,
     /// An author-signalled failure (`Err`) or a caught panic.
@@ -59,10 +63,10 @@ impl StepError {
         match self {
             StepError::CellMismatch(cells) => cells
                 .iter()
-                .map(|c| format!("{}: expected {} but was {}", c.column, c.expected, c.actual))
+                .map(CellMismatch::message)
                 .collect::<Vec<_>>()
                 .join("; "),
-            StepError::ReturnShape(msg) => msg.clone(),
+            StepError::ReturnShape(msg) | StepError::Comparator(msg) => msg.clone(),
             StepError::UnexpectedPass => "expected the example to fail, but it passed".to_string(),
             StepError::Handler(e) => e.message.clone(),
             StepError::Release => "releasing the example's state failed".to_string(),
@@ -71,7 +75,7 @@ impl StepError {
 
     /// The failing cells of a [`StepError::CellMismatch`], else `None`
     /// (`isCellMismatchException` parity).
-    pub fn as_cell_mismatch(&self) -> Option<&[CellDiff]> {
+    pub fn as_cell_mismatch(&self) -> Option<&[CellMismatch]> {
         match self {
             StepError::CellMismatch(cells) => Some(cells),
             _ => None,
@@ -173,6 +177,9 @@ pub enum RegistryError {
     /// A parameter type declared twice (or under a built-in's name); the message
     /// lists both source positions.
     DuplicateParameterType(String),
+    /// A comparator registered for something that is no media type, or for a
+    /// media type that already has one (ADR 0023).
+    Comparator(String),
 }
 
 impl RegistryError {
@@ -181,7 +188,8 @@ impl RegistryError {
         match self {
             RegistryError::DuplicateStep(m)
             | RegistryError::Expression(m)
-            | RegistryError::DuplicateParameterType(m) => m,
+            | RegistryError::DuplicateParameterType(m)
+            | RegistryError::Comparator(m) => m,
         }
     }
 }

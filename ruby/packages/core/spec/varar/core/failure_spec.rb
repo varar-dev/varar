@@ -49,10 +49,9 @@ module Varar
         expect(failure.line).to eq(7)
       end
 
-      it 'extracts only the failing cells of a mismatch' do
+      it 'extracts the mismatched cells' do
         source = 'a | 5 |'
-        diff = CellDiff.new(column: 'n', span: Offsets.span_from_offsets(source, 4, 5),
-                            expected: '5', actual: '4', ok: false)
+        diff = CellMismatch.text('n', Offsets.span_from_offsets(source, 4, 5), '5', '4')
         failure = described_class.to_failure(CellMismatchError.new([diff]), 'oath.md', 3)
         expect(failure.cells.map { |c| [c.from, c.to, c.actual] }).to eq([[4, 5, '4']])
       end

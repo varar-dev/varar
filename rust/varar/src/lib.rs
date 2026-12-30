@@ -21,9 +21,12 @@
 mod steps;
 mod value_conv;
 
-pub use steps::{IntoSensor, IntoStimulus, Steps};
+pub use steps::{IntoSensor, IntoStimulus, Steps, WithImage};
 pub use value_conv::{FromSlot, ToSlot};
 
+// The image block after a step (ADR 0023), as the step and the project's
+// comparator get it; and what a comparator hands back when two images differ.
+pub use varar_core::comparator::{ImageContent, ImageMismatch, ImageReference as Image};
 pub use varar_core::error::{HandlerError, RegistryError};
 pub use varar_core::registry::Registry;
 

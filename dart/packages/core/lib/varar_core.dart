@@ -8,6 +8,7 @@ export 'package:cucumber_expressions/cucumber_expressions.dart' show ParameterTy
 
 export 'src/ast.dart';
 export 'src/cell_diff.dart';
+export 'src/comparator.dart';
 export 'src/conformance.dart';
 export 'src/deep_equal.dart';
 export 'src/diagnostics.dart';
@@ -20,6 +21,7 @@ export 'src/failure.dart';
 export 'src/failure_anchor.dart';
 export 'src/hash.dart';
 export 'src/matcher.dart';
+export 'src/media_type.dart';
 export 'src/param_diff.dart';
 export 'src/parse.dart';
 export 'src/plan.dart';

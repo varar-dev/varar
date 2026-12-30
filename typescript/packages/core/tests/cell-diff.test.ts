@@ -7,6 +7,7 @@ import {
   isCellMismatchError,
   ReturnShapeError,
   type RowCheck,
+  textMismatch,
 } from '../src/cell-diff.ts'
 import { parse } from '../src/parse.ts'
 
@@ -16,19 +17,26 @@ const checks: ReadonlyArray<RowCheck> = [
   { column: 'score', value: '9', span },
 ]
 
-test('a returned column that matches its cell is ok', () => {
-  const diffs = compareRow({ score: 9 }, checks)
-  expect(diffs).toEqual([{ column: 'score', span, expected: '9', actual: '9', ok: true }])
+test('a returned column that matches its cell is no mismatch', () => {
+  expect(compareRow({ score: 9 }, checks)).toEqual([])
 })
 
-test('a returned column that differs is not ok, with expected and actual', () => {
-  const diffs = compareRow({ score: 6 }, checks)
-  expect(diffs).toEqual([{ column: 'score', span, expected: '9', actual: '6', ok: false }])
+test('a returned column that differs is a mismatch: both sides, as value and as text', () => {
+  expect(compareRow({ score: 6 }, checks)).toEqual([
+    {
+      label: 'score',
+      span,
+      expected: { value: '9', text: '9' },
+      actual: { value: '6', text: '6' },
+      replacement: '6',
+    },
+  ])
 })
 
 test('columns that are not returned are inputs — not checked', () => {
-  // `dice` is never returned, so it never appears in the diffs.
-  expect(compareRow({ score: 9 }, checks).map((d) => d.column)).toEqual(['score'])
+  // `dice` is never returned, so it is never compared.
+  expect(compareRow({ score: 6, dice: 'x' }, checks).map((d) => d.label)).toEqual(['dice', 'score'])
+  expect(compareRow({ score: 6 }, checks).map((d) => d.label)).toEqual(['score'])
 })
 
 // #114: only the returned columns are checked, so a key must name a column —
@@ -48,13 +56,11 @@ test('undefined / non-object return checks nothing', () => {
 })
 
 test('CellMismatchError carries the cells and is detectable', () => {
-  const err = new CellMismatchError([
-    { column: 'score', span, expected: '9', actual: '6', ok: false },
-  ])
+  const err = new CellMismatchError([textMismatch('score', span, '9', '6')])
   expect(isCellMismatchError(err)).toBe(true)
   expect(isCellMismatchError(new Error('x'))).toBe(false)
-  expect(err.cells[0]?.actual).toBe('6')
-  expect(err.message).toContain('score')
+  expect(err.cells[0]?.actual.text).toBe('6')
+  expect(err.message).toBe('score: expected 9 but was 6')
 })
 
 // Build a real Table (with cellSpans) by parsing a markdown table.
@@ -74,7 +80,7 @@ these:
 | var    | VAR   |
 | bdd    | BDD   |`
 
-test('compareTable: array-of-arrays full match → all ok', () => {
+test('compareTable: array-of-arrays full match → no mismatch', () => {
   const { table } = tableOf(TABLE_SRC)
   const diffs = compareTable(
     [
@@ -83,11 +89,10 @@ test('compareTable: array-of-arrays full match → all ok', () => {
     ],
     table,
   )
-  expect(diffs).toHaveLength(4)
-  expect(diffs.every((d) => d.ok)).toBe(true)
+  expect(diffs).toEqual([])
 })
 
-test('compareTable: array-of-records full match → all ok', () => {
+test('compareTable: array-of-records full match → no mismatch', () => {
   const { table } = tableOf(TABLE_SRC)
   const diffs = compareTable(
     [
@@ -96,23 +101,22 @@ test('compareTable: array-of-records full match → all ok', () => {
     ],
     table,
   )
-  expect(diffs.every((d) => d.ok)).toBe(true)
+  expect(diffs).toEqual([])
 })
 
-test('compareTable: one wrong cell → that CellDiff is not ok, with expected/actual/span', () => {
+test('compareTable: one wrong cell → that cell alone, with expected/actual/span', () => {
   const { table, source } = tableOf(TABLE_SRC)
-  const diffs = compareTable(
+  const bad = compareTable(
     [
       ['var', 'WRONG'],
       ['bdd', 'BDD'],
     ],
     table,
   )
-  const bad = diffs.filter((d) => !d.ok)
   expect(bad).toHaveLength(1)
-  expect(bad[0]?.column).toBe('after')
-  expect(bad[0]?.expected).toBe('VAR')
-  expect(bad[0]?.actual).toBe('WRONG')
+  expect(bad[0]?.label).toBe('after')
+  expect(bad[0]?.expected.text).toBe('VAR')
+  expect(bad[0]?.actual.text).toBe('WRONG')
   expect(source.slice(bad[0]!.span.startOffset, bad[0]!.span.endOffset)).toBe('VAR')
 })
 
@@ -124,7 +128,7 @@ these:
 | n |
 | - |
 | 7 |`)
-  expect(compareTable([[7]], t).every((d) => d.ok)).toBe(true)
+  expect(compareTable([[7]], t)).toEqual([])
 })
 
 test('compareTable: undefined return checks nothing', () => {
@@ -137,9 +141,8 @@ test('compareTable: undefined return checks nothing', () => {
 test('compareTable: a record checks only the columns it returns', () => {
   const { table } = tableOf(TABLE_SRC)
   const diffs = compareTable([{ after: 'VAR' }, { after: 'BDX' }], table)
-  expect(diffs.map((d) => [d.column, d.expected, d.actual, d.ok])).toEqual([
-    ['after', 'VAR', 'VAR', true],
-    ['after', 'BDD', 'BDX', false],
+  expect(diffs.map((d) => [d.label, d.expected.text, d.actual.text])).toEqual([
+    ['after', 'BDD', 'BDX'],
   ])
 })
 

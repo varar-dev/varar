@@ -1,0 +1,13 @@
+{
+  "comparators": [
+    "image/*",
+    "image/png"
+  ],
+  "parameterTypes": [],
+  "steps": [
+    {
+      "expression": "It looks like this:",
+      "parameterTypeNames": []
+    }
+  ]
+}

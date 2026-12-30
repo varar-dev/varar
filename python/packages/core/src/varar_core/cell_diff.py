@@ -5,6 +5,7 @@ the authored Markdown cells.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Sequence
 
@@ -22,28 +23,102 @@ class RowCheck:
 
 
 @dataclass(frozen=True, slots=True)
-class CellDiff:
-    """The verdict for one comparison of one CELL — the atomic value a sensor
-    checks against the document. A cell is a table cell, a header-bound row's
-    cell, or a value captured from a paragraph by an expression parameter; all
-    three land here. ``column`` labels the cell (a header cell's text, or
-    ``arg N`` for an inline capture).
+class Side:
+    """One side of a mismatched cell: the value that was compared, and that
+    value in the oath's notation.
+
+    ``fallback`` is True when ``text`` is only a rendering of last resort (a
+    ``repr``): an adapter then shows the raw values rather than the text.
     """
 
-    column: str
+    value: Any
+    text: str
+    fallback: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class FileContent:
+    """A file the run produces: where it goes, relative to the project, what it
+    is, and its bytes. The shell writes it (ADR 0023)."""
+
+    path: str
+    media_type: str
+    bytes: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class Difference:
+    """How a cell's two sides differ, in words, and optionally as a file (a
+    picture of the difference between two images)."""
+
+    summary: str
+    file: FileContent | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CellMismatch:
+    """One CELL whose two sides differ — the atomic value a sensor checks
+    against the document. A cell is a table cell, a header-bound row's cell, a
+    value captured from a paragraph by an expression parameter, a doc string or
+    an image; all land here. ``label`` names the cell (a header cell's text,
+    ``cell N`` for an inline capture, ``doc string``, ``image``).
+    """
+
+    label: str
     span: Span
-    expected: str
-    actual: str
-    ok: bool
-    # The raw pre-display values, present on the inline-parameter path (where
-    # comparison is deep equality over transformed values). Adapter-facing;
-    # never serialized into run results or conformance artifacts.
-    expected_value: Any = None
-    actual_value: Any = None
-    # True when the parameter type's ``format`` rendered ``actual`` — the
-    # display pair is document notation, and adapters should prefer it over
-    # the raw values in their expected/actual projection.
-    formatted: bool = False
+    expected: Side
+    actual: Side
+    difference: Difference | None = None
+    # The exact text that, put at ``span``, would make this cell pass (ADR
+    # 0024). Set only when the core knows it is in the oath's own notation: a
+    # table cell, a doc string's content, a parameter rendered by its type's
+    # ``format``. None for a fallback rendering, for an image (accepted by
+    # copying a file), and for a text the cell cannot hold.
+    replacement: str | None = None
+
+
+_UNESCAPED_PIPE = re.compile(r"(^|[^\\])\|")
+
+
+def fits_table_cell(text: str) -> bool:
+    """Whether a table cell can hold this text as written: a cell reaches a
+    step trimmed, ends at an unescaped ``|``, and is one line."""
+    return (
+        text == text.strip()
+        and "\r" not in text
+        and "\n" not in text
+        and _UNESCAPED_PIPE.search(text) is None
+    )
+
+
+def text_mismatch(label: str, span: Span, expected: str, actual: str) -> CellMismatch:
+    """A cell compared as text: the text is the value."""
+    return CellMismatch(
+        label=label,
+        span=span,
+        expected=Side(value=expected, text=expected),
+        actual=Side(value=actual, text=actual),
+        replacement=actual if fits_table_cell(actual) else None,
+    )
+
+
+def cell_extras(c: CellMismatch) -> dict[str, Any]:
+    """A mismatched cell's wire extras, shared by the run result and the
+    conformance trace (ADR 0023): the media type when the actual side is a
+    file — ``actual`` is then its path — and how the two sides differ.
+    """
+    out: dict[str, Any] = {}
+    if c.replacement is not None:
+        out["replacement"] = c.replacement
+    if isinstance(c.actual.value, FileContent):
+        out["mediaType"] = c.actual.value.media_type
+    if c.difference is not None:
+        difference: dict[str, Any] = {"summary": c.difference.summary}
+        if c.difference.file is not None:
+            difference["path"] = c.difference.file.path
+            difference["mediaType"] = c.difference.file.media_type
+        out["difference"] = difference
+    return out
 
 
 def render_cell_value(value: Any) -> str:
@@ -65,8 +140,9 @@ def render_cell_value(value: Any) -> str:
 def compare_row(
     returned: Any,
     checks: Sequence[RowCheck],
-) -> tuple[CellDiff, ...]:
-    """Compare a row step's returned dict against the row's cells.
+) -> tuple[CellMismatch, ...]:
+    """Compare a row step's returned dict against the row's cells, answering
+    the cells that differ.
 
     Only columns present on *returned* are checked; the rest are inputs.
     A non-dict return (including None) checks nothing. A key that is no column,
@@ -75,20 +151,13 @@ def compare_row(
     if returned is None or not isinstance(returned, dict):
         return ()
     _check_record_columns(returned, [c.column for c in checks], "")
-    diffs: list[CellDiff] = []
+    diffs: list[CellMismatch] = []
     for check in checks:
         if check.column not in returned:
             continue
         actual = render_cell_value(returned[check.column])
-        diffs.append(
-            CellDiff(
-                column=check.column,
-                span=check.span,
-                expected=check.value,
-                actual=actual,
-                ok=actual == check.value,
-            )
-        )
+        if actual != check.value:
+            diffs.append(text_mismatch(check.column, check.span, check.value, actual))
     return tuple(diffs)
 
 
@@ -115,12 +184,14 @@ class CellMismatchError(Exception):
     Carries the mismatched cells so adapters can render/record them.
     """
 
-    cells: tuple[CellDiff, ...]
+    cells: tuple[CellMismatch, ...]
 
-    def __init__(self, cells: Sequence[CellDiff]) -> None:
+    def __init__(self, cells: Sequence[CellMismatch]) -> None:
         self.cells = tuple(cells)
         msg = "; ".join(
-            f"{c.column}: expected {c.expected} but was {c.actual}" for c in self.cells
+            f"{c.label}: expected {c.expected.text} but was {c.actual.text}"
+            + (f" ({c.difference.summary})" if c.difference is not None else "")
+            for c in self.cells
         )
         super().__init__(msg)
 
@@ -139,7 +210,7 @@ class ReturnShapeError(Exception):
 def compare_table(
     returned: Any,
     input_table: Table,
-) -> tuple[CellDiff, ...]:
+) -> tuple[CellMismatch, ...]:
     """Compare a whole-table step's returned table against the input table
     (the header row is labels, never compared).
 
@@ -179,7 +250,7 @@ def compare_table(
     if not all_arrays and not all_records:
         raise ReturnShapeError("table rows must be all arrays or all objects")
 
-    diffs: list[CellDiff] = []
+    diffs: list[CellMismatch] = []
     for i, row in enumerate(data_rows):
         ret = returned[i]
         if all_records:
@@ -202,13 +273,6 @@ def compare_table(
             expected = row.cells[j] if j < len(row.cells) else ""
             actual = render_cell_value(actual_value)
             span: Span = row.cell_spans[j] if j < len(row.cell_spans) else row.span  # type: ignore[assignment]
-            diffs.append(
-                CellDiff(
-                    column=column,
-                    span=span,
-                    expected=expected,
-                    actual=actual,
-                    ok=actual == expected,
-                )
-            )
+            if actual != expected:
+                diffs.append(text_mismatch(column, span, expected, actual))
     return tuple(diffs)

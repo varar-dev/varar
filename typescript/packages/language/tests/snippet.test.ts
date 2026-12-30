@@ -58,10 +58,18 @@ test('default template renders the "Write code here" comment and an Error throw'
   expect(s.fullCode).toContain("throw new Error('not implemented')")
 })
 
-test('snippet defaults to stimulus and offers sensor as a commented alternative', () => {
+test('snippet defaults to stimulus, and holds that role alone', () => {
   const s = generateSnippet('I have 5 cukes', createRegistry())
-  expect(s.fullCode).toMatch(/^stimulus\(/m)
-  expect(s.fullCode).toMatch(/^\/\/ sensor\(/m)
+  expect(s.fullCode).toMatch(/^stimulus\(/)
+  expect(s.fullCode).not.toContain('sensor')
+})
+
+test('a custom template can still name the other role as {{alt}}', () => {
+  const s = generateSnippet('I have 5 cukes', createRegistry(), {
+    role: 'sensor',
+    template: '{{role}} not {{alt}}',
+  })
+  expect(s.fullCode).toBe('sensor not stimulus')
 })
 
 test('snippet honours an explicit role', () => {

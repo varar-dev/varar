@@ -1,0 +1,197 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 32,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 34,
+            "endLine": 4,
+            "endOffset": 141,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 32
+          },
+          "text": "A comparator registered for `image/*` compares every image type that has no\ncomparator of its own (ADR 0023)."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Comparators for a whole type"
+      ],
+      "span": {
+        "endCol": 34,
+        "endLine": 4,
+        "endOffset": 141,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 32
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 167,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 20,
+            "endLine": 8,
+            "endOffset": 186,
+            "startCol": 1,
+            "startLine": 8,
+            "startOffset": 167
+          },
+          "text": "It looks like this:"
+        },
+        {
+          "alt": "circle",
+          "kind": "image",
+          "span": {
+            "endCol": 22,
+            "endLine": 10,
+            "endOffset": 209,
+            "startCol": 1,
+            "startLine": 10,
+            "startOffset": 188
+          },
+          "target": "circle.png",
+          "targetSpan": {
+            "endCol": 21,
+            "endLine": 10,
+            "endOffset": 208,
+            "startCol": 11,
+            "startLine": 10,
+            "startOffset": 198
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Comparators for a whole type",
+        "The exact type wins"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 10,
+        "endOffset": 209,
+        "startCol": 1,
+        "startLine": 8,
+        "startOffset": 167
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 236,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 20,
+            "endLine": 14,
+            "endOffset": 255,
+            "startCol": 1,
+            "startLine": 14,
+            "startOffset": 236
+          },
+          "text": "It looks like this:"
+        },
+        {
+          "alt": "circle",
+          "kind": "image",
+          "span": {
+            "endCol": 22,
+            "endLine": 16,
+            "endOffset": 278,
+            "startCol": 1,
+            "startLine": 16,
+            "startOffset": 257
+          },
+          "target": "circle.gif",
+          "targetSpan": {
+            "endCol": 21,
+            "endLine": 16,
+            "endOffset": 277,
+            "startCol": 11,
+            "startLine": 16,
+            "startOffset": 267
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Comparators for a whole type",
+        "Any other image type"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 16,
+        "endOffset": 278,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 236
+      },
+      "tags": []
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 31,
+        "endLine": 1,
+        "endOffset": 30,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Comparators for a whole type"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 23,
+        "endLine": 6,
+        "endOffset": 165,
+        "startCol": 1,
+        "startLine": 6,
+        "startOffset": 143
+      },
+      "text": "The exact type wins"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 24,
+        "endLine": 12,
+        "endOffset": 234,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 211
+      },
+      "text": "Any other image type"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md",
+  "tagComments": []
+}

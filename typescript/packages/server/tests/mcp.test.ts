@@ -1,9 +1,17 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
-import { LOCK_HEADER } from '@varar/core'
+import { hashSource, LOCK_HEADER, type OathResults } from '@varar/core'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { createMcpServer, rootFromArgv, updateNotice } from '../src/mcp.ts'
 import { VERSION } from '../src/version.ts'
@@ -73,6 +81,7 @@ test('tools/list names the tools', async () => {
     'plan_rename',
     'rename_step',
     'accept_drift',
+    'accept_mismatch',
     'add_to_group',
     'add_to_lock',
   ])
@@ -439,15 +448,27 @@ test('the server reports the version of @varar/server', async () => {
   expect(response?.result).toMatchObject({ serverInfo: { version: manifest.version } })
 })
 
-test('draft_step drafts a step definition for a sentence, guessing its role from its neighbours', async () => {
+test('draft_step drafts a step definition for a sentence, guessing its role from its place in the example', async () => {
   writeFileSync(join(dir, 'a.md'), '# A\n\nGiven I greet "world"\n\nThe total is 42.\n')
   const drafted = (await callTool('draft_step', { text: 'The total is 42', path: 'a.md', line: 5 }))
-    .structuredContent as { code: string; expression: string; language: string }
+    .structuredContent as { code: string; expression: string; language: string; role: string }
   expect(drafted.expression).toBe('The total is {int}')
   expect(drafted.language).toBe('typescript')
-  // After a stimulus and with nothing following, the sentence observes.
-  expect(drafted.code).toMatch(/^sensor\('The total is \{int\}'/m)
-  // Without a place in an oath there are no neighbours to go by.
+  // The last sentence of its example observes.
+  expect(drafted.role).toBe('sensor')
+  expect(drafted.code).toMatch(/^sensor\('The total is \{int\}'/)
+  // The caller's role wins over the guess.
+  const chosen = (
+    await callTool('draft_step', {
+      text: 'The total is 42',
+      path: 'a.md',
+      line: 5,
+      role: 'stimulus',
+    })
+  ).structuredContent as { code: string }
+  expect(chosen.code).toMatch(/^stimulus\(/)
+  expect((await callTool('draft_step', { text: 'x', role: 'given' })).isError).toBe(true)
+  // Without a place in an oath there is nothing to go by.
   const bare = (await callTool('draft_step', { text: 'I wave at "moon"' })).structuredContent as {
     expression: string
   }
@@ -585,4 +606,140 @@ test('init names the targets when the project fits none, and refuses an unknown 
   const unknown = await callTool('init', { target: 'cobol-junit' })
   expect(unknown.isError).toBe(true)
   expect(JSON.stringify(unknown.content)).toContain('unknown target')
+})
+
+// ADR 0024: accepting works from the run result, so the tests write one.
+function writeResult(results: OathResults, group = ''): void {
+  const file = join(dir, '.varar', group, `${results.oathPath}.json`)
+  mkdirSync(resolve(file, '..'), { recursive: true })
+  writeFileSync(file, JSON.stringify(results))
+}
+
+test('accept_mismatch rewrites the cells of the last run and copies its images', async () => {
+  const oath = '# Fees\n\nThe fee is £2.50.\n\n![chart](images/chart.svg)\n'
+  writeFileSync(join(dir, 'fees.md'), oath)
+  mkdirSync(join(dir, '.varar/artifacts/fees.md'), { recursive: true })
+  writeFileSync(join(dir, '.varar/artifacts/fees.md/5-actual.svg'), '<svg new/>')
+  const at = (text: string) => ({ from: oath.indexOf(text), to: oath.indexOf(text) + text.length })
+  writeResult({
+    version: 3,
+    oathPath: 'fees.md',
+    sourceHash: hashSource(oath),
+    examples: [
+      {
+        name: 'fee',
+        status: 'failed',
+        lines: [3],
+        failure: {
+          line: 3,
+          message: 'm',
+          stack: 's',
+          cells: [{ ...at('£2.50'), actual: '£3.00', replacement: '£3.00' }],
+        },
+      },
+      {
+        name: 'chart',
+        status: 'failed',
+        lines: [5],
+        failure: {
+          line: 5,
+          message: 'm',
+          stack: 's',
+          cells: [
+            {
+              ...at('images/chart.svg'),
+              actual: '.varar/artifacts/fees.md/5-actual.svg',
+              mediaType: 'image/svg+xml',
+            },
+          ],
+        },
+      },
+    ],
+  })
+
+  const result = await callTool('accept_mismatch', { path: 'fees.md' })
+  expect(result.structuredContent).toEqual({
+    edits: [{ path: 'fees.md', line: 3, oldText: '£2.50', newText: '£3.00' }],
+    copied: [{ from: '.varar/artifacts/fees.md/5-actual.svg', to: 'images/chart.svg' }],
+    skipped: [],
+  })
+  expect(readFileSync(join(dir, 'fees.md'), 'utf8')).toBe(oath.replace('£2.50', '£3.00'))
+  expect(readFileSync(join(dir, 'images/chart.svg'), 'utf8')).toBe('<svg new/>')
+})
+
+test('accept_mismatch accepts one example by line, and names what it skips', async () => {
+  const oath = 'The fee is £2.50.\n\nThe mark is A1.\n'
+  writeFileSync(join(dir, 'fees.md'), oath)
+  const cell = (text: string, more: object) => ({
+    from: oath.indexOf(text),
+    to: oath.indexOf(text) + text.length,
+    actual: 'x',
+    ...more,
+  })
+  writeResult({
+    version: 3,
+    oathPath: 'fees.md',
+    sourceHash: hashSource(oath),
+    examples: [
+      {
+        name: 'fee',
+        status: 'failed',
+        lines: [1],
+        failure: {
+          line: 1,
+          message: 'm',
+          stack: 's',
+          cells: [cell('£2.50', { replacement: '£3' })],
+        },
+      },
+      {
+        name: 'mark',
+        status: 'failed',
+        lines: [3],
+        failure: { line: 3, message: 'm', stack: 's', cells: [cell('A1', {})] },
+      },
+    ],
+  })
+
+  const one = await callTool('accept_mismatch', { path: 'fees.md', line: 3 })
+  expect(one.structuredContent).toEqual({
+    edits: [],
+    copied: [],
+    skipped: [
+      { path: 'fees.md', line: 3, reason: 'the run did not say how the oath writes this value' },
+    ],
+  })
+  expect(readFileSync(join(dir, 'fees.md'), 'utf8')).toBe(oath)
+})
+
+test('accept_mismatch refuses a result of a source that has changed, and a missing one', async () => {
+  const oath = 'The fee is £2.50.\n'
+  writeFileSync(join(dir, 'fees.md'), oath)
+  writeResult({
+    version: 3,
+    oathPath: 'fees.md',
+    sourceHash: hashSource('The fee was £2.50.\n'),
+    examples: [
+      {
+        name: 'fee',
+        status: 'failed',
+        lines: [1],
+        failure: {
+          line: 1,
+          message: 'm',
+          stack: 's',
+          cells: [{ from: 11, to: 16, actual: '£3', replacement: '£3' }],
+        },
+      },
+    ],
+  })
+  const stale = await callTool('accept_mismatch', { path: 'fees.md' })
+  expect(stale.structuredContent).toMatchObject({
+    edits: [],
+    skipped: [{ reason: 'the document changed since the run' }],
+  })
+  expect(readFileSync(join(dir, 'fees.md'), 'utf8')).toBe(oath)
+
+  const missing = await callTool('accept_mismatch', { path: 'a.md' })
+  expect(missing.isError).toBe(true)
 })

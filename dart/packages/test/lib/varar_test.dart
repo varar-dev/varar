@@ -142,6 +142,8 @@ List<VararCase> collectVarar(
       executionPlan,
       createContext: loaded.createContext,
       releaseContext: loaded.releaseContext,
+      // An image block's file (ADR 0023) is found from the project root.
+      resolveImage: imageResolver(root),
     );
     final names = exampleNames(executionPlan);
     final referenced = referencedSources(executionPlan, workspace);
@@ -287,6 +289,7 @@ void runVarar<F>(Iterable<Steps<Object?>> steps, {String root = '.', TestDeclare
               c.oathPath,
               c.lines.isEmpty ? 0 : c.lines.first,
             );
+            results.produce(error);
             results.record(
               c.oathPath,
               c.source,

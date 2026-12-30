@@ -79,6 +79,17 @@ template, used by the editor's **Generate Step Definition** action. Omit it to
 use the built-in template for each language. See
 [Editor support](/reference/editor-support/).
 
+A template is text with `{{variable}}` placeholders:
+
+| Variable | Holds |
+| --- | --- |
+| `{{role}}` | The chosen role: `stimulus` or `sensor`. |
+| `{{alt}}` | The other role. |
+| `{{expression}}` | The step expression, such as `I have {int} cukes`. |
+| `{{args}}` | The handler's parameters, such as `state, count: number`. |
+| `{{lambdaParams}}` | Kotlin's lambda header, such as `count: Int ->`. |
+| `{{originalText}}` | The selected text. |
+
 ## `groups`
 
 An object mapping a **group** name to one **selector**. A group is a named set

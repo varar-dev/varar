@@ -52,6 +52,9 @@ import 'bundles/33-oath-without-examples/total.steps.dart' as b33;
 import 'bundles/34-tagged-empty-oath/total.steps.dart' as b34;
 import 'bundles/35-soft-line-breaks/coach.steps.dart' as b35;
 import 'bundles/36-example-without-sensor/total.steps.dart' as b36;
+import 'bundles/37-image-comparison/shapes.steps.dart' as b37;
+import 'bundles/38-comparator-wildcard/shapes.steps.dart' as b38;
+import 'bundles/39-replacement/replacement.steps.dart' as b39;
 
 // A getter per bundle, not the value: a `Steps` is built by its file's
 // top-level initializer, which must run when the bundle is asked for. A bundle
@@ -93,6 +96,9 @@ final fixtures = <String, List<Steps<Object?>> Function()>{
   '34-tagged-empty-oath': () => [b34.fixture],
   '35-soft-line-breaks': () => [b35.fixture],
   '36-example-without-sensor': () => [b36.fixture],
+  '37-image-comparison': () => [b37.fixture],
+  '38-comparator-wildcard': () => [b38.fixture],
+  '39-replacement': () => [b39.fixture],
 };
 
 final bundlesDir = Directory('test/bundles');

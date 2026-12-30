@@ -147,7 +147,7 @@ or `anchor`.
 | `line` | `number` | 1-based line where the failure occurred |
 | `message` | `string` | Human-readable message from the caught error |
 | `stack` | `string` | Runtime-shaped stack. **Not portable, and no consumer parses it** — a V8 stack, a JVM trace and a rendered Rust location have nothing in common. It is there for a human reading the file |
-| `cells?` | `ReadonlyArray<CellFailure>` | Every mismatched cell: table, header-bound row, inline capture or doc string. Absent when the step simply threw |
+| `cells?` | `ReadonlyArray<CellFailure>` | Every mismatched cell: table, header-bound row, inline capture, doc string or image. Absent when the step simply threw |
 | `anchor?` | `{ from, to }` | Where the failure points in the source — the failing step's match span, or the first mismatched cell's span |
 
 Everything a renderer *acts* on — `line`, `message`, `cells`, `anchor` — is
@@ -160,6 +160,13 @@ type CellFailure = {
   readonly from: number   // absolute source offset of the expected text
   readonly to: number     // absolute source offset, exclusive
   readonly actual: string // the value the step produced
+  readonly replacement?: string // the exact text that would make the cell pass
+  readonly mediaType?: string // present when `actual` is the path of a file
+  readonly difference?: {
+    readonly summary: string    // how the two differ, in words
+    readonly path?: string      // a picture of the difference, when there is one
+    readonly mediaType?: string // that picture's media type
+  }
 }
 ```
 
@@ -169,6 +176,36 @@ type CellFailure = {
 - The record carries only `actual`. **`expected` is never serialized**: it is
   recovered by slicing the current source at the recorded offsets, which is
   what ties the result to the source it was computed against.
+- `replacement` is what to put between `from` and `to` for the cell to pass.
+  It differs from `actual` where `actual` is written for a person: a doc
+  string's `actual` is quoted, its `replacement` is the raw content. It is
+  absent when the producer cannot write the value in the oath's notation (a
+  [parameter type without a `format`](/reference/custom-parameters/#format), a
+  text a table cell or a fenced block cannot hold) and for an image.
+- For an [image](/reference/images/), the offsets cover the image's target, so
+  the slice is the path of the expected file as the oath writes it. `actual`
+  is the path of the file the run produced, relative to the workspace root with
+  POSIX separators, and `mediaType` says what it is. A consumer tells an image
+  cell from a text cell by `mediaType` being present.
+- `difference` is present only for cells a comparator answered. Its `path`
+  is absent when the comparator gave no picture of the difference.
+
+```json
+{
+  "from": 120,
+  "to": 162,
+  "actual": ".varar/artifacts/varar/library.md/37-actual.png",
+  "mediaType": "image/png",
+  "difference": {
+    "summary": "128 of 4480 pixels differ",
+    "path": ".varar/artifacts/varar/library.md/37-difference.png",
+    "mediaType": "image/png"
+  }
+}
+```
+
+The files themselves are written under `.varar/artifacts/` — see
+[Produced files](/reference/images/#produced-files).
 
 ### Rendering precedence
 

@@ -30,6 +30,8 @@ export type StepDraft = {
   readonly expression: string
   // The language it is written in, chosen from the configured step globs.
   readonly language: string
+  // The role it is written with: the one asked for, else the guess.
+  readonly role: StepKind
 }
 
 export type FileEdit = {
@@ -70,8 +72,10 @@ export type VararWorkspace = {
   // A step definition drafted from a sentence, in the project's step language
   // and with its snippet template: the same text the editor's "define step"
   // action inserts. Writes nothing. With `path` (absolute) and `line`
-  // (1-based), the role is guessed from the steps around that line.
-  draftStep(text: string, path?: string, line?: number): StepDraft
+  // (1-based), the role is guessed from where the sentence sits in its
+  // example: the last sentence is a sensor, any other a stimulus. `role`
+  // overrides the guess.
+  draftStep(text: string, path?: string, line?: number, role?: StepKind): StepDraft
   // What each oath runs and what it only says, section by section, keyed by
   // absolute path: the paragraphs that match no step, and how many examples
   // sit beside them.
@@ -115,13 +119,22 @@ export async function openWorkspace(root: string): Promise<VararWorkspace> {
         message: d.message,
       }))
     },
-    draftStep(text, path, line) {
+    draftStep(text, path, line, role) {
       const located =
         path !== undefined && line !== undefined
           ? { uri: `file://${path}`, position: { line: line - 1, character: 0 } }
           : {}
-      const { fullCode, expression, language } = handlers.generateSnippet({ text, ...located })
-      return { code: fullCode, expression, language }
+      const drafted = handlers.generateSnippet({
+        text,
+        ...located,
+        ...(role !== undefined ? { role } : {}),
+      })
+      return {
+        code: drafted.fullCode,
+        expression: drafted.expression,
+        language: drafted.language,
+        role: drafted.role,
+      }
     },
     prose() {
       const out = new Map<string, OathProse>()

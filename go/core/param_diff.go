@@ -5,49 +5,50 @@ import "fmt"
 // Parameter comparison — port of param-diff.ts / param_diff.rs. Compares a
 // sensor's returned inline actuals against the values captured from the document.
 
-// compareParamsWithFormats compares returned against expected (the captured
-// args), one CellDiff per parameter. sourceTexts supplies each diff's expected
-// display; formats (aligned 1:1, nil entries where a type has none) renders
-// display strings only, never the verdict (which is structural Value equality).
-func compareParamsWithFormats(returned, expected []Value, paramSpans []Span, sourceTexts []string, formats []FormatFn) []CellDiff {
-	diffs := make([]CellDiff, 0, len(expected))
+// compareParamsWithFormats compares returned actuals against the values
+// captured from the document, answering the cells that differ. expected,
+// paramSpans and sourceTexts align 1:1 with returned; the caller validates
+// length first. formats carries each parameter type's display formatter (or
+// nil), used only to render the two texts.
+func compareParamsWithFormats(returned, expected []Value, paramSpans []Span, sourceTexts []string, formats []FormatFn) []CellMismatch {
+	var mismatches []CellMismatch
 	for i := 0; i < len(expected); i++ {
-		// Structural equality is the verdict.
-		ok := ValueEqual(returned[i], expected[i])
+		if ValueEqual(returned[i], expected[i]) {
+			continue
+		}
 		var format FormatFn
 		if formats != nil && i < len(formats) {
 			format = formats[i]
 		}
-		var expectedText string
+		expectedSide := paramSide(expected[i], format)
 		if i < len(sourceTexts) {
-			expectedText = sourceTexts[i]
-		} else {
-			expectedText, _ = renderParamValue(expected[i], format)
+			expectedSide = Side{Value: expected[i], Text: sourceTexts[i]}
 		}
-		actualText, viaFormat := renderParamValue(returned[i], format)
-		exp := expected[i]
-		act := returned[i]
-		diffs = append(diffs, CellDiff{
-			Column:        fmt.Sprintf("cell %d", i+1),
-			Span:          paramSpans[i],
-			Expected:      expectedText,
-			Actual:        actualText,
-			Ok:            ok,
-			ExpectedValue: &exp,
-			ActualValue:   &act,
-			Formatted:     viaFormat,
-		})
+		actual := paramSide(returned[i], format)
+		mismatch := CellMismatch{
+			Label:    fmt.Sprintf("cell %d", i+1),
+			Span:     paramSpans[i],
+			Expected: expectedSide,
+			Actual:   actual,
+		}
+		// A text the type's format wrote is in the oath's notation (ADR 0024).
+		if !actual.Fallback {
+			text := actual.Text
+			mismatch.Replacement = &text
+		}
+		mismatches = append(mismatches, mismatch)
 	}
-	return diffs
+	return mismatches
 }
 
-// renderParamValue renders one side of a parameter diff: the type's format when
-// it has one (and it produces a value), else the shared string/primitive chain.
-func renderParamValue(value Value, format FormatFn) (string, bool) {
+// paramSide is one side of a parameter mismatch. The parameter type's format
+// wins when it has one (document notation — the only rendering conformance can
+// pin), then the shared rendering, marked as a fallback.
+func paramSide(value Value, format FormatFn) Side {
 	if format != nil {
 		if rendered, ok := format(value); ok {
-			return rendered, true
+			return Side{Value: value, Text: rendered}
 		}
 	}
-	return renderCellValue(value), false
+	return Side{Value: value, Text: renderCellValue(value), Fallback: true}
 }

@@ -6,7 +6,7 @@ create_registry()+add_step() — no facade dependency.
 """
 from __future__ import annotations
 
-from varar_core.cell_diff import CellDiff, CellMismatchError, ReturnShapeError
+from varar_core.cell_diff import CellMismatchError, ReturnShapeError, text_mismatch
 from varar_core.conformance import (
     run_conformance,
     to_failure_artifact,
@@ -49,14 +49,22 @@ _CELL_SPAN_DICT = {
 
 def test_to_failure_artifact_projects_cell_mismatch_error_anchored_at_first_failing_cell():
     err = CellMismatchError([
-        CellDiff(column="score", span=_CELL_SPAN, expected="9", actual="6", ok=False),
+        text_mismatch("score", _CELL_SPAN, "9", "6"),
     ])
     assert to_failure_artifact(err, _SPAN) == {
         "kind": "cell-mismatch",
         "line": 7,
         "anchor": _CELL_SPAN_DICT,
         "message": "score: expected 9 but was 6",
-        "cells": [{"column": "score", "expected": "9", "actual": "6", "span": _CELL_SPAN_DICT}],
+        "cells": [
+                {
+                    "label": "score",
+                    "expected": "9",
+                    "actual": "6",
+                    "span": _CELL_SPAN_DICT,
+                    "replacement": "6",
+                }
+            ],
     }
 
 
@@ -70,7 +78,7 @@ def test_to_failure_artifact_projects_a_doc_string_cell_as_a_cell_mismatch():
         "message": 'doc string: expected "a" but was "b"',
         "cells": [
             {
-                "column": "doc string",
+                "label": "doc string",
                 "expected": '"a"',
                 "actual": '"b"',
                 "span": _CELL_SPAN_DICT,

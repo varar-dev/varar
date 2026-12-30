@@ -66,7 +66,7 @@ public sealed record ExampleContexts(CreateContext Create, ReleaseContext? Relea
 }
 
 /// <summary>
-/// Thrown (returned, by <see cref="Execute.RunExample(ExecutionPlan, PlannedExample, ExampleContexts, List{StepObservation})"/>)
+/// Thrown (returned, by <see cref="Execute.RunExample(ExecutionPlan, PlannedExample, ExampleContexts, List{StepObservation}, Func{string, string})"/>)
 /// when every step of an example passed but releasing its state failed. It has no step and no
 /// source span. <see cref="Errors"/> holds every release error, in the order they were raised.
 /// </summary>

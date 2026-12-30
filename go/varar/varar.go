@@ -23,6 +23,19 @@ type (
 	ParseFn     = core.ParseFn
 	FormatFn    = core.FormatFn
 	StepKind    = core.StepKind
+	// Image is the image block after a step (ADR 0023), as the step and the
+	// project's comparator get it: the target as written, the file to read,
+	// its media type, alt text and title.
+	Image = core.ImageReference
+	// ImageContent is an image a comparator hands back: its media type and
+	// its bytes.
+	ImageContent = core.ImageContent
+	// ImageMismatch is a comparator's answer when two images differ: a summary
+	// in words, the image the sensor returned, and optionally a picture of the
+	// difference.
+	ImageMismatch = core.ImageMismatch
+	// Comparator answers nil when the two are the same image.
+	Comparator = core.Comparator
 )
 
 // NullValue is the null value.
@@ -37,6 +50,9 @@ var (
 	ListValue  = core.ListValue
 	ListOf     = core.ListOf
 	MapValue   = core.MapValue
+	// OpaqueValue wraps any Go value, for a raw handler to return as what it
+	// made for an image slot.
+	OpaqueValue = core.OpaqueValue
 )
 
 // Ptr returns a pointer to v — how a handler returns its value, in the
@@ -90,6 +106,7 @@ type Steps[C any] struct {
 type registrations struct {
 	parameterTypes []core.ParameterTypeDefinition
 	steps          []core.StepDefinition
+	comparators    []core.ComparatorRegistration
 }
 
 // NewSteps is a builder over a fresh registry.
@@ -196,6 +213,25 @@ func (s *Steps[C]) Param(name, regexp string, parse any, format ...any) *Steps[C
 	return s
 }
 
+// Comparator registers compare as the project's comparator for mediaType —
+// "image/png", or a whole type, "image/*" (ADR 0023).
+//
+// Varar compares no images itself. When an image follows a sensor in an oath,
+// the comparator for the image's media type is called with the image the oath
+// points at and whatever the sensor returned for it, untouched. It does all
+// the reading, and answers nil when the two are the same image, or an
+// ImageMismatch when they are not. An error fails the step.
+//
+// A media type has one comparator for the whole project, whichever step file
+// registers it; the exact type wins over the whole type.
+func (s *Steps[C]) Comparator(mediaType string, compare Comparator) *Steps[C] {
+	_, file, line, _ := runtime.Caller(1)
+	s.pending.comparators = append(s.pending.comparators, core.ComparatorRegistration{
+		MediaType: mediaType, Compare: compare, SourceFile: file, SourceLine: line,
+	})
+	return s
+}
+
 // Build compiles everything registered so far into a registry: every parameter
 // type first, then every step, so declaration order never matters. It reports
 // a parameter type declared twice, a duplicate step expression, or an
@@ -203,7 +239,7 @@ func (s *Steps[C]) Param(name, regexp string, parse any, format ...any) *Steps[C
 // location of the registration at fault. The builder is left as it was, so
 // more can be registered and Build called again.
 func (s *Steps[C]) Build() (core.Registry, error) {
-	return core.BuildRegistry(s.pending.parameterTypes, s.pending.steps)
+	return core.BuildRegistry(s.pending.parameterTypes, s.pending.steps, s.pending.comparators)
 }
 
 // Registry is Build for the usual case, where a wiring error should stop the

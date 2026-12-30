@@ -123,6 +123,8 @@
         "roman_numerals.steps.go",
         "tables_and_docstrings.steps.go",
         "yahtzee.steps.go",
+        "bar_chart.steps.go",
+        "svg_comparator.steps.go",
         "steps.go",
         "ctx.go",
         "varar_test.go",

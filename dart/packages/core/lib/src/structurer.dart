@@ -25,7 +25,7 @@ List<String> _union(Iterable<List<String>> lists) =>
     List.unmodifiable({for (final l in lists) ...l}.toList()..sort());
 
 /// Every paragraph / list item / blockquote becomes a candidate example.
-/// Headings are scope markers. Tables and fences immediately following a
+/// Headings are scope markers. Tables, fences and images immediately following a
 /// candidate (no intervening heading or thematic break) attach to its body;
 /// otherwise they are orphans.
 ///
@@ -97,8 +97,8 @@ Doc structure(String path, String source, List<Block> blocks, [LineIndex? lineSt
         );
         attachmentOpen = true;
         delimiterPending = false;
-      case Table() || Fence():
-        // A tag comment followed by a table or a fence tags nothing.
+      case Table() || Fence() || Image():
+        // A tag comment followed by a table, a fence or an image tags nothing.
         settle(TagTarget.nothing);
         if (attachmentOpen && examples.isNotEmpty) {
           final prev = examples.last;

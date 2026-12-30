@@ -1,0 +1,649 @@
+{
+  "examples": [
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 15,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 66,
+            "endLine": 4,
+            "endOffset": 157,
+            "startCol": 1,
+            "startLine": 3,
+            "startOffset": 15
+          },
+          "text": "Every sensor here returns the wrong value. The trace pins, cell by cell, the\ntext that would make the cell pass, and the cells that have none."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement"
+      ],
+      "span": {
+        "endCol": 66,
+        "endLine": 4,
+        "endOffset": 157,
+        "startCol": 1,
+        "startLine": 3,
+        "startOffset": 15
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 172,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 8,
+            "endOffset": 196,
+            "startCol": 1,
+            "startLine": 8,
+            "startOffset": 172
+          },
+          "text": "The shelf holds 5 books."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A number"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 8,
+        "endOffset": 196,
+        "startCol": 1,
+        "startLine": 8,
+        "startOffset": 172
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 232,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 21,
+            "endLine": 12,
+            "endOffset": 252,
+            "startCol": 1,
+            "startLine": 12,
+            "startOffset": 232
+          },
+          "text": "The title is \"Dune\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A string is written in quotes"
+      ],
+      "span": {
+        "endCol": 21,
+        "endLine": 12,
+        "endOffset": 252,
+        "startCol": 1,
+        "startLine": 12,
+        "startOffset": 232
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 315,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 25,
+            "endLine": 16,
+            "endOffset": 339,
+            "startCol": 1,
+            "startLine": 16,
+            "startOffset": 315
+          },
+          "text": "The author is \"Herbert\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A string with a double quote is written in single quotes"
+      ],
+      "span": {
+        "endCol": 25,
+        "endLine": 16,
+        "endOffset": 339,
+        "startCol": 1,
+        "startLine": 16,
+        "startOffset": 315
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 395,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 21,
+            "endLine": 20,
+            "endOffset": 415,
+            "startCol": 1,
+            "startLine": 20,
+            "startOffset": 395
+          },
+          "text": "The motto is \"Fear\"."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A string with both quotes escapes the double ones"
+      ],
+      "span": {
+        "endCol": 21,
+        "endLine": 20,
+        "endOffset": 415,
+        "startCol": 1,
+        "startLine": 20,
+        "startOffset": 395
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 428,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 37,
+            "endLine": 24,
+            "endOffset": 464,
+            "startCol": 1,
+            "startLine": 24,
+            "startOffset": 428
+          },
+          "text": "Books of the genre fantasy are here."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A word"
+      ],
+      "span": {
+        "endCol": 37,
+        "endLine": 24,
+        "endOffset": 464,
+        "startCol": 1,
+        "startLine": 24,
+        "startOffset": 428
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 523,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 22,
+            "endLine": 28,
+            "endOffset": 544,
+            "startCol": 1,
+            "startLine": 28,
+            "startOffset": 523
+          },
+          "text": "The shelf mark is A1."
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A parameter type without a format has no replacement"
+      ],
+      "span": {
+        "endCol": 22,
+        "endLine": 28,
+        "endOffset": 544,
+        "startCol": 1,
+        "startLine": 28,
+        "startOffset": 523
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 563,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 32,
+            "endOffset": 579,
+            "startCol": 1,
+            "startLine": 32,
+            "startOffset": 563
+          },
+          "text": "The blurb reads:"
+        },
+        {
+          "body": "A boy and a desert.\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 36,
+            "endOffset": 605,
+            "startCol": 1,
+            "startLine": 35,
+            "startOffset": 585
+          },
+          "info": "",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 36,
+            "endOffset": 608,
+            "startCol": 1,
+            "startLine": 34,
+            "startOffset": 581
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A doc string"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 36,
+        "endOffset": 608,
+        "startCol": 1,
+        "startLine": 32,
+        "startOffset": 563
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 678,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 22,
+            "endLine": 40,
+            "endOffset": 699,
+            "startCol": 1,
+            "startLine": 40,
+            "startOffset": 678
+          },
+          "text": "The dedication reads:"
+        },
+        {
+          "body": "For the ecologists.\n",
+          "bodySpan": {
+            "endCol": 1,
+            "endLine": 44,
+            "endOffset": 725,
+            "startCol": 1,
+            "startLine": 43,
+            "startOffset": 705
+          },
+          "info": "",
+          "kind": "fence",
+          "span": {
+            "endCol": 4,
+            "endLine": 44,
+            "endOffset": 728,
+            "startCol": 1,
+            "startLine": 42,
+            "startOffset": 701
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A doc string that does not end its last line has no replacement"
+      ],
+      "span": {
+        "endCol": 4,
+        "endLine": 44,
+        "endOffset": 728,
+        "startCol": 1,
+        "startLine": 40,
+        "startOffset": 678
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 789,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 21,
+            "endLine": 48,
+            "endOffset": 809,
+            "startCol": 1,
+            "startLine": 48,
+            "startOffset": 789
+          },
+          "text": "The catalogue lists:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 8,
+                "endLine": 50,
+                "endOffset": 818,
+                "startCol": 3,
+                "startLine": 50,
+                "startOffset": 813
+              },
+              {
+                "endCol": 15,
+                "endLine": 50,
+                "endOffset": 825,
+                "startCol": 11,
+                "startLine": 50,
+                "startOffset": 821
+              }
+            ],
+            "cells": [
+              "title",
+              "note"
+            ],
+            "span": {
+              "endCol": 24,
+              "endLine": 50,
+              "endOffset": 834,
+              "startCol": 1,
+              "startLine": 50,
+              "startOffset": 811
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 7,
+                  "endLine": 52,
+                  "endOffset": 865,
+                  "startCol": 3,
+                  "startLine": 52,
+                  "startOffset": 861
+                },
+                {
+                  "endCol": 23,
+                  "endLine": 52,
+                  "endOffset": 881,
+                  "startCol": 11,
+                  "startLine": 52,
+                  "startOffset": 869
+                }
+              ],
+              "cells": [
+                "Dune",
+                "first of six"
+              ],
+              "span": {
+                "endCol": 25,
+                "endLine": 52,
+                "endOffset": 883,
+                "startCol": 1,
+                "startLine": 52,
+                "startOffset": 859
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 7,
+                  "endLine": 53,
+                  "endOffset": 890,
+                  "startCol": 3,
+                  "startLine": 53,
+                  "startOffset": 886
+                },
+                {
+                  "endCol": 18,
+                  "endLine": 53,
+                  "endOffset": 901,
+                  "startCol": 11,
+                  "startLine": 53,
+                  "startOffset": 894
+                }
+              ],
+              "cells": [
+                "Emma",
+                "a novel"
+              ],
+              "span": {
+                "endCol": 24,
+                "endLine": 53,
+                "endOffset": 907,
+                "startCol": 1,
+                "startLine": 53,
+                "startOffset": 884
+              }
+            }
+          ],
+          "span": {
+            "endCol": 24,
+            "endLine": 53,
+            "endOffset": 907,
+            "startCol": 1,
+            "startLine": 50,
+            "startOffset": 811
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "Replacement",
+        "A table cell, and one that cannot be written in a cell"
+      ],
+      "span": {
+        "endCol": 24,
+        "endLine": 53,
+        "endOffset": 907,
+        "startCol": 1,
+        "startLine": 48,
+        "startOffset": 789
+      },
+      "tags": []
+    }
+  ],
+  "headings": [
+    {
+      "kind": "heading",
+      "level": 1,
+      "span": {
+        "endCol": 14,
+        "endLine": 1,
+        "endOffset": 13,
+        "startCol": 1,
+        "startLine": 1,
+        "startOffset": 0
+      },
+      "text": "Replacement"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 12,
+        "endLine": 6,
+        "endOffset": 170,
+        "startCol": 1,
+        "startLine": 6,
+        "startOffset": 159
+      },
+      "text": "A number"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 33,
+        "endLine": 10,
+        "endOffset": 230,
+        "startCol": 1,
+        "startLine": 10,
+        "startOffset": 198
+      },
+      "text": "A string is written in quotes"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 60,
+        "endLine": 14,
+        "endOffset": 313,
+        "startCol": 1,
+        "startLine": 14,
+        "startOffset": 254
+      },
+      "text": "A string with a double quote is written in single quotes"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 53,
+        "endLine": 18,
+        "endOffset": 393,
+        "startCol": 1,
+        "startLine": 18,
+        "startOffset": 341
+      },
+      "text": "A string with both quotes escapes the double ones"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 10,
+        "endLine": 22,
+        "endOffset": 426,
+        "startCol": 1,
+        "startLine": 22,
+        "startOffset": 417
+      },
+      "text": "A word"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 56,
+        "endLine": 26,
+        "endOffset": 521,
+        "startCol": 1,
+        "startLine": 26,
+        "startOffset": 466
+      },
+      "text": "A parameter type without a format has no replacement"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 16,
+        "endLine": 30,
+        "endOffset": 561,
+        "startCol": 1,
+        "startLine": 30,
+        "startOffset": 546
+      },
+      "text": "A doc string"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 67,
+        "endLine": 38,
+        "endOffset": 676,
+        "startCol": 1,
+        "startLine": 38,
+        "startOffset": 610
+      },
+      "text": "A doc string that does not end its last line has no replacement"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 58,
+        "endLine": 46,
+        "endOffset": 787,
+        "startCol": 1,
+        "startLine": 46,
+        "startOffset": 730
+      },
+      "text": "A table cell, and one that cannot be written in a cell"
+    }
+  ],
+  "orphanAttachments": [],
+  "path": "example.md",
+  "tagComments": []
+}

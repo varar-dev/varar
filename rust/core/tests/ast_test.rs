@@ -1,12 +1,12 @@
 //! Port of `AstTest.java`. Java's defensive-copy/`UnsupportedOperationException`
 //! clauses are dropped — Rust's owned `Vec` fields are immutable by construction
 //! — leaving each test's constructor + accessor core. The two reflection tests
-//! (`blockPermitsExactlySevenVariants` / `tableOrFencePermitsExactlyTableAndFence`)
+//! (`blockPermitsExactlySevenVariants` / `attachmentPermitsTheBlocksThatAttachToAStep`)
 //! are dropped: the Rust enums *are* the compiler-enforced closed sets.
 
 use varar_core::ast::{
-    Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row, SegmentOffset,
-    Table, TableOrFence, ThematicBreak,
+    Attachment, Block, Blockquote, Doc, Example, Fence, Heading, ListItem, Paragraph, Row,
+    SegmentOffset, Table, ThematicBreak,
 };
 use varar_core::span::Span;
 
@@ -177,7 +177,7 @@ fn doc_exposes_fields() {
         preceded_by_delimiter: true,
         tags: vec![],
     };
-    let orphan = TableOrFence::Fence(Fence {
+    let orphan = Attachment::Fence(Fence {
         span: SPAN,
         info: String::new(),
         body: String::new(),

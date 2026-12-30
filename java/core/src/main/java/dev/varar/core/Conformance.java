@@ -43,7 +43,7 @@ public final class Conformance {
         out.put("examples", doc.examples().stream().map(Conformance::example).toList());
         out.put(
                 "orphanAttachments",
-                doc.orphanAttachments().stream().map(Conformance::tableOrFence).toList());
+                doc.orphanAttachments().stream().map(Conformance::attachment).toList());
         out.put("headings", doc.headings().stream().map(Conformance::heading).toList());
         // The tag comments and what each tags (ADR 0020). Pinned so a port that parses comments
         // but attaches tags differently goes red.
@@ -77,6 +77,16 @@ public final class Conformance {
                             return (Object) pt;
                         })
                         .toList());
+        // The media types a comparator is registered for (ADR 0023), sorted. Absent when the
+        // bundle registers none.
+        if (!registry.comparators().isEmpty()) {
+            out.put(
+                    "comparators",
+                    registry.comparators().stream()
+                            .map(c -> (Object) c.mediaType())
+                            .sorted()
+                            .toList());
+        }
         return out;
     }
 
@@ -157,25 +167,41 @@ public final class Conformance {
             out.put("anchor", anchor);
             out.put("message", error.getMessage());
             List<Object> cells = new ArrayList<>();
-            for (CellDiff c : ((CellDiff.CellMismatchException) error).cells()) {
-                if (!c.ok()) cells.add(failureCell(c));
+            for (CellMismatch c : ((CellDiff.CellMismatchException) error).cells()) {
+                cells.add(failureCell(c));
             }
             out.put("cells", cells);
             return out;
         }
         if (error instanceof CellDiff.ReturnShapeException)
             return kindLineAnchor("return-shape", line, anchor, error.getMessage());
+        if (error instanceof Comparators.ComparatorException)
+            return kindLineAnchor("comparator", line, anchor, error.getMessage());
         if (error instanceof Execute.UnexpectedPassException)
             return kindLineAnchor("unexpected-pass", line, anchor, error.getMessage());
         return kindLineAnchor("thrown", line, anchor, null);
     }
 
-    private static Map<String, Object> failureCell(CellDiff c) {
+    private static Map<String, Object> failureCell(CellMismatch c) {
         Map<String, Object> cell = new LinkedHashMap<>();
-        cell.put("column", c.column());
-        cell.put("expected", c.expected());
-        cell.put("actual", c.actual());
+        cell.put("label", c.label());
+        cell.put("expected", c.expected().text());
+        cell.put("actual", c.actual().text());
         cell.put("span", span(c.span()));
+        if (c.replacement() != null) cell.put("replacement", c.replacement());
+        // As in the run result (ADR 0023): the media type when the actual side is a file, and
+        // how the two sides differ.
+        Result.CellFailure wire = Failure.cellFailure(c);
+        if (wire.mediaType() != null) cell.put("mediaType", wire.mediaType());
+        if (wire.difference() != null) {
+            Map<String, Object> difference = new LinkedHashMap<>();
+            difference.put("summary", wire.difference().summary());
+            if (wire.difference().path() != null) {
+                difference.put("path", wire.difference().path());
+                difference.put("mediaType", wire.difference().mediaType());
+            }
+            cell.put("difference", difference);
+        }
         return cell;
     }
 
@@ -280,10 +306,9 @@ public final class Conformance {
         Plan.ExecutionPlan execution = Plan.plan(doc, registry, workspace, levels);
 
         Map<Integer, List<Execute.StepObservation>> observed = new HashMap<>();
-        Execute.ExecutePorts ports = new Execute.ExecutePorts(
+        Execute.ExecutePorts ports = Execute.ExecutePorts.of(
                 diagnostic -> {}, // diagnostics are already captured in the plan artifact
-                contexts.createContext(),
-                contexts.releaseContext(),
+                contexts,
                 observation -> observed.computeIfAbsent(observation.exampleIndex(), k -> new ArrayList<>())
                         .add(observation));
 
@@ -443,6 +468,7 @@ public final class Conformance {
         if (step.docPath() != null) out.put("docPath", step.docPath());
         if (step.dataTable() != null) out.put("dataTable", table(step.dataTable()));
         if (step.docString() != null) out.put("docString", docString(step.docString()));
+        if (step.image() != null) out.put("image", plannedImage(step.image()));
         return out;
     }
 
@@ -544,12 +570,36 @@ public final class Conformance {
         return sb.toString();
     }
 
-    /** Dispatches on the sealed {@link Ast.TableOrFence} union (the orphan-attachment type). */
-    private static Map<String, Object> tableOrFence(Ast.TableOrFence tableOrFence) {
-        return switch (tableOrFence) {
+    /** Dispatches on the sealed {@link Ast.Attachment} union (the orphan-attachment type). */
+    private static Map<String, Object> attachment(Ast.Attachment attachment) {
+        return switch (attachment) {
             case Ast.Table t -> table(t);
             case Ast.Fence f -> fence(f);
+            case Ast.Image i -> image(i);
         };
+    }
+
+    private static Map<String, Object> image(Ast.Image image) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("kind", "image");
+        out.put("span", span(image.span()));
+        out.put("alt", image.alt());
+        out.put("target", image.target());
+        out.put("targetSpan", span(image.targetSpan()));
+        if (image.title() != null) out.put("title", image.title());
+        return out;
+    }
+
+    /** The planned image without its comparator, which is a function. */
+    private static Map<String, Object> plannedImage(Plan.PlannedImage image) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("target", image.target());
+        out.put("alt", image.alt());
+        out.put("span", span(image.span()));
+        if (image.path() != null) out.put("path", image.path());
+        if (image.mediaType() != null) out.put("mediaType", image.mediaType());
+        if (image.title() != null) out.put("title", image.title());
+        return out;
     }
 
     private static Map<String, Object> example(Ast.Example example) {
@@ -581,6 +631,7 @@ public final class Conformance {
             case Ast.Blockquote b -> blockquote(b);
             case Ast.Table t -> table(t);
             case Ast.Fence f -> fence(f);
+            case Ast.Image i -> image(i);
             case Ast.ThematicBreak t -> thematicBreak(t);
             case Ast.Comment c -> comment(c);
         };

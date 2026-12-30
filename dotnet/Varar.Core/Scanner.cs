@@ -118,7 +118,7 @@ public static partial class Scanner
             }
 
             var (paragraph, next) = ConsumeParagraph(source, index, lines, i);
-            blocks.Add(paragraph);
+            blocks.Add(ImageOf(index, paragraph) ?? paragraph);
             i = next;
         }
 
@@ -240,6 +240,40 @@ public static partial class Scanner
             Span.At(index, first.StartOffset, endOffset),
             segmentMap.ToImmutable());
         return new BlockMatch(quote, i);
+    }
+
+    // ADR 0023: a paragraph that is nothing but one image. The destination has no whitespace or
+    // parentheses (or sits in `<…>`); the optional title is in double or single quotes. A paragraph
+    // with anything else in it stays a paragraph.
+    [GeneratedRegex("""^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$""")]
+    private static partial Regex ImageRe();
+
+    private static Block? ImageOf(LineIndex index, Block block)
+    {
+        if (block is not Paragraph paragraph)
+        {
+            return null;
+        }
+
+        var text = paragraph.Text.Trim();
+        var m = ImageRe().Match(text);
+        if (!m.Success)
+        {
+            return null;
+        }
+
+        var alt = m.Groups[1].Value;
+        var written = m.Groups[2];
+        bool bracketed = written.Value.StartsWith('<');
+        var target = bracketed ? written.Value[1..^1] : written.Value;
+        int start = paragraph.Span.StartOffset
+            + paragraph.Text.IndexOf(text, StringComparison.Ordinal)
+            + written.Index
+            + (bracketed ? 1 : 0);
+        string? title = m.Groups[3].Success ? m.Groups[3].Value
+            : m.Groups[4].Success ? m.Groups[4].Value
+            : null;
+        return new Image(paragraph.Span, alt, target, Span.At(index, start, start + target.Length), title);
     }
 
     private static (Block Paragraph, int Next) ConsumeParagraph(

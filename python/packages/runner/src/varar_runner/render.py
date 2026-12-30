@@ -43,13 +43,11 @@ def render_failure(error: BaseException, source: str, path: str) -> str:  # noqa
 def _render_one(error: BaseException, path: str) -> str:
     if is_cell_mismatch_error(error):
         lines: list[str] = [f"Cell mismatch in {path}:"]
-        failing = [c for c in error.cells if not c.ok]  # type: ignore[union-attr]
-        if not failing:
-            lines.append("  (no failing cells)")
-        for cell in failing:
+        for cell in error.cells:  # type: ignore[union-attr]
+            difference = "" if cell.difference is None else f" ({cell.difference.summary})"
             lines.append(
-                f"  line {cell.span.start_line} | column '{cell.column}'"
-                f" — expected: {cell.expected!r}, actual: {cell.actual!r}"
+                f"  line {cell.span.start_line} | {cell.label}"
+                f" — expected: {cell.expected.text!r}, actual: {cell.actual.text!r}{difference}"
             )
         return "\n".join(lines)
 

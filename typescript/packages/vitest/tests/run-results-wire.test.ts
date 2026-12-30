@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import type { OathResults } from '@varar/core'
 import { expect, test } from 'vitest'
@@ -26,7 +26,7 @@ const results: OathResults = {
         line: 14,
         message: 'expected £2.50 but was £3.00\nand the library <refused>',
         stack: '<stack>',
-        cells: [{ from: 71, to: 77, actual: '£3.00' }],
+        cells: [{ from: 71, to: 77, actual: '£3.00', replacement: '£3.00' }],
         anchor: { from: 60, to: 90 },
       },
     },
@@ -81,6 +81,56 @@ const results: OathResults = {
       status: 'skipped',
       lines: [31, 32],
     },
+    {
+      // An image that differs (ADR 0023). `actual` is the path of the file the
+      // returned image was written to, which `mediaType` says; `difference`
+      // says how the two differ, and names a picture of it when there is one.
+      name: 'The reading room looks like this',
+      status: 'failed',
+      lines: [35, 37],
+      failure: {
+        line: 35,
+        message:
+          'image: expected varar/images/reading-room.png but was .varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)',
+        stack: '<stack>',
+        cells: [
+          {
+            from: 120,
+            to: 162,
+            actual: '.varar/artifacts/varar/library.md/37-actual.png',
+            mediaType: 'image/png',
+            difference: {
+              summary: '128 of 4480 pixels differ',
+              path: '.varar/artifacts/varar/library.md/37-difference.png',
+              mediaType: 'image/png',
+            },
+          },
+        ],
+        anchor: { from: 120, to: 162 },
+      },
+    },
+    {
+      // A difference with no picture of it: `difference` holds a summary alone.
+      name: 'The floor plan looks like this',
+      status: 'failed',
+      lines: [41, 43],
+      failure: {
+        line: 41,
+        message:
+          'image: expected varar/images/floor-plan.svg but was .varar/artifacts/varar/library.md/43-actual.svg (the files differ)',
+        stack: '<stack>',
+        cells: [
+          {
+            from: 200,
+            to: 240,
+            actual: '.varar/artifacts/varar/library.md/43-actual.svg',
+            mediaType: 'image/svg+xml',
+            difference: { summary: 'the files differ' },
+          },
+        ],
+        anchor: { from: 200, to: 240 },
+      },
+    },
   ],
 }
 
@@ -88,6 +138,9 @@ test('the run-result wire format matches the cross-port fixture', () => {
   // What the reporter writes, compared by CONTENT: the file has to SAY the same
   // thing in every port — field names, the shapes, and an optional member absent
   // rather than null. How a port's writer spaces or escapes it is its own affair.
+  if (process.env.VARAR_UPDATE_GOLDENS === '1') {
+    writeFileSync(EXPECTED, `${JSON.stringify(results, null, 2)}\n`)
+  }
   expect(JSON.parse(JSON.stringify(results, null, 2))).toEqual(
     JSON.parse(readFileSync(EXPECTED, 'utf8')),
   )

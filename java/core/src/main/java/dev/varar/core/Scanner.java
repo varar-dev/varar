@@ -113,7 +113,8 @@ public final class Scanner {
                 continue;
             }
             ParagraphResult paragraphResult = consumeParagraph(source, lineStarts, lines, i);
-            blocks.add(paragraphResult.paragraph());
+            Ast.Image image = imageOf(lineStarts, paragraphResult.paragraph());
+            blocks.add(image != null ? image : paragraphResult.paragraph());
             i = paragraphResult.next();
         }
         return List.copyOf(blocks);
@@ -217,6 +218,27 @@ public final class Scanner {
     }
 
     private record ParagraphResult(Ast.Paragraph paragraph, int next) {}
+
+    /**
+     * ADR 0023: a paragraph that is nothing but one image. The destination has no whitespace or
+     * parentheses (or sits in {@code <…>}); the optional title is in double or single quotes. A
+     * paragraph with anything else in it stays a paragraph.
+     */
+    private static final Pattern IMAGE_RE = Pattern.compile(
+            "^!\\[([^\\]]*)\\]\\(\\s*(<[^<>]*>|[^\\s()<>]+)(?:\\s+(?:\"([^\"]*)\"|'([^']*)'))?\\s*\\)$");
+
+    private static Ast.Image imageOf(Span.LineIndex lineStarts, Ast.Paragraph paragraph) {
+        String text = paragraph.text().trim();
+        Matcher m = IMAGE_RE.matcher(text);
+        if (!m.matches()) return null;
+        String written = m.group(2);
+        boolean angled = written.startsWith("<");
+        String target = angled ? written.substring(1, written.length() - 1) : written;
+        int start = paragraph.span().startOffset() + paragraph.text().indexOf(text) + m.start(2) + (angled ? 1 : 0);
+        String title = m.group(3) != null ? m.group(3) : m.group(4);
+        return new Ast.Image(
+                paragraph.span(), m.group(1), target, Span.spanAt(lineStarts, start, start + target.length()), title);
+    }
 
     private static ParagraphResult consumeParagraph(
             String source, Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {

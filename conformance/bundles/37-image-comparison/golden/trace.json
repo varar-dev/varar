@@ -1,0 +1,590 @@
+{
+  "examples": [
+    {
+      "name": "The same picture",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "The same picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "The same picture",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "The same picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "The same picture",
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "Another picture",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Another picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Another picture",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *square*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Another picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Another picture",
+          "failure": {
+            "anchor": {
+              "endCol": 28,
+              "endLine": 17,
+              "endOffset": 414,
+              "startCol": 11,
+              "startLine": 17,
+              "startOffset": 397
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/17-actual.svg",
+                "difference": {
+                  "summary": "a square, not a circle"
+                },
+                "expected": "shapes/circle.svg",
+                "label": "image",
+                "mediaType": "image/svg+xml",
+                "span": {
+                  "endCol": 28,
+                  "endLine": 17,
+                  "endOffset": 414,
+                  "startCol": 11,
+                  "startLine": 17,
+                  "startOffset": 397
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 15,
+            "message": "image: expected shapes/circle.svg but was .varar/artifacts/example.md/17-actual.svg (a square, not a circle)"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A picture of the difference",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture of the difference",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture of the difference",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *square*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A picture of the difference",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture of the difference",
+          "failure": {
+            "anchor": {
+              "endCol": 28,
+              "endLine": 23,
+              "endOffset": 528,
+              "startCol": 11,
+              "startLine": 23,
+              "startOffset": 511
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/23-actual.png",
+                "difference": {
+                  "mediaType": "image/png",
+                  "path": ".varar/artifacts/example.md/23-difference.png",
+                  "summary": "a square, not a circle"
+                },
+                "expected": "shapes/circle.png",
+                "label": "image",
+                "mediaType": "image/png",
+                "span": {
+                  "endCol": 28,
+                  "endLine": 23,
+                  "endOffset": 528,
+                  "startCol": 11,
+                  "startLine": 23,
+                  "startOffset": 511
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 21,
+            "message": "image: expected shapes/circle.png but was .varar/artifacts/example.md/23-actual.png (a square, not a circle)"
+          },
+          "matchedExpression": "As a bitmap it looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "As a bitmap it looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "Offsets count UTF-16 units",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Offsets count UTF-16 units",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Offsets count UTF-16 units",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Offsets count UTF-16 units",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Offsets count UTF-16 units",
+          "failure": {
+            "anchor": {
+              "endCol": 26,
+              "endLine": 29,
+              "endOffset": 638,
+              "startCol": 9,
+              "startLine": 29,
+              "startOffset": 621
+            },
+            "cells": [
+              {
+                "actual": ".varar/artifacts/example.md/29-actual.svg",
+                "difference": {
+                  "summary": "a circle, not a 🔵 g"
+                },
+                "expected": "shapes/circle.svg",
+                "label": "image",
+                "mediaType": "image/svg+xml",
+                "span": {
+                  "endCol": 26,
+                  "endLine": 29,
+                  "endOffset": 638,
+                  "startCol": 9,
+                  "startLine": 29,
+                  "startOffset": 621
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 27,
+            "message": "image: expected shapes/circle.svg but was .varar/artifacts/example.md/29-actual.svg (a circle, not a 🔵 g)"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A number and a picture",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A number and a picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A number and a picture",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *triangle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A number and a picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A number and a picture",
+          "matchedExpression": "It has {int} corners and looks like this:",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "It has 3 corners and looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A wrong number and a wrong picture",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A wrong number and a wrong picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A wrong number and a wrong picture",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *square*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A wrong number and a wrong picture",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A wrong number and a wrong picture",
+          "failure": {
+            "anchor": {
+              "endCol": 28,
+              "endLine": 39,
+              "endOffset": 832,
+              "startCol": 27,
+              "startLine": 39,
+              "startOffset": 831
+            },
+            "cells": [
+              {
+                "actual": "4",
+                "expected": "3",
+                "label": "cell 1",
+                "replacement": "4",
+                "span": {
+                  "endCol": 28,
+                  "endLine": 39,
+                  "endOffset": 832,
+                  "startCol": 27,
+                  "startLine": 39,
+                  "startOffset": 831
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 39,
+            "message": "cell 1: expected 3 but was 4"
+          },
+          "matchedExpression": "It has {int} corners and looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It has 3 corners and looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A picture as input",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture as input",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture as input",
+          "matchedExpression": "I trace this:",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I trace this:"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A picture as input",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture as input",
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "No comparator",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "No comparator",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "No comparator",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "No comparator",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "No comparator",
+          "failure": {
+            "anchor": {
+              "endCol": 50,
+              "endLine": 55,
+              "endOffset": 1091,
+              "startCol": 20,
+              "startLine": 55,
+              "startOffset": 1061
+            },
+            "kind": "comparator",
+            "line": 55,
+            "message": "no comparator is registered for image/jpeg (shapes/circle.jpg): Varar compares no images itself, so the project registers one"
+          },
+          "matchedExpression": "As a photo it looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "As a photo it looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "An extension that says nothing",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "An extension that says nothing",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "An extension that says nothing",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "An extension that says nothing",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "An extension that says nothing",
+          "failure": {
+            "anchor": {
+              "endCol": 39,
+              "endLine": 61,
+              "endOffset": 1196,
+              "startCol": 20,
+              "startLine": 61,
+              "startOffset": 1177
+            },
+            "kind": "comparator",
+            "line": 61,
+            "message": "cannot tell the media type of shapes/circle.shape from its extension"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A picture on the web",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture on the web",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture on the web",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A picture on the web",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture on the web",
+          "failure": {
+            "anchor": {
+              "endCol": 39,
+              "endLine": 67,
+              "endOffset": 1293,
+              "startCol": 20,
+              "startLine": 67,
+              "startOffset": 1274
+            },
+            "kind": "comparator",
+            "line": 67,
+            "message": "https://example.com/shapes/circle.svg is not a file beside the oath: an image block's target must be a relative path, such as ./images/circle.svg"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A picture from the root",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture from the root",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture from the root",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A picture from the root",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture from the root",
+          "failure": {
+            "anchor": {
+              "endCol": 39,
+              "endLine": 73,
+              "endOffset": 1411,
+              "startCol": 20,
+              "startLine": 73,
+              "startOffset": 1392
+            },
+            "kind": "comparator",
+            "line": 73,
+            "message": "/shapes/circle.svg is not a file beside the oath: an image block's target must be a relative path, such as ./images/circle.svg"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "A picture outside the project",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture outside the project",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture outside the project",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A picture outside the project",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture outside the project",
+          "failure": {
+            "anchor": {
+              "endCol": 39,
+              "endLine": 79,
+              "endOffset": 1516,
+              "startCol": 20,
+              "startLine": 79,
+              "startOffset": 1497
+            },
+            "kind": "comparator",
+            "line": 79,
+            "message": "../shapes/circle.svg is outside the project: an image block's target must be a file beside varar.config.json or below it"
+          },
+          "matchedExpression": "It looks like this:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "It looks like this:"
+        }
+      ]
+    },
+    {
+      "name": "Nothing returned",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "Nothing returned",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Nothing returned",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        },
+        {
+          "contextKey": {
+            "exampleName": "Nothing returned",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "Nothing returned",
+          "failure": {
+            "anchor": {
+              "endCol": 48,
+              "endLine": 85,
+              "endOffset": 1619,
+              "startCol": 20,
+              "startLine": 85,
+              "startOffset": 1591
+            },
+            "kind": "return-shape",
+            "line": 85,
+            "message": "a sensor with 1 slot(s) must return one value per slot, got nothing"
+          },
+          "matchedExpression": "I forget what it looks like:",
+          "ordinal": 2,
+          "outcome": "fail",
+          "stepText": "I forget what it looks like:"
+        }
+      ]
+    },
+    {
+      "name": "A picture in a sentence",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A picture in a sentence",
+            "stepFile": "shapes.steps"
+          },
+          "exampleName": "A picture in a sentence",
+          "matchedExpression": "I draw a {emph}",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "I draw a *circle*"
+        }
+      ]
+    }
+  ]
+}

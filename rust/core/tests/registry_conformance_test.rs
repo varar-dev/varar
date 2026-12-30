@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use varar_core::comparator::ComparatorRegistration;
 use varar_core::handler::Handler;
 use varar_core::json_value::parse_json_value;
 use varar_core::registry::{Definitions, ParameterTypeDefinition, StepDefinition, build_registry};
@@ -80,7 +81,7 @@ fn definitions(case: &Object) -> Definitions {
                     source_line: line(t),
                 })
             });
-    list(case, "steps")
+    let with_steps = list(case, "steps")
         .iter()
         .map(object)
         .fold(with_types, |defs, s| {
@@ -91,7 +92,20 @@ fn definitions(case: &Object) -> Definitions {
                 handler: Handler::noop(),
                 kind: Some(kind(s)),
             })
+        });
+    // Absent in the cases that are not about comparators (ADR 0023).
+    let comparators = match case.get("comparators") {
+        Some(Value::List(items)) => items.as_slice(),
+        _ => &[],
+    };
+    comparators.iter().map(object).fold(with_steps, |defs, c| {
+        defs.with_comparator(ComparatorRegistration {
+            media_type: string(c, "mediaType"),
+            compare: Rc::new(|_, _| Ok(None)),
+            source_file: string(c, "sourceFile"),
+            source_line: line(c),
         })
+    })
 }
 
 #[test]

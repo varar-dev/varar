@@ -4,7 +4,8 @@
 //! returns are driven by a small std `block_on`. State is a [`Value`], replaced
 //! wholesale by each stimulus.
 
-use crate::cell_diff::{CellDiff, compare_row, compare_table};
+use crate::cell_diff::{CellMismatch, compare_row, compare_table};
+use crate::comparator::{ImageReference, image_mismatch};
 use crate::diagnostics::Diagnostic;
 use crate::doc_string_diff::compare_doc_string;
 use crate::error::{FailureLocation, HandlerError, StepError, StepFailure};
@@ -12,11 +13,11 @@ use crate::failure_anchor;
 use crate::handler::{Handler, StepOutput, StepReturn};
 use crate::offsets::utf16_len;
 use crate::param_diff::compare_params_with_formats;
-use crate::plan::{ExecutionPlan, PlannedExample, PlannedStep};
+use crate::plan::{ExecutionPlan, PlannedExample, PlannedImage, PlannedStep};
 use crate::release::{RunContext, drop_state, take_pending};
 use crate::result::AnchorRange;
 use crate::step_kind::StepKind;
-use crate::value::Value;
+use crate::value::{Opaque, Value};
 use std::any::Any;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -69,7 +70,15 @@ pub struct ExecutePorts<'a> {
     /// The group this run picked with `VARAR_GROUP` (ADR 0020), handed to
     /// every factory on its [`RunContext`]. `None` when it picked none.
     pub group: Option<String>,
+    /// Turns an image's path from the workspace root into the path a
+    /// comparator can open (ADR 0023). The core resolves nothing against a
+    /// filesystem; a shell that knows where the project is does. `None` → a
+    /// comparator gets the path as planned.
+    pub resolve_image: Option<ImageResolver<'a>>,
 }
+
+/// Resolves an image's path from the workspace root to one that can be opened.
+pub type ImageResolver<'a> = Box<dyn Fn(&str) -> String + 'a>;
 
 /// Receives every diagnostic collected during planning.
 pub type Reporter<'a> = Box<dyn Fn(&Diagnostic) + 'a>;
@@ -100,6 +109,7 @@ impl<'a> ExecutePorts<'a> {
             create_context: None,
             release_context: None,
             observer: None,
+            resolve_image: None,
         }
     }
 }
@@ -197,9 +207,19 @@ fn run_example(
             call_args.push(Value::from(fence.body.as_str()));
         }
 
+        // The image block after the step (ADR 0023) is the handler's last
+        // argument. A target that is no file in the project fails the step.
+        let image = match &step.image {
+            None => Ok(None),
+            Some(planned) => image_reference(planned, ports.resolve_image.as_ref()).map(Some),
+        };
+        if let Ok(Some(reference)) = &image {
+            call_args.push(Value::Opaque(Opaque::new(reference.clone())));
+        }
+
         // A factory that panics fails the step that needed its state.
         let mut factory_error: Option<HandlerError> = None;
-        if !created.contains(file) {
+        if image.is_ok() && !created.contains(file) {
             created.push(file.clone());
             match catch_quietly(|| create_context(ports, file, &run)) {
                 Ok(state) => {
@@ -208,16 +228,23 @@ fn run_example(
                 Err(payload) => factory_error = Some(HandlerError::from_panic(payload)),
             }
         }
-        let invoked = match (factory_error, state_by_file.get(file)) {
-            (None, Some(state)) => invoke_resolve(&step.step_def.handler, state.clone(), call_args),
-            (Some(error), _) => Err(error),
+        let invoked = match (&image, factory_error, state_by_file.get(file)) {
+            (Err(error), _, _) => Err(error.clone()),
+            (Ok(_), None, Some(state)) => {
+                invoke_resolve(&step.step_def.handler, state.clone(), call_args)
+                    .map_err(StepError::Handler)
+            }
+            (Ok(_), Some(error), _) => Err(StepError::Handler(error)),
             // Unreachable: a factory that panicked failed its step, which ends
             // the example.
-            (None, None) => Err(HandlerError::new(format!("no state for step file {file}"))),
+            (Ok(_), None, None) => {
+                Err(StepError::Handler(HandlerError::new(format!("no state for step file {file}"))))
+            }
         };
+        let image = image.ok().flatten();
 
         let step_error: Option<StepError> = match invoked {
-            Err(he) => Some(StepError::Handler(he)),
+            Err(error) => Some(error),
             Ok(output) => {
                 last_return = output.compared().cloned();
                 match step.step_def.kind {
@@ -248,7 +275,13 @@ fn run_example(
                     Some(StepKind::Sensor) => {
                         // Header-bound rows are checked after the loop via row_checks.
                         if ex.row_checks.is_none() {
-                            check_sensor_return(step, output.compared().cloned()).err()
+                            check_sensor_return(
+                                step,
+                                output.compared().cloned(),
+                                image.as_ref(),
+                                path,
+                            )
+                            .err()
                         } else {
                             None
                         }
@@ -291,9 +324,8 @@ fn run_example(
             if !checks.is_empty() {
                 // A returned key that is no column, or a row object with no
                 // column at all, is a shape error (#114).
-                let compared: Result<Vec<CellDiff>, StepError> =
-                    compare_row(last_return.as_ref(), checks)
-                        .map(|diffs| diffs.into_iter().filter(|d| !d.ok).collect());
+                let compared: Result<Vec<CellMismatch>, StepError> =
+                    compare_row(last_return.as_ref(), checks);
                 // Like a slotted sensor, a header-bound row step must answer the
                 // row it is bound to: no return means nothing was compared.
                 let error = match compared {
@@ -444,8 +476,14 @@ fn truncate_label(text: &str) -> String {
 // Sensor return comparison
 // -----------------------------------------------------------------------------
 
-fn check_sensor_return(step: &PlannedStep, returned: Option<Value>) -> Result<(), StepError> {
-    let extra_count = usize::from(step.data_table.is_some() || step.doc_string.is_some());
+fn check_sensor_return(
+    step: &PlannedStep,
+    returned: Option<Value>,
+    image: Option<&ImageReference>,
+    oath_path: &str,
+) -> Result<(), StepError> {
+    let extra_count =
+        usize::from(step.data_table.is_some() || step.doc_string.is_some() || image.is_some());
     let slot_count = step.args.len() + extra_count;
     // With one or more slots the return is REQUIRED: returning nothing used to
     // skip the comparison silently, so a typo turned an assertion into a no-op.
@@ -497,26 +535,20 @@ fn check_sensor_return(step: &PlannedStep, returned: Option<Value>) -> Result<()
         // param_texts were sliced at plan time from the document the step was
         // written in — which, for a step spliced in by a reference block, is
         // not plan.doc.
-        let bad: Vec<CellDiff> = compare_params_with_formats(
+        let bad = compare_params_with_formats(
             &slots[0..arg_count],
             &step.args,
             &step.param_spans,
             &step.param_texts,
             Some(&step.formats),
-        )
-        .into_iter()
-        .filter(|d| !d.ok)
-        .collect();
+        );
         if !bad.is_empty() {
             return Err(StepError::CellMismatch(bad));
         }
     }
 
     if let Some(table) = &step.data_table {
-        let bad: Vec<CellDiff> = compare_table(Some(&slots[arg_count]), table)?
-            .into_iter()
-            .filter(|d| !d.ok)
-            .collect();
+        let bad = compare_table(Some(&slots[arg_count]), table)?;
         if !bad.is_empty() {
             return Err(StepError::CellMismatch(bad));
         }
@@ -526,8 +558,91 @@ fn check_sensor_return(step: &PlannedStep, returned: Option<Value>) -> Result<()
         {
             return Err(StepError::CellMismatch(vec![diff]));
         }
+    } else if let (Some(image), Some(planned)) = (image, &step.image) {
+        return compare_image(&slots[arg_count], image, planned, oath_path);
     }
     Ok(())
+}
+
+/// Hands the image the oath points at, and what the sensor returned for it, to
+/// the project's comparator. Varar compares no images itself. A comparator
+/// that returns an error, or panics, fails the step as a handler does.
+fn compare_image(
+    returned: &Value,
+    image: &ImageReference,
+    planned: &PlannedImage,
+    oath_path: &str,
+) -> Result<(), StepError> {
+    let Some(comparator) = &planned.comparator else {
+        return Err(StepError::Comparator(format!(
+            "no comparator is registered for {} ({}): Varar compares no images itself, \
+             so the project registers one",
+            image.media_type, image.target
+        )));
+    };
+    // The sensor's return, untouched: a Rust value the facade wrapped, or the
+    // `Value` a raw handler returned.
+    let value: &dyn Any = match returned {
+        Value::Opaque(opaque) => opaque.as_any(),
+        other => other,
+    };
+    let answer = match catch_quietly(|| (comparator.compare)(image, value)) {
+        Ok(answer) => answer.map_err(StepError::Handler)?,
+        Err(payload) => return Err(StepError::Handler(HandlerError::from_panic(payload))),
+    };
+    match answer {
+        None => Ok(()),
+        Some(mismatch) => Err(StepError::CellMismatch(vec![image_mismatch(
+            mismatch,
+            image,
+            planned.path.as_deref().unwrap_or_default(),
+            planned.span,
+            oath_path,
+        )])),
+    }
+}
+
+/// The image as a comparator (or a stimulus) gets it. An image block's target
+/// is a file beside varar.config.json or below it, with an extension that says
+/// what it is; anything else fails the step.
+fn image_reference(
+    image: &PlannedImage,
+    resolve: Option<&ImageResolver>,
+) -> Result<ImageReference, StepError> {
+    let Some(path) = &image.path else {
+        let name = match image.target.rsplit('/').next() {
+            Some(name) if !name.is_empty() => name,
+            _ => "welcome.png",
+        };
+        return Err(StepError::Comparator(format!(
+            "{} is not a file beside the oath: an image block's target must be \
+             a relative path, such as ./images/{name}",
+            image.target
+        )));
+    };
+    if path == ".." || path.starts_with("../") {
+        return Err(StepError::Comparator(format!(
+            "{} is outside the project: an image block's target must be a file \
+             beside varar.config.json or below it",
+            image.target
+        )));
+    }
+    let Some(media_type) = &image.media_type else {
+        return Err(StepError::Comparator(format!(
+            "cannot tell the media type of {} from its extension",
+            image.target
+        )));
+    };
+    Ok(ImageReference {
+        target: image.target.clone(),
+        path: match resolve {
+            Some(resolve) => resolve(path),
+            None => path.clone(),
+        },
+        media_type: media_type.clone(),
+        alt: image.alt.clone(),
+        title: image.title.clone(),
+    })
 }
 
 // -----------------------------------------------------------------------------

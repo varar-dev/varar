@@ -25,16 +25,21 @@ const (
 	// SERelease is an example whose steps passed but whose state's release
 	// failed (ADR 0021). It has no step and no source span.
 	SERelease
+	// SEComparator: the project's comparator wiring is wrong (ADR 0023) — none
+	// registered for the media type, or an image that is not a file in the
+	// project. An author mistake, not a difference between two images.
+	SEComparator
 )
 
 // StepError is a step failure verdict — the closed union replacing the
 // exception hierarchy.
 type StepError struct {
 	Kind           StepErrorKind
-	Cells          []CellDiff   // SECellMismatch
-	ReturnShapeMsg string       // SEReturnShape
-	Handler        HandlerError // SEHandler
-	Released       []error      // SERelease
+	Cells          []CellMismatch // SECellMismatch
+	ReturnShapeMsg string         // SEReturnShape
+	ComparatorMsg  string         // SEComparator
+	Handler        HandlerError   // SEHandler
+	Released       []error        // SERelease
 }
 
 // Message is the human-readable message (getMessage parity).
@@ -43,11 +48,13 @@ func (e StepError) Message() string {
 	case SECellMismatch:
 		parts := make([]string, len(e.Cells))
 		for i, c := range e.Cells {
-			parts[i] = fmt.Sprintf("%s: expected %s but was %s", c.Column, c.Expected, c.Actual)
+			parts[i] = c.Message()
 		}
 		return strings.Join(parts, "; ")
 	case SEReturnShape:
 		return e.ReturnShapeMsg
+	case SEComparator:
+		return e.ComparatorMsg
 	case SEUnexpectedPass:
 		return "expected the example to fail, but it passed"
 	case SEHandler:
@@ -66,8 +73,12 @@ func (e StepError) Message() string {
 }
 
 // cellMismatchError builds a SECellMismatch StepError.
-func cellMismatchError(cells []CellDiff) StepError {
+func cellMismatchError(cells []CellMismatch) StepError {
 	return StepError{Kind: SECellMismatch, Cells: cells}
+}
+
+func comparatorError(msg string) StepError {
+	return StepError{Kind: SEComparator, ComparatorMsg: msg}
 }
 
 func returnShapeError(msg string) StepError {
@@ -162,9 +173,7 @@ func ToFailure(failure StepFailure, oathPath string, fallbackLine int) ExampleFa
 	var cells []CellFailure
 	if failure.Error.Kind == SECellMismatch {
 		for _, c := range failure.Error.Cells {
-			if !c.Ok {
-				cells = append(cells, CellFailure{From: c.Span.StartOffset, To: c.Span.EndOffset, Actual: c.Actual})
-			}
+			cells = append(cells, cellFailure(c))
 		}
 	}
 
@@ -227,4 +236,39 @@ func quote(s string) string {
 	}
 	b.WriteByte('"')
 	return b.String()
+}
+
+func cellFailure(c CellMismatch) CellFailure {
+	cell := CellFailure{From: c.Span.StartOffset, To: c.Span.EndOffset, Actual: c.Actual.Text, Replacement: c.Replacement}
+	if file := c.ActualFile(); file != nil {
+		cell.MediaType = file.MediaType
+	}
+	if c.Difference != nil {
+		difference := &CellDifference{Summary: c.Difference.Summary}
+		if c.Difference.File != nil {
+			difference.Path = c.Difference.File.Path
+			difference.MediaType = c.Difference.File.MediaType
+		}
+		cell.Difference = difference
+	}
+	return cell
+}
+
+// ProducedFiles are the files a failure produced (ADR 0023): each mismatched
+// image's actual side, and the picture of its difference when there is one.
+// The shell writes them, relative to the project.
+func ProducedFiles(failure StepFailure) []FileContent {
+	if failure.Error.Kind != SECellMismatch {
+		return nil
+	}
+	var files []FileContent
+	for _, c := range failure.Error.Cells {
+		if file := c.ActualFile(); file != nil {
+			files = append(files, *file)
+		}
+		if c.Difference != nil && c.Difference.File != nil {
+			files = append(files, *c.Difference.File)
+		}
+	}
+	return files
 }

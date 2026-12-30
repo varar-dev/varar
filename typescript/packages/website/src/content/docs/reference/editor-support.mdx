@@ -125,6 +125,17 @@ an **Accept as prose** quick-fix: confirming that a paragraph is *intentionally*
 no longer an example records the new baseline — the editor equivalent of
 acknowledging the drift in the runner.
 
+### Replace with actual (mismatch quick-fix)
+
+After a test run, a cell that differs from what the software produced is
+underlined. On that cell the editor offers **Replace with actual**, which
+puts the actual value in the oath. On an image it offers **Accept the image
+the run produced**, which copies that file over the one the oath points at.
+
+Neither is offered once the oath has changed since the run, or for a value
+the run could not write in the oath's notation. See
+[Accept a mismatch](/how-to/accept-a-mismatch/).
+
 ### Let a sentence open with a step (near-miss quick-fix)
 
 A sentence that would match a step if its first letter weren't capitalised gets
@@ -153,9 +164,21 @@ and test frameworks it knows.
 Select a sentence in an oath and run **BDD: Generate Step Definition from
 Selection** — from the context menu, the Command Palette, or as a refactor
 action. The server generates a step-definition snippet for the selection (with a
-parameter for each captured value), you pick which steps file to add it to, and
-the extension appends it. This is the fast path from an unbound sentence to a
-working step.
+parameter for each captured value), you pick its role and which steps file to
+add it to, and the extension appends it. This is the fast path from an unbound
+sentence to a working step.
+
+The role picker offers both `stimulus` and `sensor`, with the likely one first,
+so Enter takes it:
+
+| The selection is | Offered first |
+| --- | --- |
+| the last sentence of its example | `sensor` |
+| followed by another sentence in its example | `stimulus` |
+
+Only the position counts, never the words, and a sentence counts as following
+whether a step matches it or not. A table or doc string after the selection is
+not a sentence. In a list, the example is the whole list.
 
 ### Cross-file Rename
 

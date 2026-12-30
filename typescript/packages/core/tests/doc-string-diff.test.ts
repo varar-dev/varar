@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { CellMismatchError, ReturnShapeError } from '../src/cell-diff.ts'
-import { compareDocString, DOC_STRING_COLUMN } from '../src/doc-string-diff.ts'
+import { compareDocString, DOC_STRING_LABEL } from '../src/doc-string-diff.ts'
 
 const span = { startLine: 1, startCol: 1, endLine: 1, endCol: 6, startOffset: 0, endOffset: 6 }
 
@@ -13,14 +13,14 @@ test('compareDocString: undefined return → null (asserted nothing)', () => {
 })
 
 test('compareDocString: different content → a cell diff labelled "doc string"', () => {
-  // A doc string is one cell, compared whole. expected/actual are JSON-quoted
+  // A doc string is one cell, compared whole. Each side's text is JSON-quoted
   // so a whitespace-only difference stays visible.
   expect(compareDocString('bye\n', 'hello\n', span)).toEqual({
-    column: DOC_STRING_COLUMN,
+    label: DOC_STRING_LABEL,
     span,
-    expected: '"hello\\n"',
-    actual: '"bye\\n"',
-    ok: false,
+    expected: { value: 'hello\n', text: '"hello\\n"' },
+    actual: { value: 'bye\n', text: '"bye\\n"' },
+    replacement: 'bye\n',
   })
 })
 

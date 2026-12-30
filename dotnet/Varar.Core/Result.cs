@@ -6,7 +6,27 @@ namespace Varar.Core;
 /// One mismatched CELL as a source-offset range plus the runtime value. <c>From</c>/<c>To</c> are
 /// absolute UTF-16 source offsets; <c>To</c> is exclusive.
 /// </summary>
-public sealed record CellFailure(int From, int To, string Actual);
+/// <param name="Replacement">The exact text to put between <c>From</c> and <c>To</c> for the cell
+/// to pass (ADR 0024). Null when the producer cannot say it in the oath's notation, and for a
+/// file, which is accepted by copying it; then absent from the file.</param>
+/// <param name="MediaType">Set when the actual side is a file (ADR 0023): <c>Actual</c> is then its
+/// path, relative to the directory the oath path is relative to. Null otherwise, and then absent
+/// from the file.</param>
+/// <param name="Difference">How the two sides differ. Null when the cell does not say, and then
+/// absent from the file.</param>
+public sealed record CellFailure(
+    int From,
+    int To,
+    string Actual,
+    string? MediaType = null,
+    CellDifference? Difference = null,
+    string? Replacement = null);
+
+/// <summary>
+/// How a cell's two sides differ: in words, and optionally as a file (a picture of the difference
+/// between two images), named by its path and media type.
+/// </summary>
+public sealed record CellDifference(string Summary, string? Path = null, string? MediaType = null);
 
 /// <summary>
 /// Where a failure points in the source: an offset range, <c>To</c> exclusive. The failing step's

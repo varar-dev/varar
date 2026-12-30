@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use varar_core::cell_diff::FileContent;
 use varar_core::hash::hash_source;
 use varar_core::result::{ExampleResult, OathResults, ReferencedDocument, to_wire_json};
 
@@ -63,6 +64,9 @@ pub struct Results {
     /// Per oath: the other documents its steps were spliced in from (ADR 0016),
     /// as path → source.
     documents: BTreeMap<String, BTreeMap<String, String>>,
+    /// The files failures produced (ADR 0023): each mismatched image as the
+    /// sensor returned it, and a picture of the difference.
+    produced: Vec<FileContent>,
 }
 
 impl Results {
@@ -109,6 +113,12 @@ impl Results {
         }
     }
 
+    /// Keeps the files a failure produced, to be written with the results: the
+    /// run result names them by path, so they are written beside it.
+    pub fn produce(&mut self, files: Vec<FileContent>) {
+        self.produced.extend(files);
+    }
+
     /// Writes every oath held, and forgets them. Errors are ignored on purpose:
     /// a read-only or missing workspace must not fail a test run whose results
     /// are otherwise fine — the editor simply shows nothing for it.
@@ -139,6 +149,13 @@ impl Results {
                 examples,
             };
             let _ = write_oath_results(root, &results);
+        }
+        for file in std::mem::take(&mut self.produced) {
+            let out = root.join(&file.path);
+            if let Some(parent) = out.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            let _ = std::fs::write(out, file.bytes);
         }
     }
 }

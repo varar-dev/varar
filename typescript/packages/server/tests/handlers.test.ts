@@ -748,51 +748,69 @@ test('generateSnippet turns selected text into a step-definition stub (verbatim,
   }
 })
 
-test('generateSnippet infers stimulus role when position is before a sensor and nothing else exists', async () => {
-  // before=[], after=['sensor'] → inferStepRole → 'stimulus'
-  const { dir, cleanup } = tempWorkspace((dir) => {
-    writeFileSync(
-      join(dir, 'varar.config.json'),
-      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
-    )
-    writeFileSync(join(dir, 'a.steps.ts'), `sensor('the greeting is {string}', () => {})\n`)
-    writeFileSync(join(dir, 'b.md'), '# B\n\nThen the greeting is "Hello, world!"\n')
-  })
-  try {
-    const store = await makeStore(dir)
-    const h = buildHandlers(store)
-    // 0-based position on line 1 (empty line), before the sensor step on line 2.
-    const snippet = h.generateSnippet({
-      text: 'I greet "world"',
-      uri: `file://${join(dir, 'b.md')}`,
-      position: { line: 1, character: 0 },
-    })
-    expect(snippet.fullCode).toMatch(/^stimulus\(/m)
-  } finally {
-    cleanup()
-  }
-})
-
-test('generateSnippet infers sensor role when position is after all matched steps', async () => {
-  // before=['stimulus'], after=[] → inferStepRole → 'sensor'
+test('generateSnippet guesses the role from where the selection sits in its example, and names it', async () => {
   const { dir, cleanup } = tempWorkspace((dir) => {
     writeFileSync(
       join(dir, 'varar.config.json'),
       '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
     )
     writeFileSync(join(dir, 'a.steps.ts'), `stimulus('I greet {string}', () => {})\n`)
-    writeFileSync(join(dir, 'b.md'), '# B\n\nGiven I greet "world"\n')
+    writeFileSync(
+      join(dir, 'b.md'),
+      [
+        '# B',
+        '',
+        'I greet "world". I wave. The greeting is "Hello, world!".',
+        '',
+        '# C',
+        '',
+        'I greet "moon".',
+        '',
+      ].join('\n'),
+    )
   })
   try {
     const store = await makeStore(dir)
     const h = buildHandlers(store)
-    // 0-based position on line 3 (past the last matched step on line 2).
-    const snippet = h.generateSnippet({
-      text: 'the greeting is "Hello, world!"',
-      uri: `file://${join(dir, 'b.md')}`,
-      position: { line: 3, character: 0 },
+    const uri = `file://${join(dir, 'b.md')}`
+    // 0-based: the paragraph is on line 2.
+    const wave = h.generateSnippet({ text: 'I wave', uri, position: { line: 2, character: 17 } })
+    expect(wave.role).toBe('stimulus')
+    expect(wave.fullCode).toMatch(/^stimulus\('I wave'/)
+    expect(wave.fullCode).not.toContain('sensor')
+    // The last sentence of its example, though another example follows it in
+    // the oath. A caller that knows only the line is placed at the sentence.
+    const greeting = h.generateSnippet({
+      text: 'The greeting is "Hello, world!"',
+      uri,
+      position: { line: 2, character: 0 },
     })
-    expect(snippet.fullCode).toMatch(/^sensor\(/m)
+    expect(greeting.role).toBe('sensor')
+    expect(greeting.fullCode).toMatch(/^sensor\('The greeting is \{string\}'/)
+  } finally {
+    cleanup()
+  }
+})
+
+test('generateSnippet writes the role the caller chose, whatever it would have guessed', async () => {
+  const { dir, cleanup } = tempWorkspace((dir) => {
+    writeFileSync(
+      join(dir, 'varar.config.json'),
+      '{ "docs": { "include": ["**/*.md"], "exclude": [] }, "steps": ["**/*.steps.ts"] }\n',
+    )
+    writeFileSync(join(dir, 'b.md'), '# B\n\nI wave. The greeting is "Hello, world!".\n')
+  })
+  try {
+    const store = await makeStore(dir)
+    const h = buildHandlers(store)
+    const snippet = h.generateSnippet({
+      text: 'I wave',
+      uri: `file://${join(dir, 'b.md')}`,
+      position: { line: 2, character: 0 },
+      role: 'sensor',
+    })
+    expect(snippet.role).toBe('sensor')
+    expect(snippet.fullCode).toMatch(/^sensor\('I wave'/)
   } finally {
     cleanup()
   }

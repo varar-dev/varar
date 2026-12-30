@@ -19,6 +19,7 @@ from varar_core.ast import (
     Example,
     Fence,
     Heading,
+    Image,
     ListItem,
     Paragraph,
     Row,
@@ -28,7 +29,8 @@ from varar_core.ast import (
     ThematicBreak,
     Doc,
 )
-from varar_core.cell_diff import ReturnShapeError, is_cell_mismatch_error
+from varar_core.cell_diff import ReturnShapeError, cell_extras, is_cell_mismatch_error
+from varar_core.comparator import ComparatorError
 from varar_core.diagnostics import DiagnosticLevels
 from varar_core.execute import (
     CollectPorts,
@@ -95,6 +97,13 @@ def to_registry_artifact(
         "parameterTypes": [
             {"name": p["name"], "regexp": p["regexp"]} for p in parameter_types
         ],
+        # The media types a comparator is registered for (ADR 0023), sorted.
+        # Absent when the bundle registers none.
+        **(
+            {"comparators": sorted(c.media_type for c in registry.comparators)}
+            if registry.comparators
+            else {}
+        ),
     }
 
 
@@ -170,6 +179,17 @@ def _block(b: Heading | Paragraph | ListItem | Blockquote | Table | Fence | Them
             "body": b.body,
             "bodySpan": _span(b.body_span),  # type: ignore[arg-type]
         }
+    if isinstance(b, Image):
+        image: dict[str, Any] = {
+            "kind": b.kind,
+            "span": _span(b.span),  # type: ignore[arg-type]
+            "alt": b.alt,
+            "target": b.target,
+            "targetSpan": _span(b.target_span),  # type: ignore[arg-type]
+        }
+        if b.title is not None:
+            image["title"] = b.title
+        return image
     if isinstance(b, ThematicBreak):
         return {
             "kind": b.kind,
@@ -254,6 +274,20 @@ def to_plan_artifact(plan: ExecutionPlan) -> dict[str, Any]:
             result["dataTable"] = _block(step.data_table)
         if step.doc_string is not None:
             result["docString"] = _doc_string(step.doc_string)
+        if step.image is not None:
+            # Everything but the comparator, which is a function.
+            image: dict[str, Any] = {
+                "target": step.image.target,
+                "alt": step.image.alt,
+                "span": _span(step.image.span),
+            }
+            if step.image.path is not None:
+                image["path"] = step.image.path
+            if step.image.media_type is not None:
+                image["mediaType"] = step.image.media_type
+            if step.image.title is not None:
+                image["title"] = step.image.title
+            result["image"] = image
         return result
 
     def _planned_example(ex: Any) -> dict[str, Any]:
@@ -321,15 +355,17 @@ def to_failure_artifact(error: object, match_span: Span) -> dict[str, Any]:
             "message": str(error),
             "cells": [
                 {
-                    "column": c.column,
-                    "expected": c.expected,
-                    "actual": c.actual,
+                    "label": c.label,
+                    "expected": c.expected.text,
+                    "actual": c.actual.text,
                     "span": _span(c.span),
+                    **cell_extras(c),
                 }
                 for c in error.cells
-                if not c.ok
             ],
         }
+    if isinstance(error, ComparatorError):
+        return {"kind": "comparator", "line": line, "anchor": anchor, "message": str(error)}
     if isinstance(error, ReturnShapeError):
         return {"kind": "return-shape", "line": line, "anchor": anchor, "message": str(error)}
     if is_unexpected_pass_error(error):

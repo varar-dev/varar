@@ -3,19 +3,19 @@ namespace Varar.Core;
 public static class DocStringDiffs
 {
     /// <summary>
-    /// The column label a doc-string cell carries in a <see cref="CellDiff"/>, so its mismatch
+    /// The label a doc-string cell carries in a <see cref="CellMismatch"/>, so its mismatch
     /// message reads <c>doc string: expected … but was …</c>.
     /// </summary>
-    public const string DocStringColumn = "doc string";
+    public const string DocStringLabel = "doc string";
 
     /// <summary>
     /// Compare a returned string against the fence body (exact, incl. trailing newline).
     /// A doc string is ONE CELL, compared whole, so a difference is an ordinary
-    /// <see cref="CellDiff"/> and the executor throws the same <see cref="CellMismatchError"/> as
-    /// any other cell. Expected/Actual are quoted: a doc string routinely differs only in
+    /// <see cref="CellMismatch"/> and the executor throws the same <see cref="CellMismatchError"/> as
+    /// any other cell. The two texts are quoted: a doc string routinely differs only in
     /// whitespace, and bare text would render a missing trailing newline as no difference at all.
     /// </summary>
-    public static CellDiff? CompareDocString(Value? returned, string content, Span span)
+    public static CellMismatch? CompareDocString(Value? returned, string content, Span span)
     {
         if (returned is null)
         {
@@ -32,7 +32,41 @@ public static class DocStringDiffs
             return null;
         }
 
-        return new CellDiff(DocStringColumn, span, Quote(content), Quote(s.Str), false);
+        return new CellMismatch(
+            DocStringLabel,
+            span,
+            new Side(content, Quote(content)),
+            new Side(s.Str, Quote(s.Str)))
+        {
+            Replacement = FitsFence(s.Str) ? s.Str : null,
+        };
+    }
+
+    // Whether a fenced block can hold this content as written: every line ends with a newline,
+    // and none could be read as the closing fence.
+    private static bool FitsFence(string content)
+    {
+        if (content.Length > 0 && !content.EndsWith('\n'))
+        {
+            return false;
+        }
+
+        foreach (var line in content.Split('\n'))
+        {
+            int spaces = 0;
+            while (spaces < line.Length && spaces < 3 && line[spaces] == ' ')
+            {
+                spaces++;
+            }
+
+            var rest = line.AsSpan(spaces);
+            if (rest.StartsWith("```") || rest.StartsWith("~~~"))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string Quote(string s)

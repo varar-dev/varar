@@ -185,7 +185,7 @@ func CollectGroupTo[F varar.Factory](root string, build BuildRegistry, ctx F, up
 				Source:      src,
 				Rel:         r,
 				index:       index,
-				run:         func() *core.StepFailure { return runner.RunExampleWithStates(p, states, index) },
+				run:         func() *core.StepFailure { return runner.RunExampleWithStates(p, states, index, root) },
 				ExampleName: example.Name,
 				Lines:       lines,
 				referenced:  refs,
@@ -318,6 +318,7 @@ func runExample(c Case, results *runner.Results) []string {
 		line = c.Lines[0]
 	}
 	own, released := core.ToExampleFailures(*failure, c.Rel, line)
+	results.Produce(core.ProducedFiles(*failure))
 	results.Record(c.Rel, c.Source, core.ExampleResult{
 		Name:            c.ExampleName,
 		Status:          core.StatusFailed,

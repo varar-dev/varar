@@ -52,7 +52,8 @@ module Varar
       selection = Runner.selection(group, selector, planned)
 
       planned.each do |oath|
-        klass = build_test_case(oath, loaded, store, update, results, workspace, selection)
+        pairs = Runner.examples_with_runs(oath.plan, loaded.contexts, Runner::RecordingReporter.new, root)
+        klass = build_test_case(oath, pairs, store, update, results, workspace, selection)
         namespace.const_set("Var_#{identifier(oath.path)}", klass)
       end
     end
@@ -79,12 +80,11 @@ module Varar
       Core::Reference.build_workspace(docs)
     end
 
-    def build_test_case(oath, loaded, store, update, results, workspace, selection)
+    def build_test_case(oath, pairs, store, update, results, workspace, selection)
       rel = oath.path
       source = oath.source
       plan = oath.plan
       referenced = referenced_sources(plan, workspace)
-      pairs = Runner.examples_with_runs(plan, loaded.contexts, Runner::RecordingReporter.new)
 
       klass = Class.new(::Minitest::Test)
       seen = Hash.new(0)
@@ -118,6 +118,8 @@ module Varar
                                         name: example.name, status: 'failed', lines: lines,
                                         **Core::Failures.to_example_failures(e, rel, lines.first || 0)
                                       ), referenced)
+          # What a mismatched image produced (ADR 0023), written with the results.
+          results.produce(e)
           # Release errors (ADR 0021) are appended to the example's own
           # failure — Minitest shows one error per test.
           if Minitest.var_diff_error?(e)
@@ -164,7 +166,8 @@ module Varar
     # other exception propagates as an error.
     def var_diff_error?(error)
       error.is_a?(Core::CellMismatchError) ||
-        error.is_a?(Core::ReturnShapeError) || error.is_a?(Core::UnexpectedPassError)
+        error.is_a?(Core::ReturnShapeError) || error.is_a?(Core::UnexpectedPassError) ||
+        error.is_a?(Core::ComparatorError)
     end
 
     # Project arbitrary text onto a valid identifier fragment.

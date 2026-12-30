@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:varar_core/varar_core.dart';
 
 /// Plan one oath. `workspace` carries every other oath in the project plus the
@@ -50,3 +52,9 @@ Map<String, String> referencedSources(ExecutionPlan plan, OathWorkspace workspac
       if (step.docPath != null && workspace.docs[step.docPath] != null)
         step.docPath!: workspace.docs[step.docPath]!.source,
 };
+
+/// The path a comparator can open for an image block's file (ADR 0023): the
+/// image's path from the project root, under [root] — the directory
+/// varar.config.json is in.
+String Function(String path) imageResolver(String root) =>
+    (path) => [root, ...path.split('/')].join(Platform.pathSeparator);

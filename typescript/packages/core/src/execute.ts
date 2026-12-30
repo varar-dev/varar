@@ -1,8 +1,9 @@
 import { CellMismatchError, compareRow, compareTable, ReturnShapeError } from './cell-diff.ts'
+import { ComparatorError, compareImage, type ImageReference } from './comparator.ts'
 import { compareDocString } from './doc-string-diff.ts'
 import { attachFailureAnchor, attachFailureDocPath, failureAnchor } from './failure-anchor.ts'
 import { compareParams } from './param-diff.ts'
-import type { ExecutionPlan, PlannedStep } from './plan.ts'
+import type { ExecutionPlan, PlannedImage, PlannedStep } from './plan.ts'
 import type { Reporter, TestSink } from './ports.ts'
 import { attachReleaseFailures, ReleaseError } from './release.ts'
 
@@ -56,6 +57,11 @@ export type ExecutePorts = {
     failure: unknown,
     scope: ExampleScope,
   ) => ReadonlyArray<unknown> | undefined | Promise<ReadonlyArray<unknown> | undefined>
+  // Where an image block's file is, for the project's comparator to open (ADR
+  // 0023) — a shell on a filesystem answers an absolute path. The core knows
+  // the path only relative to the workspace root, and not where that is.
+  // Defaults to the path itself.
+  readonly resolveImage?: (path: string) => string
   // Optional per-step observer for instrumentation (conformance trace mode).
   // Called once per executed step; steps after a failure are not observed.
   readonly observer?: ExecutionObserver
@@ -104,10 +110,10 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
           const step = ex.steps[i] as PlannedStep
           const file = step.stepDef.expressionSourceFile
           let state = stateByFile.get(file)
-          // A trailing data table or doc string is passed as the LAST handler
-          // argument, after whatever the cucumber expression captured. Tables
-          // arrive as a plain `string[][]` (header row first); doc strings as a
-          // plain string.
+          // A trailing data table, doc string or image is passed as the LAST
+          // handler argument, after whatever the cucumber expression captured.
+          // Tables arrive as a plain `string[][]` (header row first); doc
+          // strings as a plain string; images as an ImageReference (ADR 0023).
           const extra: unknown[] = []
           if (step.dataTable) {
             extra.push([
@@ -118,6 +124,13 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
             extra.push(step.docString.content)
           }
           try {
+            let image: ImageReference | undefined
+            if (step.image) {
+              // Inside the try: an image whose media type cannot be told fails
+              // the step it is attached to.
+              image = imageReference(step.image, ports.resolveImage)
+              extra.push(image)
+            }
             // A factory that throws fails the step that needed its state.
             if (!created.includes(file)) {
               created.push(file)
@@ -153,7 +166,7 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
               // skip the slot contract for them (they return a row object).
               if (!ex.rowChecks) {
                 // A sensor's comparison slots are its expression parameters
-                // followed by the trailing data table or doc string, if any.
+                // followed by the trailing data table, doc string or image, if any.
                 // Zero slots: nothing to compare against — a returned value
                 // is a mistake (throw to fail, return nothing to pass).
                 // One slot: the return IS that slot's value (never a tuple,
@@ -198,25 +211,34 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                   // The text each parameter matched, sliced at plan time from
                   // the document the step was written in — which, for a step
                   // spliced in by a reference block, is not `plan.doc`.
-                  const paramDiffs = compareParams(
+                  const paramMismatches = compareParams(
                     inlineReturned,
                     step.args,
                     step.paramSpans,
                     step.paramTexts,
                     step.formats,
-                  ).filter((d) => !d.ok)
-                  if (paramDiffs.length > 0) throw new CellMismatchError(paramDiffs)
+                  )
+                  if (paramMismatches.length > 0) throw new CellMismatchError(paramMismatches)
                   // Trailing table / doc string occupies the last slot.
                   if (step.dataTable) {
-                    const bad = compareTable(slots[step.args.length], step.dataTable).filter(
-                      (d) => !d.ok,
-                    )
+                    const bad = compareTable(slots[step.args.length], step.dataTable)
                     if (bad.length > 0) throw new CellMismatchError(bad)
                   } else if (step.docString) {
                     const diff = compareDocString(
                       slots[step.args.length],
                       step.docString.content,
                       step.docString.span,
+                    )
+                    if (diff) throw new CellMismatchError([diff])
+                  } else if (step.image && image) {
+                    // The project's comparator decides (ADR 0023); the core
+                    // only knows which one to ask and where the image is.
+                    const diff = await compareImage(
+                      slots[step.args.length],
+                      image,
+                      { path: step.image.path ?? image.path, span: step.image.span },
+                      step.image.comparator,
+                      path,
                     )
                     if (diff) throw new CellMismatchError([diff])
                   }
@@ -256,7 +278,7 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
                   'a header-bound row step must return a row object with one value per bound cell, got nothing',
                 )
               : undefined
-          const bad = compareRow(lastReturn, ex.rowChecks).filter((d) => !d.ok)
+          const bad = compareRow(lastReturn, ex.rowChecks)
           if (rowError || bad.length > 0) {
             const lastStep = ex.steps[ex.steps.length - 1] as PlannedStep
             const augmented = augmentStack(rowError ?? new CellMismatchError(bad), lastStep, path)
@@ -318,6 +340,32 @@ export function executePlan(plan: ExecutionPlan, ports: ExecutePorts): void {
       { lines: [...new Set(ex.steps.map((s) => s.matchSpan.startLine))] },
     )
   })
+}
+
+function imageReference(
+  image: PlannedImage,
+  resolve: ExecutePorts['resolveImage'],
+): ImageReference {
+  if (image.path === undefined) {
+    throw new ComparatorError(
+      `${image.target} is not a file beside the oath: an image block's target must be a relative path, such as ./images/${image.target.slice(image.target.lastIndexOf('/') + 1) || 'welcome.png'}`,
+    )
+  }
+  if (image.path === '..' || image.path.startsWith('../')) {
+    throw new ComparatorError(
+      `${image.target} is outside the project: an image block's target must be a file beside varar.config.json or below it`,
+    )
+  }
+  if (image.mediaType === undefined) {
+    throw new ComparatorError(`cannot tell the media type of ${image.target} from its extension`)
+  }
+  return {
+    target: image.target,
+    path: resolve ? resolve(image.path) : image.path,
+    mediaType: image.mediaType,
+    alt: image.alt,
+    ...(image.title !== undefined ? { title: image.title } : {}),
+  }
 }
 
 // Inject a synthetic V8 stack frame pointing at the matched step text's
