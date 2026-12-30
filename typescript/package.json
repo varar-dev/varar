@@ -27,7 +27,7 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "jscpd": "^5.5.0",
-    "knip": "^6.52.0",
+    "knip": "^6.59.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
