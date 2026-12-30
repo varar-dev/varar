@@ -6,7 +6,7 @@ create_registry()+add_step() — no facade dependency.
 """
 from __future__ import annotations
 
-from varar_core.cell_diff import CellDiff, CellMismatchError, ReturnShapeError
+from varar_core.cell_diff import CellMismatchError, ReturnShapeError, text_mismatch
 from varar_core.conformance import (
     run_conformance,
     to_failure_artifact,
@@ -49,7 +49,7 @@ _CELL_SPAN_DICT = {
 
 def test_to_failure_artifact_projects_cell_mismatch_error_anchored_at_first_failing_cell():
     err = CellMismatchError([
-        CellDiff(column="score", span=_CELL_SPAN, expected="9", actual="6", ok=False),
+        text_mismatch("score", _CELL_SPAN, "9", "6"),
     ])
     assert to_failure_artifact(err, _SPAN) == {
         "kind": "cell-mismatch",

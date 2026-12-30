@@ -5,7 +5,7 @@ import pytest
 
 from varar_core.ast import Table
 from varar_core.cell_diff import (
-    CellDiff,
+    text_mismatch,
     CellMismatchError,
     ReturnShapeError,
     RowCheck,
@@ -23,19 +23,18 @@ _checks: tuple[RowCheck, ...] = (
 )
 
 
-def test_returned_column_matches_is_ok() -> None:
-    diffs = compare_row({"score": 9}, _checks)
-    assert diffs == (CellDiff(column="score", span=_span, expected="9", actual="9", ok=True),)
+def test_returned_column_matches_answers_nothing() -> None:
+    assert compare_row({"score": 9}, _checks) == ()
 
 
 def test_returned_column_differs_is_not_ok() -> None:
     diffs = compare_row({"score": 6}, _checks)
-    assert diffs == (CellDiff(column="score", span=_span, expected="9", actual="6", ok=False),)
+    assert diffs == (text_mismatch("score", _span, "9", "6"),)
 
 
 def test_columns_not_returned_are_inputs_not_checked() -> None:
-    diffs = compare_row({"score": 9}, _checks)
-    assert [d.column for d in diffs] == ["score"]
+    diffs = compare_row({"score": 6}, _checks)
+    assert [d.label for d in diffs] == ["score"]
 
 
 # #114: only the returned columns are checked, so a key must name a column —
@@ -57,11 +56,11 @@ def test_none_and_non_dict_return_checks_nothing() -> None:
 
 def test_cell_mismatch_error_carries_cells_and_is_detectable() -> None:
     err = CellMismatchError(
-        [CellDiff(column="score", span=_span, expected="9", actual="6", ok=False)]
+        [text_mismatch("score", _span, "9", "6")]
     )
     assert is_cell_mismatch_error(err) is True
     assert is_cell_mismatch_error(Exception("x")) is False
-    assert err.cells[0].actual == "6"
+    assert err.cells[0].actual.text == "6"
     assert "score" in str(err)
 
 
@@ -92,8 +91,7 @@ def _table_of(source: str) -> tuple[Table, str]:
 def test_compare_table_array_of_arrays_full_match_all_ok() -> None:
     table, _ = _table_of(TABLE_SRC)
     diffs = compare_table([["var", "VAR"], ["bdd", "BDD"]], table)
-    assert len(diffs) == 4
-    assert all(d.ok for d in diffs)
+    assert diffs == ()
 
 
 def test_compare_table_array_of_records_full_match_all_ok() -> None:
@@ -101,17 +99,17 @@ def test_compare_table_array_of_records_full_match_all_ok() -> None:
     diffs = compare_table(
         [{"before": "var", "after": "VAR"}, {"before": "bdd", "after": "BDD"}], table
     )
-    assert all(d.ok for d in diffs)
+    assert diffs == ()
 
 
 def test_compare_table_one_wrong_cell_not_ok_with_expected_actual_span() -> None:
     table, source = _table_of(TABLE_SRC)
     diffs = compare_table([["var", "WRONG"], ["bdd", "BDD"]], table)
-    bad = [d for d in diffs if not d.ok]
+    bad = diffs
     assert len(bad) == 1
-    assert bad[0].column == "after"
-    assert bad[0].expected == "VAR"
-    assert bad[0].actual == "WRONG"
+    assert bad[0].label == "after"
+    assert bad[0].expected.text == "VAR"
+    assert bad[0].actual.text == "WRONG"
     # span points at the 'VAR' cell in the source (ASCII so UTF-16 == byte offset)
     assert source[bad[0].span.start_offset : bad[0].span.end_offset] == "VAR"
 
@@ -126,7 +124,7 @@ these:
 | - |
 | 7 |"""
     table, _ = _table_of(src)
-    assert all(d.ok for d in compare_table([[7]], table))
+    assert compare_table([[7]], table) == ()
 
 
 def test_compare_table_none_return_checks_nothing() -> None:
@@ -139,9 +137,8 @@ def test_compare_table_none_return_checks_nothing() -> None:
 def test_compare_table_record_checks_only_the_columns_it_returns() -> None:
     table, _ = _table_of(TABLE_SRC)
     diffs = compare_table([{"after": "VAR"}, {"after": "BDX"}], table)
-    assert [(d.column, d.expected, d.actual, d.ok) for d in diffs] == [
-        ("after", "VAR", "VAR", True),
-        ("after", "BDD", "BDX", False),
+    assert [(d.label, d.expected.text, d.actual.text) for d in diffs] == [
+        ("after", "BDD", "BDX"),
     ]
 
 

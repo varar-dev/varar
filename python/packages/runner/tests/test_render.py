@@ -1,5 +1,5 @@
 """Tests for render_failure — pure human-readable rendering of diff errors."""
-from varar_core.cell_diff import CellDiff, CellMismatchError, ReturnShapeError
+from varar_core.cell_diff import CellMismatchError, ReturnShapeError, text_mismatch
 from varar_core.doc_string_diff import compare_doc_string
 from varar_core.span import Span
 
@@ -25,8 +25,7 @@ def _span(line: int) -> Span:
 
 def test_cell_mismatch_lists_failing_cells():
     cells = (
-        CellDiff(column="total", span=_span(7), expected="9", actual="8", ok=False),
-        CellDiff(column="label", span=_span(7), expected="foo", actual="foo", ok=True),
+        text_mismatch("total", _span(7), "9", "8"),
     )
     error = CellMismatchError(cells)
     result = render_failure(error, "", "oath.md")
@@ -38,20 +37,10 @@ def test_cell_mismatch_lists_failing_cells():
     assert "oath.md" in result
 
 
-def test_cell_mismatch_omits_passing_cells():
-    cells = (
-        CellDiff(column="ok_col", span=_span(3), expected="x", actual="x", ok=True),
-    )
-    error = CellMismatchError(cells)
-    result = render_failure(error, "", "oath.md")
-    # No failing cells — should still mention the file but not "ok_col"
-    assert "ok_col" not in result
-
-
 def test_cell_mismatch_multiple_failing():
     cells = (
-        CellDiff(column="a", span=_span(10), expected="1", actual="2", ok=False),
-        CellDiff(column="b", span=_span(11), expected="3", actual="4", ok=False),
+        text_mismatch("a", _span(10), "1", "2"),
+        text_mismatch("b", _span(11), "3", "4"),
     )
     error = CellMismatchError(cells)
     result = render_failure(error, "", "my.md")

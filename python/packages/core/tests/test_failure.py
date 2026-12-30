@@ -1,7 +1,7 @@
 """test_failure.py — port of typescript/packages/core/tests/failure.test.ts"""
 from __future__ import annotations
 
-from varar_core.cell_diff import CellDiff, CellMismatchError, ReturnShapeError
+from varar_core.cell_diff import CellMismatchError, ReturnShapeError, text_mismatch
 from varar_core.doc_string_diff import compare_doc_string
 from varar_core.failure import to_failure
 from varar_core.result import CellFailure
@@ -11,7 +11,7 @@ from varar_core.span import span_from_offsets
 def test_to_failure_extracts_cells_from_cell_mismatch_error() -> None:
     source = "a | 5 |"
     err = CellMismatchError(
-        [CellDiff(column="n", span=span_from_offsets(source, 4, 5), expected="5", actual="4", ok=False)]
+        [text_mismatch("n", span_from_offsets(source, 4, 5), "5", "4")]
     )
     f = to_failure(err, "oath.md", 3)
     assert f.cells == (CellFailure(from_=4, to=5, actual="4"),)

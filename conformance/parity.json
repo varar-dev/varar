@@ -180,9 +180,10 @@
     {
       "name": "comparator",
       "what": "an image block is a step's trailing slot, compared by the comparator the project registered for its media type (ADR 0023)",
-      "why": "TypeScript only, for now: ADR 0023 is proposed and this is its spike. The other ports follow when it is accepted, together with the corpora that pin it.",
+      "why": "Being ported one language at a time (ADR 0023): the ports not listed here do not have image blocks or comparators yet, and say so in the bundle.json of bundles 37 and 38.",
       "files": {
-        "typescript": "comparator.ts"
+        "typescript": "comparator.ts",
+        "python": "comparator.py"
       }
     },
     {

@@ -144,7 +144,11 @@ def _oath_test_case(
     # directories stay distinct (ADR 0016).
     execution_plan = plan_oath(rel, source, loaded.registry, workspace, levels)
     pairs = examples_with_runs(
-        execution_plan, loaded.create_context, RecordingReporter(), loaded.release_context
+        execution_plan,
+        loaded.create_context,
+        RecordingReporter(),
+        loaded.release_context,
+        lambda path: str(root / path),
     )
 
     # The sources of every oath this one's steps were spliced in from (ADR
@@ -284,6 +288,7 @@ def _make_test_method(
             # Recorded here, where the exception is still in hand: to_failure
             # reads the anchor the executor attached to it.
             record("failed", *to_example_failures(err, rel_path, lines[0] if lines else 0))
+            results.produce(err)
             if _is_var_diff_error(err):
                 # A markdown/return mismatch is a test *failure* (not an
                 # error): re-raise as failureException with the rendered,

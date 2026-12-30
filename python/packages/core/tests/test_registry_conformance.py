@@ -2,7 +2,8 @@
 
 For every case under conformance/registry/cases/, in name order: build a
 registry with the pure core's ``build_registry`` from the case's parameter
-types (identity parse) then its steps (a handler that does nothing). When the
+types (identity parse), its comparators (one that finds no difference) and
+then its steps (a handler that does nothing). When the
 case's ``error`` is null the build must succeed; otherwise it must fail with
 exactly that message. See conformance/registry/README.md.
 """
@@ -13,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from varar_core.comparator import ComparatorRegistration
 from varar_core.registry import ParameterTypeDefinition, StepDefinition, build_registry
 
 # python/packages/core/tests/ -> parents[4] = repo root
@@ -46,6 +48,16 @@ def _build(case: dict):
                 kind=s["kind"],
             )
             for s in case["steps"]
+        ],
+        # Absent in the cases that are not about comparators (ADR 0023).
+        [
+            ComparatorRegistration(
+                media_type=c["mediaType"],
+                compare=lambda expected, returned: None,
+                source_file=c["sourceFile"],
+                source_line=c["sourceLine"],
+            )
+            for c in case.get("comparators", [])
         ],
     )
 
