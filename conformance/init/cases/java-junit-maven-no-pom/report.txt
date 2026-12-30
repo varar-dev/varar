@@ -25,7 +25,7 @@ left pom.xml alone (there is no pom.xml here, and init does not invent a project
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
-            <version>3.6.1</version>
+            <version>3.7.0</version>
             <configuration>
               <failIfNoTests>true</failIfNoTests>
             </configuration>

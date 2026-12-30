@@ -57,7 +57,7 @@
          kotest 6.2.1. -->
     <kotlin.version>2.5.0</kotlin.version>
     <kotlinx-coroutines.version>1.11.0</kotlinx-coroutines.version>
-    <kotest.version>6.2.7</kotest.version>
+    <kotest.version>6.3.0</kotest.version>
     <!-- Exact version parity with every other port
          (release/check-cucumber-expressions.sh). -->
     <cucumber-expressions.version>20.3.0</cucumber-expressions.version>
@@ -104,7 +104,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
-          <version>3.6.1</version>
+          <version>3.7.0</version>
         </plugin>
       </plugins>
     </pluginManagement>
@@ -219,9 +219,9 @@
           <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-source-plugin</artifactId>
-            <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-07-02:
-                 <release> 4.0.0-beta-1 is a beta; 3.4.0 is the latest stable. -->
-            <version>3.4.0</version>
+            <!-- Confirmed on repo1.maven.org maven-metadata.xml 2026-12-30:
+                 <release> 4.0.0-beta-2 is a beta; 3.5.0 is the latest stable. -->
+            <version>3.5.0</version>
             <executions>
               <execution>
                 <id>attach-sources</id>

@@ -15,16 +15,16 @@
 // as self, not cross-package.
 //
 // TypeScript 7 removed the in-process JS compiler (`ts.createSourceFile`); the
-// supported replacement is the `unstable` API, which parses in the native tsgo
+// supported replacement is the API under `typescript/{sync,ast}`, which parses in the native tsgo
 // process and hands back a decoded AST. That means a real Program per tsconfig
 // rather than a free-standing parse — hence the snapshot below. The `is.*`
 // predicates and the node shapes are otherwise the same as before.
 import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { computeLineStarts, getTokenPosOfNode } from 'typescript/unstable/ast'
-import * as is from 'typescript/unstable/ast/is'
-import { API } from 'typescript/unstable/sync'
+import { computeLineStarts, getTokenPosOfNode } from 'typescript/ast'
+import * as is from 'typescript/ast/is'
+import { API } from 'typescript/sync'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PACKAGES_DIR = join(ROOT, 'packages')
@@ -134,7 +134,7 @@ const api = new API({ cwd: ROOT })
 try {
   // One snapshot over every file: tsgo builds a Program per tsconfig it finds,
   // and each file is then read out of whichever project claims it.
-  const snapshot = api.updateSnapshot({ openFiles: targets.map((t) => t.file) })
+  const snapshot = api.createSnapshot({ openFiles: targets.map((t) => t.file) })
   for (const { file, ownName } of targets) {
     const sourceFile = snapshot.getDefaultProjectForFile(file)?.program.getSourceFile(file)
     if (!sourceFile) {

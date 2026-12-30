@@ -15,5 +15,5 @@
 java temurin-25.0.5+100000002.0.LTS
 golang 1.27.5
 dotnet 10.0.302
-dart 3.14.3
-flutter 3.50.2-stable
+dart 3.14.5
+flutter 3.50.4-stable

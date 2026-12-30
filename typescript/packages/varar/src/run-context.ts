@@ -11,8 +11,7 @@
 // A value `use` can release: anything implementing JavaScript's disposal
 // protocol, sync or async.
 export type Releasable =
-  | { [Symbol.asyncDispose](): PromiseLike<void> }
-  | { [Symbol.dispose](): void }
+  { [Symbol.asyncDispose](): PromiseLike<void> } | { [Symbol.dispose](): void }
 
 export interface RunContext {
   // Remember `resource` for release when the example ends, and return it.

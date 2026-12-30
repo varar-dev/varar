@@ -88,15 +88,7 @@ export type Comment = {
 }
 
 export type Block =
-  | Heading
-  | Paragraph
-  | ListItem
-  | Blockquote
-  | Table
-  | Fence
-  | Image
-  | ThematicBreak
-  | Comment
+  Heading | Paragraph | ListItem | Blockquote | Table | Fence | Image | ThematicBreak | Comment
 
 // A comment whose whole content is `@name` tokens (ADR 0020), and what the
 // block after it made it tag:

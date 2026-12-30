@@ -27,11 +27,11 @@
   "dependencies": {
     "@cucumber/cucumber-expressions": "^20.3.0",
     "@varar/core": "workspace:*",
-    "web-tree-sitter": "^0.27.2"
+    "web-tree-sitter": "^0.27.3"
   },
   "devDependencies": {
     "@tree-sitter-grammars/tree-sitter-kotlin": "^1.1.0",
-    "tree-sitter-c-sharp": "^0.24.0",
+    "tree-sitter-c-sharp": "^0.25.1",
     "tree-sitter-dart-orchard": "^0.7.1",
     "tree-sitter-go": "^0.25.0",
     "tree-sitter-java": "^0.23.5",
@@ -39,7 +39,7 @@
     "tree-sitter-ruby": "^0.23.1",
     "tree-sitter-rust": "^0.24.0",
     "tree-sitter-typescript": "^0.23.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "exports": {

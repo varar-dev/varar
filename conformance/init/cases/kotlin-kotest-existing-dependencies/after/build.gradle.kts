@@ -7,7 +7,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("io.kotest:kotest-runner-junit5:6.1.0")
+    testImplementation("io.kotest:kotest-runner-junit5:6.3.0")
     testImplementation("dev.varar:kotlin:1.2.3")
     testImplementation("dev.varar:kotest:1.2.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:6.1.3")

@@ -12,7 +12,7 @@ plugins {
 }
 
 dependencies {
-    testImplementation("org.testng:testng:7.11.0")
+    testImplementation("org.testng:testng:7.13.0")
 }
 
 tasks.test {
