@@ -88,6 +88,12 @@ export type MatchRef = {
   // array must stay aligned 1:1 with the expression's parameter list (rename
   // relies on it). Editors paint these as parameters too.
   readonly headerCellRanges?: ReadonlyArray<Range>
+  // Present only when the step has a table: one range per cell the step
+  // receives — every cell of an attached table, or the data rows of a
+  // header-bound one (its header row is `headerCellRanges`). What the cells
+  // mean follows `stepDef.kind`: a stimulus takes them as input, a sensor's
+  // return is compared against them. Editors paint them by that role.
+  readonly cellRanges?: ReadonlyArray<Range>
   readonly stepDef: StepDef
 }
 
@@ -294,6 +300,10 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
           paramValues: b.paramSpans.map((s) => file.source.slice(s.startOffset, s.endOffset)),
           text: file.source.slice(b.matchSpan.startOffset, b.matchSpan.endOffset),
           headerCellRanges: b.headerCellSpans.map(toRange),
+          // Every row of the table is its own example sharing this binding.
+          cellRanges: result.examples
+            .filter((row) => row.headerBinding === b)
+            .flatMap((row) => (row.rowChecks ?? []).map((c) => toRange(c.span))),
           stepDef: def,
         })
         continue
@@ -319,6 +329,13 @@ export function buildWorkspaceIndex(input: WorkspaceInput, cache?: IndexCache): 
           // block has spans in another file, which this source cannot slice.
           paramValues: step.paramTexts,
           text: step.text,
+          ...(step.dataTable
+            ? {
+                cellRanges: [step.dataTable.header, ...step.dataTable.rows].flatMap((row) =>
+                  row.cellSpans.map(toRange),
+                ),
+              }
+            : {}),
           stepDef: def,
         })
       }
