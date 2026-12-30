@@ -10,7 +10,7 @@
     "test:http": "VARAR_GROUP=http vitest run"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@varar/core": "workspace:*",
     "@varar/varar": "workspace:*",
     "@varar/vitest": "workspace:*",
