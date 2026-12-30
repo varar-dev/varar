@@ -94,7 +94,7 @@ public final class Structurer {
      */
     public static Ast.Doc structure(String path, String source, List<Ast.Block> blocks, Span.LineIndex lineStarts) {
         List<Ast.Example> examples = new ArrayList<>();
-        List<Ast.TableOrFence> orphanAttachments = new ArrayList<>();
+        List<Ast.Attachment> orphanAttachments = new ArrayList<>();
         List<Ast.Heading> headings = new ArrayList<>();
         List<ScopeEntry> scopeStack = new ArrayList<>();
         TagState tagState = new TagState();
@@ -149,7 +149,7 @@ public final class Structurer {
                 lastExampleIdx = examples.size() - 1;
                 attachmentOpen = true;
                 delimiterPending = false;
-            } else if (block instanceof Ast.TableOrFence attachment) {
+            } else if (block instanceof Ast.Attachment attachment) {
                 if (attachmentOpen && lastExampleIdx >= 0) {
                     Ast.Example prev = examples.get(lastExampleIdx);
                     Span blockSpan = spanOf(block);

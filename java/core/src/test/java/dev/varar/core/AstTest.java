@@ -144,7 +144,7 @@ class AstTest {
     void docExposesFieldsAndDefensivelyCopiesExamplesAndOrphanAttachments() {
         Ast.Example example = new Ast.Example(List.of(), SPAN, List.of(new Ast.ThematicBreak(SPAN)), true);
         List<Ast.Example> examples = new ArrayList<>(List.of(example));
-        List<Ast.TableOrFence> orphanAttachments = new ArrayList<>(List.of(new Ast.Fence(SPAN, "", "", SPAN)));
+        List<Ast.Attachment> orphanAttachments = new ArrayList<>(List.of(new Ast.Fence(SPAN, "", "", SPAN)));
         Ast.Heading heading = new Ast.Heading(1, "Title", SPAN);
         List<Ast.Heading> headings = new ArrayList<>(List.of(heading));
         Ast.Doc doc = new Ast.Doc("oath.md", "# Title", examples, orphanAttachments, headings);
@@ -167,8 +167,8 @@ class AstTest {
     }
 
     @Test
-    void tableOrFencePermitsTheBlocksThatAttachToAStep() {
-        Class<?>[] permitted = Ast.TableOrFence.class.getPermittedSubclasses();
+    void attachmentPermitsTheBlocksThatAttachToAStep() {
+        Class<?>[] permitted = Ast.Attachment.class.getPermittedSubclasses();
         assertEquals(Set.of(Ast.Table.class, Ast.Fence.class, Ast.Image.class), Set.of(permitted));
     }
 }

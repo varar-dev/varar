@@ -43,7 +43,7 @@ public final class Conformance {
         out.put("examples", doc.examples().stream().map(Conformance::example).toList());
         out.put(
                 "orphanAttachments",
-                doc.orphanAttachments().stream().map(Conformance::tableOrFence).toList());
+                doc.orphanAttachments().stream().map(Conformance::attachment).toList());
         out.put("headings", doc.headings().stream().map(Conformance::heading).toList());
         // The tag comments and what each tags (ADR 0020). Pinned so a port that parses comments
         // but attaches tags differently goes red.
@@ -569,9 +569,9 @@ public final class Conformance {
         return sb.toString();
     }
 
-    /** Dispatches on the sealed {@link Ast.TableOrFence} union (the orphan-attachment type). */
-    private static Map<String, Object> tableOrFence(Ast.TableOrFence tableOrFence) {
-        return switch (tableOrFence) {
+    /** Dispatches on the sealed {@link Ast.Attachment} union (the orphan-attachment type). */
+    private static Map<String, Object> attachment(Ast.Attachment attachment) {
+        return switch (attachment) {
             case Ast.Table t -> table(t);
             case Ast.Fence f -> fence(f);
             case Ast.Image i -> image(i);
