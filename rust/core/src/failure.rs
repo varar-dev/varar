@@ -2,8 +2,9 @@
 //! — port of `failure.ts` / `Failure.java`. The Java stack-trace-scraping
 //! machinery becomes a structural [`FailureLocation`] lookup by exact path match.
 
+use crate::cell_diff::{CellMismatch, FileContent};
 use crate::error::{StepError, StepFailure};
-use crate::result::{CellFailure, ExampleFailure};
+use crate::result::{CellDifference, CellFailure, ExampleFailure};
 
 /// A caught step failure → the `ExampleResult.failure` payload. `fallback_line`
 /// is used when `failure` carries no location matching `oath_path`.
@@ -12,11 +13,7 @@ pub fn to_failure(failure: &StepFailure, oath_path: &str, fallback_line: i64) ->
 
     let cells = match &failure.error {
         StepError::CellMismatch(cells) => {
-            let failing: Vec<CellFailure> = cells
-                .iter()
-                .filter(|c| !c.ok)
-                .map(|c| CellFailure::new(c.span.start_offset, c.span.end_offset, c.actual.clone()))
-                .collect();
+            let failing: Vec<CellFailure> = cells.iter().map(cell_failure).collect();
             (!failing.is_empty()).then_some(failing)
         }
         _ => None,
@@ -81,4 +78,35 @@ fn render_stack(failure: &StepFailure) -> String {
         }
         None => failure.error.message(),
     }
+}
+
+/// A mismatched cell as the run result carries it: when its actual side is a
+/// file (ADR 0023), `actual` is the file's path and `media_type` says what it is.
+pub fn cell_failure(cell: &CellMismatch) -> CellFailure {
+    CellFailure {
+        from: cell.span.start_offset,
+        to: cell.span.end_offset,
+        actual: cell.actual.text.clone(),
+        media_type: cell.actual_file().map(|file| file.media_type.clone()),
+        difference: cell.difference.as_ref().map(|difference| CellDifference {
+            summary: difference.summary.clone(),
+            path: difference.file.as_ref().map(|file| file.path.clone()),
+            media_type: difference.file.as_ref().map(|file| file.media_type.clone()),
+        }),
+    }
+}
+
+/// The files a failure produced (ADR 0023): each mismatched image's actual
+/// side, and the picture of its difference when there is one. The shell writes
+/// them, relative to the project.
+pub fn produced_files(failure: &StepFailure) -> Vec<FileContent> {
+    let StepError::CellMismatch(cells) = &failure.error else {
+        return Vec::new();
+    };
+    let mut files = Vec::new();
+    for cell in cells {
+        files.extend(cell.actual_file().cloned());
+        files.extend(cell.difference.as_ref().and_then(|d| d.file.clone()));
+    }
+    files
 }

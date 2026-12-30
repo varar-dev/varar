@@ -24,7 +24,31 @@ public sealed record PlannedStep(
     Table? DataTable = null,
     DocString? DocString = null,
     ImmutableArray<string> ParamTexts = default,
-    string? DocPath = null);
+    string? DocPath = null,
+    PlannedImage? Image = null);
+
+/// <summary>
+/// The image block after a step (ADR 0023): the last argument of the handler, and for a sensor its
+/// last comparison slot.
+/// </summary>
+/// <param name="Target">The link destination exactly as the oath has it.</param>
+/// <param name="Path">The file, from the workspace root: the target resolved against the oath. The
+/// root is the directory <c>varar.config.json</c> is in, and a path that starts with <c>../</c>
+/// climbs out of it. Null when the target is not a relative file. Either fails the step when it
+/// runs.</param>
+/// <param name="MediaType">What the extension says the image is; null when it does not say, which
+/// fails the step when it runs.</param>
+/// <param name="Span">The target as written: where a mismatch is anchored.</param>
+/// <param name="Comparator">The project's comparator for <paramref name="MediaType"/>, resolved
+/// here like a step's definition is. Null when the project registered none for it.</param>
+public sealed record PlannedImage(
+    string Target,
+    string? Path,
+    string? MediaType,
+    string Alt,
+    string? Title,
+    Span Span,
+    ComparatorRegistration? Comparator);
 
 public sealed record HeaderBinding(
     Span MatchSpan,
@@ -722,20 +746,35 @@ public static class Plan
         // An `error` fence marks the candidate expected-to-fail (consumed here, never a doc string).
         var errorFence = ex.Body.OfType<Fence>().FirstOrDefault(f => f.Info == "error");
 
-        // Pass 2: table/fence immediately after a step-bearing block.
-        var attachments = new Dictionary<int, (Table? DataTable, DocString? DocString)>();
+        // Pass 2: table/fence/image immediately after a step-bearing block.
+        var attachments = new Dictionary<int, (Table? DataTable, DocString? DocString, PlannedImage? Image)>();
         for (int idx = 1; idx < ex.Body.Length; idx++)
         {
             var here = ex.Body[idx];
             if (here is Table table && stepsByBlock.ContainsKey(idx - 1))
             {
                 var prev = attachments.GetValueOrDefault(idx - 1);
-                attachments[idx - 1] = (table, prev.DocString);
+                attachments[idx - 1] = (table, prev.DocString, prev.Image);
             }
             else if (here is Fence fence && fence.Info != "error" && stepsByBlock.ContainsKey(idx - 1))
             {
                 var prev = attachments.GetValueOrDefault(idx - 1);
-                attachments[idx - 1] = (prev.DataTable, new DocString(fence.Body, fence.Info, fence.BodySpan));
+                attachments[idx - 1] = (prev.DataTable, new DocString(fence.Body, fence.Info, fence.BodySpan), prev.Image);
+            }
+            else if (here is Image image && stepsByBlock.ContainsKey(idx - 1))
+            {
+                var prev = attachments.GetValueOrDefault(idx - 1);
+                var mediaType = MediaTypes.MediaTypeOf(image.Target);
+                attachments[idx - 1] = (prev.DataTable, prev.DocString, new PlannedImage(
+                    image.Target,
+                    MediaTypes.IsRelativeFile(image.Target)
+                        ? Reference_.JoinPosix(Reference_.DirnamePosix(doc.Path), image.Target)
+                        : null,
+                    mediaType,
+                    image.Alt,
+                    image.Title,
+                    image.TargetSpan,
+                    mediaType is null ? null : Comparators.Find(ctx.Registry.Comparators, mediaType)));
             }
         }
 
@@ -753,7 +792,12 @@ public static class Plan
                 var step = stepsAtIdx[s];
                 if (s == stepsAtIdx.Count - 1 && attachments.TryGetValue(idx, out var attach))
                 {
-                    finalSteps.Add(step with { DataTable = attach.DataTable, DocString = attach.DocString });
+                    finalSteps.Add(step with
+                    {
+                        DataTable = attach.DataTable,
+                        DocString = attach.DocString,
+                        Image = attach.Image,
+                    });
                 }
                 else
                 {

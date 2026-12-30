@@ -7,10 +7,8 @@ package core
 func anchor(error StepError, fallback Span) Span {
 	switch error.Kind {
 	case SECellMismatch:
-		for _, c := range error.Cells {
-			if !c.Ok {
-				return c.Span
-			}
+		if len(error.Cells) > 0 {
+			return error.Cells[0].Span
 		}
 		return fallback
 	default:

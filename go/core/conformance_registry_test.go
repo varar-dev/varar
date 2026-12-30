@@ -28,6 +28,12 @@ type registryCase struct {
 		SourceFile string `json:"sourceFile"`
 		SourceLine int    `json:"sourceLine"`
 	} `json:"steps"`
+	// Absent in the cases that are not about comparators (ADR 0023).
+	Comparators []struct {
+		MediaType  string `json:"mediaType"`
+		SourceFile string `json:"sourceFile"`
+		SourceLine int    `json:"sourceLine"`
+	} `json:"comparators"`
 	Error *string `json:"error"`
 }
 
@@ -82,7 +88,17 @@ func TestRegistryConformance(t *testing.T) {
 				}
 			}
 
-			_, err = BuildRegistry(parameterTypes, steps)
+			comparators := make([]ComparatorRegistration, len(c.Comparators))
+			for i, comparator := range c.Comparators {
+				comparators[i] = ComparatorRegistration{
+					MediaType:  comparator.MediaType,
+					Compare:    func(ImageReference, any) (*ImageMismatch, error) { return nil, nil },
+					SourceFile: comparator.SourceFile,
+					SourceLine: comparator.SourceLine,
+				}
+			}
+
+			_, err = BuildRegistry(parameterTypes, steps, comparators)
 			switch {
 			case c.Error == nil && err != nil:
 				t.Errorf("expected the build to succeed, got: %v", err)

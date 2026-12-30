@@ -39,6 +39,7 @@ public sealed class Steps
 {
     private ImmutableArray<ParameterTypeInput> _parameterTypes = [];
     private ImmutableArray<StepInput> _steps = [];
+    private ImmutableArray<ComparatorRegistration> _comparators = [];
     private ImmutableDictionary<string, RunContextFactory> _contextFactories =
         ImmutableDictionary<string, RunContextFactory>.Empty;
 
@@ -52,7 +53,7 @@ public sealed class Steps
     /// <b>all</b> the collected parameter types — call it once every step class has registered.
     /// Runner/test plumbing — authors never call this.
     /// </summary>
-    internal Registry ToRegistry() => Registry.Build(_parameterTypes, _steps, _contextFactories);
+    internal Registry ToRegistry() => Registry.Build(_parameterTypes, _steps, _contextFactories, _comparators);
 
     /// <summary>Declares this step file's initial-state factory (a fresh state per example).</summary>
     public Steps State(ContextFactory factory, [CallerFilePath] string file = "") =>
@@ -223,6 +224,40 @@ public sealed class Steps
     {
         _parameterTypes = _parameterTypes.Add(
             new ParameterTypeInput(name, regexp, parse, format, SourceFile: file, SourceLine: line));
+        return this;
+    }
+
+    /// <summary>
+    /// Registers <paramref name="compare"/> as the project's comparator for
+    /// <paramref name="mediaType"/> — <c>image/png</c>, or a whole type, <c>image/*</c> (ADR 0023).
+    /// <para>
+    /// Varar compares no images itself. When an image follows a step in an oath, the step's handler
+    /// takes it as its last parameter (an <see cref="ImageReference"/>); when the step is a sensor,
+    /// the comparator for the image's media type is called with the image the oath points at and
+    /// whatever the sensor returned for it, untouched — a <see cref="Value"/>, or any object the
+    /// sensor wrapped with <see cref="Value.Opaque"/>. The comparator does all the reading, and
+    /// answers null when the two are the same image, or an <see cref="ImageMismatch"/> when they
+    /// are not. Throwing fails the step.
+    /// </para>
+    /// <para>
+    /// A media type has one comparator for the whole project, whichever step class registers it;
+    /// the exact type wins over the whole type.
+    /// </para>
+    /// <code>
+    /// s.Sensor("The chart looks like this:", (state, image) => Value.Of(Chart.Draw(state)));
+    /// s.Comparator("image/svg+xml", (expected, returned) =>
+    ///     File.ReadAllText(expected.Path) == ((VString)returned).Str
+    ///         ? null
+    ///         : new ImageMismatch("the files differ", new ImageContent("image/svg+xml", bytes)));
+    /// </code>
+    /// </summary>
+    public Steps Comparator(
+        string mediaType,
+        Comparator compare,
+        [CallerFilePath] string file = "",
+        [CallerLineNumber] int line = 0)
+    {
+        _comparators = _comparators.Add(new ComparatorRegistration(mediaType, compare, file, line));
         return this;
     }
 

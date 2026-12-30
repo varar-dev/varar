@@ -72,6 +72,8 @@ public final class Render {
     /** Renders one mismatched cell, slicing {@code source} for the expected value. */
     private static String renderCellFailure(int line, String source, Result.CellFailure cell) {
         String expected = source.substring(cell.from(), cell.to());
-        return "line " + line + ": expected \"" + expected + "\", got \"" + cell.actual() + "\"";
+        String difference =
+                cell.difference() == null ? "" : " (" + cell.difference().summary() + ")";
+        return "line " + line + ": expected \"" + expected + "\", got \"" + cell.actual() + "\"" + difference;
     }
 }

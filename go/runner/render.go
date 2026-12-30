@@ -13,19 +13,14 @@ func RenderFailure(failure core.StepFailure, _source, path string) string {
 	switch failure.Error.Kind {
 	case core.SECellMismatch:
 		lines := []string{fmt.Sprintf("Cell mismatch in %s:", path)}
-		var failing []core.CellDiff
-		for _, c := range failure.Error.Cells {
-			if !c.Ok {
-				failing = append(failing, c)
+		for _, cell := range failure.Error.Cells {
+			difference := ""
+			if cell.Difference != nil {
+				difference = " (" + cell.Difference.Summary + ")"
 			}
-		}
-		if len(failing) == 0 {
-			lines = append(lines, "  (no failing cells)")
-		}
-		for _, cell := range failing {
 			lines = append(lines, fmt.Sprintf(
-				"  line %d | column '%s' — expected: %q, actual: %q",
-				cell.Span.StartLine, cell.Column, cell.Expected, cell.Actual,
+				"  line %d | %s — expected: %q, actual: %q%s",
+				cell.Span.StartLine, cell.Label, cell.Expected.Text, cell.Actual.Text, difference,
 			))
 		}
 		return strings.Join(lines, "\n")

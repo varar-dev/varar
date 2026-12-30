@@ -42,7 +42,16 @@ public class RegistryCasesConformanceTests
             (_, _) => null,
             s["kind"].AsString() == "sensor" ? StepKind.Sensor : StepKind.Stimulus));
 
-        var failure = Record.Exception(() => Registry.Build(parameterTypes, steps, []));
+        // Absent in the cases that are not about comparators (ADR 0023).
+        var comparators = json is VMap map && map.Entries.TryGetValue("comparators", out var listed)
+            ? ((VList)listed).Items.Select(c => new ComparatorRegistration(
+                c["mediaType"].AsString(),
+                (_, _) => null,
+                c["sourceFile"].AsString(),
+                (int)c["sourceLine"].AsInt()))
+            : [];
+
+        var failure = Record.Exception(() => Registry.Build(parameterTypes, steps, [], comparators));
 
         if (json["error"] is VString expected)
         {

@@ -102,11 +102,37 @@ module Varar
           end
 
           paragraph, next_i = consume_paragraph(idx, lines, i, plugins)
-          blocks << paragraph
+          blocks << (image_of(idx, paragraph) || paragraph)
           i = next_i
         end
 
         blocks
+      end
+
+      # ADR 0023: a paragraph that is nothing but one image. The destination
+      # has no whitespace or parentheses (or sits in `<…>`); the optional title
+      # is in double or single quotes. A paragraph with anything else in it
+      # stays a paragraph.
+      IMAGE_RE = /\A!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)\z/
+
+      def image_of(idx, paragraph)
+        return nil unless paragraph.is_a?(Paragraph)
+
+        text = paragraph.text.strip
+        m = IMAGE_RE.match(text)
+        return nil if m.nil?
+
+        alt = m[1]
+        written = m[2]
+        bracketed = written.start_with?('<')
+        target = bracketed ? written[1...-1] : written
+        # `![` + alt + `](` come before the destination, so a search from there
+        # cannot land on the same text inside the alt. Offsets are UTF-16 units.
+        before = paragraph.text[0...paragraph.text.index(text)] + text[0...text.index(written, alt.length + 4)]
+        start = paragraph.span.start_offset + Offsets.utf16_len(before) + (bracketed ? 1 : 0)
+        Image.new(span: paragraph.span, alt: alt, target: target,
+                  target_span: Offsets.span_at(idx, start, start + Offsets.utf16_len(target)),
+                  title: m[3] || m[4])
       end
 
       def run_plugins(idx, lines, start_idx, plugins)

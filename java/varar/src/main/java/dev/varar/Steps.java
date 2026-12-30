@@ -1,5 +1,6 @@
 package dev.varar;
 
+import dev.varar.core.Comparators;
 import dev.varar.core.Execute;
 import dev.varar.core.Registry;
 import dev.varar.core.StepKind;
@@ -65,6 +66,7 @@ public final class Steps<C extends State> {
 
     private final List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
     private final List<Registry.StepDeclaration> steps = new ArrayList<>();
+    private final List<Comparators.Registration> comparators = new ArrayList<>();
     private Function<RunContext, ? extends State> stateFactory = run -> State.Empty.INSTANCE;
 
     /** stimulus handler with no captures: observe {@code state}, return new state. */
@@ -144,6 +146,16 @@ public final class Steps<C extends State> {
      * value a handler receives. Varargs (each capture group a separate argument), so
      * cucumber-expressions passes {@code groups[0]}, {@code groups[1]}, … directly.
      */
+    /**
+     * Compares the image an oath points at with what a sensor returned for it (ADR 0023).
+     * Answers empty when the two are the same image, an {@link ImageMismatch} when not. Throwing
+     * fails the step.
+     */
+    @FunctionalInterface
+    public interface ImageComparator {
+        Optional<ImageMismatch> compare(Image expected, Object returned) throws Exception;
+    }
+
     @FunctionalInterface
     public interface Parse<T> {
         T apply(String... captures);
@@ -264,8 +276,47 @@ public final class Steps<C extends State> {
      * The registry of what this {@code Steps} has collected so far, alone — as if it were
      * the project's only step class. Package-private: tests in this package only.
      */
+    /**
+     * Registers {@code compare} as the project's comparator for {@code mediaType} — {@code
+     * image/png}, or a whole type, {@code image/*} (ADR 0023).
+     *
+     * <p>Varar compares no images itself. When an image follows a sensor in an oath, the
+     * comparator for the image's media type is called with the image the oath points at and
+     * whatever the sensor returned for it, untouched; it does all the reading. A media type has
+     * one comparator for the whole project, whichever step file registers it; the exact type wins
+     * over the whole type.
+     */
+    public Steps<C> comparator(String mediaType, ImageComparator compare) {
+        StackWalker.StackFrame caller = authorFrame();
+        comparators.add(new Comparators.Registration(
+                mediaType,
+                (expected, returned) -> compare.compare(imageOf(expected), returned)
+                        .map(Steps::toCore)
+                        .orElse(null),
+                caller.getFileName(),
+                caller.getLineNumber()));
+        return this;
+    }
+
+    /** The image as a step and a comparator get it: what the core planned, in this API's type. */
+    static Image imageOf(Comparators.ImageReference image) {
+        return new Image(
+                image.target(), image.path(), image.mediaType(), image.alt(), Optional.ofNullable(image.title()));
+    }
+
+    private static Comparators.ImageMismatch toCore(ImageMismatch mismatch) {
+        return new Comparators.ImageMismatch(
+                mismatch.summary(),
+                toCore(mismatch.actual()),
+                mismatch.difference().map(Steps::toCore).orElse(null));
+    }
+
+    private static Comparators.ImageContent toCore(ImageContent content) {
+        return new Comparators.ImageContent(content.mediaType(), content.bytes());
+    }
+
     Registry registry() {
-        return Registry.build(parameterTypes, steps);
+        return Registry.build(parameterTypes, steps, comparators);
     }
 
     /** The registered state factory. Package-private: tests in this package only. */
@@ -288,7 +339,7 @@ public final class Steps<C extends State> {
     private static <C extends State> Bound bindCaptured(StepDefinitions<C> definitions) {
         Steps<C> steps = new Steps<>();
         definitions.register(steps);
-        return new Bound(steps.parameterTypes, steps.steps, steps.stateFactory);
+        return new Bound(steps.parameterTypes, steps.steps, steps.stateFactory, steps.comparators);
     }
 
     /**
@@ -302,11 +353,21 @@ public final class Steps<C extends State> {
     public record Bound(
             List<Registry.ParameterTypeDefinition> parameterTypes,
             List<Registry.StepDeclaration> steps,
-            Function<RunContext, ? extends State> stateFactory) {
+            Function<RunContext, ? extends State> stateFactory,
+            List<Comparators.Registration> comparators) {
 
         public Bound {
             parameterTypes = List.copyOf(parameterTypes);
             steps = List.copyOf(steps);
+            comparators = List.copyOf(comparators);
+        }
+
+        /** A step class that registers no comparator. */
+        public Bound(
+                List<Registry.ParameterTypeDefinition> parameterTypes,
+                List<Registry.StepDeclaration> steps,
+                Function<RunContext, ? extends State> stateFactory) {
+            this(parameterTypes, steps, stateFactory, List.of());
         }
 
         /**
@@ -315,7 +376,7 @@ public final class Steps<C extends State> {
          * project with several step classes goes through {@link #merge} instead.
          */
         public Registry registry() {
-            return Registry.build(parameterTypes, steps);
+            return Registry.build(parameterTypes, steps, comparators);
         }
     }
 
@@ -344,13 +405,15 @@ public final class Steps<C extends State> {
     public static Merged merge(List<Bound> bounds, String group) {
         List<Registry.ParameterTypeDefinition> parameterTypes = new ArrayList<>();
         List<Registry.StepDeclaration> steps = new ArrayList<>();
+        List<Comparators.Registration> comparators = new ArrayList<>();
         for (Bound bound : bounds) {
             parameterTypes.addAll(bound.parameterTypes());
             steps.addAll(bound.steps());
+            comparators.addAll(bound.comparators());
         }
         // Built before the state factories are keyed, so a class loaded twice reports its
         // duplicate steps rather than its (equally duplicated) source file.
-        Registry registry = Registry.build(parameterTypes, steps);
+        Registry registry = Registry.build(parameterTypes, steps, comparators);
 
         Map<String, Function<RunContext, ? extends State>> factoriesByFile = new HashMap<>();
         for (Bound bound : bounds) {
@@ -389,7 +452,7 @@ public final class Steps<C extends State> {
             if (run != null) run.failure = failure;
             return close(state);
         };
-        return new Merged(registry, new Execute.StateContexts(create, release));
+        return new Merged(registry, new Execute.StateContexts(create, release, Steps::imageOf));
     }
 
     /**

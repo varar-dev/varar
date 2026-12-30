@@ -55,6 +55,8 @@ public static class ConformanceFixtures
             ["34-tagged-empty-oath"] = Corpus.B34.TotalSteps.Register,
             ["35-soft-line-breaks"] = Corpus.B35.CoachSteps.Register,
             ["36-example-without-sensor"] = Corpus.B36.TotalSteps.Register,
+            ["37-image-comparison"] = Corpus.B37.ShapesSteps.Register,
+            ["38-comparator-wildcard"] = Corpus.B38.ShapesSteps.Register,
         };
 
     /// <summary>
@@ -179,6 +181,8 @@ public static class ConformanceFixtures
             ["34-tagged-empty-oath"] = One(Corpus.B34.TotalSteps.State),
             ["35-soft-line-breaks"] = One(Corpus.B35.CoachSteps.State),
             ["36-example-without-sensor"] = One(Corpus.B36.TotalSteps.State),
+            ["37-image-comparison"] = One(Corpus.B37.ShapesSteps.State),
+            ["38-comparator-wildcard"] = One(Corpus.B38.ShapesSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>

@@ -36,6 +36,18 @@ module Varar
       def kind = 'fence'
     end
 
+    # A paragraph that is nothing but one image (ADR 0023): the slot of the
+    # step before it. +target+ is the destination as written, without `<…>`;
+    # +target_span+ is where it sits in the source. +title+ is nil when the
+    # image has none.
+    Image = Data.define(:span, :alt, :target, :target_span, :title) do
+      def initialize(span:, alt:, target:, target_span:, title: nil)
+        super
+      end
+
+      def kind = 'image'
+    end
+
     ThematicBreak = Data.define(:span) do
       def kind = 'thematic_break'
     end

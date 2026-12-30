@@ -19,6 +19,7 @@ from varar_core.ast import (
     Example,
     Fence,
     Heading,
+    Image,
     Table,
     TagComment,
     TagTarget,
@@ -59,7 +60,7 @@ def structure(
     if idx is None:
         idx = index(source)
     examples: list[Example] = []
-    orphan_attachments: list[Table | Fence] = []
+    orphan_attachments: list[Table | Fence | Image] = []
     headings: list[Heading] = []
     # (level, text, tags) — a section's own tags, inherited by its subsections.
     scope_stack: list[tuple[int, str, tuple[str, ...]]] = []
@@ -89,7 +90,7 @@ def structure(
         kind = block.kind
 
         # A tag comment followed by a table, a fence or a `---` tags nothing.
-        if kind in ("table", "fence", "thematic_break"):
+        if kind in ("table", "fence", "image", "thematic_break"):
             settle("nothing")
 
         if kind == "comment":
@@ -131,7 +132,7 @@ def structure(
             attachment_open = True
             delimiter_pending = False
 
-        elif kind in ("table", "fence"):
+        elif kind in ("table", "fence", "image"):
             if attachment_open and last_example_idx >= 0:
                 prev = examples[last_example_idx]
                 new_span = span_at(

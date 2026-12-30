@@ -24,14 +24,14 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
 use libtest_mimic::{Arguments, Completion, Failed, Trial};
 use varar_core::diagnostics::{DiagnosticLevels, Severity};
 use varar_core::drift::{self, prune_baselines, reconcile_drift};
-use varar_core::failure::to_example_failures;
+use varar_core::failure::{produced_files, to_example_failures};
 use varar_core::parse::parse;
 use varar_core::plan::ExecutionPlan;
 use varar_core::reference::{OathWorkspace, build_workspace};
@@ -114,6 +114,9 @@ pub fn run_one<M>(
 struct Planning {
     workspace: Arc<OathWorkspace>,
     levels: DiagnosticLevels,
+    /// Where an image block's file is (ADR 0023): the project's comparator
+    /// opens it, so it gets the path from here.
+    root: PathBuf,
 }
 
 /// One oath's plan, as a test thread made it, with what it was made from.
@@ -177,7 +180,7 @@ fn cached_run<M>(
         execution
     });
     let context_factory = move |file: &str, run: &RunContext| context.create(file, run);
-    run_example_in_group(&execution, &context_factory, index, group)
+    run_example_in_group(&execution, &context_factory, index, group, Some(&planning.root))
 }
 
 /// The failing trial each error-severity plan diagnostic becomes (ADR 0016), as
@@ -304,6 +307,7 @@ fn trials_recording<M>(
     let planning = Arc::new(Planning {
         workspace: Arc::clone(&workspace),
         levels: config.diagnostics.clone(),
+        root: root.to_path_buf(),
     });
 
     // Every oath is planned before any trial is made, so the group selects
@@ -421,6 +425,9 @@ fn trials_recording<M>(
                 };
                 if let Ok(mut results) = recorder.lock() {
                     results.record(&path, &src, recorded, &referenced);
+                    if let Err(failure) = &outcome {
+                        results.produce(produced_files(failure));
+                    }
                 }
                 outcome.map_err(|failure| Failed::from(render_failure(&failure, &src, &path)))
             }));

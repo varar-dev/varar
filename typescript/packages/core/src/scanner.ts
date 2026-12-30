@@ -71,7 +71,7 @@ export function scan(
       continue
     }
     const { paragraph, next } = consumeParagraph(source, lineStarts, lines, i)
-    blocks.push(paragraph)
+    blocks.push(imageOf(lineStarts, paragraph) ?? paragraph)
     i = next
   }
   return blocks
@@ -233,6 +233,37 @@ function consumeParagraph(
       segmentMap: [{ textOffset: 0, sourceOffset: startOffset }],
     },
     next: endIdx + 1,
+  }
+}
+
+// ADR 0023: a paragraph that is nothing but one image. The destination has no
+// whitespace or parentheses (or sits in `<…>`); the optional title is in double
+// or single quotes. A paragraph with anything else in it stays a paragraph.
+const IMAGE_RE = /^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$/
+
+function imageOf(lineStarts: LineIndex, paragraph: Block): Block | undefined {
+  if (paragraph.kind !== 'paragraph') return undefined
+  const text = paragraph.text.trim()
+  const m = IMAGE_RE.exec(text)
+  if (!m) return undefined
+  const written = m[2] ?? ''
+  const target = written.startsWith('<') ? written.slice(1, -1) : written
+  // `![` + alt + `](` come before the destination, so a search from there
+  // cannot land on the same text inside the alt.
+  const alt = m[1] ?? ''
+  const start =
+    paragraph.span.startOffset +
+    paragraph.text.indexOf(text) +
+    text.indexOf(written, alt.length + 4)
+  const targetStart = written.startsWith('<') ? start + 1 : start
+  const title = m[3] ?? m[4]
+  return {
+    kind: 'image',
+    span: paragraph.span,
+    alt,
+    target,
+    targetSpan: spanAt(lineStarts, targetStart, targetStart + target.length),
+    ...(title !== undefined ? { title } : {}),
   }
 }
 

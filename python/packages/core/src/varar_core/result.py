@@ -19,6 +19,21 @@ class CellFailure:
     from_: int  # 'from' is a Python keyword — serialised as 'from' in JSON
     to: int
     actual: str
+    # Set when the actual side is a file (ADR 0023): ``actual`` is then its
+    # path, relative to the directory the oath path is relative to.
+    media_type: str | None = None
+    # How the two sides differ.
+    difference: CellDifference | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class CellDifference:
+    """How a cell's two sides differ: in words, and optionally as a file (a
+    picture of the difference between two images)."""
+
+    summary: str
+    path: str | None = None
+    media_type: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,7 +133,17 @@ def to_wire(results: OathResults) -> dict:
     """
 
     def cell(c: CellFailure) -> dict:
-        return {"from": c.from_, "to": c.to, "actual": c.actual}
+        out: dict = {"from": c.from_, "to": c.to, "actual": c.actual}
+        if c.media_type is not None:
+            out["mediaType"] = c.media_type
+        if c.difference is not None:
+            difference: dict = {"summary": c.difference.summary}
+            if c.difference.path is not None:
+                difference["path"] = c.difference.path
+            if c.difference.media_type is not None:
+                difference["mediaType"] = c.difference.media_type
+            out["difference"] = difference
+        return out
 
     def failure(f: ExampleFailure) -> dict:
         out: dict = {"line": f.line, "message": f.message, "stack": f.stack}

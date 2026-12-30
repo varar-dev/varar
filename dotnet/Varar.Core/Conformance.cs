@@ -14,13 +14,30 @@ public static class Conformance
     /// plus its parameter-type names (in source order, from the compiled expression), and the
     /// custom parameter types as <c>{name, regexp}</c>. Port of <c>toRegistryArtifact</c>.
     /// </summary>
-    public static Value ToRegistryArtifact(Registry registry) => Map(
-        ("steps", Value.List(registry.Steps.Select(step => Map(
-            ("expression", Value.Of(step.Expression)),
-            ("parameterTypeNames", Value.List(step.Compiled.ParameterTypes.Select(p => Value.Of(p.Name)))))))),
-        ("parameterTypes", Value.List(registry.CustomParameterTypes.Select(custom => Map(
-            ("name", Value.Of(custom.Name)),
-            ("regexp", Value.Of(custom.Regexp)))))));
+    public static Value ToRegistryArtifact(Registry registry)
+    {
+        var entries = new List<KeyValuePair<string, Value>>
+        {
+            new("steps", Value.List(registry.Steps.Select(step => Map(
+                ("expression", Value.Of(step.Expression)),
+                ("parameterTypeNames", Value.List(step.Compiled.ParameterTypes.Select(p => Value.Of(p.Name)))))))),
+            new("parameterTypes", Value.List(registry.CustomParameterTypes.Select(custom => Map(
+                ("name", Value.Of(custom.Name)),
+                ("regexp", Value.Of(custom.Regexp)))))),
+        };
+
+        // The media types a comparator is registered for (ADR 0023), sorted. Absent when the
+        // bundle registers none.
+        if (!registry.Comparators.IsEmpty)
+        {
+            entries.Add(new("comparators", Value.List(registry.Comparators
+                .Select(c => c.MediaType)
+                .Order(StringComparer.Ordinal)
+                .Select(Value.Of))));
+        }
+
+        return Value.Map(entries);
+    }
 
     /// <summary>
     /// Projects an <see cref="ExecutionPlan"/> to the <c>plan.json</c> shape: per example the name,
@@ -50,12 +67,15 @@ public static class Conformance
     /// first line. Unlike a step's <c>thrown</c>, the message IS pinned: it is how the trace tells
     /// which release failed.
     /// </summary>
-    public static Value ToTraceArtifact(ExecutionPlan plan, ExampleContexts contexts)
+    public static Value ToTraceArtifact(
+        ExecutionPlan plan,
+        ExampleContexts contexts,
+        Func<string, string>? resolveImage = null)
     {
         var traceExamples = plan.Examples.Select(ex =>
         {
             var observations = new List<StepObservation>();
-            var failure = Execute.RunExample(plan, ex, contexts, observations);
+            var failure = Execute.RunExample(plan, ex, contexts, observations, resolveImage);
             var outcome = failure is null ? "pass" : "fail";
 
             var steps = ex.Steps.Select((step, i) =>
@@ -122,11 +142,11 @@ public static class Conformance
             case CellMismatchError cm:
                 entries.Add(new("kind", Value.Of("cell-mismatch")));
                 entries.Add(new("message", Value.Of(cm.Message)));
-                entries.Add(new("cells", Value.List(cm.Cells.Where(c => !c.Ok).Select(c => Map(
-                    ("column", Value.Of(c.Column)),
-                    ("expected", Value.Of(c.Expected)),
-                    ("actual", Value.Of(c.Actual)),
-                    ("span", SpanValue(c.Span)))))));
+                entries.Add(new("cells", Value.List(cm.Cells.Select(FailureCellValue))));
+                break;
+            case ComparatorError ce:
+                entries.Add(new("kind", Value.Of("comparator")));
+                entries.Add(new("message", Value.Of(ce.Message)));
                 break;
             case ReturnShapeError rs:
                 entries.Add(new("kind", Value.Of("return-shape")));
@@ -139,6 +159,87 @@ public static class Conformance
             default:
                 entries.Add(new("kind", Value.Of("thrown")));
                 break;
+        }
+
+        return Value.Map(entries);
+    }
+
+    // A mismatched cell, with what the run result adds for an image (ADR 0023): the media type when
+    // the actual side is a file, and how the two sides differ.
+    private static Value FailureCellValue(CellMismatch cell)
+    {
+        var entries = new List<KeyValuePair<string, Value>>
+        {
+            new("label", Value.Of(cell.Label)),
+            new("expected", Value.Of(cell.Expected.Text)),
+            new("actual", Value.Of(cell.Actual.Text)),
+            new("span", SpanValue(cell.Span)),
+        };
+        var wire = Failures.CellFailureOf(cell);
+        if (wire.MediaType is not null)
+        {
+            entries.Add(new("mediaType", Value.Of(wire.MediaType)));
+        }
+
+        if (wire.Difference is { } difference)
+        {
+            var parts = new List<KeyValuePair<string, Value>> { new("summary", Value.Of(difference.Summary)) };
+            if (difference.Path is not null)
+            {
+                parts.Add(new("path", Value.Of(difference.Path)));
+            }
+
+            if (difference.MediaType is not null)
+            {
+                parts.Add(new("mediaType", Value.Of(difference.MediaType)));
+            }
+
+            entries.Add(new("difference", Value.Map(parts)));
+        }
+
+        return Value.Map(entries);
+    }
+
+    // The planned image without its comparator, which is a function.
+    private static Value PlannedImageValue(PlannedImage image)
+    {
+        var entries = new List<KeyValuePair<string, Value>>
+        {
+            new("target", Value.Of(image.Target)),
+            new("alt", Value.Of(image.Alt)),
+            new("span", SpanValue(image.Span)),
+        };
+        if (image.Path is not null)
+        {
+            entries.Add(new("path", Value.Of(image.Path)));
+        }
+
+        if (image.MediaType is not null)
+        {
+            entries.Add(new("mediaType", Value.Of(image.MediaType)));
+        }
+
+        if (image.Title is not null)
+        {
+            entries.Add(new("title", Value.Of(image.Title)));
+        }
+
+        return Value.Map(entries);
+    }
+
+    private static Value ImageValue(Image image)
+    {
+        var entries = new List<KeyValuePair<string, Value>>
+        {
+            new("kind", Value.Of(image.Kind)),
+            new("span", SpanValue(image.Span)),
+            new("alt", Value.Of(image.Alt)),
+            new("target", Value.Of(image.Target)),
+            new("targetSpan", SpanValue(image.TargetSpan)),
+        };
+        if (image.Title is not null)
+        {
+            entries.Add(new("title", Value.Of(image.Title)));
         }
 
         return Value.Map(entries);
@@ -199,6 +300,11 @@ public static class Conformance
                 ("content", Value.Of(step.DocString.Content)),
                 ("contentType", Value.Of(step.DocString.ContentType)),
                 ("span", SpanValue(step.DocString.Span)))));
+        }
+
+        if (step.Image is not null)
+        {
+            entries.Add(new("image", PlannedImageValue(step.Image)));
         }
 
         return Value.Map(entries);
@@ -273,6 +379,7 @@ public static class Conformance
             ("body", Value.Of(f.Body)),
             ("bodySpan", SpanValue(f.BodySpan)),
             ("span", SpanValue(f.Span))),
+        Image image => ImageValue(image),
         ThematicBreak tb => Map(
             ("kind", Value.Of(tb.Kind)),
             ("span", SpanValue(tb.Span))),

@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from varar_core.cell_diff import FileContent
+from varar_core.failure import produced_files
 from varar_core.hash import hash_source
 from varar_core.result import (
     RESULTS_VERSION,
@@ -73,6 +75,16 @@ class ResultsCollector:
         # 0016), as path -> source. Their hashes go in the payload so a consumer
         # can tell a stale failure from a live one.
         self._documents: dict[str, dict[str, str]] = {}
+        # The files failures produced (ADR 0023): each mismatched image as the
+        # sensor returned it, and a picture of the difference. By path, so a
+        # later failure at the same place replaces an earlier one.
+        self._produced: dict[str, FileContent] = {}
+
+    def produce(self, error: object) -> None:
+        """Keep the files *error* produced, to be written with the results. The
+        run result names them by path, so they are written beside it."""
+        for file in produced_files(error):
+            self._produced[file.path] = file
 
     def record(
         self,
@@ -101,4 +113,8 @@ class ResultsCollector:
                 group=self._group,
             )
             written.append(write_oath_results(root, results))
+        for file in self._produced.values():
+            out = root / file.path
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(file.bytes)
         return written

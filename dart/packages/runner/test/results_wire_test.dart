@@ -3,6 +3,7 @@
 // see conformance/run-results/README.md for what that pins.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:varar_core/varar_core.dart';
@@ -86,6 +87,57 @@ const wireResults = OathResults(
     ),
     // The run picked a group this example is not in (ADR 0020).
     ExampleResult.skipped(name: 'Lea borrowed *Persuasion*', lines: [31, 32]),
+    // An image that differs (ADR 0023): the cell's actual side is a file the
+    // run produced, and so is the picture of the difference.
+    ExampleResult(
+      name: 'The reading room looks like this',
+      passed: false,
+      lines: [35, 37],
+      failure: ExampleFailure(
+        line: 35,
+        message:
+            'image: expected varar/images/reading-room.png but was '
+            '.varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)',
+        stack: '<stack>',
+        cells: [
+          CellFailure(
+            from: 120,
+            to: 162,
+            actual: '.varar/artifacts/varar/library.md/37-actual.png',
+            mediaType: 'image/png',
+            difference: CellDifference(
+              summary: '128 of 4480 pixels differ',
+              path: '.varar/artifacts/varar/library.md/37-difference.png',
+              mediaType: 'image/png',
+            ),
+          ),
+        ],
+        anchor: (120, 162),
+      ),
+    ),
+    // A difference in words alone.
+    ExampleResult(
+      name: 'The floor plan looks like this',
+      passed: false,
+      lines: [41, 43],
+      failure: ExampleFailure(
+        line: 41,
+        message:
+            'image: expected varar/images/floor-plan.svg but was '
+            '.varar/artifacts/varar/library.md/43-actual.svg (the files differ)',
+        stack: '<stack>',
+        cells: [
+          CellFailure(
+            from: 200,
+            to: 240,
+            actual: '.varar/artifacts/varar/library.md/43-actual.svg',
+            mediaType: 'image/svg+xml',
+            difference: CellDifference(summary: 'the files differ'),
+          ),
+        ],
+        anchor: (200, 240),
+      ),
+    ),
   ],
 );
 
@@ -144,5 +196,62 @@ void main() {
     File(resultFilePath(root.path, 'varar/a.md')).deleteSync();
     collector.flush(root.path);
     expect(File(resultFilePath(root.path, 'varar/a.md')).existsSync(), isFalse);
+  });
+
+  test('a collector writes the files a failure produced, under the project root', () {
+    const span = Span(
+      startOffset: 0,
+      endOffset: 9,
+      startLine: 9,
+      startCol: 1,
+      endLine: 9,
+      endCol: 10,
+    );
+    final mismatch = imageMismatch(
+      ImageMismatch(
+        'differs',
+        ImageContent('image/svg+xml', Uint8List.fromList([60, 62])),
+        difference: ImageContent('image/png', Uint8List.fromList([1, 2, 3])),
+      ),
+      const ImageReference(
+        target: 'chart.svg',
+        path: '/abs/varar/chart.svg',
+        mediaType: 'image/svg+xml',
+        alt: 'a chart',
+      ),
+      'varar/chart.svg',
+      span,
+      'varar/chart.md',
+    );
+    final error = CellMismatchError([mismatch]);
+    expect(
+      error.message,
+      'image: expected chart.svg but was .varar/artifacts/varar/chart.md/9-actual.svg (differs)',
+    );
+    final cell = cellFailure(mismatch);
+    expect(cell.toJson(), {
+      'from': 0,
+      'to': 9,
+      'actual': '.varar/artifacts/varar/chart.md/9-actual.svg',
+      'mediaType': 'image/svg+xml',
+      'difference': {
+        'summary': 'differs',
+        'path': '.varar/artifacts/varar/chart.md/9-difference.png',
+        'mediaType': 'image/png',
+      },
+    });
+    ResultsCollector()
+      ..produce(error)
+      ..flush(root.path);
+    final dir = [
+      root.path,
+      '.varar',
+      'artifacts',
+      'varar',
+      'chart.md',
+    ].join(Platform.pathSeparator);
+    expect(File('$dir${Platform.pathSeparator}9-actual.svg').readAsBytesSync(), [60, 62]);
+    expect(File('$dir${Platform.pathSeparator}9-difference.png').readAsBytesSync(), [1, 2, 3]);
+    expect(imageResolver(root.path)('varar/chart.svg'), endsWith('chart.svg'));
   });
 }

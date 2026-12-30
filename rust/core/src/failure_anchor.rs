@@ -10,7 +10,7 @@ use crate::span::Span;
 /// the `fallback`.
 pub(crate) fn anchor(error: &StepError, fallback: Span) -> Span {
     match error {
-        StepError::CellMismatch(cells) => cells.iter().find(|c| !c.ok).map_or(fallback, |c| c.span),
+        StepError::CellMismatch(cells) => cells.first().map_or(fallback, |c| c.span),
         _ => fallback,
     }
 }

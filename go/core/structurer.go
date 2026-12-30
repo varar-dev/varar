@@ -101,7 +101,7 @@ func structure(path string, idx *sourceIndex, blocks []Block) Doc {
 	for _, block := range blocks {
 		// A tag comment followed by a table, a fence or a `---` tags nothing.
 		switch block.(type) {
-		case Table, Fence, ThematicBreak:
+		case Table, Fence, Image, ThematicBreak:
 			settle(TagTargetNothing, -1)
 		}
 		switch b := block.(type) {
@@ -146,7 +146,7 @@ func structure(path string, idx *sourceIndex, blocks []Block) Doc {
 			lastExampleIdx = len(examples) - 1
 			attachmentOpen = true
 			delimiterPending = false
-		case Table, Fence:
+		case Table, Fence, Image:
 			target := -1
 			if attachmentOpen {
 				target = lastExampleIdx

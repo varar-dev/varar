@@ -56,10 +56,27 @@ module Varar
       def failing_cells(error)
         return nil unless error.is_a?(CellMismatchError)
 
-        failing = error.cells.reject(&:ok).map do |c|
-          CellFailure.new(from: c.span.start_offset, to: c.span.end_offset, actual: c.actual)
-        end
+        failing = error.cells.map { |c| cell_failure(c) }
         failing.empty? ? nil : failing
+      end
+
+      def cell_failure(cell)
+        difference = cell.difference && CellDifference.new(
+          summary: cell.difference.summary,
+          path: cell.difference.file&.path,
+          media_type: cell.difference.file&.media_type
+        )
+        CellFailure.new(from: cell.span.start_offset, to: cell.span.end_offset, actual: cell.actual.text,
+                        media_type: cell.actual_file&.media_type, difference: difference)
+      end
+
+      # The files a failure produced (ADR 0023): each mismatched image's actual
+      # side, and the picture of its difference when there is one. The shell
+      # writes them, relative to the project.
+      def produced_files(error)
+        return [] unless error.is_a?(CellMismatchError)
+
+        error.cells.flat_map { |c| [c.actual_file, c.difference&.file].compact }
       end
 
       # Display-only: the message plus Ruby's own backtrace. Runtime-shaped by

@@ -21,6 +21,16 @@ public sealed class Results(string? group = null)
     private readonly Dictionary<string, Dictionary<string, string>> documents =
         new(StringComparer.Ordinal);
 
+    // The files failures produced (ADR 0023): each mismatched image as the sensor returned it, and
+    // a picture of the difference.
+    private readonly List<FileContent> produced = [];
+
+    /// <summary>
+    /// Keeps the files a failure produced, to be written with the results: the run result names
+    /// them by path, so they are written beside it.
+    /// </summary>
+    public void Produce(Exception? error) => produced.AddRange(Failures.ProducedFiles(error));
+
     /// <summary>
     /// <c>&lt;root&gt;/.varar/&lt;oathPath&gt;.json</c> — the file the LSP watches. A run that picked a
     /// group (ADR 0020) writes under <c>.varar/&lt;group&gt;/</c> instead, so it never overwrites the
@@ -106,6 +116,14 @@ public sealed class Results(string? group = null)
                     group));
         }
 
+        foreach (var file in produced)
+        {
+            var out_ = Path.Combine(root, file.Path.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(out_)!);
+            File.WriteAllBytes(out_, [.. file.Bytes]);
+        }
+
+        produced.Clear();
         examples.Clear();
         documents.Clear();
     }

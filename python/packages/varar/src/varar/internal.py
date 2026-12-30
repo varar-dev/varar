@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from re import Pattern
 from typing import Any, Callable, Optional
 
+from varar_core.comparator import Comparator, ComparatorRegistration
 from varar_core.registry import ParameterTypeDefinition, Registry, StepDefinition
 from varar_core.registry import build_registry as _core_build_registry
 from varar_core.release import ExampleScope
@@ -22,6 +23,7 @@ _steps: list[dict[str, Any]] = []
 # One factory per step-file; keyed by the FACTORY's __code__.co_filename
 _context_factories_by_file: dict[str, Callable[..., Any]] = {}
 _custom_types: list[dict[str, Any]] = []
+_comparators: list[ComparatorRegistration] = []
 
 
 # ---------------------------------------------------------------------------
@@ -119,6 +121,36 @@ def steps(
     return param, _make_decorator("stimulus"), _make_decorator("sensor")
 
 
+def comparator(media_type: str) -> Callable[[Comparator], Comparator]:
+    """Register the decorated function as the project's comparator for
+    *media_type* — ``image/png``, or a whole type, ``image/*`` (ADR 0023).
+
+    Varar compares no images itself. When an image follows a sensor in an
+    oath, the comparator for the image's media type is called with the image
+    the oath points at (an ``ImageReference``: ``target``, ``path``,
+    ``media_type``, ``alt``, ``title``) and whatever the sensor returned,
+    untouched. It does all the reading, and answers ``None`` when the two are
+    the same image, or an ``ImageMismatch`` when they are not. It may be
+    ``async def``.
+
+    A media type has one comparator for the whole project; the exact type wins
+    over the whole type.
+    """
+
+    def decorator(fn: Comparator) -> Comparator:
+        _comparators.append(
+            ComparatorRegistration(
+                media_type=media_type,
+                compare=fn,
+                source_file=fn.__code__.co_filename,
+                source_line=fn.__code__.co_firstlineno,
+            )
+        )
+        return fn
+
+    return decorator
+
+
 @dataclass(frozen=True, slots=True)
 class StateContexts:
     """The two context ports the core's ``execute_plan`` calls (ADR 0021):
@@ -199,15 +231,17 @@ def build_registry() -> Registry:
             )
             for e in _steps
         ],
+        list(_comparators),
     )
 
 
 def _reset_builder() -> None:
     """Clear all accumulated state.  Use in tests between isolated scenarios."""
-    global _steps, _custom_types
+    global _steps, _custom_types, _comparators
     _steps = []
     _context_factories_by_file.clear()
     _custom_types = []
+    _comparators = []
 
 
 def _custom_parameter_types() -> list[dict[str, str]]:

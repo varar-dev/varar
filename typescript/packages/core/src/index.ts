@@ -7,6 +7,7 @@ export type {
   Example,
   Fence,
   Heading,
+  Image,
   ListItem,
   Paragraph,
   Row,
@@ -14,7 +15,7 @@ export type {
   Table,
   ThematicBreak,
 } from './ast.ts'
-export type { CellDiff, RowCheck } from './cell-diff.ts'
+export type { CellMismatch, Difference, FileContent, RowCheck, Side } from './cell-diff.ts'
 export {
   CellMismatchError,
   compareRow,
@@ -22,6 +23,15 @@ export {
   isCellMismatchError,
   ReturnShapeError,
 } from './cell-diff.ts'
+export type {
+  Comparator,
+  ComparatorRegistration,
+  ImageContent,
+  ImageFile,
+  ImageMismatch,
+  ImageReference,
+} from './comparator.ts'
+export { ComparatorError, IMAGE_LABEL } from './comparator.ts'
 export type {
   BundleArtifacts,
   DocArtifact,
@@ -56,7 +66,7 @@ export {
   driftDetected,
   nearMiss,
 } from './diagnostics.ts'
-export { compareDocString, DOC_STRING_COLUMN } from './doc-string-diff.ts'
+export { compareDocString, DOC_STRING_LABEL } from './doc-string-diff.ts'
 export type { Drift, LockFile, NewExample, OathBaseline } from './drift.ts'
 export {
   deriveOathBaseline,
@@ -99,7 +109,7 @@ export {
   renderExpression,
   renderExpressionForSite,
 } from './expression-segments.ts'
-export { toExampleFailures, toFailure } from './failure.ts'
+export { producedFiles, toExampleFailures, toFailure } from './failure.ts'
 export { hashSource } from './hash.ts'
 export type { AmbiguityCollision, Hit, ResolvedSteps } from './matcher.ts'
 export { findHits, resolveHits } from './matcher.ts'
@@ -107,7 +117,7 @@ export type { NearMiss, NearMissFix } from './near-miss.ts'
 export { findNearMisses } from './near-miss.ts'
 export { compareParams } from './param-diff.ts'
 export { parse } from './parse.ts'
-export type { ExecutionPlan, PlannedExample, PlannedStep } from './plan.ts'
+export type { ExecutionPlan, PlannedExample, PlannedImage, PlannedStep } from './plan.ts'
 export { deriveExampleKey, plan } from './plan.ts'
 export type { BaselineStore, Reporter, TestSink } from './ports.ts'
 export {

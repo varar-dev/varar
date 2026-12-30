@@ -98,8 +98,8 @@ public static partial class Structurer
 
         foreach (var block in blocks)
         {
-            // A tag comment followed by a table, a fence or a `---` tags nothing.
-            if (block is Table or Fence or ThematicBreak)
+            // A tag comment followed by a table, a fence, an image or a `---` tags nothing.
+            if (block is Table or Fence or Image or ThematicBreak)
             {
                 Settle("nothing");
             }
@@ -163,6 +163,7 @@ public static partial class Structurer
 
                 case Table:
                 case Fence:
+                case Image:
                     if (attachmentOpen && lastExampleIdx >= 0)
                     {
                         var prev = examples[lastExampleIdx];

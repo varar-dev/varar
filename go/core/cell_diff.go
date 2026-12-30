@@ -9,25 +9,73 @@ import (
 
 // Table row/cell comparison — port of cell-diff.ts / cell_diff.rs.
 
-// CellDiff is the verdict for one comparison of one CELL — the atomic value a
-// sensor checks against the document (a table cell, a header-bound row's cell,
-// or a value captured from a paragraph). Expected vs actual, plus raw
-// values and whether a parameter-type format produced actual.
-type CellDiff struct {
-	Column        string
-	Span          Span
-	Expected      string
-	Actual        string
-	Ok            bool
-	ExpectedValue *Value
-	ActualValue   *Value
-	Formatted     bool
+// Side is one side of a mismatched cell: the value that was compared, and
+// that value in the oath's notation.
+//
+// Value is a Value for an expression parameter, a string for a cell compared
+// as text, and a file for an image. Fallback is set when Text is only a
+// rendering of last resort: an adapter then shows the values rather than the
+// text.
+type Side struct {
+	Value    any
+	Text     string
+	Fallback bool
 }
 
-// newCellDiff is the five-component form (row/table paths): raw values nil, not
-// formatted.
-func newCellDiff(column string, span Span, expected, actual string, ok bool) CellDiff {
-	return CellDiff{Column: column, Span: span, Expected: expected, Actual: actual, Ok: ok}
+// FileContent is a file the run produces: where it goes, relative to the
+// project, what it is, and its bytes. The shell writes it (ADR 0023).
+type FileContent struct {
+	Path      string
+	MediaType string
+	Bytes     []byte
+}
+
+// Difference is how a cell's two sides differ: in words, and optionally as a
+// file (a picture of the difference between two images).
+type Difference struct {
+	Summary string
+	File    *FileContent
+}
+
+// CellMismatch is one CELL whose two sides differ — the atomic value a sensor
+// checks against the document. A cell is a table cell, a header-bound row's
+// cell, a value captured from a paragraph by an expression parameter, a doc
+// string or an image; all land here. Label names the cell (a header cell's
+// text, "cell N" for an inline capture, "doc string", "image").
+type CellMismatch struct {
+	Label      string
+	Span       Span
+	Expected   Side
+	Actual     Side
+	Difference *Difference
+}
+
+// textMismatch is a cell compared as text: the text is the value.
+func textMismatch(label string, span Span, expected, actual string) CellMismatch {
+	return CellMismatch{
+		Label:    label,
+		Span:     span,
+		Expected: Side{Value: expected, Text: expected},
+		Actual:   Side{Value: actual, Text: actual},
+	}
+}
+
+// Message is the cell as a failure words it: its label, its two texts, and how
+// they differ when the cell says.
+func (c CellMismatch) Message() string {
+	message := fmt.Sprintf("%s: expected %s but was %s", c.Label, c.Expected.Text, c.Actual.Text)
+	if c.Difference != nil {
+		message += " (" + c.Difference.Summary + ")"
+	}
+	return message
+}
+
+// ActualFile is the file the actual side is, when it is one (ADR 0023).
+func (c CellMismatch) ActualFile() *FileContent {
+	if file, ok := c.Actual.Value.(FileContent); ok {
+		return &file
+	}
+	return nil
 }
 
 // RowCheck is one checked column of one header-bound row.
@@ -79,7 +127,7 @@ func formatFloat(d float64) string {
 // columns present on returned are checked; a non-map/nil return checks nothing.
 // A key that is no column, or a map with no column at all, is a SEReturnShape
 // error (#114).
-func compareRow(returned *Value, checks []RowCheck) ([]CellDiff, *StepError) {
+func compareRow(returned *Value, checks []RowCheck) ([]CellMismatch, *StepError) {
 	if returned == nil || returned.Kind != KindMap {
 		return nil, nil
 	}
@@ -91,14 +139,16 @@ func compareRow(returned *Value, checks []RowCheck) ([]CellDiff, *StepError) {
 	if err := checkRecordColumns(obj, columns, ""); err != nil {
 		return nil, err
 	}
-	var diffs []CellDiff
+	var diffs []CellMismatch
 	for _, check := range checks {
 		value, ok := obj[check.Column]
 		if !ok {
 			continue
 		}
 		actual := renderCellValue(value)
-		diffs = append(diffs, newCellDiff(check.Column, check.Span, check.Value, actual, actual == check.Value))
+		if actual != check.Value {
+			diffs = append(diffs, textMismatch(check.Column, check.Span, check.Value, actual))
+		}
 	}
 	return diffs, nil
 }
@@ -135,7 +185,7 @@ func checkRecordColumns(record map[string]Value, columns []string, where string)
 // such as a "why" column, that no step echoes back (#114). nil checks nothing;
 // type/shape problems return a SEReturnShape error, including a map key that is
 // no column and a map with no column at all.
-func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
+func compareTable(returned *Value, input Table) ([]CellMismatch, *StepError) {
 	if returned == nil {
 		return nil, nil
 	}
@@ -165,7 +215,7 @@ func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
 		return nil, &err
 	}
 
-	var diffs []CellDiff
+	var diffs []CellMismatch
 	for i := range dataRows {
 		dataRow := dataRows[i]
 		ret := rows[i]
@@ -200,7 +250,9 @@ func compareTable(returned *Value, input Table) ([]CellDiff, *StepError) {
 			if j < len(dataRow.CellSpans) {
 				span = dataRow.CellSpans[j]
 			}
-			diffs = append(diffs, newCellDiff(column, span, expected, actual, actual == expected))
+			if actual != expected {
+				diffs = append(diffs, textMismatch(column, span, expected, actual))
+			}
 		}
 	}
 	return diffs, nil

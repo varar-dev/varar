@@ -144,6 +144,7 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
       const baseline = lock?.oaths[oathPath] ?? null
       return generateVirtualModule({
         oathPath,
+        root: cwd,
         ...(group !== undefined && selector !== undefined
           ? {
               group,
@@ -170,6 +171,9 @@ export function vararVitestPlugin(options: VararVitestPluginOptions = {}): Plugi
 
 export type GenerateInput = {
   readonly oathPath: string
+  // The project directory `oathPath` is relative to: where the runtime finds
+  // an image block's file and writes a comparison's artifacts (ADR 0023).
+  readonly root?: string
   // The group this run picked and its resolved selector (ADR 0020). A file
   // selector carries only this oath's share of the selection file.
   readonly group?: string
@@ -237,7 +241,7 @@ export function generateVirtualModule(input: GenerateInput): string {
     // collectVararExamples, so the only `test(...)` callsites in this module
     // are the real per-example ones below — static AST discovery sees an
     // exact test tree.
-    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, diagnostics: ${JSON.stringify(input.diagnostics ?? {})}, update: ${input.update === true}, group: ${JSON.stringify(input.group ?? null)}, selector: ${JSON.stringify(input.selector ?? null)} })`,
+    `const EXAMPLES = collectVararExamples(PATH, ${sourceJson}, { expectedCount: ${examples.length}, baseline: ${baselineJson}, workspace: ${workspaceJson}, stepFiles: ${stepFilesJson}, stepGlobs: ${stepGlobsJson}, diagnostics: ${JSON.stringify(input.diagnostics ?? {})}, update: ${input.update === true}, group: ${JSON.stringify(input.group ?? null)}, selector: ${JSON.stringify(input.selector ?? null)}${input.root !== undefined ? `, root: ${JSON.stringify(input.root)}` : ''} })`,
   ]
   // Every section of this oath is consumed by a reference elsewhere, so it
   // holds no standalone example. It is still a discovered oath: it plans, and

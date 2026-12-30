@@ -2,7 +2,14 @@
 
 __version__ = "0.0.0"
 
-from varar.internal import steps
+from varar.image import ImageContent, ImageMismatch
+from varar.internal import comparator, steps
 from varar.run_context import RunContext
 
-__all__ = ["steps", "RunContext"]
+__all__ = [
+    "steps",
+    "comparator",
+    "ImageContent",
+    "ImageMismatch",
+    "RunContext",
+]

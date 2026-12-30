@@ -32,6 +32,9 @@ def examples_with_runs(
     create_context: Callable[..., Any],
     reporter: Any,
     release_context: Callable[..., Any] | None = None,
+    # Turns an image's path from the workspace root into one a comparator can
+    # open (ADR 0023): the adapter knows where the project is.
+    resolve_image: Callable[[str], str] | None = None,
 ) -> tuple[tuple[PlannedExample, Callable[[], None]], ...]:
     queue = collect_examples(
         execution_plan,
@@ -39,6 +42,7 @@ def examples_with_runs(
             reporter=reporter,
             create_context=create_context,
             release_context=release_context,
+            resolve_image=resolve_image,
         ),
     )
     # collect_examples preserves plan.examples order

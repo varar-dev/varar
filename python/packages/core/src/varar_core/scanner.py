@@ -21,6 +21,7 @@ from varar_core.ast import (
     Comment,
     Fence,
     Heading,
+    Image,
     ListItem,
     Paragraph,
     Row,
@@ -116,7 +117,7 @@ def scan(source: str, idx: SourceIndex | None = None) -> tuple[Block, ...]:
             continue
 
         paragraph, next_i = consume_paragraph(idx, lines, i)
-        blocks.append(paragraph)
+        blocks.append(_image_of(idx, paragraph) or paragraph)
         i = next_i
 
     return tuple(blocks)
@@ -452,4 +453,40 @@ def try_table(
             rows=tuple(rows),
         ),
         i,
+    )
+
+
+# ADR 0023: a paragraph that is nothing but one image. The destination has no
+# whitespace or parentheses (or sits in ``<…>``); the optional title is in
+# double or single quotes. A paragraph with anything else in it stays a
+# paragraph.
+_IMAGE_RE = re.compile(
+    r"""^!\[([^\]]*)\]\(\s*(<[^<>]*>|[^\s()<>]+)(?:\s+(?:"([^"]*)"|'([^']*)'))?\s*\)$"""
+)
+
+
+def _image_of(idx: SourceIndex, paragraph: Block) -> Image | None:
+    if not isinstance(paragraph, Paragraph):
+        return None
+    text = paragraph.text.strip()
+    m = _IMAGE_RE.match(text)
+    if m is None:
+        return None
+    alt = m.group(1)
+    written = m.group(2)
+    bracketed = written.startswith("<")
+    target = written[1:-1] if bracketed else written
+    # ``![`` + alt + ``](`` come before the destination, so a search from there
+    # cannot land on the same text inside the alt. Offsets are UTF-16 units.
+    before = paragraph.text[: paragraph.text.index(text)] + text[
+        : text.index(written, len(alt) + 4)
+    ]
+    start = paragraph.span.start_offset + utf16_len(before) + (1 if bracketed else 0)  # type: ignore[union-attr]
+    title = m.group(3) if m.group(3) is not None else m.group(4)
+    return Image(
+        span=paragraph.span,
+        alt=alt,
+        target=target,
+        target_span=span_at(idx, start, start + utf16_len(target)),
+        title=title,
     )

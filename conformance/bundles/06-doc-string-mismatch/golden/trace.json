@@ -22,8 +22,8 @@
             "cells": [
               {
                 "actual": "\"goodbye\"",
-                "column": "doc string",
                 "expected": "\"hello\\n\"",
+                "label": "doc string",
                 "span": {
                   "endCol": 1,
                   "endLine": 9,

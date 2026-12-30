@@ -70,7 +70,7 @@ fn orphan_tables_and_fences_are_recorded_on_the_doc() {
     let source = "| name | age |\n|------|-----|\n| Bob  | 30  |";
     let doc = structure("o.md", source, scan(source));
     assert_eq!(1, doc.orphan_attachments.len());
-    assert!(matches!(doc.orphan_attachments[0], varar_core::ast::TableOrFence::Table(_)));
+    assert!(matches!(doc.orphan_attachments[0], varar_core::ast::Attachment::Table(_)));
 }
 
 #[test]

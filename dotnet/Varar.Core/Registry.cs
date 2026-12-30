@@ -77,6 +77,9 @@ public sealed record Registry(
     ImmutableDictionary<string, ParameterFormat> Formats,
     ImmutableDictionary<string, RunContextFactory> ContextFactories)
 {
+    /// <summary>The project's comparators (ADR 0023), in registration order.</summary>
+    public ImmutableArray<ComparatorRegistration> Comparators { get; init; } = [];
+
     internal static Registry Create() => new(
         ImmutableArray<StepRegistration>.Empty,
         ParameterTypeRegistry.CreateDefault(),
@@ -132,13 +135,15 @@ public sealed record Registry(
     /// So a step may name a type that a class registered <i>after</i> it declares. Steps keep their
     /// registration order. A name declared twice, a step expression registered twice, and an
     /// expression naming a type nobody declares each fail here, naming the source locations —
-    /// parameter-type errors before step errors. The messages are a cross-port contract, pinned
+    /// parameter-type errors, then comparator errors (ADR 0023: a media type has one comparator for
+    /// the whole project too), then step errors. The messages are a cross-port contract, pinned
     /// word for word by <c>conformance/registry/cases</c>.
     /// </summary>
     internal static Registry Build(
         IEnumerable<ParameterTypeInput> parameterTypes,
         IEnumerable<StepInput> steps,
-        IEnumerable<KeyValuePair<string, RunContextFactory>> contextFactories)
+        IEnumerable<KeyValuePair<string, RunContextFactory>> contextFactories,
+        IEnumerable<ComparatorRegistration>? comparators = null)
     {
         var registry = Create();
         var declared = new Dictionary<string, ParameterTypeInput>(StringComparer.Ordinal);
@@ -164,6 +169,29 @@ public sealed record Registry(
             registry = DefineParameterType(registry, input);
         }
 
+        var registered = new Dictionary<string, ComparatorRegistration>(StringComparer.Ordinal);
+        var allComparators = ImmutableArray.CreateBuilder<ComparatorRegistration>();
+        foreach (var comparator in comparators ?? [])
+        {
+            if (!Core.Comparators.IsMediaTypePattern(comparator.MediaType))
+            {
+                throw new InvalidOperationException(
+                    $"comparator for \"{comparator.MediaType}\" at {comparator.SourceFile}:{comparator.SourceLine}: " +
+                    "a comparator is registered for a media type (image/png) or a whole type (image/*)");
+            }
+
+            if (registered.TryGetValue(comparator.MediaType, out var first))
+            {
+                throw new InvalidOperationException(
+                    $"duplicate comparator for {comparator.MediaType} at {first.SourceFile}:{first.SourceLine} and " +
+                    $"{comparator.SourceFile}:{comparator.SourceLine}: a media type has one comparator for the whole project");
+            }
+
+            registered[comparator.MediaType] = comparator;
+            allComparators.Add(comparator);
+        }
+
+        registry = registry with { Comparators = allComparators.ToImmutable() };
         registry = steps.Aggregate(registry, AddStep);
         return registry with { ContextFactories = registry.ContextFactories.SetItems(contextFactories) };
     }

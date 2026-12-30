@@ -21,7 +21,7 @@ fn all_elements_equal_every_cell_ok() {
         &[span(14, 15), span(31, 34)],
         &["3".to_string(), "big".to_string()],
     );
-    assert!(diffs.iter().all(|d| d.ok));
+    assert!(diffs.is_empty());
 }
 
 #[test]
@@ -32,12 +32,11 @@ fn one_mismatching_element_that_cell_is_not_ok_with_expected_actual() {
         &[span(14, 15), span(31, 34)],
         &["3".to_string(), "big".to_string()],
     );
-    assert_eq!("cell 1", diffs[0].column);
-    assert_eq!("3", diffs[0].expected);
-    assert_eq!("4", diffs[0].actual);
-    assert!(!diffs[0].ok);
-    assert_eq!("cell 2", diffs[1].column);
-    assert!(diffs[1].ok);
+    // Only the parameter that differs is answered.
+    assert_eq!(1, diffs.len());
+    assert_eq!("cell 1", diffs[0].label);
+    assert_eq!("3", diffs[0].expected.text);
+    assert_eq!("4", diffs[0].actual.text);
 }
 
 #[test]
@@ -48,5 +47,5 @@ fn object_actuals_compare_structurally_across_references() {
         &[span(0, 2)],
         &["NO".to_string()],
     );
-    assert!(diffs[0].ok);
+    assert!(diffs.is_empty());
 }

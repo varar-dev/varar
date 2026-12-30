@@ -81,6 +81,7 @@ fn run_one(
                 .collect()
         })),
         observer: None,
+        resolve_image: None,
     };
     let result = collect_examples(&p, &ports)[0].run();
     let calls = calls.take();
@@ -264,6 +265,7 @@ fn without_a_release_port_each_state_is_dropped_last_created_first_seeing_the_fa
         })),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     let failure = collect_examples(&p, &ports)[0].run().unwrap_err();
     assert_eq!(*log.borrow(), vec!["drop b, seeing: boom", "drop a, seeing: boom"]);
@@ -305,6 +307,7 @@ fn a_state_a_stimulus_replaced_is_dropped_when_the_example_ends_seeing_the_failu
         })),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     let failure = collect_examples(&p, &ports)[0].run().unwrap_err();
     // Nothing is dropped while the example runs; then the last state, and the
@@ -341,6 +344,7 @@ fn the_run_context_has_no_failure_while_the_example_runs() {
         })),
         release_context: None,
         observer: None,
+        resolve_image: None,
     };
     assert!(collect_examples(&p, &ports)[0].run().is_err());
     assert_eq!(*seen.borrow(), vec![None]);

@@ -7,22 +7,58 @@ namespace Varar.Core;
 /// <summary>One header-bound cell check: the executor compares a step's returned cell against it.</summary>
 public sealed record RowCheck(string Column, string Value, Span Span);
 
-/// <summary>The verdict for one compared cell. Only Column/Span/Expected/Actual/Ok are serialized.</summary>
-public sealed record CellDiff(
-    string Column,
-    Span Span,
-    string Expected,
-    string Actual,
-    bool Ok,
-    Value? ExpectedValue = null,
-    Value? ActualValue = null,
-    bool Formatted = false);
+/// <summary>
+/// One side of a mismatched cell: the value that was compared, and that value in the oath's
+/// notation. <c>Value</c> is a <see cref="Core.Value"/> for an expression parameter, a string for
+/// a cell compared as text, and a file for an image. <c>Fallback</c> is set when <c>Text</c> is
+/// only a rendering of last resort: an adapter then shows the values rather than the text.
+/// </summary>
+public sealed record Side(object? Value, string Text, bool Fallback = false);
 
-/// <summary>Thrown when one or more compared cells differ — an inline capture, a table cell, or a header-bound row's cell.</summary>
-public sealed class CellMismatchError(ImmutableArray<CellDiff> cells)
-    : Exception(string.Join("; ", cells.Select(c => $"{c.Column}: expected {c.Expected} but was {c.Actual}")))
+/// <summary>
+/// A file the run produces: where it goes, relative to the project, what it is, and its bytes.
+/// The shell writes it (ADR 0023).
+/// </summary>
+public sealed record FileContent(string Path, string MediaType, ImmutableArray<byte> Bytes);
+
+/// <summary>
+/// How a cell's two sides differ: in words, and optionally as a file (a picture of the difference
+/// between two images).
+/// </summary>
+public sealed record Difference(string Summary, FileContent? File = null);
+
+/// <summary>
+/// One CELL whose two sides differ — the atomic value a sensor checks against the document. A cell
+/// is a table cell, a header-bound row's cell, a value captured from a paragraph by an expression
+/// parameter, a doc string or an image; all land here. <c>Label</c> names the cell (a header cell's
+/// text, <c>cell N</c> for an inline capture, <c>doc string</c>, <c>image</c>).
+/// </summary>
+public sealed record CellMismatch(string Label, Span Span, Side Expected, Side Actual, Difference? Difference = null)
 {
-    public ImmutableArray<CellDiff> Cells { get; } = cells;
+    /// <summary>A cell compared as text: the text is the value.</summary>
+    public static CellMismatch OfText(string label, Span span, string expected, string actual) =>
+        new(label, span, new Side(expected, expected), new Side(actual, actual));
+
+    /// <summary>
+    /// The cell as a failure words it: its label, its two texts, and how they differ when the cell
+    /// says.
+    /// </summary>
+    public string Message =>
+        $"{Label}: expected {Expected.Text} but was {Actual.Text}" +
+        (Difference is null ? string.Empty : $" ({Difference.Summary})");
+
+    /// <summary>The file the actual side is, when it is one (ADR 0023).</summary>
+    public FileContent? ActualFile => Actual.Value as FileContent;
+}
+
+/// <summary>
+/// Thrown when one or more compared cells differ — an inline capture, a table cell, a header-bound
+/// row's cell, a doc string or an image. <see cref="Cells"/> holds the cells that differ, only.
+/// </summary>
+public sealed class CellMismatchError(ImmutableArray<CellMismatch> cells)
+    : Exception(string.Join("; ", cells.Select(c => c.Message)))
+{
+    public ImmutableArray<CellMismatch> Cells { get; } = cells;
 }
 
 /// <summary>The step returned the wrong type or shape (an author mistake, not a value diff).</summary>
@@ -41,8 +77,11 @@ public static class CellDiffs
         _ => CompactJson(value), // port-native fallback, deliberately outside conformance
     };
 
-    /// <summary>Compare a row step's returned object against the row's cells. Port of <c>compareRow</c>.</summary>
-    public static ImmutableArray<CellDiff> CompareRow(Value? returned, ImmutableArray<RowCheck> checks)
+    /// <summary>
+    /// Compare a row step's returned object against the row's cells, answering the cells that
+    /// differ. Port of <c>compareRow</c>.
+    /// </summary>
+    public static ImmutableArray<CellMismatch> CompareRow(Value? returned, ImmutableArray<RowCheck> checks)
     {
         if (returned is not VMap map)
         {
@@ -50,7 +89,7 @@ public static class CellDiffs
         }
 
         CheckRecordColumns(map, [.. checks.Select(c => c.Column)], string.Empty);
-        var diffs = ImmutableArray.CreateBuilder<CellDiff>();
+        var diffs = ImmutableArray.CreateBuilder<CellMismatch>();
         foreach (var check in checks)
         {
             if (!map.Entries.TryGetValue(check.Column, out var value))
@@ -59,7 +98,10 @@ public static class CellDiffs
             }
 
             var actual = RenderCellValue(value);
-            diffs.Add(new CellDiff(check.Column, check.Span, check.Value, actual, actual == check.Value));
+            if (actual != check.Value)
+            {
+                diffs.Add(CellMismatch.OfText(check.Column, check.Span, check.Value, actual));
+            }
         }
 
         return diffs.ToImmutable();
@@ -87,12 +129,12 @@ public static class CellDiffs
 
     /// <summary>
     /// Compare a whole-table step's return against the input table (the header row is labels, never
-    /// compared). Port of <c>compareTable</c>. A list of lists reproduces every column of every row; a
+    /// compared), answering the cells that differ. Port of <c>compareTable</c>. A list of lists reproduces every column of every row; a
     /// list of records checks only the columns each record has (#114), so a table can carry columns
     /// for people alone. A record key that is no column, or a record with no column, is a
     /// <see cref="ReturnShapeError"/>.
     /// </summary>
-    public static ImmutableArray<CellDiff> CompareTable(Value? returned, Table input)
+    public static ImmutableArray<CellMismatch> CompareTable(Value? returned, Table input)
     {
         if (returned is null)
         {
@@ -118,7 +160,7 @@ public static class CellDiffs
             throw new ReturnShapeError("table rows must be all arrays or all objects");
         }
 
-        var diffs = ImmutableArray.CreateBuilder<CellDiff>();
+        var diffs = ImmutableArray.CreateBuilder<CellMismatch>();
         for (int i = 0; i < dataRows.Length; i++)
         {
             var row = dataRows[i];
@@ -155,7 +197,10 @@ public static class CellDiffs
                 var expected = j < row.Cells.Length ? row.Cells[j] : string.Empty;
                 var actual = RenderCellValue(actualValue);
                 var span = j < row.CellSpans.Length ? row.CellSpans[j] : row.Span;
-                diffs.Add(new CellDiff(column, span, expected, actual, actual == expected));
+                if (actual != expected)
+                {
+                    diffs.Add(CellMismatch.OfText(column, span, expected, actual));
+                }
             }
         }
 
@@ -225,6 +270,10 @@ public static class CellDiffs
                 }
 
                 sb.Append('}');
+                break;
+            default:
+                // An opaque value or an image: nothing to write but what it is.
+                sb.Append('<').Append(value.TypeName).Append('>');
                 break;
         }
     }

@@ -125,6 +125,64 @@
         31,
         32
       ]
+    },
+    {
+      "name": "The reading room looks like this",
+      "status": "failed",
+      "lines": [
+        35,
+        37
+      ],
+      "failure": {
+        "line": 35,
+        "message": "image: expected varar/images/reading-room.png but was .varar/artifacts/varar/library.md/37-actual.png (128 of 4480 pixels differ)",
+        "stack": "<stack>",
+        "cells": [
+          {
+            "from": 120,
+            "to": 162,
+            "actual": ".varar/artifacts/varar/library.md/37-actual.png",
+            "mediaType": "image/png",
+            "difference": {
+              "summary": "128 of 4480 pixels differ",
+              "path": ".varar/artifacts/varar/library.md/37-difference.png",
+              "mediaType": "image/png"
+            }
+          }
+        ],
+        "anchor": {
+          "from": 120,
+          "to": 162
+        }
+      }
+    },
+    {
+      "name": "The floor plan looks like this",
+      "status": "failed",
+      "lines": [
+        41,
+        43
+      ],
+      "failure": {
+        "line": 41,
+        "message": "image: expected varar/images/floor-plan.svg but was .varar/artifacts/varar/library.md/43-actual.svg (the files differ)",
+        "stack": "<stack>",
+        "cells": [
+          {
+            "from": 200,
+            "to": 240,
+            "actual": ".varar/artifacts/varar/library.md/43-actual.svg",
+            "mediaType": "image/svg+xml",
+            "difference": {
+              "summary": "the files differ"
+            }
+          }
+        ],
+        "anchor": {
+          "from": 200,
+          "to": 240
+        }
+      }
     }
   ]
 }

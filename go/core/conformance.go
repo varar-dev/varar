@@ -4,6 +4,8 @@ package core
 // goldens pin — port of conformance.ts / conformance.rs. This file holds the
 // var-doc projection; registry/plan/trace projections are added in later stages.
 
+import "sort"
+
 func obj(pairs ...[2]any) Value {
 	m := make(map[string]Value, len(pairs))
 	for _, p := range pairs {
@@ -192,6 +194,8 @@ func blockValue(b Block) Value {
 		return tableValue(v)
 	case Fence:
 		return fenceValue(v)
+	case Image:
+		return imageValue(v)
 	case ThematicBreak:
 		return thematicBreakValue(v)
 	case Comment:
@@ -210,8 +214,44 @@ func tableOrFenceValue(b Block) Value {
 		return tableValue(v)
 	case Fence:
 		return fenceValue(v)
+	case Image:
+		return imageValue(v)
 	}
-	panic("orphan attachment must be table or fence")
+	panic("orphan attachment must be table, fence or image")
+}
+
+func imageValue(image Image) Value {
+	m := obj(
+		kv("kind", StrValue("image")),
+		kv("span", spanValue(image.Span)),
+		kv("alt", StrValue(image.Alt)),
+		kv("target", StrValue(image.Target)),
+		kv("targetSpan", spanValue(image.TargetSpan)),
+	)
+	if image.Title != nil {
+		m.Map["title"] = StrValue(*image.Title)
+	}
+	return m
+}
+
+// plannedImageValue is the planned image without its comparator, which is a
+// function.
+func plannedImageValue(image PlannedImage) Value {
+	m := obj(
+		kv("target", StrValue(image.Target)),
+		kv("alt", StrValue(image.Alt)),
+		kv("span", spanValue(image.Span)),
+	)
+	if image.HasPath {
+		m.Map["path"] = StrValue(image.Path)
+	}
+	if image.MediaType != "" {
+		m.Map["mediaType"] = StrValue(image.MediaType)
+	}
+	if image.Title != nil {
+		m.Map["title"] = StrValue(*image.Title)
+	}
+	return m
 }
 
 // BundleArtifacts are all four projected wire artifacts for one bundle.
@@ -239,9 +279,7 @@ func ToFailureArtifact(failure *StepFailure, matchSpan Span) Value {
 	case SECellMismatch:
 		var failing []Value
 		for _, c := range failure.Error.Cells {
-			if !c.Ok {
-				failing = append(failing, failureCell(c))
-			}
+			failing = append(failing, failureCell(c))
 		}
 		return obj(
 			kv("kind", StrValue("cell-mismatch")),
@@ -252,6 +290,8 @@ func ToFailureArtifact(failure *StepFailure, matchSpan Span) Value {
 		)
 	case SEReturnShape:
 		return kindLineAnchorMsg("return-shape", line, anchorVal, failure.Error.Message())
+	case SEComparator:
+		return kindLineAnchorMsg("comparator", line, anchorVal, failure.Error.Message())
 	case SEUnexpectedPass:
 		return kindLineAnchorMsg("unexpected-pass", line, anchorVal, failure.Error.Message())
 	default:
@@ -259,13 +299,28 @@ func ToFailureArtifact(failure *StepFailure, matchSpan Span) Value {
 	}
 }
 
-func failureCell(c CellDiff) Value {
-	return obj(
-		kv("column", StrValue(c.Column)),
-		kv("expected", StrValue(c.Expected)),
-		kv("actual", StrValue(c.Actual)),
+func failureCell(c CellMismatch) Value {
+	m := obj(
+		kv("label", StrValue(c.Label)),
+		kv("expected", StrValue(c.Expected.Text)),
+		kv("actual", StrValue(c.Actual.Text)),
 		kv("span", spanValue(c.Span)),
 	)
+	// As in the run result (ADR 0023): the media type when the actual side is
+	// a file, and how the two sides differ.
+	wire := cellFailure(c)
+	if wire.MediaType != "" {
+		m.Map["mediaType"] = StrValue(wire.MediaType)
+	}
+	if wire.Difference != nil {
+		difference := obj(kv("summary", StrValue(wire.Difference.Summary)))
+		if wire.Difference.Path != "" {
+			difference.Map["path"] = StrValue(wire.Difference.Path)
+			difference.Map["mediaType"] = StrValue(wire.Difference.MediaType)
+		}
+		m.Map["difference"] = difference
+	}
+	return m
 }
 
 func kindLineAnchor(kind string, line int, anchorVal Value) Value {
@@ -475,10 +530,25 @@ func ToRegistryArtifact(registry Registry) Value {
 			kv("regexp", StrValue(p.Regexp)),
 		)
 	}
-	return obj(
+	artifact := obj(
 		kv("steps", ListOf(steps)),
 		kv("parameterTypes", ListOf(pts)),
 	)
+	// The media types a comparator is registered for (ADR 0023), sorted.
+	// Absent when the bundle registers none.
+	if len(registry.Comparators) > 0 {
+		mediaTypes := make([]string, len(registry.Comparators))
+		for i, c := range registry.Comparators {
+			mediaTypes[i] = c.MediaType
+		}
+		sort.Strings(mediaTypes)
+		values := make([]Value, len(mediaTypes))
+		for i, mediaType := range mediaTypes {
+			values[i] = StrValue(mediaType)
+		}
+		artifact.Map["comparators"] = ListOf(values)
+	}
+	return artifact
 }
 
 // ToPlanArtifact projects an ExecutionPlan to the plan wire artifact.
@@ -562,6 +632,9 @@ func plannedStepValue(source string, step PlannedStep) Value {
 	}
 	if step.DocString != nil {
 		m["docString"] = docStringValue(*step.DocString)
+	}
+	if step.Image != nil {
+		m["image"] = plannedImageValue(*step.Image)
 	}
 	return Value{Kind: KindMap, Map: m}
 }

@@ -1,6 +1,7 @@
 import { type CucumberExpression, type Node, NodeType } from '@cucumber/cucumber-expressions'
-import type { Doc, Fence, Heading, Table, TagComment } from './ast.ts'
-import { isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
+import type { Doc, Fence, Heading, Image, Table, TagComment } from './ast.ts'
+import { cellExtras, isCellMismatchError, ReturnShapeError } from './cell-diff.ts'
+import { ComparatorError } from './comparator.ts'
 import type { DiagnosticCode, DiagnosticLevels, Severity } from './diagnostics.ts'
 import {
   collectExamples,
@@ -9,7 +10,7 @@ import {
   type StepObservation,
 } from './execute.ts'
 import { failureAnchor } from './failure-anchor.ts'
-import { plan as buildPlan, type ExecutionPlan } from './plan.ts'
+import { plan as buildPlan, type ExecutionPlan, type PlannedImage } from './plan.ts'
 import { emptyWorkspace, type OathWorkspace } from './reference.ts'
 import type { Registry } from './registry.ts'
 import { messageOf, readReleaseFailures } from './release.ts'
@@ -20,7 +21,7 @@ import type { Span } from './span.ts'
 export type DocArtifact = {
   readonly path: string
   readonly examples: Doc['examples']
-  readonly orphanAttachments: ReadonlyArray<Table | Fence>
+  readonly orphanAttachments: ReadonlyArray<Table | Fence | Image>
   // The outline (ADR 0016). Pinned so a port whose structurer drops or
   // misreads a heading goes red before its reference resolution does.
   readonly headings: ReadonlyArray<Heading>
@@ -35,6 +36,9 @@ export type RegistryArtifact = {
   // Custom parameter types (name + source regexp). Empty until a bundle uses
   // defineParameterType — see the plan's deferred list.
   readonly parameterTypes: ReadonlyArray<{ readonly name: string; readonly regexp: string }>
+  // The media types a comparator is registered for (ADR 0023), sorted. Absent
+  // when the bundle registers none, which is every bundle but the image ones.
+  readonly comparators?: ReadonlyArray<string>
 }
 
 export type PlanArtifact = {
@@ -61,6 +65,9 @@ export type PlanArtifact = {
         readonly contentType: string
         readonly span: Span
       }
+      // The image block after the step (ADR 0023), without the comparator the
+      // plan resolved for it: that is the project's code, not the document's.
+      readonly image?: Omit<PlannedImage, 'comparator'>
     }>
   }>
   readonly diagnostics: ReadonlyArray<{
@@ -79,11 +86,28 @@ export type FailureArtifact =
       readonly anchor: Span
       readonly message: string
       readonly cells: ReadonlyArray<{
-        readonly column: string
+        readonly label: string
         readonly expected: string
         readonly actual: string
         readonly span: Span
+        // As in the run result (ADR 0023): the media type when `actual` is the
+        // path of a file, and how the two sides differ.
+        readonly mediaType?: string
+        readonly difference?: {
+          readonly summary: string
+          readonly path?: string
+          readonly mediaType?: string
+        }
       }>
+    }
+  // The project's comparator wiring is wrong (ADR 0023): none registered, an
+  // image that is not a file in the project, an answer that is no answer. The
+  // words are Varar's own, so they are pinned.
+  | {
+      readonly kind: 'comparator'
+      readonly line: number
+      readonly anchor: Span
+      readonly message: string
     }
   | {
       readonly kind: 'return-shape'
@@ -156,6 +180,11 @@ export function canonicalStringify(value: unknown): string {
   return `${JSON.stringify(sortKeys(value), null, 2)}\n`
 }
 
+function imageArtifact(image: PlannedImage): Omit<PlannedImage, 'comparator'> {
+  const { comparator: _comparator, ...rest } = image
+  return rest
+}
+
 // `path/to/foo.steps.ts` -> `foo.steps` ; `s.ts` -> `s`. Normalizes step-def
 // file references so TS and Python fixtures serialize identically. Internal
 // (not exported) — used only within this module.
@@ -204,6 +233,9 @@ export function toRegistryArtifact(
       parameterTypeNames: parameterTypeNames(s.compiled),
     })),
     parameterTypes: parameterTypes.map((p) => ({ name: p.name, regexp: p.regexp })),
+    ...(registry.comparators.length > 0
+      ? { comparators: registry.comparators.map((c) => c.mediaType).sort() }
+      : {}),
   }
 }
 
@@ -234,6 +266,7 @@ export function toPlanArtifact(plan: ExecutionPlan): PlanArtifact {
           ...(step.docPath ? { docPath: step.docPath } : {}),
           ...(step.dataTable ? { dataTable: step.dataTable } : {}),
           ...(step.docString ? { docString: step.docString } : {}),
+          ...(step.image ? { image: imageArtifact(step.image) } : {}),
         }
       }),
     })),
@@ -268,11 +301,17 @@ export function toFailureArtifact(error: unknown, matchSpan: Span): FailureArtif
       line,
       anchor,
       message: error.message,
-      cells: error.cells
-        .filter((c) => !c.ok)
-        .map((c) => ({ column: c.column, expected: c.expected, actual: c.actual, span: c.span })),
+      cells: error.cells.map((c) => ({
+        label: c.label,
+        expected: c.expected.text,
+        actual: c.actual.text,
+        span: c.span,
+        ...cellExtras(c),
+      })),
     }
   }
+  if (error instanceof ComparatorError)
+    return { kind: 'comparator', line, anchor, message: error.message }
   if (error instanceof ReturnShapeError)
     return { kind: 'return-shape', line, anchor, message: error.message }
   if (isUnexpectedPassError(error))

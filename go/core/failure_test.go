@@ -77,11 +77,10 @@ func TestToFailureHasNoAnchorWithoutALocation(t *testing.T) {
 	}
 }
 
-func TestToFailureExtractsOnlyTheFailingCells(t *testing.T) {
+func TestToFailureExtractsTheMismatchedCells(t *testing.T) {
 	source := "a | 5 |"
-	err := cellMismatchError([]CellDiff{
-		{Column: "n", Span: spanFromOffsets(source, 4, 5), Expected: "5", Actual: "4", Ok: false},
-		{Column: "ok", Span: spanFromOffsets(source, 0, 1), Expected: "a", Actual: "a", Ok: true},
+	err := cellMismatchError([]CellMismatch{
+		textMismatch("n", spanFromOffsets(source, 4, 5), "5", "4"),
 	})
 	f := ToFailure(located(err), "l.md", 3)
 	if len(f.Cells) != 1 {

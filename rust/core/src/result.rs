@@ -12,6 +12,20 @@ pub struct CellFailure {
     pub from: usize,
     pub to: usize,
     pub actual: String,
+    /// Set when the actual side is a file (ADR 0023): `actual` is then its
+    /// path, relative to the directory the oath path is relative to.
+    pub media_type: Option<String>,
+    /// How the two sides differ.
+    pub difference: Option<CellDifference>,
+}
+
+/// How a cell's two sides differ: in words, and optionally as a file (a picture
+/// of the difference between two images).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CellDifference {
+    pub summary: String,
+    pub path: Option<String>,
+    pub media_type: Option<String>,
 }
 
 impl CellFailure {
@@ -20,6 +34,8 @@ impl CellFailure {
             from,
             to,
             actual: actual.into(),
+            media_type: None,
+            difference: None,
         }
     }
 }
@@ -217,7 +233,35 @@ fn write_failure(out: &mut String, failure: &ExampleFailure, depth: usize) {
             out.push_str("{\n");
             field(out, depth + 3, "from", &cell.from.to_string(), true);
             field(out, depth + 3, "to", &cell.to.to_string(), true);
-            string_field(out, depth + 3, "actual", &cell.actual, false);
+            string_field(
+                out,
+                depth + 3,
+                "actual",
+                &cell.actual,
+                cell.media_type.is_some() || cell.difference.is_some(),
+            );
+            if let Some(media_type) = &cell.media_type {
+                string_field(out, depth + 3, "mediaType", media_type, cell.difference.is_some());
+            }
+            if let Some(difference) = &cell.difference {
+                indent(out, depth + 3);
+                out.push_str("\"difference\": {\n");
+                string_field(
+                    out,
+                    depth + 4,
+                    "summary",
+                    &difference.summary,
+                    difference.path.is_some(),
+                );
+                if let Some(path) = &difference.path {
+                    string_field(out, depth + 4, "path", path, difference.media_type.is_some());
+                }
+                if let Some(media_type) = &difference.media_type {
+                    string_field(out, depth + 4, "mediaType", media_type, false);
+                }
+                indent(out, depth + 3);
+                out.push_str("}\n");
+            }
             indent(out, depth + 2);
             out.push('}');
             if i + 1 < cells.len() {

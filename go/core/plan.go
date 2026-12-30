@@ -76,6 +76,28 @@ type PlannedStep struct {
 	Formats   []FormatFn
 	DataTable *Table
 	DocString *Fence
+	// Image is the image block after the step (ADR 0023): the last argument of
+	// the handler, and for a sensor its last comparison slot.
+	Image *PlannedImage
+}
+
+// PlannedImage is an image block as planned. Path is the file from the
+// workspace root — the target resolved against the oath; the root is the
+// directory varar.config.json is in, and a path that starts with `../` climbs
+// out of it. Path is "" when the target is not a relative file, MediaType ""
+// when the extension does not say; either fails the step when it runs. Span is
+// the target as written: where a mismatch is anchored. Comparator is the
+// project's comparator for MediaType, resolved here like a step's definition
+// is; nil when the project registered none for it.
+type PlannedImage struct {
+	Target     string
+	Path       string
+	HasPath    bool
+	MediaType  string
+	Alt        string
+	Title      *string
+	Span       Span
+	Comparator *ComparatorRegistration
 }
 
 var (
@@ -792,6 +814,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 	type attachment struct {
 		table *Table
 		fence *Fence
+		image *PlannedImage
 	}
 	attachments := map[int]*attachment{}
 	for idx := 1; idx < len(body); idx++ {
@@ -814,6 +837,27 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 					attachments[idx-1].fence = &fc
 				}
 			}
+		case Image:
+			if _, ok := stepsByBlock[idx-1]; ok {
+				if attachments[idx-1] == nil {
+					attachments[idx-1] = &attachment{}
+				}
+				planned := PlannedImage{
+					Target:    here.Target,
+					MediaType: mediaTypeOf(here.Target),
+					Alt:       here.Alt,
+					Title:     here.Title,
+					Span:      here.TargetSpan,
+				}
+				if isRelativeFile(here.Target) {
+					planned.Path = JoinPosix(dirnamePosix(doc.Path), here.Target)
+					planned.HasPath = true
+				}
+				if planned.MediaType != "" {
+					planned.Comparator = findComparator(ctx.registry.Comparators, planned.MediaType)
+				}
+				attachments[idx-1].image = &planned
+			}
 		}
 	}
 
@@ -832,6 +876,7 @@ func planCandidate(ex Example, doc Doc, ctx *planContext, diagnostics *[]Diagnos
 				withAttach := step
 				withAttach.DataTable = attach.table
 				withAttach.DocString = attach.fence
+				withAttach.Image = attach.image
 				finalSteps = append(finalSteps, withAttach)
 				continue
 			}

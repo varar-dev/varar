@@ -5,6 +5,18 @@ export type CellFailure = {
   readonly from: number
   readonly to: number
   readonly actual: string
+  // Present when the cell is a file (an image, ADR 0023): `actual` is then the
+  // path of the file the producer wrote, of this media type — what the file in
+  // the oath would have to be. Paths are relative to the directory `oathPath`
+  // is relative to, POSIX separators.
+  readonly mediaType?: string
+  // How the two sides differ, when the producer has more to say than `actual`:
+  // a line for a person, and optionally a file that shows it.
+  readonly difference?: {
+    readonly summary: string
+    readonly path?: string
+    readonly mediaType?: string
+  }
 }
 
 // What failed: a step's failure, or a release error (ADR 0021). A release

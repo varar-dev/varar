@@ -1,7 +1,9 @@
 import 'ast.dart';
+import 'cell_diff.dart';
 import 'diagnostics.dart';
 import 'errors.dart';
 import 'execute.dart';
+import 'failure.dart';
 import 'failure_anchor.dart';
 import 'plan.dart';
 import 'reference.dart';
@@ -39,6 +41,10 @@ Map<String, Object?> toRegistryArtifact(Registry registry) => {
   'parameterTypes': [
     for (final p in registry.parameterTypeDefs) {'name': p.name, 'regexp': p.regexp},
   ],
+  // The media types a comparator is registered for (ADR 0023), sorted. Absent
+  // when the bundle registers none.
+  if (registry.comparators.isNotEmpty)
+    'comparators': [for (final c in registry.comparators) c.mediaType]..sort(),
 };
 
 Map<String, Object?> toPlanArtifact(ExecutionPlan plan) => {
@@ -64,6 +70,7 @@ Map<String, Object?> toPlanArtifact(ExecutionPlan plan) => {
 Map<String, Object?> _stepArtifact(PlannedStep step) {
   final names = step.stepDef.compiled.parameterTypeNames;
   final docString = step.docString;
+  final image = step.image;
   return {
     'text': step.text,
     'matchSpan': step.matchSpan.toJson(),
@@ -81,6 +88,16 @@ Map<String, Object?> _stepArtifact(PlannedStep step) {
         'content': docString.content,
         'contentType': docString.contentType,
         'span': docString.span.toJson(),
+      },
+    // The planned image without its comparator, which is a function.
+    if (image != null)
+      'image': {
+        'target': image.target,
+        'alt': image.alt,
+        'span': image.span.toJson(),
+        if (image.path != null) 'path': image.path,
+        if (image.mediaType != null) 'mediaType': image.mediaType,
+        if (image.title != null) 'title': image.title,
       },
   };
 }
@@ -100,20 +117,26 @@ Map<String, Object?> toFailureArtifact(Object? error, Span matchSpan) {
       'kind': 'cell-mismatch',
       ...base,
       'message': cause.message,
-      'cells': [
-        for (final c in cause.cells)
-          if (!c.ok)
-            {
-              'column': c.column,
-              'expected': c.expected,
-              'actual': c.actual,
-              'span': c.span.toJson(),
-            },
-      ],
+      'cells': [for (final c in cause.cells) _cellArtifact(c)],
     },
+    ComparatorError() => {'kind': 'comparator', ...base, 'message': cause.message},
     ReturnShapeError() => {'kind': 'return-shape', ...base, 'message': cause.message},
     UnexpectedPassError() => {'kind': 'unexpected-pass', ...base, 'message': cause.message},
     _ => {'kind': 'thrown', ...base},
+  };
+}
+
+// As in the run result (ADR 0023): the media type when the actual side is a
+// file, and how the two sides differ.
+Map<String, Object?> _cellArtifact(CellMismatch c) {
+  final wire = cellFailure(c);
+  return {
+    'label': c.label,
+    'expected': c.expected.text,
+    'actual': c.actual.text,
+    'span': c.span.toJson(),
+    if (wire.mediaType != null) 'mediaType': wire.mediaType,
+    if (wire.difference != null) 'difference': wire.difference!.toJson(),
   };
 }
 

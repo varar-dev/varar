@@ -1,4 +1,4 @@
-//! Table row/cell comparison — port of `cell-diff.ts` / `CellDiff.java`.
+//! Table row/cell comparison — port of `cell-diff.ts`.
 //! `Object` + `instanceof Map`/`List` duck-typing becomes matching on [`Value`].
 
 use std::collections::BTreeMap;
@@ -8,40 +8,94 @@ use crate::error::StepError;
 use crate::span::Span;
 use crate::value::Value;
 
-/// The verdict for one comparison of one CELL — the atomic value a sensor checks
-/// against the document (a table cell, a header-bound row's cell, or a value
-/// captured from a paragraph). `column` labels it. Expected vs actual, plus raw values and
-/// whether a parameter-type `format` produced `actual` (inline-parameter path).
+/// One side of a mismatched cell: the value itself, and the text that shows it.
+/// `fallback` marks a text that is a port's own best-effort rendering of a
+/// value nothing said how to format.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CellDiff {
-    pub column: String,
-    pub span: Span,
-    pub expected: String,
-    pub actual: String,
-    pub ok: bool,
-    pub expected_value: Option<Value>,
-    pub actual_value: Option<Value>,
-    pub formatted: bool,
+pub struct Side {
+    pub value: SideValue,
+    pub text: String,
+    pub fallback: bool,
 }
 
-impl CellDiff {
-    /// The five-component form (row/table paths): raw values `None`, not formatted.
-    pub fn new(
-        column: impl Into<String>,
+/// What a [`Side`] holds.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SideValue {
+    /// A compared value: a parameter, or a cell's text.
+    Value(Value),
+    /// The image an oath points at (ADR 0023), which nobody has read.
+    ImageFile { path: String, media_type: String },
+    /// A file the run produced: the image a sensor returned.
+    File(FileContent),
+}
+
+/// A file the run produced, to be written at `path`, relative to the project.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileContent {
+    pub path: String,
+    pub media_type: String,
+    pub bytes: Vec<u8>,
+}
+
+/// How the two sides of a cell differ: in words, and optionally as a file (a
+/// picture of the difference between two images).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Difference {
+    pub summary: String,
+    pub file: Option<FileContent>,
+}
+
+/// One CELL that differs — the atomic value a sensor checks against the
+/// document (a table cell, a header-bound row's cell, a value captured from a
+/// paragraph, a doc string, an image). Compare functions answer the cells that
+/// differ, and only those.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellMismatch {
+    pub label: String,
+    pub span: Span,
+    pub expected: Side,
+    pub actual: Side,
+    pub difference: Option<Difference>,
+}
+
+impl CellMismatch {
+    /// A mismatch between two texts: each side's value is its text.
+    pub fn text(
+        label: impl Into<String>,
         span: Span,
         expected: impl Into<String>,
         actual: impl Into<String>,
-        ok: bool,
-    ) -> CellDiff {
-        CellDiff {
-            column: column.into(),
+    ) -> CellMismatch {
+        let side = |text: String| Side {
+            value: SideValue::Value(Value::String(text.clone())),
+            text,
+            fallback: false,
+        };
+        CellMismatch {
+            label: label.into(),
             span,
-            expected: expected.into(),
-            actual: actual.into(),
-            ok,
-            expected_value: None,
-            actual_value: None,
-            formatted: false,
+            expected: side(expected.into()),
+            actual: side(actual.into()),
+            difference: None,
+        }
+    }
+
+    /// `label: expected … but was …`, and the difference's summary when there
+    /// is one.
+    pub fn message(&self) -> String {
+        let base =
+            format!("{}: expected {} but was {}", self.label, self.expected.text, self.actual.text);
+        match &self.difference {
+            Some(difference) => format!("{base} ({})", difference.summary),
+            None => base,
+        }
+    }
+
+    /// The file on the actual side, when it is one.
+    pub fn actual_file(&self) -> Option<&FileContent> {
+        match &self.actual.value {
+            SideValue::File(file) => Some(file),
+            _ => None,
         }
     }
 }
@@ -75,18 +129,19 @@ pub fn render_cell_value(value: &Value) -> String {
         Value::Null => "null".to_string(),
         // Port-native fallback (deliberately outside conformance): a bundle that
         // pins an object-valued actual must give the parameter type a `format`.
-        Value::List(_) | Value::Map(_) => format!("{value:?}"),
+        Value::List(_) | Value::Map(_) | Value::Opaque(_) => format!("{value:?}"),
     }
 }
 
-/// Compares a row step's returned map against the row's cells. Only columns
+/// Compares a row step's returned map against the row's cells, answering the
+/// cells that differ. Only columns
 /// present on `returned` are checked; a non-map/`None` return checks nothing.
 /// A key that is no column, or a map with no column at all, is a
 /// [`StepError::ReturnShape`] (#114).
 pub fn compare_row(
     returned: Option<&Value>,
     checks: &[RowCheck],
-) -> Result<Vec<CellDiff>, StepError> {
+) -> Result<Vec<CellMismatch>, StepError> {
     let Some(Value::Map(obj)) = returned else {
         return Ok(Vec::new());
     };
@@ -98,14 +153,14 @@ pub fn compare_row(
             continue;
         };
         let actual = render_cell_value(value);
-        let ok = actual == check.value;
-        diffs.push(CellDiff::new(
-            check.column.clone(),
-            check.span,
-            check.value.clone(),
-            actual,
-            ok,
-        ));
+        if actual != check.value {
+            diffs.push(CellMismatch::text(
+                check.column.clone(),
+                check.span,
+                check.value.clone(),
+                actual,
+            ));
+        }
     }
     Ok(diffs)
 }
@@ -133,7 +188,10 @@ fn check_record_columns(
 /// table can carry columns for people alone (#114). `None` checks nothing;
 /// type/shape problems return [`StepError::ReturnShape`], including a record
 /// key that is no column and a record with no column at all.
-pub fn compare_table(returned: Option<&Value>, input: &Table) -> Result<Vec<CellDiff>, StepError> {
+pub fn compare_table(
+    returned: Option<&Value>,
+    input: &Table,
+) -> Result<Vec<CellMismatch>, StepError> {
     let rows = match returned {
         None => return Ok(Vec::new()),
         Some(Value::List(rows)) => rows,
@@ -195,8 +253,9 @@ pub fn compare_table(returned: Option<&Value>, input: &Table) -> Result<Vec<Cell
             let expected = data_row.cells.get(j).map_or("", |c| c.as_str());
             let actual = render_cell_value(actual_value);
             let span = data_row.cell_spans.get(j).copied().unwrap_or(data_row.span);
-            let ok = actual == expected;
-            diffs.push(CellDiff::new(column.clone(), span, expected, actual, ok));
+            if actual != expected {
+                diffs.push(CellMismatch::text(column.clone(), span, expected, actual));
+            }
         }
     }
     Ok(diffs)

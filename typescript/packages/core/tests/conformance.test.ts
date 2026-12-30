@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { CellMismatchError } from '../src/cell-diff.ts'
+import { CellMismatchError, textMismatch } from '../src/cell-diff.ts'
 import {
   canonicalStringify,
   runConformance,
@@ -35,15 +35,13 @@ const cellSpan = {
 }
 
 test('toFailureArtifact projects a CellMismatchError, anchored at the first failing cell', () => {
-  const err = new CellMismatchError([
-    { column: 'score', span: cellSpan, expected: '9', actual: '6', ok: false },
-  ])
+  const err = new CellMismatchError([textMismatch('score', cellSpan, '9', '6')])
   expect(toFailureArtifact(err, matchSpan)).toEqual({
     kind: 'cell-mismatch',
     line: 7,
     anchor: cellSpan,
     message: 'score: expected 9 but was 6',
-    cells: [{ column: 'score', expected: '9', actual: '6', span: cellSpan }],
+    cells: [{ label: 'score', expected: '9', actual: '6', span: cellSpan }],
   })
 })
 
@@ -54,7 +52,7 @@ test('toFailureArtifact projects a doc-string cell as a cell mismatch', () => {
     line: 7,
     anchor: cellSpan,
     message: 'doc string: expected "a" but was "b"',
-    cells: [{ column: 'doc string', expected: '"a"', actual: '"b"', span: cellSpan }],
+    cells: [{ label: 'doc string', expected: '"a"', actual: '"b"', span: cellSpan }],
   })
 })
 

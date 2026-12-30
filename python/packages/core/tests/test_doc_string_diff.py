@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from varar_core.cell_diff import CellMismatchError, ReturnShapeError
-from varar_core.doc_string_diff import DOC_STRING_COLUMN, compare_doc_string
+from varar_core.doc_string_diff import DOC_STRING_LABEL, compare_doc_string
 from varar_core.span import Span
 
 _span = Span(start_offset=0, end_offset=6, start_line=1, start_col=1, end_line=1, end_col=6)
@@ -23,11 +23,12 @@ def test_different_content_returns_a_cell_labelled_doc_string() -> None:
     # so a whitespace-only difference stays visible.
     result = compare_doc_string("bye\n", "hello\n", _span)
     assert result is not None
-    assert result.column == DOC_STRING_COLUMN
+    assert result.label == DOC_STRING_LABEL
     assert result.span == _span
-    assert result.expected == '"hello\\n"'
-    assert result.actual == '"bye\\n"'
-    assert result.ok is False
+    assert result.expected.text == '"hello\\n"'
+    assert result.actual.text == '"bye\\n"'
+    # The values are the strings themselves; only the texts are quoted.
+    assert (result.expected.value, result.actual.value) == ("hello\n", "bye\n")
 
 
 def test_a_doc_string_cell_reads_like_any_other_cell_mismatch() -> None:

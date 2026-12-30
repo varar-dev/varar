@@ -1,5 +1,7 @@
 package dev.varar.runner;
 
+import dev.varar.core.CellMismatch;
+import dev.varar.core.Failure;
 import dev.varar.core.Hash;
 import dev.varar.core.JsonWriter;
 import dev.varar.core.Result;
@@ -29,6 +31,9 @@ public final class Results {
 
     /** Per oath: the other documents its steps were spliced in from (ADR 0016), path → source. */
     private final Map<String, Map<String, String>> documents = new LinkedHashMap<>();
+
+    /** The files failures produced (ADR 0023), not yet written. */
+    private final List<CellMismatch.FileContent> produced = new ArrayList<>();
 
     /** The group this run picked (ADR 0020), or {@code null} when it ran every example. */
     private final String group;
@@ -101,6 +106,7 @@ public final class Results {
      * too — a stale file would keep a diagnostic on screen that the run has just cleared.
      */
     public void flush(Path root, String oathPath) {
+        writeProduced(root);
         List<Result.ExampleResult> recorded = examples.remove(oathPath);
         if (recorded == null || recorded.isEmpty()) {
             return;
@@ -121,7 +127,30 @@ public final class Results {
     }
 
     /** Writes every oath still held — for a runner with no per-file completion hook. */
+    /**
+     * Keeps the files a failure produced (ADR 0023) — each mismatched image as the sensor
+     * returned it, and a picture of the difference — to be written with the results: the run
+     * result names them by path, so they are written beside it.
+     */
+    public void produce(Throwable error) {
+        produced.addAll(Failure.producedFiles(error));
+    }
+
+    private void writeProduced(Path root) {
+        for (CellMismatch.FileContent file : produced) {
+            Path out = root.resolve(file.path());
+            try {
+                Files.createDirectories(out.getParent());
+                Files.write(out, file.bytes());
+            } catch (IOException e) {
+                throw new UncheckedIOException("cannot write " + out, e);
+            }
+        }
+        produced.clear();
+    }
+
     public void flushAll(Path root) {
+        writeProduced(root);
         for (String oathPath : List.copyOf(examples.keySet())) {
             flush(root, oathPath);
         }

@@ -3,6 +3,8 @@
 require 'varar/core/span'
 require 'varar/core/ast'
 require 'varar/core/cell_diff'
+require 'varar/core/comparator'
+require 'varar/core/media_type'
 require 'varar/core/diagnostics'
 require 'varar/core/matcher'
 require 'varar/core/reference'
@@ -18,10 +20,27 @@ module Varar
     # slicing the running oath's source, because a step a reference block
     # spliced in (ADR 0016) has spans in a different document.
     # doc_path: set only on such a spliced step — the document its spans belong to.
+    # image: the image block after the step (ADR 0023) — the last argument of
+    # the handler, and for a sensor its last comparison slot.
     PlannedStep = Data.define(:text, :match_span, :param_spans, :param_texts, :step_def, :args, :formats,
-                              :data_table, :doc_string, :doc_path) do
+                              :data_table, :doc_string, :doc_path, :image) do
       def initialize(text:, match_span:, param_spans:, step_def:, args:, param_texts: [], formats: [],
-                     data_table: nil, doc_string: nil, doc_path: nil)
+                     data_table: nil, doc_string: nil, doc_path: nil, image: nil)
+        super
+      end
+    end
+
+    # An image block as planned (ADR 0023). +path+ is the file from the
+    # workspace root — the target resolved against the oath; the root is the
+    # directory varar.config.json is in, and a path that starts with `../`
+    # climbs out of it. +path+ is nil when the target is not a relative file,
+    # +media_type+ nil when the extension does not say; either fails the step
+    # when it runs. +span+ is the target as written: where a mismatch is
+    # anchored. +comparator+ is the project's comparator for +media_type+,
+    # resolved here like a step's definition is; nil when the project
+    # registered none for it.
+    PlannedImage = Data.define(:target, :path, :media_type, :alt, :title, :span, :comparator) do
+      def initialize(target:, alt:, span:, path: nil, media_type: nil, title: nil, comparator: nil)
         super
       end
     end
@@ -517,15 +536,19 @@ module Varar
         attachments = {}
         (1...ex.body.length).each do |idx|
           here = ex.body[idx]
-          if here.kind == 'table' && steps_by_block.key?(idx - 1)
-            _prev_data, prev_doc = attachments[idx - 1] || [nil, nil]
-            attachments[idx - 1] = [here, prev_doc]
-          elsif here.kind == 'fence' && here.info != 'error' && steps_by_block.key?(idx - 1)
-            prev_data, = attachments[idx - 1] || [nil, nil]
+          next unless steps_by_block.key?(idx - 1)
+
+          prev_data, prev_doc, prev_image = attachments[idx - 1] || [nil, nil, nil]
+          if here.kind == 'table'
+            attachments[idx - 1] = [here, prev_doc, prev_image]
+          elsif here.kind == 'fence' && here.info != 'error'
             attachments[idx - 1] = [
               prev_data,
-              DocString.new(content: here.body, content_type: here.info, span: here.body_span)
+              DocString.new(content: here.body, content_type: here.info, span: here.body_span),
+              prev_image
             ]
+          elsif here.kind == 'image'
+            attachments[idx - 1] = [prev_data, prev_doc, planned_image(here, doc, ctx)]
           end
         end
 
@@ -536,8 +559,8 @@ module Varar
           attach = attachments[idx]
           block_steps.each_with_index do |step, s_idx|
             if s_idx == block_steps.length - 1 && attach
-              data_table, doc_string = attach
-              final_steps << step.with(data_table: data_table, doc_string: doc_string)
+              data_table, doc_string, image = attach
+              final_steps << step.with(data_table: data_table, doc_string: doc_string, image: image)
             else
               final_steps << step
             end
@@ -609,6 +632,25 @@ module Varar
       def word_offset(haystack, word)
         m = /(?<![^\W_])#{Regexp.escape(word)}(?![^\W_])/.match(haystack)
         m&.begin(0)
+      end
+
+      # The image block after a step, as planned (ADR 0023): its path from the
+      # workspace root, what its extension says it is, and the project's
+      # comparator for that. Nothing is opened, and nothing fails here — a
+      # target that is no file in the project fails the step when it runs.
+      def planned_image(image, doc, ctx)
+        media_type = MediaTypes.media_type_of(image.target)
+        PlannedImage.new(
+          target: image.target,
+          path: if MediaTypes.relative_file?(image.target)
+                  Reference.join_posix(Reference.dirname_posix(doc.path), image.target)
+                end,
+          media_type: media_type,
+          alt: image.alt,
+          title: image.title,
+          span: image.target_span,
+          comparator: media_type && Comparators.find_comparator(ctx.registry.comparators, media_type)
+        )
       end
 
       def detect_header_bound(ex, steps_by_block, source_index)

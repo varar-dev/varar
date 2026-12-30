@@ -14,6 +14,7 @@ fn kind_of(b: &Block) -> &'static str {
         Block::Blockquote(_) => "blockquote",
         Block::Table(_) => "table",
         Block::Fence(_) => "fence",
+        Block::Image(_) => "image",
         Block::ThematicBreak(_) => "thematic_break",
         Block::Comment(_) => "comment",
     }

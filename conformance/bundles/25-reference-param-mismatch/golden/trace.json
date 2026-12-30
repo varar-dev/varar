@@ -33,8 +33,8 @@
             "cells": [
               {
                 "actual": "3",
-                "column": "cell 1",
                 "expected": "4",
+                "label": "cell 1",
                 "span": {
                   "endCol": 36,
                   "endLine": 7,

@@ -22,8 +22,10 @@ module Varar
       end
 
       describe '.compare_row' do
-        it 'checks only the returned columns' do
-          expect(described_class.compare_row({ 'score' => 9 }, checks).map(&:column)).to eq(['score'])
+        it 'checks only the returned columns, answering the cells that differ' do
+          expect(described_class.compare_row({ 'score' => 9 }, checks)).to eq([])
+          diffs = described_class.compare_row({ 'score' => 6 }, checks)
+          expect(diffs.map { |d| [d.label, d.expected.text, d.actual.text] }).to eq([%w[score 9 6]])
         end
 
         it 'a returned key that is not a column is a shape error' do
@@ -40,8 +42,8 @@ module Varar
       describe '.compare_table' do
         it 'a record checks only the columns it returns' do
           diffs = described_class.compare_table([{ 'after' => 'VAR' }, { 'after' => 'BDX' }], table)
-          expect(diffs.map { |d| [d.column, d.expected, d.actual, d.ok] })
-            .to eq([['after', 'VAR', 'VAR', true], ['after', 'BDD', 'BDX', false]])
+          # Only the cell that differs is answered.
+          expect(diffs.map { |d| [d.label, d.expected.text, d.actual.text] }).to eq([%w[after BDD BDX]])
         end
 
         it 'a record key that is not a column is a shape error' do

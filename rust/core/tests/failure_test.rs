@@ -3,7 +3,7 @@
 //! regex-escape case becomes an exact path-match check. The "message/stack is a
 //! String" type assertions are dropped (type-level in Rust).
 
-use varar_core::cell_diff::CellDiff;
+use varar_core::cell_diff::CellMismatch;
 use varar_core::doc_string_diff::compare_doc_string;
 use varar_core::error::{FailureLocation, HandlerError, StepError, StepFailure};
 use varar_core::failure::{to_example_failures, to_failure};
@@ -26,12 +26,11 @@ fn located(error: StepError, path: &str, line: usize) -> StepFailure {
 #[test]
 fn to_failure_extracts_cells_from_a_cell_mismatch() {
     let source = "a | 5 |";
-    let sf = StepFailure::bare(StepError::CellMismatch(vec![CellDiff::new(
+    let sf = StepFailure::bare(StepError::CellMismatch(vec![CellMismatch::text(
         "n",
         Span::from_offsets(source, 4, 5),
         "5",
         "4",
-        false,
     )]));
     let f = to_failure(&sf, "oath.md", 3);
     assert_eq!(Some(vec![CellFailure::new(4, 5, "4")]), f.cells);

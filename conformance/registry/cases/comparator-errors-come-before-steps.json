@@ -1,0 +1,30 @@
+{
+  "parameterTypes": [],
+  "steps": [
+    {
+      "kind": "stimulus",
+      "expression": "I fly",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 2
+    },
+    {
+      "kind": "stimulus",
+      "expression": "I fly",
+      "sourceFile": "varar/flights.steps",
+      "sourceLine": 6
+    }
+  ],
+  "comparators": [
+    {
+      "mediaType": "image/png",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 3
+    },
+    {
+      "mediaType": "image/png",
+      "sourceFile": "varar/images.steps",
+      "sourceLine": 4
+    }
+  ],
+  "error": "duplicate comparator for image/png at varar/images.steps:3 and varar/images.steps:4: a media type has one comparator for the whole project"
+}

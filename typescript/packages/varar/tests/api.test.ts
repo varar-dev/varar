@@ -1,5 +1,5 @@
 import { beforeEach, expect, expectTypeOf, test } from 'vitest'
-import { type Param, steps } from '../src/index.ts'
+import { comparator, type Param, steps } from '../src/index.ts'
 import { _resetBuilder, buildRegistry, contextFactory, stepFilesCalled } from '../src/registry.ts'
 import { declareAirport } from './fixtures/places.steps.ts'
 
@@ -302,4 +302,17 @@ test('factory-less state is empty at the type level too', () => {
   })
   const r = buildRegistry()
   expect(r.steps).toHaveLength(2)
+})
+
+test('comparator() registers what compares an image, with where it was declared', () => {
+  const compare = () => undefined
+  comparator('image/png', compare)
+  const registered = buildRegistry().comparators
+  expect(registered).toHaveLength(1)
+  expect(registered[0]).toMatchObject({ mediaType: 'image/png', compare })
+  expect(registered[0]?.sourceFile).toContain('api.test.ts')
+  // A file that only registers a comparator is still a step file.
+  expect(stepFilesCalled().some((f) => f.includes('api.test.ts'))).toBe(true)
+  _resetBuilder()
+  expect(buildRegistry().comparators).toEqual([])
 })

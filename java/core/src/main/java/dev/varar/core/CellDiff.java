@@ -7,47 +7,21 @@ import java.util.Map;
 /**
  * Table row/cell comparison — port of {@code typescript/packages/core/src/cell-diff.ts}.
  *
- * <p>{@code CellDiff} itself is the verdict for one comparison of one CELL — the atomic value a
- * sensor checks against the document. A cell is a table cell, a header-bound row's cell, or a
- * value captured from a paragraph by an expression parameter; all three land here. {@link
- * #compareRow} produces these for a header-bound row (only the cells the step actually returns
- * are checked), {@link #compareTable} for a whole table (every cell of a positional row, only the
- * returned columns of a record row), and {@code ParamDiff} for inline captures.
+ * <p>{@link #compareRow} compares a header-bound row (only the cells the step actually returns
+ * are checked), {@link #compareTable} a whole table (every cell of a positional row, only the
+ * returned columns of a record row). Both answer the cells that differ, and only those, as
+ * {@link CellMismatch}es; {@code ParamDiff} does the same for inline captures.
  *
  * <p>A step's returned value has no static shape in this hexagonal core (it crosses from
  * user-authored step handlers), so {@code returned} is {@code Object} here and is narrowed via
  * {@code instanceof Map}/{@code instanceof List} — the same duck-typing {@code cell-diff.ts} does
  * with {@code typeof}/{@code Array.isArray}. A returned "row object" is therefore expected as a
  * {@link Map} (keyed by column name); a returned "table" as a {@link List} of {@link List}
- * (positional) or a {@link List} of {@link Map} (keyed by header cell) — mirroring the {@code
- * Map<String, Object>} convention already used for JSON-object-shaped values elsewhere in this
- * port (see {@code JsonWriter}).
+ * (positional) or a {@link List} of {@link Map} (keyed by header cell).
  */
-public record CellDiff(
-        String column,
-        Span span,
-        String expected,
-        String actual,
-        boolean ok,
-        Object expectedValue,
-        Object actualValue,
-        boolean formatted) {
+public final class CellDiff {
 
-    /**
-     * The pre-{@code format} raw values ({@code expectedValue}/{@code actualValue}) are
-     * populated on the inline-parameter path (where comparison is deep equality over
-     * transformed values — see {@link ParamDiff#compareParams}) so adapters can hand them
-     * to their test framework's structural differ; {@code formatted} is true when the
-     * parameter type's {@code format} rendered {@code actual}, telling adapters to prefer
-     * the document-notation display pair over the raw values. Neither is ever serialized
-     * into run results or conformance artifacts ({@code Conformance.failureCell} projects
-     * only {@code column}/{@code expected}/{@code actual}/{@code span}). This convenience
-     * constructor keeps the row/table comparison paths (and their tests) on the original
-     * five components, with {@code null} raw values.
-     */
-    public CellDiff(String column, Span span, String expected, String actual, boolean ok) {
-        this(column, span, expected, actual, ok, null, null, false);
-    }
+    private CellDiff() {}
 
     /** One checked column of one header-bound row: the input the comparison needs. */
     public record RowCheck(String column, String value, Span span) {}
@@ -71,14 +45,16 @@ public record CellDiff(
      * non-map return (including {@code null}) checks nothing. A key that is no column, or a
      * map with no column at all, is a {@link ReturnShapeException}.
      */
-    public static List<CellDiff> compareRow(Object returned, List<RowCheck> checks) {
+    public static List<CellMismatch> compareRow(Object returned, List<RowCheck> checks) {
         if (!(returned instanceof Map<?, ?> obj)) return List.of();
         checkRecordColumns(obj, checks.stream().map(RowCheck::column).toList(), "");
-        List<CellDiff> diffs = new ArrayList<>();
+        List<CellMismatch> diffs = new ArrayList<>();
         for (RowCheck check : checks) {
             if (!obj.containsKey(check.column())) continue;
             String actual = renderCellValue(obj.get(check.column()));
-            diffs.add(new CellDiff(check.column(), check.span(), check.value(), actual, actual.equals(check.value())));
+            if (!actual.equals(check.value())) {
+                diffs.add(CellMismatch.ofText(check.column(), check.span(), check.value(), actual));
+            }
         }
         return List.copyOf(diffs);
     }
@@ -105,27 +81,23 @@ public record CellDiff(
      * the mismatched cells so adapters render/record them.
      */
     public static final class CellMismatchException extends RuntimeException {
-        private final List<CellDiff> cells;
+        private final List<CellMismatch> cells;
 
-        public CellMismatchException(List<CellDiff> cells) {
+        public CellMismatchException(List<CellMismatch> cells) {
             super(message(cells));
             this.cells = List.copyOf(cells);
         }
 
-        public List<CellDiff> cells() {
+        public List<CellMismatch> cells() {
             return cells;
         }
 
-        private static String message(List<CellDiff> cells) {
+        private static String message(List<CellMismatch> cells) {
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < cells.size(); i++) {
                 if (i > 0) sb.append("; ");
-                CellDiff c = cells.get(i);
-                sb.append(c.column())
-                        .append(": expected ")
-                        .append(c.expected())
-                        .append(" but was ")
-                        .append(c.actual());
+                CellMismatch c = cells.get(i);
+                sb.append(c.message());
             }
             return sb.toString();
         }
@@ -157,7 +129,7 @@ public record CellDiff(
      * null} → no checks. Type/shape problems throw {@link ReturnShapeException}, including a
      * record key that is no column and a record with no column at all.
      */
-    public static List<CellDiff> compareTable(Object returned, Ast.Table input) {
+    public static List<CellMismatch> compareTable(Object returned, Ast.Table input) {
         if (returned == null) return List.of();
         if (!(returned instanceof List<?> rows)) {
             throw new ReturnShapeException("expected a table (array of rows), got " + typeName(returned));
@@ -172,7 +144,7 @@ public record CellDiff(
         if (!allArrays && !allRecords) {
             throw new ReturnShapeException("table rows must be all arrays or all objects");
         }
-        List<CellDiff> diffs = new ArrayList<>();
+        List<CellMismatch> diffs = new ArrayList<>();
         for (int i = 0; i < dataRows.size(); i++) {
             Ast.Row row = dataRows.get(i);
             Object ret = rows.get(i);
@@ -197,7 +169,7 @@ public record CellDiff(
                 String expected = j < row.cells().size() ? row.cells().get(j) : "";
                 String actual = renderCellValue(actualValue);
                 Span span = j < row.cellSpans().size() ? row.cellSpans().get(j) : row.span();
-                diffs.add(new CellDiff(column, span, expected, actual, actual.equals(expected)));
+                if (!actual.equals(expected)) diffs.add(CellMismatch.ofText(column, span, expected, actual));
             }
         }
         return List.copyOf(diffs);
