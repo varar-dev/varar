@@ -67,7 +67,7 @@ module Varar
           media_type: cell.difference.file&.media_type
         )
         CellFailure.new(from: cell.span.start_offset, to: cell.span.end_offset, actual: cell.actual.text,
-                        media_type: cell.actual_file&.media_type, difference: difference)
+                        replacement: cell.replacement, media_type: cell.actual_file&.media_type, difference: difference)
       end
 
       # The files a failure produced (ADR 0023): each mismatched image's actual

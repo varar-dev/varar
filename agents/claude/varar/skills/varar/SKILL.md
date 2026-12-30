@@ -41,6 +41,7 @@ If the `varar` MCP tools are available, use them:
 | Preview a rename | `plan_rename` |
 | Rename a step and every sentence it matches | `rename_step` |
 | Accept deliberate drift for one oath | `accept_drift` |
+| Make an oath say what the software did in the last run | `accept_mismatch` |
 | Hold a paragraph to running before its step exists | `add_to_lock` |
 | Add an example to a `file` group | `add_to_group` |
 
@@ -271,6 +272,20 @@ With one slot or more, returning nothing is an error: a typo'd property must
 not pass while checking nothing. A whole table can be returned as rows of
 arrays (every column) or of records (only the columns returned). Reference:
 https://varar.dev/reference/sensors/
+
+## A mismatch
+
+A failing sensor says the oath and the software disagree. Decide which one is
+right before touching either.
+
+- **The software is wrong:** fix the software. Never accept a mismatch to get
+  a run green.
+- **The oath is out of date** (the person changed the behaviour on purpose, or
+  an image was redrawn): call `accept_mismatch` for the oath after the run.
+  It rewrites the mismatched cells and copies produced images over the ones
+  the oath points at, and answers what it changed and what it skipped. Tell
+  the person what changed, then run the tests again: an example stops at its
+  first failing step.
 
 ## Drift
 

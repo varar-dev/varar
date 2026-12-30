@@ -57,6 +57,7 @@ public static class ConformanceFixtures
             ["36-example-without-sensor"] = Corpus.B36.TotalSteps.Register,
             ["37-image-comparison"] = Corpus.B37.ShapesSteps.Register,
             ["38-comparator-wildcard"] = Corpus.B38.ShapesSteps.Register,
+            ["39-replacement"] = Corpus.B39.ReplacementSteps.Register,
         };
 
     /// <summary>
@@ -183,6 +184,7 @@ public static class ConformanceFixtures
             ["36-example-without-sensor"] = One(Corpus.B36.TotalSteps.State),
             ["37-image-comparison"] = One(Corpus.B37.ShapesSteps.State),
             ["38-comparator-wildcard"] = One(Corpus.B38.ShapesSteps.State),
+            ["39-replacement"] = One(Corpus.B39.ReplacementSteps.State),
         };
 
     /// <summary>A single-step-file bundle: its one factory, whichever file asks.</summary>

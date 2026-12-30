@@ -87,6 +87,7 @@ pub fn cell_failure(cell: &CellMismatch) -> CellFailure {
         from: cell.span.start_offset,
         to: cell.span.end_offset,
         actual: cell.actual.text.clone(),
+        replacement: cell.replacement.clone(),
         media_type: cell.actual_file().map(|file| file.media_type.clone()),
         difference: cell.difference.as_ref().map(|difference| CellDifference {
             summary: difference.summary.clone(),

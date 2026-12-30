@@ -1,6 +1,9 @@
 package core
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Step registry — port of registry.ts / registry.rs. Persistent-value
 // semantics: AddStep / DefineParameterType return a new Registry; the argument
@@ -63,8 +66,30 @@ func CreateRegistry() Registry {
 				s, _ := v.AsString()
 				return "*" + s + "*", true
 			},
+			// The expression library's own types have no formatter; these
+			// write a value the way the oath does, so a mismatch on one can be
+			// accepted (ADR 0024).
+			"int":    formatAsWritten,
+			"float":  formatAsWritten,
+			"word":   formatAsWritten,
+			"string": func(v Value) (string, bool) { return formatString(renderCellValue(v)), true },
 		},
 	}
+}
+
+func formatAsWritten(v Value) (string, bool) { return renderCellValue(v), true }
+
+// formatString writes a {string} the way an oath does: in double quotes, in
+// single quotes when the text has a double quote and no single one, and with
+// the double quotes escaped when it has both.
+func formatString(text string) string {
+	if !strings.Contains(text, `"`) {
+		return `"` + text + `"`
+	}
+	if !strings.Contains(text, "'") {
+		return "'" + text + "'"
+	}
+	return `"` + strings.ReplaceAll(text, `"`, `\"`) + `"`
 }
 
 func (r Registry) cloneCustomParse() map[string]ParseFn {

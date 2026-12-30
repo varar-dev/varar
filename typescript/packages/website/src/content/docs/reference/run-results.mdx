@@ -160,6 +160,7 @@ type CellFailure = {
   readonly from: number   // absolute source offset of the expected text
   readonly to: number     // absolute source offset, exclusive
   readonly actual: string // the value the step produced
+  readonly replacement?: string // the exact text that would make the cell pass
   readonly mediaType?: string // present when `actual` is the path of a file
   readonly difference?: {
     readonly summary: string    // how the two differ, in words
@@ -175,6 +176,12 @@ type CellFailure = {
 - The record carries only `actual`. **`expected` is never serialized**: it is
   recovered by slicing the current source at the recorded offsets, which is
   what ties the result to the source it was computed against.
+- `replacement` is what to put between `from` and `to` for the cell to pass.
+  It differs from `actual` where `actual` is written for a person: a doc
+  string's `actual` is quoted, its `replacement` is the raw content. It is
+  absent when the producer cannot write the value in the oath's notation (a
+  [parameter type without a `format`](/reference/custom-parameters/#format), a
+  text a table cell or a fenced block cannot hold) and for an image.
 - For an [image](/reference/images/), the offsets cover the image's target, so
   the slice is the path of the expected file as the oath writes it. `actual`
   is the path of the file the run produced, relative to the workspace root with

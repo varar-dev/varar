@@ -461,6 +461,10 @@ fn failure_cell(c: &crate::cell_diff::CellMismatch) -> Value {
         ("actual", Value::from(c.actual.text.as_str())),
         ("span", span(c.span)),
     ];
+    // What the oath would have to say for the cell to pass (ADR 0024).
+    if let Some(replacement) = &c.replacement {
+        pairs.push(("replacement", Value::from(replacement.as_str())));
+    }
     // As in the run result (ADR 0023): the media type when the actual side is
     // a file, and how the two sides differ.
     let wire = crate::failure::cell_failure(c);

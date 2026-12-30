@@ -93,3 +93,50 @@ func TestCompareTableArrayRowStillReproducesEveryColumn(t *testing.T) {
 	_, err := compareTable(&ret, cellDiffTable)
 	wantShapeError(t, err, "row 0: expected 2 column(s), got 1")
 }
+
+// ADR 0024: a mismatched cell says what text would make it pass, when the
+// core can write it in the oath's notation.
+func TestReplacementIsTheTextTheOathWouldHold(t *testing.T) {
+	span := spanFromOffsets("x", 0, 1)
+	if r := textMismatch("n", span, "5", "4").Replacement; r == nil || *r != "4" {
+		t.Errorf("table cell: %v", r)
+	}
+	for _, text := range []string{" 4", "4\n", "a | b", "|", "\u00a04"} {
+		if r := textMismatch("n", span, "5", text).Replacement; r != nil {
+			t.Errorf("%q fits no cell, got %q", text, *r)
+		}
+	}
+	if r := textMismatch("n", span, "5", `a \| b`).Replacement; r == nil {
+		t.Error("an escaped pipe fits a cell")
+	}
+
+	doc := func(returned string) *string {
+		m, _ := compareDocString(Ptr(StrValue(returned)), "x\n", span)
+		return m.Replacement
+	}
+	if r := doc("bye\n"); r == nil || *r != "bye\n" {
+		t.Errorf("doc string: %v", r)
+	}
+	if r := doc(""); r == nil || *r != "" {
+		t.Errorf("empty doc string: %v", r)
+	}
+	for _, text := range []string{"bye", "a\n```\nb\n", "a\n   ~~~\n"} {
+		if r := doc(text); r != nil {
+			t.Errorf("%q fits no fence, got %q", text, *r)
+		}
+	}
+}
+
+func TestFormatStringChoosesItsQuotes(t *testing.T) {
+	cases := map[string]string{
+		`Dune`:            `"Dune"`,
+		`Dune's end`:      `"Dune's end"`,
+		`the "other" one`: `'the "other" one'`,
+		`"Fear" isn't it`: `"\"Fear\" isn't it"`,
+	}
+	for in, want := range cases {
+		if got := formatString(in); got != want {
+			t.Errorf("formatString(%q) = %s, want %s", in, got, want)
+		}
+	}
+}

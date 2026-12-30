@@ -166,3 +166,11 @@ def test_compare_table_shape_type_errors_raise_return_shape_error() -> None:
         compare_table(
             [["var", "VAR"], {"before": "bdd", "after": "BDD"}], table
         )  # mixed forms
+
+
+def test_a_text_cell_carries_its_replacement_when_a_cell_can_hold_it() -> None:
+    # ADR 0024: the text that, put in the cell, would make it pass.
+    assert text_mismatch("n", _span, "9", "6").replacement == "6"
+    assert text_mismatch("n", _span, "9", "a \\| b").replacement == "a \\| b"
+    for unfit in (" 6", "6 ", "a | b", "|", "a\nb", "a\rb"):
+        assert text_mismatch("n", _span, "9", unfit).replacement is None

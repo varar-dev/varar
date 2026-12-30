@@ -36,7 +36,37 @@ public static class DocStringDiffs
             DocStringLabel,
             span,
             new Side(content, Quote(content)),
-            new Side(s.Str, Quote(s.Str)));
+            new Side(s.Str, Quote(s.Str)))
+        {
+            Replacement = FitsFence(s.Str) ? s.Str : null,
+        };
+    }
+
+    // Whether a fenced block can hold this content as written: every line ends with a newline,
+    // and none could be read as the closing fence.
+    private static bool FitsFence(string content)
+    {
+        if (content.Length > 0 && !content.EndsWith('\n'))
+        {
+            return false;
+        }
+
+        foreach (var line in content.Split('\n'))
+        {
+            int spaces = 0;
+            while (spaces < line.Length && spaces < 3 && line[spaces] == ' ')
+            {
+                spaces++;
+            }
+
+            var rest = line.AsSpan(spaces);
+            if (rest.StartsWith("```") || rest.StartsWith("~~~"))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static string Quote(string s)

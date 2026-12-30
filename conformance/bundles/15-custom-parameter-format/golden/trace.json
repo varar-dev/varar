@@ -24,6 +24,7 @@
                 "actual": "£2.60",
                 "expected": "£2.55",
                 "label": "cell 1",
+                "replacement": "£2.60",
                 "span": {
                   "endCol": 22,
                   "endLine": 5,

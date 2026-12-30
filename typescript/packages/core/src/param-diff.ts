@@ -37,6 +37,7 @@ export function compareParams(
     if (deepEqual(returned[i], expected[i])) continue
     const format = formats?.[i]
     const source = sourceTexts[i]
+    const actual = paramSide(returned[i], format)
     mismatches.push({
       label: `cell ${i + 1}`,
       span: paramSpans[i] as Span,
@@ -44,7 +45,9 @@ export function compareParams(
         source !== undefined
           ? { value: expected[i], text: source }
           : paramSide(expected[i], format),
-      actual: paramSide(returned[i], format),
+      actual,
+      // A text the type's `format` wrote is in the oath's notation (ADR 0024).
+      ...(actual.fallback ? {} : { replacement: actual.text }),
     })
   }
   return mismatches

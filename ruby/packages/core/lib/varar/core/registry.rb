@@ -3,6 +3,7 @@
 require 'cucumber/cucumber_expressions/cucumber_expression'
 require 'cucumber/cucumber_expressions/parameter_type'
 require 'cucumber/cucumber_expressions/parameter_type_registry'
+require 'varar/core/cell_diff'
 require 'varar/core/step_index'
 require 'varar/core/comparator'
 
@@ -64,10 +65,30 @@ module Varar
           Registry.new(
             steps: [],
             parameter_types: Cucumber::CucumberExpressions::ParameterTypeRegistry.new,
-            formats: {}
+            formats: BUILTIN_FORMATS
           )
         )
       end
+
+      # How a {string} is written: in double quotes, in single quotes when the
+      # text has a double quote and no single one, and with the double quotes
+      # escaped when it has both.
+      def format_string(value)
+        text = value.to_s
+        return "\"#{text}\"" unless text.include?('"')
+        return "'#{text}'" unless text.include?("'")
+
+        "\"#{text.gsub('"', '\\\\"')}\""
+      end
+
+      # cucumber-expressions' own types have no formatter; these write a value
+      # the way the oath does, so a mismatch on one can be accepted (ADR 0024).
+      BUILTIN_FORMATS = {
+        'int' => ->(value) { CellDiffs.render_cell_value(value) },
+        'float' => ->(value) { CellDiffs.render_cell_value(value) },
+        'word' => ->(value) { CellDiffs.render_cell_value(value) },
+        'string' => ->(value) { Registries.format_string(value) }
+      }.freeze
 
       # Seed Varar's own built-in parameter types (beyond cucumber-expressions'
       # int/float/string/word). Shared by every port so oaths match

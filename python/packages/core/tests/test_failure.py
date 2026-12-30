@@ -14,7 +14,7 @@ def test_to_failure_extracts_cells_from_cell_mismatch_error() -> None:
         [text_mismatch("n", span_from_offsets(source, 4, 5), "5", "4")]
     )
     f = to_failure(err, "oath.md", 3)
-    assert f.cells == (CellFailure(from_=4, to=5, actual="4"),)
+    assert f.cells == (CellFailure(from_=4, to=5, actual="4", replacement="4"),)
     assert isinstance(f.message, str)
     assert isinstance(f.stack, str)
 

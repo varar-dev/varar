@@ -309,6 +309,9 @@ func failureCell(c CellMismatch) Value {
 	// As in the run result (ADR 0023): the media type when the actual side is
 	// a file, and how the two sides differ.
 	wire := cellFailure(c)
+	if wire.Replacement != nil {
+		m.Map["replacement"] = StrValue(*wire.Replacement)
+	}
 	if wire.MediaType != "" {
 		m.Map["mediaType"] = StrValue(wire.MediaType)
 	}

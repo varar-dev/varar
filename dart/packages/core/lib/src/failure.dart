@@ -53,6 +53,7 @@ CellFailure cellFailure(CellMismatch c) {
     from: c.span.startOffset,
     to: c.span.endOffset,
     actual: c.actual.text,
+    replacement: c.replacement,
     mediaType: c.actualFile?.mediaType,
     difference:
         difference == null

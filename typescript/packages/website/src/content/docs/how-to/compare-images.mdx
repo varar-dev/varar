@@ -313,14 +313,16 @@ with the changed pixels marked. Varar writes it beside the actual image, as
 
 ## Accept a changed image
 
-When the new image is the right one, copy the actual file over the one in the
-oath and commit it:
+When the new image is the right one, accept it: in the editor, use **Accept
+the image the run produced** on the image, or have your coding agent call
+`accept_mismatch`. Either copies the actual file over the one in the oath.
+Commit the result. See [Accept a mismatch](/how-to/accept-a-mismatch/).
+
+By hand, it is one copy:
 
 ```sh
 cp .varar/artifacts/varar/bar-chart.md/9-actual.svg varar/bar-chart.svg
 ```
-
-There is no command for this yet.
 
 ## Start without an image
 

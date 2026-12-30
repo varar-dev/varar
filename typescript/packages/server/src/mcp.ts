@@ -1,7 +1,9 @@
-import { existsSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
+import { acceptMismatches } from './accept.ts'
 import { runInit } from './init/run.ts'
+import { isOathResults } from './run-results.ts'
 import { VERSION } from './version.ts'
 import { type FileEdit, openWorkspace, type VararWorkspace } from './workspace.ts'
 
@@ -130,6 +132,26 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: { path: { type: 'string', description: 'The oath, relative path.' } },
+      required: ['path'],
+    },
+  },
+  {
+    name: 'accept_mismatch',
+    description:
+      "Make an oath say what the software did, from the last test run's result: each mismatched cell's text is replaced by the actual value, and an image the run produced is copied over the one the oath points at. Run the tests first. Only when the software is right and the oath is out of date; when the software is wrong, fix the software. Answers every replacement and copy it made, and every cell it skipped with the reason. An example stops at its first failing step, so run the tests again afterwards.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: { type: 'string', description: 'The oath, relative path.' },
+        line: {
+          type: 'number',
+          description: 'A line (1-based) of the example to accept. Omit to accept the whole oath.',
+        },
+        group: {
+          type: 'string',
+          description: 'The group the run picked with VARAR_GROUP, when it picked one.',
+        },
+      },
       required: ['path'],
     },
   },
@@ -296,6 +318,8 @@ export function createMcpServer(
       case 'accept_drift':
         await workspace.acceptDrift(resolve(cwd, String(args.path)))
         return { accepted: String(args.path) }
+      case 'accept_mismatch':
+        return acceptMismatch(args)
       case 'add_to_group': {
         const line = typeof args.line === 'number' ? args.line : undefined
         const result = await workspace.addToGroup(
@@ -315,6 +339,39 @@ export function createMcpServer(
       default:
         throw new ToolError(`Unknown tool "${name}".`)
     }
+  }
+
+  async function acceptMismatch(args: Record<string, unknown>): Promise<unknown> {
+    const path = relative(cwd, resolve(cwd, String(args.path))).replaceAll('\\', '/')
+    const group = typeof args.group === 'string' ? `${args.group}/` : ''
+    const resultPath = join(cwd, '.varar', `${group}${path}.json`)
+    let results: unknown
+    try {
+      results = JSON.parse(readFileSync(resultPath, 'utf8'))
+    } catch {
+      throw new ToolError(`${path} has no run result (${rel(resultPath)}). Run the tests first.`)
+    }
+    if (!isOathResults(results)) {
+      throw new ToolError(`${rel(resultPath)} is not a run result this version reads.`)
+    }
+    return acceptMismatches(
+      results,
+      {
+        read: async (p) => {
+          try {
+            return readFileSync(join(cwd, p), 'utf8')
+          } catch {
+            return undefined
+          }
+        },
+        write: async (p, text) => writeFileSync(join(cwd, p), text, 'utf8'),
+        copy: async (from, to) => {
+          mkdirSync(dirname(join(cwd, to)), { recursive: true })
+          copyFileSync(join(cwd, from), join(cwd, to))
+        },
+      },
+      typeof args.line === 'number' ? { line: args.line } : undefined,
+    )
   }
 
   function init(args: Record<string, unknown>): unknown {

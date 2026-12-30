@@ -41,7 +41,7 @@ test('toFailureArtifact projects a CellMismatchError, anchored at the first fail
     line: 7,
     anchor: cellSpan,
     message: 'score: expected 9 but was 6',
-    cells: [{ label: 'score', expected: '9', actual: '6', span: cellSpan }],
+    cells: [{ label: 'score', expected: '9', actual: '6', replacement: '6', span: cellSpan }],
   })
 })
 

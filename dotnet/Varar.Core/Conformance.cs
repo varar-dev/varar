@@ -176,6 +176,11 @@ public static class Conformance
             new("span", SpanValue(cell.Span)),
         };
         var wire = Failures.CellFailureOf(cell);
+        if (wire.Replacement is not null)
+        {
+            entries.Add(new("replacement", Value.Of(wire.Replacement)));
+        }
+
         if (wire.MediaType is not null)
         {
             entries.Add(new("mediaType", Value.Of(wire.MediaType)));

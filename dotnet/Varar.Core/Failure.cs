@@ -58,7 +58,8 @@ public static class Failures
         cell.ActualFile?.MediaType,
         cell.Difference is null
             ? null
-            : new CellDifference(cell.Difference.Summary, cell.Difference.File?.Path, cell.Difference.File?.MediaType));
+            : new CellDifference(cell.Difference.Summary, cell.Difference.File?.Path, cell.Difference.File?.MediaType),
+        cell.Replacement);
 
     /// <summary>
     /// The files a failure produced (ADR 0023): each mismatched image's actual side, and the

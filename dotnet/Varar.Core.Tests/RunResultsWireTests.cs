@@ -42,7 +42,7 @@ public class RunResultsWireTests
                     14,
                     "expected £2.50 but was £3.00\nand the library <refused>",
                     "<stack>",
-                    ImmutableArray.Create(new CellFailure(71, 77, "£3.00")),
+                    ImmutableArray.Create(new CellFailure(71, 77, "£3.00", Replacement: "£3.00")),
                     new AnchorRange(60, 90))),
             new ExampleResult(
                 "Noor borrowed *Kindred*",

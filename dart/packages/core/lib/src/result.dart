@@ -8,12 +8,18 @@ final class CellFailure {
     required this.from,
     required this.to,
     required this.actual,
+    this.replacement,
     this.mediaType,
     this.difference,
   });
   final int from;
   final int to;
   final String actual;
+
+  /// The exact text to put between [from] and [to] for the cell to pass (ADR
+  /// 0024). Null when the producer cannot say it in the oath's notation, and
+  /// for a file, which is accepted by copying it.
+  final String? replacement;
 
   /// Set when the actual side is a file (ADR 0023): [actual] is then its path,
   /// relative to the directory the oath path is relative to.
@@ -26,6 +32,7 @@ final class CellFailure {
     'from': from,
     'to': to,
     'actual': actual,
+    if (replacement != null) 'replacement': replacement,
     if (mediaType != null) 'mediaType': mediaType,
     if (difference != null) 'difference': difference!.toJson(),
   };

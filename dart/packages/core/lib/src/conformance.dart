@@ -135,6 +135,7 @@ Map<String, Object?> _cellArtifact(CellMismatch c) {
     'expected': c.expected.text,
     'actual': c.actual.text,
     'span': c.span.toJson(),
+    if (wire.replacement != null) 'replacement': wire.replacement,
     if (wire.mediaType != null) 'mediaType': wire.mediaType,
     if (wire.difference != null) 'difference': wire.difference!.toJson(),
   };

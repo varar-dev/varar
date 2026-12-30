@@ -36,8 +36,10 @@ module Varar
                           else
                             param_side(expected[i], format)
                           end
+          actual = param_side(returned[i], format)
+          # A text the type's format wrote is in the oath's notation (ADR 0024).
           CellMismatch.new(label: "cell #{i + 1}", span: param_spans[i], expected: expected_side,
-                           actual: param_side(returned[i], format))
+                           actual: actual, replacement: actual.fallback ? nil : actual.text)
         end
       end
     end

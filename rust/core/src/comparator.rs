@@ -146,6 +146,8 @@ pub(crate) fn image_mismatch(
             value: SideValue::File(actual),
             fallback: false,
         },
+        // An image is accepted by copying the file, not by a text (ADR 0024).
+        replacement: None,
         difference: Some(Difference {
             summary: answer.summary,
             file: answer.difference.map(|picture| file("difference", picture)),

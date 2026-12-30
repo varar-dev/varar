@@ -14,6 +14,8 @@ import (
 // goldens don't cover it.
 
 func wireResults() core.OathResults {
+	// What the oath would have to say for the fee cell to pass (ADR 0024).
+	replacement := "£3.00"
 	return core.OathResults{
 		Version: core.ResultsVersion,
 		// The run picked a group (ADR 0020). Absent from a run that ran everything.
@@ -37,7 +39,7 @@ func wireResults() core.OathResults {
 					Line:    14,
 					Message: "expected £2.50 but was £3.00\nand the library <refused>",
 					Stack:   "<stack>",
-					Cells:   []core.CellFailure{{From: 71, To: 77, Actual: "£3.00"}},
+					Cells:   []core.CellFailure{{From: 71, To: 77, Actual: "£3.00", Replacement: &replacement}},
 					Anchor:  &core.AnchorRange{From: 60, To: 90},
 				},
 			},

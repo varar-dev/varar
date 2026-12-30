@@ -32,7 +32,7 @@ export function runLspDiagnostics(
   })
 }
 
-function isOathResults(v: unknown): v is OathResults {
+export function isOathResults(v: unknown): v is OathResults {
   if (typeof v !== 'object' || v === null) return false
   const o = v as Record<string, unknown>
   return (

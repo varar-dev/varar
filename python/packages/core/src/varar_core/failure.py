@@ -105,6 +105,7 @@ def _cell_failure(c: CellMismatch) -> CellFailure:
         from_=c.span.start_offset,
         to=c.span.end_offset,
         actual=c.actual.text,
+        replacement=c.replacement,
         media_type=None if file is None else file.media_type,
         difference=(
             None

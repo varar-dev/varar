@@ -60,12 +60,20 @@ final class CellMismatch {
     required this.expected,
     required this.actual,
     this.difference,
+    this.replacement,
   });
   final String label;
   final Span span;
   final Side expected;
   final Side actual;
   final Difference? difference;
+
+  /// The exact text that, put at [span], would make this cell pass (ADR 0024).
+  /// Set only when the core knows it is in the oath's own notation: a table
+  /// cell, a doc string's content, a parameter rendered by its type's
+  /// `format`. Null for a fallback rendering, for an image (accepted by
+  /// copying a file), and for a text the cell cannot hold.
+  final String? replacement;
 
   /// The file the actual side is, when it is one (an image — ADR 0023).
   FileContent? get actualFile => switch (actual.value) {
@@ -81,12 +89,21 @@ final class CellMismatch {
   }
 }
 
+final _lineBreak = RegExp(r'[\r\n]');
+final _unescapedPipe = RegExp(r'(^|[^\\])\|');
+
+/// Whether a table cell can hold this text as written: a cell reaches a step
+/// trimmed, ends at an unescaped `|`, and is one line.
+bool fitsTableCell(String text) =>
+    text == text.trim() && !_lineBreak.hasMatch(text) && !_unescapedPipe.hasMatch(text);
+
 /// A cell compared as text: both sides are the strings themselves.
 CellMismatch textMismatch(String label, Span span, String expected, String actual) => CellMismatch(
   label: label,
   span: span,
   expected: Side(value: expected, text: expected),
   actual: Side(value: actual, text: actual),
+  replacement: fitsTableCell(actual) ? actual : null,
 );
 
 /// A string as-is, any other primitive stringified, anything else as

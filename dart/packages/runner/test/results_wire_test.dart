@@ -38,7 +38,7 @@ const wireResults = OathResults(
         line: 14,
         message: 'expected £2.50 but was £3.00\nand the library <refused>',
         stack: '<stack>',
-        cells: [CellFailure(from: 71, to: 77, actual: '£3.00')],
+        cells: [CellFailure(from: 71, to: 77, actual: '£3.00', replacement: '£3.00')],
         anchor: (60, 90),
       ),
     ),

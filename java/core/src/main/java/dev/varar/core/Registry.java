@@ -288,12 +288,29 @@ public record Registry(
         Map<String, Function<Object, String>> formats = new LinkedHashMap<>(registry.formats());
         // Mismatch display renders the value back in single-asterisk emphasis.
         formats.put("emph", value -> "*" + value + "*");
+        // cucumber-expressions' own types have no formatter; these write a value the way the
+        // oath does, so a mismatch on one can be accepted (ADR 0024).
+        formats.put("int", CellDiff::renderCellValue);
+        formats.put("float", CellDiff::renderCellValue);
+        formats.put("word", CellDiff::renderCellValue);
+        formats.put("string", Registry::formatString);
         return new Registry(
                 registry.steps(),
                 registry.parameterTypes(),
                 registry.customParameterTypes(),
                 formats,
                 registry.comparators());
+    }
+
+    /**
+     * How a {@code {string}} is written: in double quotes, in single quotes when the text has a
+     * double quote and no single one, and with the double quotes escaped when it has both.
+     */
+    static String formatString(Object value) {
+        String text = String.valueOf(value);
+        if (!text.contains("\"")) return "\"" + text + "\"";
+        if (!text.contains("'")) return "'" + text + "'";
+        return "\"" + text.replace("\"", "\\\"") + "\"";
     }
 
     /**

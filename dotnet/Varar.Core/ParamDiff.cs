@@ -29,11 +29,12 @@ public static class ParamDiff
             var expectedSide = i < sourceTexts.Count
                 ? new Side(expected[i], sourceTexts[i])
                 : ParamSide(expected[i], format);
-            mismatches.Add(new CellMismatch(
-                $"cell {i + 1}",
-                paramSpans[i],
-                expectedSide,
-                ParamSide(returned[i], format)));
+            var actualSide = ParamSide(returned[i], format);
+            mismatches.Add(new CellMismatch($"cell {i + 1}", paramSpans[i], expectedSide, actualSide)
+            {
+                // A text the type's format wrote is in the oath's notation (ADR 0024).
+                Replacement = actualSide.Fallback ? null : actualSide.Text,
+            });
         }
 
         return mismatches.ToImmutable();

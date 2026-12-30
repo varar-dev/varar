@@ -71,6 +71,19 @@ pub struct Registry {
     pub comparators: Vec<ComparatorRegistration>,
 }
 
+/// How a `{string}` is written: in double quotes, in single quotes when the
+/// text has a double quote and no single one, and with the double quotes
+/// escaped when it has both.
+pub fn format_string(text: &str) -> String {
+    if !text.contains('"') {
+        format!("\"{text}\"")
+    } else if !text.contains('\'') {
+        format!("'{text}'")
+    } else {
+        format!("\"{}\"", text.replace('"', "\\\""))
+    }
+}
+
 /// An empty registry with a fresh default parameter-type registry. Seeds the
 /// display format for the built-in `{emph}` type (its parameter type itself
 /// lives in [`ParameterTypeRegistry::new`]); a mismatch renders the value back
@@ -83,6 +96,19 @@ pub fn create_registry() -> Registry {
             Value::String(s) => Some(format!("*{s}*")),
             _ => None,
         }),
+    );
+    // The expression library's own types have no formatter; these write a
+    // value the way the oath does, so a mismatch on one can be accepted (ADR
+    // 0024).
+    for name in ["int", "float", "word"] {
+        formats.insert(
+            name.to_string(),
+            Rc::new(|v: &Value| Some(crate::cell_diff::render_cell_value(v))),
+        );
+    }
+    formats.insert(
+        "string".to_string(),
+        Rc::new(|v: &Value| Some(format_string(&crate::cell_diff::render_cell_value(v)))),
     );
     Registry {
         steps: Vec::new(),

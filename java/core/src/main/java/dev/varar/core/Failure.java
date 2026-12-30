@@ -104,6 +104,7 @@ public final class Failure {
                 c.span().startOffset(),
                 c.span().endOffset(),
                 c.actual().text(),
+                c.replacement(),
                 file == null ? null : file.mediaType(),
                 difference);
     }

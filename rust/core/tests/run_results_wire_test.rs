@@ -35,7 +35,10 @@ fn results() -> OathResults {
                     line: 14,
                     message: "expected £2.50 but was £3.00\nand the library <refused>".to_string(),
                     stack: "<stack>".to_string(),
-                    cells: Some(vec![CellFailure::new(71, 77, "£3.00")]),
+                    cells: Some(vec![CellFailure {
+                        replacement: Some("£3.00".to_string()),
+                        ..CellFailure::new(71, 77, "£3.00")
+                    }]),
                     anchor: Some(AnchorRange { from: 60, to: 90 }),
                     doc_path: None,
                 }),
@@ -123,6 +126,7 @@ fn results() -> OathResults {
                         from: 120,
                         to: 162,
                         actual: ".varar/artifacts/varar/library.md/37-actual.png".to_string(),
+                        replacement: None,
                         media_type: Some("image/png".to_string()),
                         difference: Some(CellDifference {
                             summary: "128 of 4480 pixels differ".to_string(),
@@ -150,6 +154,7 @@ fn results() -> OathResults {
                         from: 200,
                         to: 240,
                         actual: ".varar/artifacts/varar/library.md/43-actual.svg".to_string(),
+                        replacement: None,
                         media_type: Some("image/svg+xml".to_string()),
                         difference: Some(CellDifference {
                             summary: "the files differ".to_string(),

@@ -1,0 +1,429 @@
+{
+  "examples": [
+    {
+      "name": "A number",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A number",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A number",
+          "failure": {
+            "anchor": {
+              "endCol": 18,
+              "endLine": 8,
+              "endOffset": 189,
+              "startCol": 17,
+              "startLine": 8,
+              "startOffset": 188
+            },
+            "cells": [
+              {
+                "actual": "6",
+                "expected": "5",
+                "label": "cell 1",
+                "replacement": "6",
+                "span": {
+                  "endCol": 18,
+                  "endLine": 8,
+                  "endOffset": 189,
+                  "startCol": 17,
+                  "startLine": 8,
+                  "startOffset": 188
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 8,
+            "message": "cell 1: expected 5 but was 6"
+          },
+          "matchedExpression": "The shelf holds {int} books",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The shelf holds 5 books"
+        }
+      ]
+    },
+    {
+      "name": "A string is written in quotes",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A string is written in quotes",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A string is written in quotes",
+          "failure": {
+            "anchor": {
+              "endCol": 20,
+              "endLine": 12,
+              "endOffset": 251,
+              "startCol": 14,
+              "startLine": 12,
+              "startOffset": 245
+            },
+            "cells": [
+              {
+                "actual": "\"Dune's end\"",
+                "expected": "\"Dune\"",
+                "label": "cell 1",
+                "replacement": "\"Dune's end\"",
+                "span": {
+                  "endCol": 20,
+                  "endLine": 12,
+                  "endOffset": 251,
+                  "startCol": 14,
+                  "startLine": 12,
+                  "startOffset": 245
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 12,
+            "message": "cell 1: expected \"Dune\" but was \"Dune's end\""
+          },
+          "matchedExpression": "The title is {string}",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The title is \"Dune\""
+        }
+      ]
+    },
+    {
+      "name": "A string with a double quote is written in single quotes",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A string with a double quote is written in single quotes",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A string with a double quote is written in single quotes",
+          "failure": {
+            "anchor": {
+              "endCol": 24,
+              "endLine": 16,
+              "endOffset": 338,
+              "startCol": 15,
+              "startLine": 16,
+              "startOffset": 329
+            },
+            "cells": [
+              {
+                "actual": "'the \"other\" Herbert'",
+                "expected": "\"Herbert\"",
+                "label": "cell 1",
+                "replacement": "'the \"other\" Herbert'",
+                "span": {
+                  "endCol": 24,
+                  "endLine": 16,
+                  "endOffset": 338,
+                  "startCol": 15,
+                  "startLine": 16,
+                  "startOffset": 329
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 16,
+            "message": "cell 1: expected \"Herbert\" but was 'the \"other\" Herbert'"
+          },
+          "matchedExpression": "The author is {string}",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The author is \"Herbert\""
+        }
+      ]
+    },
+    {
+      "name": "A string with both quotes escapes the double ones",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A string with both quotes escapes the double ones",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A string with both quotes escapes the double ones",
+          "failure": {
+            "anchor": {
+              "endCol": 20,
+              "endLine": 20,
+              "endOffset": 414,
+              "startCol": 14,
+              "startLine": 20,
+              "startOffset": 408
+            },
+            "cells": [
+              {
+                "actual": "\"\\\"Fear\\\" isn't it\"",
+                "expected": "\"Fear\"",
+                "label": "cell 1",
+                "replacement": "\"\\\"Fear\\\" isn't it\"",
+                "span": {
+                  "endCol": 20,
+                  "endLine": 20,
+                  "endOffset": 414,
+                  "startCol": 14,
+                  "startLine": 20,
+                  "startOffset": 408
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 20,
+            "message": "cell 1: expected \"Fear\" but was \"\\\"Fear\\\" isn't it\""
+          },
+          "matchedExpression": "The motto is {string}",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The motto is \"Fear\""
+        }
+      ]
+    },
+    {
+      "name": "A word",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A word",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A word",
+          "failure": {
+            "anchor": {
+              "endCol": 27,
+              "endLine": 24,
+              "endOffset": 454,
+              "startCol": 20,
+              "startLine": 24,
+              "startOffset": 447
+            },
+            "cells": [
+              {
+                "actual": "science",
+                "expected": "fantasy",
+                "label": "cell 1",
+                "replacement": "science",
+                "span": {
+                  "endCol": 27,
+                  "endLine": 24,
+                  "endOffset": 454,
+                  "startCol": 20,
+                  "startLine": 24,
+                  "startOffset": 447
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 24,
+            "message": "cell 1: expected fantasy but was science"
+          },
+          "matchedExpression": "Books of the genre {word} are here",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "Books of the genre fantasy are here"
+        }
+      ]
+    },
+    {
+      "name": "A parameter type without a format has no replacement",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A parameter type without a format has no replacement",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A parameter type without a format has no replacement",
+          "failure": {
+            "anchor": {
+              "endCol": 21,
+              "endLine": 28,
+              "endOffset": 543,
+              "startCol": 19,
+              "startLine": 28,
+              "startOffset": 541
+            },
+            "cells": [
+              {
+                "actual": "B2",
+                "expected": "A1",
+                "label": "cell 1",
+                "span": {
+                  "endCol": 21,
+                  "endLine": 28,
+                  "endOffset": 543,
+                  "startCol": 19,
+                  "startLine": 28,
+                  "startOffset": 541
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 28,
+            "message": "cell 1: expected A1 but was B2"
+          },
+          "matchedExpression": "The shelf mark is {mark}",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The shelf mark is A1"
+        }
+      ]
+    },
+    {
+      "name": "A doc string",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A doc string",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A doc string",
+          "failure": {
+            "anchor": {
+              "endCol": 1,
+              "endLine": 36,
+              "endOffset": 605,
+              "startCol": 1,
+              "startLine": 35,
+              "startOffset": 585
+            },
+            "cells": [
+              {
+                "actual": "\"A girl and a sea.\\n\"",
+                "expected": "\"A boy and a desert.\\n\"",
+                "label": "doc string",
+                "replacement": "A girl and a sea.\n",
+                "span": {
+                  "endCol": 1,
+                  "endLine": 36,
+                  "endOffset": 605,
+                  "startCol": 1,
+                  "startLine": 35,
+                  "startOffset": 585
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 32,
+            "message": "doc string: expected \"A boy and a desert.\\n\" but was \"A girl and a sea.\\n\""
+          },
+          "matchedExpression": "The blurb reads:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The blurb reads:"
+        }
+      ]
+    },
+    {
+      "name": "A doc string that does not end its last line has no replacement",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A doc string that does not end its last line has no replacement",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A doc string that does not end its last line has no replacement",
+          "failure": {
+            "anchor": {
+              "endCol": 1,
+              "endLine": 44,
+              "endOffset": 725,
+              "startCol": 1,
+              "startLine": 43,
+              "startOffset": 705
+            },
+            "cells": [
+              {
+                "actual": "\"For the planners.\"",
+                "expected": "\"For the ecologists.\\n\"",
+                "label": "doc string",
+                "span": {
+                  "endCol": 1,
+                  "endLine": 44,
+                  "endOffset": 725,
+                  "startCol": 1,
+                  "startLine": 43,
+                  "startOffset": 705
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 40,
+            "message": "doc string: expected \"For the ecologists.\\n\" but was \"For the planners.\""
+          },
+          "matchedExpression": "The dedication reads:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The dedication reads:"
+        }
+      ]
+    },
+    {
+      "name": "A table cell, and one that cannot be written in a cell",
+      "outcome": "fail",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A table cell, and one that cannot be written in a cell",
+            "stepFile": "replacement.steps"
+          },
+          "exampleName": "A table cell, and one that cannot be written in a cell",
+          "failure": {
+            "anchor": {
+              "endCol": 23,
+              "endLine": 52,
+              "endOffset": 881,
+              "startCol": 11,
+              "startLine": 52,
+              "startOffset": 869
+            },
+            "cells": [
+              {
+                "actual": "first | of six",
+                "expected": "first of six",
+                "label": "note",
+                "span": {
+                  "endCol": 23,
+                  "endLine": 52,
+                  "endOffset": 881,
+                  "startCol": 11,
+                  "startLine": 52,
+                  "startOffset": 869
+                }
+              },
+              {
+                "actual": "a classic",
+                "expected": "a novel",
+                "label": "note",
+                "replacement": "a classic",
+                "span": {
+                  "endCol": 18,
+                  "endLine": 53,
+                  "endOffset": 901,
+                  "startCol": 11,
+                  "startLine": 53,
+                  "startOffset": 894
+                }
+              }
+            ],
+            "kind": "cell-mismatch",
+            "line": 48,
+            "message": "note: expected first of six but was first | of six; note: expected a novel but was a classic"
+          },
+          "matchedExpression": "The catalogue lists:",
+          "ordinal": 1,
+          "outcome": "fail",
+          "stepText": "The catalogue lists:"
+        }
+      ]
+    }
+  ]
+}

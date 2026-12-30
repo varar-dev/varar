@@ -35,6 +35,7 @@
                 "actual": "3",
                 "expected": "4",
                 "label": "cell 1",
+                "replacement": "3",
                 "span": {
                   "endCol": 36,
                   "endLine": 7,

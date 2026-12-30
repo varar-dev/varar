@@ -11,9 +11,11 @@ module Varar
     # `from`/`to` are absolute UTF-16 source offsets; `to` is exclusive.
     # `media_type` is set when the actual side is a file (ADR 0023): `actual`
     # is then its path, relative to the directory the oath path is relative
-    # to. `difference` is how the two sides differ.
-    CellFailure = Data.define(:from, :to, :actual, :media_type, :difference) do
-      def initialize(from:, to:, actual:, media_type: nil, difference: nil)
+    # to. `difference` is how the two sides differ. `replacement` is the exact
+    # text to put between `from` and `to` for the cell to pass (ADR 0024); nil
+    # when the producer cannot say it in the oath's notation, and for a file.
+    CellFailure = Data.define(:from, :to, :actual, :replacement, :media_type, :difference) do
+      def initialize(from:, to:, actual:, replacement: nil, media_type: nil, difference: nil)
         super
       end
     end
@@ -118,6 +120,7 @@ module Varar
 
       def cell_to_wire(cell)
         out = { 'from' => cell.from, 'to' => cell.to, 'actual' => cell.actual }
+        out['replacement'] = cell.replacement unless cell.replacement.nil?
         out['mediaType'] = cell.media_type if cell.media_type
         if cell.difference
           how = { 'summary' => cell.difference.summary }

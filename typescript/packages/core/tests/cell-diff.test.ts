@@ -28,6 +28,7 @@ test('a returned column that differs is a mismatch: both sides, as value and as 
       span,
       expected: { value: '9', text: '9' },
       actual: { value: '6', text: '6' },
+      replacement: '6',
     },
   ])
 })

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cucumber_expressions/cucumber_expressions.dart';
 
+import 'cell_diff.dart';
 import 'comparator.dart';
 import 'errors.dart';
 import 'expression.dart';
@@ -11,6 +12,16 @@ import 'step_role.dart';
 /// A step handler as the core calls it: the state, then the step's arguments
 /// (the expression's captures, then a trailing data table or doc string).
 typedef StepHandler = FutureOr<Object?> Function(Object? state, List<Object?> args);
+
+/// How a `{string}` is written: in double quotes, in single quotes when the
+/// text has a double quote and no single one, and with the double quotes
+/// escaped when it has both.
+String formatString(Object? value) {
+  final text = '$value';
+  if (!text.contains('"')) return '"$text"';
+  if (!text.contains("'")) return "'$text'";
+  return '"${text.replaceAll('"', r'\"')}"';
+}
 
 /// A parameter type's display formatter: value → the document's notation.
 /// Presentation only — never part of matching or comparison verdicts.
@@ -88,7 +99,15 @@ Registry createRegistry() {
   return Registry(
     steps: const [],
     parameterTypes: parameterTypes,
-    formats: {'emph': (value) => '*$value*'},
+    // cucumber-expressions' own types write a value the way the oath does, so
+    // a mismatch on one can be accepted (ADR 0024).
+    formats: {
+      'int': renderCellValue,
+      'float': renderCellValue,
+      'word': renderCellValue,
+      'string': formatString,
+      'emph': (value) => '*$value*',
+    },
     parameterTypeDefs: const [],
   );
 }

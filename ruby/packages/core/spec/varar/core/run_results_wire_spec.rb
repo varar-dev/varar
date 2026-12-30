@@ -36,7 +36,7 @@ module Varar
                 line: 14,
                 message: "expected £2.50 but was £3.00\nand the library <refused>",
                 stack: '<stack>',
-                cells: [CellFailure.new(from: 71, to: 77, actual: '£3.00')],
+                cells: [CellFailure.new(from: 71, to: 77, actual: '£3.00', replacement: '£3.00')],
                 anchor: AnchorRange.new(from: 60, to: 90)
               )
             ),

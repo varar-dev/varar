@@ -24,12 +24,19 @@ func compareParamsWithFormats(returned, expected []Value, paramSpans []Span, sou
 		if i < len(sourceTexts) {
 			expectedSide = Side{Value: expected[i], Text: sourceTexts[i]}
 		}
-		mismatches = append(mismatches, CellMismatch{
+		actual := paramSide(returned[i], format)
+		mismatch := CellMismatch{
 			Label:    fmt.Sprintf("cell %d", i+1),
 			Span:     paramSpans[i],
 			Expected: expectedSide,
-			Actual:   paramSide(returned[i], format),
-		})
+			Actual:   actual,
+		}
+		// A text the type's format wrote is in the oath's notation (ADR 0024).
+		if !actual.Fallback {
+			text := actual.Text
+			mismatch.Replacement = &text
+		}
+		mismatches = append(mismatches, mismatch)
 	}
 	return mismatches
 }

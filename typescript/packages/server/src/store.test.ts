@@ -21,6 +21,7 @@ function fakeFs(files: Record<string, string>): FileSystem {
     async write(path, content) {
       map.set(path, content)
     },
+    async copy() {},
     matches(path, globs) {
       const exts = globs.include.map((g) => g.slice(g.lastIndexOf('.')))
       return exts.some((e) => path.endsWith(e))

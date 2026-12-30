@@ -11,6 +11,7 @@ from cucumber_expressions.expression import CucumberExpression
 from cucumber_expressions.parameter_type import ParameterType
 from cucumber_expressions.parameter_type_registry import ParameterTypeRegistry
 
+from varar_core.cell_diff import render_cell_value
 from varar_core.comparator import ComparatorRegistration, is_media_type_pattern
 from varar_core.step_index import StepScan, step_scan
 from varar_core.step_role import StepKind
@@ -78,9 +79,33 @@ def _seed_builtins(registry: Registry) -> Registry:
     )
 
 
+def format_string(value: Any) -> str:
+    """How a {string} is written: in double quotes, in single quotes when the
+    text has a double quote and no single one, and with the double quotes
+    escaped when it has both."""
+    text = render_cell_value(value)
+    if '"' not in text:
+        return f'"{text}"'
+    if "'" not in text:
+        return f"'{text}'"
+    return '"' + text.replace('"', '\\"') + '"'
+
+
+# The expression library's own types have no formatter; these write a value
+# the way the oath does, so a mismatch on one can be accepted (ADR 0024).
+_BUILTIN_FORMATS: Mapping[str, ParameterFormat] = {
+    "int": render_cell_value,
+    "float": render_cell_value,
+    "word": render_cell_value,
+    "string": format_string,
+}
+
+
 def create_registry() -> Registry:
     """Return a registry seeded with Varar's built-in parameter types."""
-    empty = Registry(steps=(), parameter_types=ParameterTypeRegistry(), formats={})
+    empty = Registry(
+        steps=(), parameter_types=ParameterTypeRegistry(), formats=dict(_BUILTIN_FORMATS)
+    )
     return _seed_builtins(empty)
 
 

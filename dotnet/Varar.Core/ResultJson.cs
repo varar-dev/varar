@@ -118,6 +118,13 @@ public static class ResultJson
                 writer.WriteNumber("from", cell.From);
                 writer.WriteNumber("to", cell.To);
                 writer.WriteString("actual", cell.Actual);
+
+                // Present only when the producer knows the oath's notation (ADR 0024).
+                if (cell.Replacement is not null)
+                {
+                    writer.WriteString("replacement", cell.Replacement);
+                }
+
                 // Present only when the actual side is a file (ADR 0023).
                 if (cell.MediaType is not null)
                 {

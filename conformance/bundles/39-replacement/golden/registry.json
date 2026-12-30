@@ -1,0 +1,58 @@
+{
+  "parameterTypes": [
+    {
+      "name": "mark",
+      "regexp": "[A-Z]\\d"
+    }
+  ],
+  "steps": [
+    {
+      "expression": "The shelf holds {int} books",
+      "parameterTypeNames": [
+        "int"
+      ]
+    },
+    {
+      "expression": "The title is {string}",
+      "parameterTypeNames": [
+        "string"
+      ]
+    },
+    {
+      "expression": "The author is {string}",
+      "parameterTypeNames": [
+        "string"
+      ]
+    },
+    {
+      "expression": "The motto is {string}",
+      "parameterTypeNames": [
+        "string"
+      ]
+    },
+    {
+      "expression": "Books of the genre {word} are here",
+      "parameterTypeNames": [
+        "word"
+      ]
+    },
+    {
+      "expression": "The shelf mark is {mark}",
+      "parameterTypeNames": [
+        "mark"
+      ]
+    },
+    {
+      "expression": "The blurb reads:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "The dedication reads:",
+      "parameterTypeNames": []
+    },
+    {
+      "expression": "The catalogue lists:",
+      "parameterTypeNames": []
+    }
+  ]
+}

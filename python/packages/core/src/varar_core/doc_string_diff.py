@@ -5,6 +5,7 @@ Pure comparison of a doc-string step's return value against the fence body.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from varar_core.cell_diff import CellMismatch, ReturnShapeError, Side
@@ -24,6 +25,15 @@ def _quote(s: str) -> str:
     fails an oath its siblings pass. Python's repr would emit single quotes.
     """
     return json.dumps(s)
+
+
+_FENCE_LINE = re.compile(r"^ {0,3}(```|~~~)", re.MULTILINE)
+
+
+def _fits_fence(content: str) -> bool:
+    """Whether a fenced block can hold this content as written: every line ends
+    with a newline, and none could be read as the closing fence."""
+    return (content == "" or content.endswith("\n")) and _FENCE_LINE.search(content) is None
 
 
 def compare_doc_string(
@@ -57,4 +67,5 @@ def compare_doc_string(
         span=span,
         expected=Side(value=content, text=_quote(content)),
         actual=Side(value=returned, text=_quote(returned)),
+        replacement=returned if _fits_fence(returned) else None,
     )

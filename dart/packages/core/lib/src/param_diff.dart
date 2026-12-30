@@ -32,6 +32,7 @@ List<CellMismatch> compareParams(
   for (var i = 0; i < expected.length; i++) {
     if (deepEqual(returned[i], expected[i])) continue;
     final format = i < formats.length ? formats[i] : null;
+    final actual = _paramSide(returned[i], format);
     mismatches.add(
       CellMismatch(
         label: 'cell ${i + 1}',
@@ -41,7 +42,9 @@ List<CellMismatch> compareParams(
             i < sourceTexts.length
                 ? Side(value: expected[i], text: sourceTexts[i])
                 : _paramSide(expected[i], format),
-        actual: _paramSide(returned[i], format),
+        actual: actual,
+        // A text the type's `format` wrote is in the oath's notation (ADR 0024).
+        replacement: actual.fallback ? null : actual.text,
       ),
     );
   }
