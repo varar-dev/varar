@@ -55,8 +55,8 @@ pub fn compare_params_with_formats(
 }
 
 /// One side of a parameter mismatch: the type's `format` when it has one (and
-/// it produces a text), else the shared string/primitive chain — a fallback
-/// for anything that is not a string.
+/// it produces a text), else the shared string/primitive chain, marked as a
+/// fallback.
 fn param_side(value: &Value, format: Option<&FormatFn>) -> Side {
     if let Some(text) = format.and_then(|f| f(value)) {
         return Side {
@@ -68,6 +68,6 @@ fn param_side(value: &Value, format: Option<&FormatFn>) -> Side {
     Side {
         value: SideValue::Value(value.clone()),
         text: crate::cell_diff::render_cell_value(value),
-        fallback: !matches!(value, Value::String(_)),
+        fallback: true,
     }
 }
