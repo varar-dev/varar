@@ -27,6 +27,10 @@ __pycache__/
 htmlcov/
 coverage.lcov
 
+# Gradle's per-project cache, left wherever a Gradle build ran (the init
+# fixtures under conformance/init/cases/ included)
+.gradle/
+
 release/dist/
 
 # The init smoke contract scaffolds into a copy of each sample project

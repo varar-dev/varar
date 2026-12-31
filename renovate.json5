@@ -125,7 +125,7 @@
       // Renovate groups all npm into one PR, so without this the website rides
       // along on any TypeScript bump aimed at the rest of the workspace, which
       // is on 7 deliberately. `typescript/pnpm-workspace.yaml`'s
-      // updateConfig.ignoreDependencies is the same guard for local
+      // update.ignoreDeps is the same guard for local
       // `pnpm update --latest` runs. Drop both when tsgo runs in a browser.
       matchManagers: ["npm"],
       matchFileNames: ["typescript/packages/website/package.json"],
