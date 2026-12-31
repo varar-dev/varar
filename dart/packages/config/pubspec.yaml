@@ -1,12 +1,12 @@
 name: varar_config
 description: The varar.config.json reader for Dart - strict, fail-loud, and shared with every Varar port.
-version: 0.10.1
+version: 0.11.0
 repository: https://github.com/varar-dev/varar
 homepage: https://varar.dev
 environment:
   sdk: ^3.7.0
 resolution: workspace
 dependencies:
-  varar_core: 0.10.1
+  varar_core: 0.11.0
 dev_dependencies:
   test: ^1.25.0

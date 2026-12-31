@@ -1,4 +1,4 @@
-export const VERSION = '0.10.1'
+export const VERSION = '0.11.0'
 
 export type { AcceptCopy, AcceptEdit, AcceptPlan, AcceptSelection, AcceptSkip } from './accept.ts'
 export { applyEdits, planAccept } from './accept.ts'

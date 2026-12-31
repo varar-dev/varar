@@ -9,6 +9,105 @@ This file is generated from conventional commit messages by
 [git-cliff](https://git-cliff.org) — do not edit it by hand. It is written at
 release time by `make prepare`; preview the next release with `make changelog`.
 
+## [0.11.0] - 2026-12-31
+
+### TypeScript (npm)
+
+- ⚠️ **Breaking:** **lsp:** The MCP server ships in @varar/lsp as `varar-mcp`, and @varar/cli is removed
+  @varar/cli is no longer published. Start the MCP server with `npx -y -p @varar/lsp varar-mcp`. `varar lint`, `varar init`, `varar rename` and `varar group add` are gone: rename and group-add are MCP tools and editor commands; diagnostics come from the language server and the MCP `diagnostics` tool.
+- ⚠️ **Breaking:** **server:** @varar/lsp is renamed @varar/server
+  install @varar/server instead of @varar/lsp. The bins keep their names: `varar-lsp` and `varar-mcp`.
+- ⚠️ **Breaking:** **core:** A mismatched cell has two typed sides, and an image's actual side is a file
+  @varar/core exports CellMismatch, Side, Difference and FileContent instead of CellDiff. Read a cell's display text as cell.expected.text and cell.actual.text, its compared values as .value, and its name as cell.label; DOC_STRING_COLUMN is DOC_STRING_LABEL. compareRow, compareTable and compareParams return only the cells that differ.
+- Added: **server:** `init` sets Varar up in a project of any port, from the MCP server and the editor
+- Added: **server:** A step definition no sentence matches is reported as `orphan-step`
+- Added: **server:** The language server publishes a host's own diagnostics with its own
+- Added: **server:** The MCP `add_to_lock` tool records a paragraph in varar.lock before a step matches it
+- Added: **server:** The MCP `list_prose` tool lists the paragraphs of each oath that match no step
+- Added: **server:** The MCP `draft_step` tool drafts the step definition for a sentence
+- Added: **server:** An example in which no step is a sensor is reported as `example-without-sensor`
+- Added: **server:** Semantic tokens say whether a value belongs to a stimulus or a sensor, and cover table cells
+- Added: An image after a sensor is compared with what it returns, by a comparator the project registers
+- Added: An image block's target must be a file relative to the oath
+- Added: An image block's target must be inside the workspace
+- Added: An image outside the project names varar.config.json as the boundary
+- Added: A mismatched cell can be accepted from the editor or the MCP server
+- Added: **server:** A drafted step is a sensor when its sentence is the last of its example, a stimulus otherwise, and holds that role alone
+- Fixed: Published packages include the TypeScript sources their sourcemaps point to
+
+### Python (PyPI)
+
+- ⚠️ **Breaking:** **runner:** The `varar init` command is removed
+  `varar init` is gone from the Python packages. Set a project up with the `init` tool of the MCP server in @varar/server.
+- ⚠️ **Breaking:** An image after a sensor is compared with what it returns, by a comparator the project registers
+  varar_core exports CellMismatch, Side, Difference and FileContent instead of CellDiff. Read a cell's display text as cell.expected.text and cell.actual.text, its compared values as .value, and its name as cell.label; DOC_STRING_COLUMN is DOC_STRING_LABEL. compare_row, compare_table and compare_params return only the cells that differ.
+- Added: The run result says what text would make a mismatched cell pass
+
+### Java & Kotlin (Maven Central)
+
+- ⚠️ **Breaking:** An image after a sensor is compared with what it returns, by a comparator the project registers
+  `dev.varar.core.CellDiff` is no longer the record of one compared cell. `compareRow`, `compareTable`, `ParamDiff.compareParams` and `DocStringDiff.compareDocString` answer only the cells that differ, as `CellMismatch(label, span, expected, actual, difference)`, where each side is a `Side(value, text, fallback)`; `CellMismatchException.cells()` is a `List<CellMismatch>`, and `DocStringDiff.DOC_STRING_COLUMN` is `DOC_STRING_LABEL`. A paragraph that is only an image used to be a paragraph: it is now an `Ast.Image` that attaches to the step before it. `Registry`, `Plan.PlannedStep`, `Execute.ExecutePorts`, `Execute.StateContexts`, `Result.CellFailure` and `Steps.Bound` each gained a component; the shorter constructors remain.
+- ⚠️ **Breaking:** The orphan attachment interface is Ast.Attachment, not Ast.TableOrFence
+  `dev.varar.core.Ast.TableOrFence` is now `dev.varar.core.Ast.Attachment`.
+- Added: The run result says what text would make a mismatched cell pass
+- Fixed: **varar:** A release error suppressed at any depth is reported, not only one level down
+
+### Ruby (RubyGems)
+
+- ⚠️ **Breaking:** **runner:** The `varar init` command is removed
+  `varar init` is gone from the Ruby gems. Set a project up with the `init` tool of the MCP server in @varar/server.
+- ⚠️ **Breaking:** An image after a sensor is compared with what it returns, by a comparator the project registers
+  Varar::Core has CellMismatch, Side, Difference and FileContent instead of CellDiff. Read a cell's display text as cell.expected.text and cell.actual.text, its compared values as .value, and its name as cell.label; DOC_STRING_COLUMN is DOC_STRING_LABEL. compare_row, compare_table and compare_params return only the cells that differ.
+- Added: The run result says what text would make a mismatched cell pass
+
+### Rust (crates.io)
+
+- ⚠️ **Breaking:** An image after a sensor is compared with what it returns, by a comparator the project registers
+  `varar_core::cell_diff::CellDiff` is replaced by
+`CellMismatch` (`label`, `span`, two `Side`s with `value` and `text`, and an
+optional `difference`), and `compare_row`, `compare_table` and
+`compare_params` answer the mismatched cells only. `DOC_STRING_COLUMN` is
+`DOC_STRING_LABEL`. `ExecutePorts` has a `resolve_image` field,
+- ⚠️ **Breaking:** The orphan attachment enum is Attachment, not TableOrFence
+  `varar_core::ast::TableOrFence` is now `varar_core::ast::Attachment`.
+- Added: The run result says what text would make a mismatched cell pass
+- Fixed: A state a stimulus replaced is dropped when the example ends, where its drop sees the failure
+- Fixed: A parameter rendered without a format is marked as a fallback, whatever its type
+
+### C# / .NET (NuGet)
+
+- ⚠️ **Breaking:** An image after a sensor is compared with what it returns, by a comparator the project registers
+  Varar.Core exports CellMismatch, Side, Difference and FileContent instead of CellDiff. Read a cell's display text as cell.Expected.Text and cell.Actual.Text, its compared values as .Value, and its name as cell.Label; DocStringDiffs.DocStringColumn is DocStringLabel. CompareRow, CompareTable and CompareParams return only the cells that differ, so there is no Ok to filter on.
+- Added: The run result says what text would make a mismatched cell pass
+- Fixed: An image block that is no file in the project fails its step before the state is made
+
+### Dart (pub.dev)
+
+- Added: Run your Markdown oaths as Dart and Flutter tests with `dart pub add dev:varar dev:varar_test`
+
+### VS Code extension (Marketplace & Open VSX)
+
+- Added: A value captured by a step is outlined, dashed for a stimulus and solid for a sensor
+- Added: Generate Step Definition asks whether the step is a stimulus or a sensor, with the likely one first
+
+### Coding agents (Claude Code plugin, skills)
+
+- Added: The skill tells an agent when to accept a mismatch, and with which tool
+
+### Specification (all ports)
+
+- ⚠️ **Breaking:** An oath in which no sentence matches a step fails with `oath-without-examples`
+  an oath with no example now fails the run in every port (vitest already failed such a file with "No test suite found"). Write its steps, or leave the file out of the `docs` globs in varar.config.json. Accepting drift on an oath's last example leaves it failing for this reason.
+- ⚠️ **Breaking:** A step expression can wrap across lines: a soft line break inside a paragraph reads as a space
+  lines of a paragraph that each held a step without ending in `.`, `!` or `?` are now one sentence. Their steps still match, but a parameter that matched to the end of its line (an anonymous `{}` or a greedy custom type) can now run on into the next line: end such a line with `.` or a backslash. A paragraph whose wrapped prose now contains a step expression becomes an example: the run that records the baseline names it, so read it before accepting.
+- ⚠️ **Breaking:** A matching paragraph is an example of its own
+  an example written as several paragraphs with only blank
+lines between them now runs as several examples. Join the paragraphs into
+one, or write the steps as a list.
+- Added: A tag comment above a heading whose section has no example is an error
+- Added: `diagnostics` in varar.config.json sets `example-without-sensor` to off, warn or error
+- Fixed: Every port matches step expressions with cucumber-expressions 20.3.0 (#241)
+
 ## [0.10.1] - 2026-12-08
 
 ### TypeScript (npm)

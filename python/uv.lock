@@ -231,7 +231,7 @@ wheels = [
 
 [[package]]
 name = "pytest-varar"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/pytest" }
 dependencies = [
     { name = "pytest" },
@@ -277,7 +277,7 @@ wheels = [
 
 [[package]]
 name = "varar"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/varar" }
 dependencies = [
     { name = "cucumber-expressions" },
@@ -292,7 +292,7 @@ requires-dist = [
 
 [[package]]
 name = "varar-config"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/config" }
 dependencies = [
     { name = "varar-core" },
@@ -303,7 +303,7 @@ requires-dist = [{ name = "varar-core", editable = "packages/core" }]
 
 [[package]]
 name = "varar-core"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/core" }
 dependencies = [
     { name = "cucumber-expressions" },
@@ -314,7 +314,7 @@ requires-dist = [{ name = "cucumber-expressions", specifier = "==20.3.0" }]
 
 [[package]]
 name = "varar-runner"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/runner" }
 dependencies = [
     { name = "varar" },
@@ -329,7 +329,7 @@ requires-dist = [
 
 [[package]]
 name = "varar-unittest"
-version = "0.10.1"
+version = "0.11.0"
 source = { editable = "packages/unittest" }
 dependencies = [
     { name = "varar" },
