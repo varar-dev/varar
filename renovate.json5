@@ -84,6 +84,17 @@
       commitMessagePrefix: "chore(ts):",
     },
     {
+      // pnpm refuses to resolve a version published less than a day ago (its
+      // built-in minimumReleaseAge, a supply-chain guard we keep). Renovate
+      // proposes a release the minute it appears, so its lockfile update asked
+      // pnpm for a version pnpm would not install, and the whole npm branch
+      // errored — on any week when one of ~40 packages had shipped that day.
+      // Waiting two days here keeps Renovate behind pnpm's window instead of
+      // loosening it.
+      matchDatasources: ["npm"],
+      minimumReleaseAge: "2 days",
+    },
+    {
       // Out of the shared npm group, each on its own branch: these two break
       // the gate on ordinary in-range bumps, and inside the group they took
       // every routine patch down with them. The compiler's programmatic API
