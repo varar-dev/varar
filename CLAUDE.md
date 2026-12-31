@@ -16,7 +16,7 @@ This is a multi-language monorepo (ADR 0001). Top level:
   repo-root `.tool-versions`, alongside every other asdf toolchain; run
   `make install-tools` to install them all).
 - `dart/` — the pub workspace for the Dart port (core, facade, config, runner,
-  the `package:test` adapter; ADR 0018/0019). Publishing to pub.dev is parked.
+  the `package:test` adapter; ADR 0018/0019). Published to pub.dev.
 - `conformance/` — language-neutral corpora read by every port. Seven of them,
   gating different things: `bundles/<n>/{example.md, *.steps.ts, golden/*.json}`
   (the pure core), `config/cases/` (the

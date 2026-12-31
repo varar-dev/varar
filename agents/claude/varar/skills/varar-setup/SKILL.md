@@ -36,9 +36,6 @@ globally.
 | `pubspec.yaml` with `test` | Dart + package:test | `dart-test` |
 | `pubspec.yaml` with `flutter` | Flutter + flutter test | `flutter-test` |
 
-Varar for Dart and Flutter isn't on pub.dev yet. Say so, and offer to wait
-for the release rather than wiring the project to unpublished packages.
-
 A JavaScript project without vitest (jest, mocha, …) has no adapter yet. Say
 so, and offer vitest alongside the existing runner rather than replacing it.
 

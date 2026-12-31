@@ -50,8 +50,8 @@ deploy runs near the end:
 5. **Maven Central** — by far the slowest (GPG-signed, atomic multi-module
    deploy, and the client waits for the portal to finish publishing), so
    everything quicker is already done by the time it runs.
-6. **pub.dev** — parked (`PUB_DEV_ENABLED=0` in `release/lib.sh`): reports OK
-   without publishing the Dart packages. Sorts before Go modules by file name;
+6. **pub.dev** — the five Dart packages, dependencies first, unattended once
+   `dart pub login` has been run on the machine. Sorts before Go modules by file name;
    neither depends on the other.
 7. **Go modules** — pushes the `go/vX.Y.Z` module tag.
 8. **varar-examples** — a git sync of `examples/` to the `varar-dev/varar-examples`

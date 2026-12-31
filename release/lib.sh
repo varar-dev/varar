@@ -38,14 +38,13 @@ DOTNET_NUGET_AUTOPUBLISH="${DOTNET_NUGET_AUTOPUBLISH:-0}"
 # release/targets/71-go-modules.sh.
 GO_MODULES_ENABLED="${GO_MODULES_ENABLED:-1}"
 
-# Single source of truth for whether the Dart port ships to pub.dev. Same parked
-# pattern the Rust and Go ports started with: while 0, 70-pub-dev.sh reports OK
-# without publishing AND 72-varar-examples.sh omits the dart-* samples (their
-# pubspec_overrides.yaml points at dart/ in-repo, and without it `varar_test`
-# can't resolve until the packages are on pub.dev). Flip to 1 only once the
-# packages are publishable — see the go-live checklist in
-# release/targets/70-pub-dev.sh.
-PUB_DEV_ENABLED="${PUB_DEV_ENABLED:-0}"
+# Single source of truth for whether the Dart port ships to pub.dev. Same
+# pattern the Rust and Go ports started with: at 0 (parked), 70-pub-dev.sh
+# reports OK without publishing AND 72-varar-examples.sh omits the dart-* and
+# flutter-* samples (their pubspec_overrides.yaml points at dart/ in-repo, and
+# without it `varar_test` can't resolve unless the packages are on pub.dev).
+# Live since the first pub.dev release.
+PUB_DEV_ENABLED="${PUB_DEV_ENABLED:-1}"
 
 log()  { printf '\033[1;34m[release]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[release]\033[0m %s\n' "$*" >&2; }

@@ -37,10 +37,9 @@ SCOPES=(ts py java ruby vscode agents spec)
 # the 71-go-modules.sh target and the varar-examples go pin. Until then Go work
 # must be chore(go): — it ships nothing to a consumer.
 [[ "${GO_MODULES_ENABLED:-0}" == "1" ]] && SCOPES+=(go)
-# Dart is parked (PUB_DEV_ENABLED in lib.sh): `dart` becomes a changelog-visible
-# consumer scope only once pub.dev publishing goes live, in lock-step with the
-# 70-pub-dev.sh target and the varar-examples dart pin. Until then Dart work
-# must be chore(dart): — it ships nothing to a consumer.
+# Dart is gated the same way (PUB_DEV_ENABLED in lib.sh): `dart` is a
+# changelog-visible consumer scope only while pub.dev publishing is live, in
+# lock-step with the 70-pub-dev.sh target and the varar-examples dart pin.
 [[ "${PUB_DEV_ENABLED:-0}" == "1" ]] && SCOPES+=(dart)
 CONSUMER_SCOPE="^($(IFS='|'; echo "${SCOPES[*]}"))(/[a-z0-9._-]+)?\$"
 

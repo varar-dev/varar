@@ -137,8 +137,9 @@ port produces), snippet generation, a CLI, and running in the browser.
   through one symlink (`dart/packages/conformance/test/bundles`).
 - `dart` is a port directory for the `(spec)` commit rule: a cross-port change
   lands in `dart/` too, or says why not in a `Ports-deferred:` trailer.
-- Publishing to pub.dev is **parked** (`PUB_DEV_ENABLED=0` in `release/lib.sh`),
-  the way the Rust, .NET and Go ports started. Until it is live, Dart commits
-  are `chore(dart):` and the sample is not synced to `varar-examples`.
+- Publishing to pub.dev started **parked** (`PUB_DEV_ENABLED=0` in
+  `release/lib.sh`), the way the Rust, .NET and Go ports started: Dart commits
+  were `chore(dart):` and the sample was not synced to `varar-examples`. It is
+  live now (`PUB_DEV_ENABLED=1`), and `dart` is a changelog scope.
 - The LSP gains a Dart tree-sitter dialect; the rest of the editor layer is the
   shared TypeScript one.

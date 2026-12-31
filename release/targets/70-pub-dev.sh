@@ -3,24 +3,16 @@
 # workspace, dependencies first. Idempotent — a version pub.dev already serves
 # is skipped.
 #
-# PARKED until the Dart port is ready to ship (gated by PUB_DEV_ENABLED in
-# release/lib.sh, which keeps this target and the 72-varar-examples.sh dart pin
-# in lock-step). While parked this simply reports OK. Go-live checklist:
-#   1. Create (or pick) the verified publisher the packages belong to on
-#      pub.dev, and make sure `dart pub login` — or a PUB_TOKEN wired in through
-#      `dart pub token add https://pub.dev` — works on the release machine.
-#   2. Run `dart pub publish --dry-run` in each package and clear what it
-#      reports. The first upload of each name is done by hand: pub.dev attaches
-#      a new package to the uploader's account, and it is moved to the publisher
-#      afterwards.
-#   3. Done: varar_core pins cucumber_expressions 20.3.0 from pub.dev, the
-#      first release there to carry cucumber/cucumber-expressions#503 (the
-#      exported AST). The git overrides that stood in for it are gone.
-#   4. `dart` is already an accepted consumer scope in release/lint-commits.sh
-#      and a section in cliff.toml, both behind PUB_DEV_ENABLED.
-#   5. Set PUB_DEV_ENABLED=1 in release/lib.sh (un-parks this target AND the
-#      varar-examples dart pin together), and point the website's Dart sample
-#      links at varar-dev/varar-examples.
+# Gated by PUB_DEV_ENABLED in release/lib.sh, which keeps this target, the
+# varar-examples dart pin and the `dart` changelog scope in lock-step. It is 1;
+# at 0 this target reports OK without publishing.
+#
+# Two things about pub.dev that are not obvious from the code below:
+#   - `dart pub login` must have been run on the release machine (or a token
+#     added with `dart pub token add https://pub.dev`).
+#   - The first upload of a name attaches the package to the uploader's own
+#     account; it is moved to the verified publisher by hand afterwards, on
+#     pub.dev. Later uploads need no such step.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/../lib.sh"
 VERSION="$1"
@@ -52,17 +44,23 @@ for dir in "${PACKAGES[@]}"; do
     log "pub-dev: $name $VERSION already published"
     continue
   fi
-  # pub.dev wants the licence inside each package; the repo keeps one copy.
+  # pub.dev wants the licence and the changelog inside each package; the repo
+  # keeps one copy of each.
   cp "$REPO_ROOT/LICENSE" "packages/$dir/LICENSE"
+  cp "$REPO_ROOT/CHANGELOG.md" "packages/$dir/CHANGELOG.md"
+  # --ignore-warnings: pub warns about every exact pin (the sibling packages,
+  # and cucumber_expressions in the core), and --force treats a warning as
+  # fatal. The pins are deliberate — the packages are released together, and
+  # every port matches with the same cucumber-expressions release.
   if [[ "${DRY_RUN:-0}" == "1" ]]; then
-    (cd "packages/$dir" && dart pub publish --dry-run) || warn "pub-dev: $name dry-run reported problems"
-    rm -f "packages/$dir/LICENSE"
+    (cd "packages/$dir" && dart pub publish --dry-run --ignore-warnings) || warn "pub-dev: $name dry-run reported problems"
+    rm -f "packages/$dir/LICENSE" "packages/$dir/CHANGELOG.md"
     continue
   fi
-  (cd "packages/$dir" && dart pub publish --force) || {
-    rm -f "packages/$dir/LICENSE"
+  (cd "packages/$dir" && dart pub publish --force --ignore-warnings) || {
+    rm -f "packages/$dir/LICENSE" "packages/$dir/CHANGELOG.md"
     die "pub-dev: publishing $name $VERSION failed"
   }
-  rm -f "packages/$dir/LICENSE"
+  rm -f "packages/$dir/LICENSE" "packages/$dir/CHANGELOG.md"
   log "pub-dev: published $name $VERSION"
 done

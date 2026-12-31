@@ -1,7 +1,6 @@
 ---
 title: Test Flutter widgets from an oath
 description: Run your Markdown oaths under flutter test, with steps that pump, tap and read real widgets.
-draft: true
 ---
 
 This guide shows you how to run Varar oaths as Flutter widget tests, so a step

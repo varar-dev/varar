@@ -15,9 +15,6 @@ import { Code, TabItem, Tabs } from '@astrojs/starlight/components'
 import { LANGUAGES, type SiteLang } from '../lib/site-lang'
 
 const EXAMPLES_REPO = 'https://github.com/varar-dev/varar-examples/tree/main'
-// A port whose registry publishing is parked is not synced to varar-examples
-// yet; its sample is only in the monorepo.
-const MONOREPO_EXAMPLES = 'https://github.com/varar-dev/varar/tree/main/examples'
 
 // The config every port converges on: oaths in `varar/`, steps found by the
 // port's `stepsGlob` — a file glob everywhere except the JVM, where it is the
@@ -149,9 +146,7 @@ void main() => runVarar([deepThought]);`,
       const sample = manual && (
         <p>
           The{' '}
-          <a
-            href={`${lang.id === 'dart' ? MONOREPO_EXAMPLES : EXAMPLES_REPO}/${manual.samples[0].slug}`}
-          >
+          <a href={`${EXAMPLES_REPO}/${manual.samples[0].slug}`}>
             {manual.samples[0].label} sample project
           </a>{' '}
           is a complete, runnable copy you can start from.

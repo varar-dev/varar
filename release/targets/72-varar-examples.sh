@@ -98,8 +98,8 @@ if [[ "$GO_MODULES_ENABLED" != "1" ]]; then
 fi
 # And for the Dart and Flutter samples while pub.dev publishing is parked: without its
 # pubspec_overrides.yaml (monorepo-only, never synced) `varar_test` has to come
-# from pub.dev, where it is not yet. PUB_DEV_ENABLED (lib.sh) flips this and the
-# pin block below together — see 70-pub-dev.sh's go-live checklist.
+# from pub.dev, where it would not be. PUB_DEV_ENABLED (lib.sh) flips this and
+# the pin block below together.
 dart_exclude=()
 if [[ "$PUB_DEV_ENABLED" != "1" ]]; then
   dart_exclude+=(--exclude 'dart-*/' --exclude 'dart-*.yml' --exclude 'flutter-*/' --exclude 'flutter-*.yml')
