@@ -3,5 +3,6 @@
 !dist/server.mjs
 !dist/*.map
 !dist/*.wasm
+!icon.png
 !LICENSE
 !README.md

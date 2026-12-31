@@ -36,11 +36,14 @@
     <RepositoryType>git</RepositoryType>
     <PackageTags>bdd;markdown;testing;specification;cucumber-expressions</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
   </PropertyGroup>
 
   <!-- dotnet/README.md ships in every package: nuget.org renders it as the
        listing body, and `dotnet pack` warns when it is missing. -->
   <ItemGroup Condition="'$(IsPackable)' != 'false'">
     <None Include="$(MSBuildThisFileDirectory)README.md" Pack="true" PackagePath="\" Visible="false" />
+    <!-- Built from brand/serpent-braid.svg by typescript/scripts/brand.mjs; never edited here. -->
+    <None Include="$(MSBuildThisFileDirectory)icon.png" Pack="true" PackagePath="\" Visible="false" />
   </ItemGroup>
 </Project>

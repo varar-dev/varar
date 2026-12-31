@@ -200,6 +200,9 @@ importers:
       knip:
         specifier: ^6.59.0
         version: 6.59.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@26.6.12)
       typescript:
         specifier: ^7.1.2
         version: 7.1.2

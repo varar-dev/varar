@@ -34,9 +34,9 @@
 # against a deliberately drifted baseline and requires it to go red. It runs
 # after the port's own sample run, which leaves the project built and warm.
 
-.PHONY: check commits parity agents typescript python java ruby rust dotnet go dart coverage changelog prepare release update-deps outdated install-tools
+.PHONY: check commits parity agents brand typescript python java ruby rust dotnet go dart coverage changelog prepare release update-deps outdated install-tools
 
-check: commits parity agents typescript python java ruby rust dotnet go dart
+check: commits parity agents brand typescript python java ruby rust dotnet go dart
 
 # One-shot local toolchain bootstrap: add any missing asdf plugin, then install
 # every version pinned in the root .tool-versions (Node and pnpm included, and
@@ -62,6 +62,12 @@ parity:
 # skill knows every example project (agents/plugin-version.mjs).
 agents:
 	node agents/plugin-version.mjs check
+
+# Every published copy of the logo (favicon, VS Code, NuGet, Claude plugin) is
+# built from brand/serpent-braid.svg. Rebuild them with `pnpm brand` in
+# typescript/ (brand/README.md).
+brand:
+	node typescript/scripts/brand.mjs check
 
 typescript:
 	cd typescript && pnpm install && pnpm build && pnpm check && pnpm --filter @varar/website... build

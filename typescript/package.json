@@ -19,6 +19,7 @@
     "knip": "knip",
     "jscpd": "jscpd packages",
     "install:vscode": "pnpm -r --filter @varar/server --filter varar build && node scripts/install-vscode.mjs",
+    "brand": "node scripts/brand.mjs",
     "check:pack": "node scripts/check-pack-sourcemaps.mjs",
     "check": "pnpm lint:fix && pnpm typecheck && pnpm test:coverage && pnpm knip && pnpm jscpd && pnpm check:pack"
   },
@@ -28,6 +29,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "jscpd": "^5.5.0",
     "knip": "^6.59.0",
+    "sharp": "^0.35.6",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

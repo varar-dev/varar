@@ -1,0 +1,29 @@
+name: Brand
+
+# Every published copy of the logo (the favicon, the VS Code extension's icon,
+# the NuGet icon, the Claude Code plugin's icon) is built from
+# brand/serpent-braid.svg by typescript/scripts/brand.mjs and committed. This
+# fails when a copy no longer comes from the source: the source changed without
+# a rebuild, or a copy was edited by hand.
+#
+# Cheap and dependency-free (one Node script), so it runs on every push and
+# pull request rather than inside a port's own workflow.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: brand-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  brand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check every copy of the logo is built from the source
+        run: node typescript/scripts/brand.mjs check

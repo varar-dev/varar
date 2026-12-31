@@ -42,6 +42,10 @@ This is a multi-language monorepo (ADR 0001). Top level:
   of the then seven ports for months because no golden mentioned them. Adding a
   cross-port concept means adding the corpus that holds it, not just the code.
 - `doc/` — shared design docs (ADRs, specs, plans, ARCHITECTURE).
+- `brand/` — the logo, `serpent-braid.svg`: the one copy anyone edits. The
+  favicon and every package icon (VS Code, NuGet, the Claude plugin) are built
+  from it by `typescript/scripts/brand.mjs` (`pnpm brand` in `typescript/`) and
+  committed; `make brand` fails when one lags. See `brand/README.md`.
 - `agents/` — what coding agents install. `agents/claude/varar/` is the Claude
   Code plugin (skills, `.lsp.json`, `.mcp.json`), listed by the repo-root
   `.claude-plugin/marketplace.json`. The marketplace installs it from the
