@@ -63,9 +63,9 @@ parity:
 agents:
 	node agents/plugin-version.mjs check
 
-# Every published copy of the logo (favicon, VS Code, NuGet, Claude plugin) is
-# built from brand/serpent-braid.svg. Rebuild them with `pnpm brand` in
-# typescript/ (brand/README.md).
+# Every published copy of the logo (favicon, VS Code, NuGet, Claude plugin,
+# the GitHub organization's picture) is built from brand/serpent-braid.svg.
+# Rebuild them with `pnpm brand` in typescript/ (brand/README.md).
 brand:
 	node typescript/scripts/brand.mjs check
 

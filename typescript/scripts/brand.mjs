@@ -42,6 +42,9 @@ const TARGETS = [
   { file: 'dotnet/icon.png', kind: 'tile', size: 128 },
   // The Claude Code plugin's icon.
   { file: 'agents/claude/varar/.claude-plugin/icon.png', kind: 'tile', size: 512 },
+  // The varar-dev organization's picture, uploaded by hand in its GitHub
+  // settings: GitHub recommends about 500x500, and rounds the corners itself.
+  { file: 'brand/github-avatar.png', kind: 'avatar', size: 500 },
 ]
 
 const read = (file) => readFileSync(join(ROOT, file))
@@ -81,12 +84,20 @@ function favicon(m) {
   )
 }
 
-/** The mark on a rounded square of paper: an icon that reads on any page. */
-function tile(m) {
-  const box = square(m, 0.13)
+// How much of a PNG's side stays clear of the mark on every edge.
+const MARGIN = 0.13
+
+/**
+ * The mark on a square of paper: an icon that reads on any page. A `tile`
+ * rounds its own corners; an `avatar` fills the square, for a host that crops
+ * the picture to its own shape.
+ */
+function tile(m, kind) {
+  const box = square(m, MARGIN)
+  const rx = kind === 'avatar' ? '' : ` rx="${box.side * 0.19}"`
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.x} ${box.y} ${box.side} ${box.side}">` +
-    `<rect x="${box.x}" y="${box.y}" width="${box.side}" height="${box.side}" rx="${box.side * 0.19}" fill="${PAPER}"/>` +
+    `<rect x="${box.x}" y="${box.y}" width="${box.side}" height="${box.side}"${rx} fill="${PAPER}"/>` +
     `<path fill="${m.fill}" fill-rule="evenodd" d="${m.d}"/>` +
     '</svg>'
   )
@@ -128,9 +139,9 @@ async function build() {
     if (target.kind === 'favicon') {
       writeFileSync(out, favicon(m))
     } else {
-      const svg = tile(m)
+      const svg = tile(m, target.kind)
       // Rendered at the target size from the vector, never scaled from pixels.
-      const density = (72 * target.size) / square(m, 0.13).side
+      const density = (72 * target.size) / square(m, MARGIN).side
       const png = await sharp(Buffer.from(svg), { density })
         .resize(target.size, target.size)
         .png({ compressionLevel: 9, palette: false })
@@ -149,7 +160,7 @@ function check() {
     const found = read(target.file)
     return target.kind === 'favicon'
       ? found.toString('utf8') !== favicon(m)
-      : readStamp(found) !== stampOf(tile(m), target.size)
+      : readStamp(found) !== stampOf(tile(m, target.kind), target.size)
   })
   if (stale.length === 0) return
   for (const target of stale) {
