@@ -4,9 +4,8 @@
 # .tool-versions — adding any missing asdf plugin first. Idempotent: already
 # installed plugins/versions are skipped.
 #
-# The examples/ projects deliberately build against an older LTS (JDK 21, Ruby
-# 3.2) and pin it in their own .tool-versions; those versions ride along on the
-# root file's multi-version lines, so this one pass installs them too.
+# Some lines of the root file list more than one version (an older JDK and
+# .NET beside the default); this one pass installs every version on a line.
 #
 # Not handled here (not asdf-managed): Rust — rustup, via rust/rust-toolchain.toml
 # (`rustup show` installs the pinned toolchain; `cargo install cargo-llvm-cov` is

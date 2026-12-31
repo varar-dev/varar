@@ -8,8 +8,8 @@
 #                   # java/.tool-versions) + the four JVM sample projects in
 #                   # examples/ (Maven/Gradle, Java/Kotlin)
 #   make ruby       # bundle + rake (rubocop + rspec + purity gate) +
-#                   # examples/ruby-rspec and examples/ruby-minitest (Ruby 3.2,
-#                   # pinned in ruby/.tool-versions)
+#                   # examples/ruby-rspec and examples/ruby-minitest (each pins
+#                   # the same Ruby as the root .tool-versions)
 #   make rust       # cargo fmt/clippy/test (varar-core) + examples/rust-cargotest
 #   make dotnet     # dotnet format --verify-no-changes + build + test (net10.0)
 #   make go         # gofmt + go vet + go test (go/ module) + examples/go-gotest
@@ -40,7 +40,7 @@ check: commits parity agents brand typescript python java ruby rust dotnet go da
 
 # One-shot local toolchain bootstrap: add any missing asdf plugin, then install
 # every version pinned in the root .tool-versions (Node and pnpm included, and
-# the JDK 21 / Ruby 3.2 the examples build against). Rust (rustup) is not
+# the extra JDK and .NET versions on its multi-version lines). Rust (rustup) is not
 # asdf-managed — see the script's header.
 install-tools:
 	scripts/install-toolchains.sh

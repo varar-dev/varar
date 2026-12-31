@@ -2,10 +2,8 @@
 # `make check` locally and the per-project workflows in .github/workflows/,
 # which read the versions out of this file rather than hardcoding them.
 #
-# Java and Ruby deliberately sit on an older LTS than the monorepo's own ports
-# (which track the repo-root .tool-versions): the samples double as proof that
-# Varar works on the runtimes consumers are actually on. Ruby is pinned
-# per-project in ruby-*/.tool-versions, since it differs from everything else.
+# Ruby is pinned per-project in ruby-*/.tool-versions, and matches the
+# repo-root .tool-versions.
 #
 # Not listed — each is pinned by its own native file, which the workflows read
 # rather than naming a version:
@@ -15,5 +13,5 @@
 java temurin-25.0.5+100000002.0.LTS
 golang 1.27.5
 dotnet 10.0.302
-dart 3.14.5
+dart 3.14.4
 flutter 3.50.4-stable
