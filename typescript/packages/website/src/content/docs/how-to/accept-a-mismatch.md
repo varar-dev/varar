@@ -1,7 +1,6 @@
 ---
 title: Accept a mismatch
 description: When the software is right and the oath is out of date, make the oath say what the software did, from the last test run.
-draft: true
 ---
 
 This guide shows you how to update an oath after a test run found it out of
