@@ -20,7 +20,8 @@ module Varar
       BQ_RE = /^>\s?(.*)$/
       FENCE_RE = /^(`{3,})\s*(\S*)\s*$/
       ROW_RE = /^\|(.+)\|\s*$/
-      DELIM_RE = /^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$/
+      DELIM_RE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+      HEADER_ROW_RE = /^ {0,3}\S/
       HEADING_RE = /^(\#{1,6})\s+(.*?)(?:\s+\#+)?\s*$/
       PARA_HEADING_RE = /^\#{1,6}\s+/
       # ADR 0020: an HTML comment block, as CommonMark has it — it opens on a
@@ -287,14 +288,9 @@ module Varar
           candidate_idx = end_idx + 1
           candidate = lines[candidate_idx]
           break if candidate.text.strip.empty?
-          break if PARA_HEADING_RE.match?(candidate.text)
-          break if UL_RE.match?(candidate.text)
-          break if OL_RE.match?(candidate.text)
-          break if BQ_RE.match?(candidate.text)
-          break if FENCE_RE.match?(candidate.text)
+          break if starts_another_block?(candidate.text)
           break if ROW_RE.match?(candidate.text)
-          break if THEMATIC_RE.match?(candidate.text)
-          break if COMMENT_RE.match?(candidate.text)
+          break if starts_table?(lines, candidate_idx)
           break if run_plugins(idx, lines, candidate_idx, plugins)
 
           end_idx += 1
@@ -311,6 +307,12 @@ module Varar
           ),
           end_idx + 1
         ]
+      end
+
+      # True when +text+ opens a block that ends a paragraph or a table without a
+      # blank line.
+      def starts_another_block?(text)
+        [PARA_HEADING_RE, UL_RE, OL_RE, BQ_RE, FENCE_RE, THEMATIC_RE, COMMENT_RE].any? { |re| re.match?(text) }
       end
 
       def try_comment(idx, lines, start_idx)
@@ -383,14 +385,30 @@ module Varar
         ]
       end
 
+      # True when the line at +idx+ is a table header: a delimiter row follows
+      # it. GFM makes the outer pipes of both optional. Without them the
+      # delimiter row still needs a pipe and as many columns as the header, so
+      # that text above a `---` is not taken for a table.
+      def starts_table?(lines, idx)
+        return false if idx + 1 >= lines.length
+
+        header = lines[idx].text
+        delimiter = lines[idx + 1].text
+        return false unless DELIM_RE.match?(delimiter) && delimiter.include?('|')
+        return false unless HEADER_ROW_RE.match?(header)
+        return false if starts_another_block?(header) || starts_another_block?(delimiter)
+        return true if ROW_RE.match?(header) && ROW_RE.match?(delimiter)
+
+        TableCells.column_count(header) == TableCells.column_count(delimiter)
+      end
+
+      # A table's body runs to a blank line or the start of another block, per
+      # GFM: any other line is a row, whatever pipes it has (#250).
       def try_table(idx, lines, start_idx)
-        return nil if start_idx + 1 >= lines.length
+        return nil unless starts_table?(lines, start_idx)
 
         header_line = lines[start_idx]
         delim_line = lines[start_idx + 1]
-        return nil unless ROW_RE.match?(header_line.text)
-        return nil unless DELIM_RE.match?(delim_line.text)
-
         header_cells, header_cell_spans = TableCells.parse_row_cells(header_line.text, header_line.start_offset,
                                                                      idx)
         header = Row.new(
@@ -403,7 +421,7 @@ module Varar
         i = start_idx + 2
         while i < lines.length
           ln = lines[i]
-          break unless ROW_RE.match?(ln.text)
+          break if ln.text.strip.empty? || starts_another_block?(ln.text)
 
           cells, cell_spans = TableCells.parse_row_cells(ln.text, ln.start_offset, idx)
           rows << Row.new(
