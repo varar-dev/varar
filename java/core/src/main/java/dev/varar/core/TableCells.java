@@ -27,7 +27,7 @@ public final class TableCells {
 
     /**
      * Splits a {@code | a | b |} table row into trimmed cells and the source span of each cell's
-     * trimmed text. Works for Markdown rows (no leading space) and indented Gherkin rows alike.
+     * trimmed text. The outer pipes and any indentation are optional, per GFM.
      * {@code lineStartOffset} is the row's start offset in {@code source}.
      */
     public static RowCells parseRowCells(String lineText, int lineStartOffset, String source) {
@@ -39,13 +39,8 @@ public final class TableCells {
      * lineStarts}, the {@link Span#lineIndex} of the source the row is in.
      */
     public static RowCells parseRowCells(String lineText, int lineStartOffset, Span.LineIndex lineStarts) {
-        int first = lineText.indexOf('|');
-        int last = lineText.lastIndexOf('|');
-        if (first < 0 || last <= first) {
-            return new RowCells(List.of(), List.of());
-        }
-        String inner = lineText.substring(first + 1, last);
-        int innerStart = first + 1;
+        int innerStart = innerStart(lineText);
+        String inner = lineText.substring(innerStart, innerEnd(lineText, innerStart));
         List<String> cells = new ArrayList<>();
         List<Span> cellSpans = new ArrayList<>();
         int cursor = 0;
@@ -58,6 +53,25 @@ public final class TableCells {
             cursor += seg.length() + 1; // +1 for the '|' delimiter
         }
         return new RowCells(cells, cellSpans);
+    }
+
+    /** The number of cells {@link #parseRowCells} finds in {@code lineText}. */
+    static int columnCount(String lineText) {
+        int innerStart = innerStart(lineText);
+        return splitOnPipe(lineText.substring(innerStart, innerEnd(lineText, innerStart)))
+                .size();
+    }
+
+    /** The offset just after the indentation and the leading pipe, if the row has one. */
+    private static int innerStart(String lineText) {
+        int start = lineText.length() - lineText.stripLeading().length();
+        return lineText.startsWith("|", start) ? start + 1 : start;
+    }
+
+    /** The offset of the trailing pipe, or of the end of the text when the row has none. */
+    private static int innerEnd(String lineText, int innerStart) {
+        int end = Math.max(innerStart, lineText.stripTrailing().length());
+        return end > innerStart && lineText.charAt(end - 1) == '|' ? end - 1 : end;
     }
 
     /**

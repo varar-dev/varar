@@ -248,6 +248,78 @@ class ScannerTest {
         assertEquals("7", slice(source, c));
     }
 
+    /** GFM makes the outer pipes optional; a row without them is still a row (#250). */
+    @Test
+    void tableRowsMayOmitTheLeadingAndTrailingPipe() {
+        String source = """
+                | year | days |
+                |------|------|
+                | 2023 | 365  |
+                | 2024 | 366
+                2025 | 365 |
+                1900 | 999
+                | 2000 | 366  |""";
+        List<Block> blocks = Scanner.scan(source);
+        Table table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(
+                List.of(
+                        List.of("2023", "365"),
+                        List.of("2024", "366"),
+                        List.of("2025", "365"),
+                        List.of("1900", "999"),
+                        List.of("2000", "366")),
+                table.rows().stream().map(Ast.Row::cells).collect(Collectors.toList()));
+        assertEquals(1, blocks.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "year | days\n--- | ---\n2023 | 365",
+                "| year | days\n|---|---\n| 2023 | 365",
+                "year | days |\n---|---|\n2023 | 365 |",
+                "  | year | days |\n  |---|---|\n  | 2023 | 365 |"
+            })
+    void headerAndDelimiterRowsMayOmitTheirOuterPipes(String source) {
+        List<Block> blocks = Scanner.scan(source);
+        assertEquals(1, blocks.size());
+        Table table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(List.of("year", "days"), table.header().cells());
+        assertEquals(List.of("2023", "365"), table.rows().get(0).cells());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"some text\n---", "a | b\n---", "a | b | c\n--- | ---", "- a | b\n--- | ---"})
+    void textAboveDashesThatAreNoMatchingDelimiterRowIsNotATable(String source) {
+        assertFalse(Scanner.scan(source).stream().anyMatch(Table.class::isInstance));
+    }
+
+    @Test
+    void aTableWithoutOuterPipesEndsTheParagraphAboveIt() {
+        List<Block> blocks = Scanner.scan("these years:\nyear | days\n--- | ---\n2023 | 365");
+        assertEquals(
+                List.of("paragraph", "table"),
+                blocks.stream().map(ScannerTest::kindOf).collect(Collectors.toList()));
+    }
+
+    /** ADR 0012: a paragraph hugging a table is a table row, per GFM. */
+    @Test
+    void aLineDirectlyUnderATableIsARow() {
+        List<Block> blocks = Scanner.scan("| n |\n|---|\n| 7 |\nThen it works.\n\nAfter.");
+        assertEquals(2, blocks.size());
+        Table table = assertInstanceOf(Table.class, blocks.get(0));
+        assertEquals(List.of("Then it works."), table.rows().get(1).cells());
+        assertInstanceOf(Paragraph.class, blocks.get(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"# h", "- item", "1. item", "> quote", "```", "---", "<!-- @tag -->"})
+    void anotherBlockEndsTheTableWithoutABlankLine(String next) {
+        List<Block> blocks = Scanner.scan("| n |\n|---|\n| 7 |\n" + next);
+        assertEquals(2, blocks.size());
+        assertEquals(1, assertInstanceOf(Table.class, blocks.get(0)).rows().size());
+    }
+
     // ── Thematic break tests ─────────────────────────────────────────────
 
     @ParameterizedTest
