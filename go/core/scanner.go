@@ -28,7 +28,8 @@ var (
 	bqRE          = regexp.MustCompile(`^>\s?(.*)$`)
 	fenceRE       = regexp.MustCompile("^(`{3,})\\s*(\\S*)\\s*$")
 	rowRE         = regexp.MustCompile(`^\|(.+)\|\s*$`)
-	delimRE       = regexp.MustCompile(`^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$`)
+	delimRE       = regexp.MustCompile(`^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$`)
+	headerRowRE   = regexp.MustCompile(`^ {0,3}\S`)
 	headingRE     = regexp.MustCompile(`^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$`)
 	headingPrefRE = regexp.MustCompile(`^#{1,6}\s+`)
 	// ADR 0020: an HTML comment block opens on a line starting with `<!--`, up
@@ -222,14 +223,9 @@ func consumeParagraph(idx *sourceIndex, lines []rawLine, startIdx int) (Block, i
 	for endIdx+1 < len(lines) {
 		t := lines[endIdx+1].text
 		if javaTrim(t) == "" ||
-			headingPrefRE.MatchString(t) ||
-			ulRE.MatchString(t) ||
-			olRE.MatchString(t) ||
-			bqRE.MatchString(t) ||
-			fenceRE.MatchString(t) ||
+			startsAnotherBlock(t) ||
 			rowRE.MatchString(t) ||
-			thematicRE.MatchString(t) ||
-			commentRE.MatchString(t) {
+			startsTable(lines, endIdx+1) {
 			break
 		}
 		endIdx++
@@ -241,6 +237,18 @@ func consumeParagraph(idx *sourceIndex, lines []rawLine, startIdx int) (Block, i
 		SegmentMap: []SegmentOffset{{TextOffset: 0, SourceOffset: first.startOffset}},
 	}
 	return paragraph, endIdx + 1
+}
+
+// startsAnotherBlock reports whether text opens a block that ends a paragraph or
+// a table without a blank line.
+func startsAnotherBlock(text string) bool {
+	return headingPrefRE.MatchString(text) ||
+		ulRE.MatchString(text) ||
+		olRE.MatchString(text) ||
+		bqRE.MatchString(text) ||
+		fenceRE.MatchString(text) ||
+		thematicRE.MatchString(text) ||
+		commentRE.MatchString(text)
 }
 
 // tryComment reads an HTML comment block (ADR 0020), as CommonMark has it: it
@@ -344,15 +352,38 @@ func tryFence(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool
 	return fence, i + 1, true
 }
 
+// startsTable reports whether the line at i is a table header: a delimiter row
+// follows it. GFM makes the outer pipes of both optional. Without them the
+// delimiter row still needs a pipe and as many columns as the header, so that
+// text above a `---` is not taken for a table.
+func startsTable(lines []rawLine, i int) bool {
+	if i+1 >= len(lines) {
+		return false
+	}
+	header, delimiter := lines[i].text, lines[i+1].text
+	if !delimRE.MatchString(delimiter) || !strings.Contains(delimiter, "|") {
+		return false
+	}
+	if !headerRowRE.MatchString(header) {
+		return false
+	}
+	if startsAnotherBlock(header) || startsAnotherBlock(delimiter) {
+		return false
+	}
+	if rowRE.MatchString(header) && rowRE.MatchString(delimiter) {
+		return true
+	}
+	return columnCount(header) == columnCount(delimiter)
+}
+
+// tryTable reads a table. Its body runs to a blank line or the start of another
+// block, per GFM: any other line is a row, whatever pipes it has (#250).
 func tryTable(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool) {
-	if startIdx+1 >= len(lines) {
+	if !startsTable(lines, startIdx) {
 		return nil, 0, false
 	}
 	headerLine := lines[startIdx]
 	delimLine := lines[startIdx+1]
-	if !rowRE.MatchString(headerLine.text) || !delimRE.MatchString(delimLine.text) {
-		return nil, 0, false
-	}
 
 	headerParsed := parseRowCells(headerLine.text, headerLine.startOffset, idx)
 	header := Row{
@@ -365,7 +396,7 @@ func tryTable(idx *sourceIndex, lines []rawLine, startIdx int) (Block, int, bool
 	i := startIdx + 2
 	for i < len(lines) {
 		ln := lines[i]
-		if !rowRE.MatchString(ln.text) {
+		if javaTrim(ln.text) == "" || startsAnotherBlock(ln.text) {
 			break
 		}
 		parsed := parseRowCells(ln.text, ln.startOffset, idx)

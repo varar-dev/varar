@@ -10,16 +10,11 @@ type RowCells struct {
 
 // parseRowCells splits lineText (a `| a | b |` row) into trimmed cells and each
 // cell's source span. lineStartOffset is the row's UTF-16 start offset in the source idx indexes.
+// The outer pipes and any indentation are optional, per GFM.
 // Port of table-cells.ts / table_cells.rs.
 func parseRowCells(lineText string, lineStartOffset int, idx *sourceIndex) RowCells {
-	first := strings.IndexByte(lineText, '|')
-	last := strings.LastIndexByte(lineText, '|')
-	if first < 0 || last < 0 || last <= first {
-		return RowCells{Cells: []string{}, CellSpans: []Span{}}
-	}
-	// `|` is ASCII, so first/last byte indices order identically to UTF-16.
-	inner := lineText[first+1 : last]
-	innerStart := utf16Index(lineText, first+1)
+	inner, innerStartByte := innerRow(lineText)
+	innerStart := utf16Index(lineText, innerStartByte)
 
 	cells := []string{}
 	cellSpans := []Span{}
@@ -33,4 +28,22 @@ func parseRowCells(lineText string, lineStartOffset int, idx *sourceIndex) RowCe
 		cursor += utf16Len(seg) + 1 // +1 for the '|' delimiter
 	}
 	return RowCells{Cells: cells, CellSpans: cellSpans}
+}
+
+// columnCount is the number of cells parseRowCells finds in lineText.
+func columnCount(lineText string) int {
+	inner, _ := innerRow(lineText)
+	return strings.Count(inner, "|") + 1
+}
+
+// innerRow is the row without its indentation and without the one outer pipe
+// each end may have, and the byte offset it starts at.
+func innerRow(lineText string) (string, int) {
+	rest := javaStripLeading(lineText)
+	start := len(lineText) - len(rest)
+	if strings.HasPrefix(rest, "|") {
+		start++
+	}
+	inner := strings.TrimRightFunc(lineText[start:], isJavaWhitespace)
+	return strings.TrimSuffix(inner, "|"), start
 }
