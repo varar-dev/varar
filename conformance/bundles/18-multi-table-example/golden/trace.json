@@ -229,6 +229,34 @@
           "stepText": "the basket contains 0 users and 1 asset"
         }
       ]
+    },
+    {
+      "name": "A table row may omit its outer pipes",
+      "outcome": "pass",
+      "steps": [
+        {
+          "contextKey": {
+            "exampleName": "A table row may omit its outer pipes",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A table row may omit its outer pipes",
+          "matchedExpression": "the following users have been imported",
+          "ordinal": 1,
+          "outcome": "pass",
+          "stepText": "the following users have been imported"
+        },
+        {
+          "contextKey": {
+            "exampleName": "A table row may omit its outer pipes",
+            "stepFile": "basket.steps"
+          },
+          "exampleName": "A table row may omit its outer pipes",
+          "matchedExpression": "the basket contains {int} user(s) and {int} asset(s)",
+          "ordinal": 2,
+          "outcome": "pass",
+          "stepText": "the basket contains 5 users and 0 assets"
+        }
+      ]
     }
   ]
 }

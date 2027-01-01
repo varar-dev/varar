@@ -932,6 +932,283 @@
         "startOffset": 1182
       },
       "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1271,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 46,
+            "endLine": 60,
+            "endOffset": 1316,
+            "startCol": 1,
+            "startLine": 60,
+            "startOffset": 1271
+          },
+          "text": "Given the following users have been imported:"
+        },
+        {
+          "header": {
+            "cellSpans": [
+              {
+                "endCol": 8,
+                "endLine": 62,
+                "endOffset": 1325,
+                "startCol": 3,
+                "startLine": 62,
+                "startOffset": 1320
+              },
+              {
+                "endCol": 15,
+                "endLine": 62,
+                "endOffset": 1332,
+                "startCol": 11,
+                "startLine": 62,
+                "startOffset": 1328
+              }
+            ],
+            "cells": [
+              "email",
+              "name"
+            ],
+            "span": {
+              "endCol": 17,
+              "endLine": 62,
+              "endOffset": 1334,
+              "startCol": 1,
+              "startLine": 62,
+              "startOffset": 1318
+            }
+          },
+          "kind": "table",
+          "rows": [
+            {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 64,
+                  "endOffset": 1359,
+                  "startCol": 3,
+                  "startLine": 64,
+                  "startOffset": 1354
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 64,
+                  "endOffset": 1365,
+                  "startCol": 11,
+                  "startLine": 64,
+                  "startOffset": 1362
+                }
+              ],
+              "cells": [
+                "a@b.c",
+                "Ada"
+              ],
+              "span": {
+                "endCol": 17,
+                "endLine": 64,
+                "endOffset": 1368,
+                "startCol": 1,
+                "startLine": 64,
+                "startOffset": 1352
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 65,
+                  "endOffset": 1376,
+                  "startCol": 3,
+                  "startLine": 65,
+                  "startOffset": 1371
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 65,
+                  "endOffset": 1382,
+                  "startCol": 11,
+                  "startLine": 65,
+                  "startOffset": 1379
+                }
+              ],
+              "cells": [
+                "b@b.c",
+                "Bob"
+              ],
+              "span": {
+                "endCol": 14,
+                "endLine": 65,
+                "endOffset": 1382,
+                "startCol": 1,
+                "startLine": 65,
+                "startOffset": 1369
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 6,
+                  "endLine": 66,
+                  "endOffset": 1388,
+                  "startCol": 1,
+                  "startLine": 66,
+                  "startOffset": 1383
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 66,
+                  "endOffset": 1394,
+                  "startCol": 9,
+                  "startLine": 66,
+                  "startOffset": 1391
+                }
+              ],
+              "cells": [
+                "c@b.c",
+                "Cyd"
+              ],
+              "span": {
+                "endCol": 14,
+                "endLine": 66,
+                "endOffset": 1396,
+                "startCol": 1,
+                "startLine": 66,
+                "startOffset": 1383
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 6,
+                  "endLine": 67,
+                  "endOffset": 1402,
+                  "startCol": 1,
+                  "startLine": 67,
+                  "startOffset": 1397
+                },
+                {
+                  "endCol": 12,
+                  "endLine": 67,
+                  "endOffset": 1408,
+                  "startCol": 9,
+                  "startLine": 67,
+                  "startOffset": 1405
+                }
+              ],
+              "cells": [
+                "d@b.c",
+                "Dan"
+              ],
+              "span": {
+                "endCol": 12,
+                "endLine": 67,
+                "endOffset": 1408,
+                "startCol": 1,
+                "startLine": 67,
+                "startOffset": 1397
+              }
+            },
+            {
+              "cellSpans": [
+                {
+                  "endCol": 8,
+                  "endLine": 68,
+                  "endOffset": 1416,
+                  "startCol": 3,
+                  "startLine": 68,
+                  "startOffset": 1411
+                },
+                {
+                  "endCol": 14,
+                  "endLine": 68,
+                  "endOffset": 1422,
+                  "startCol": 11,
+                  "startLine": 68,
+                  "startOffset": 1419
+                }
+              ],
+              "cells": [
+                "e@b.c",
+                "Eve"
+              ],
+              "span": {
+                "endCol": 17,
+                "endLine": 68,
+                "endOffset": 1425,
+                "startCol": 1,
+                "startLine": 68,
+                "startOffset": 1409
+              }
+            }
+          ],
+          "span": {
+            "endCol": 17,
+            "endLine": 68,
+            "endOffset": 1425,
+            "startCol": 1,
+            "startLine": 62,
+            "startOffset": 1318
+          }
+        }
+      ],
+      "precededByDelimiter": true,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A table row may omit its outer pipes"
+      ],
+      "span": {
+        "endCol": 17,
+        "endLine": 68,
+        "endOffset": 1425,
+        "startCol": 1,
+        "startLine": 60,
+        "startOffset": 1271
+      },
+      "tags": []
+    },
+    {
+      "body": [
+        {
+          "kind": "paragraph",
+          "segmentMap": [
+            {
+              "sourceOffset": 1427,
+              "textOffset": 0
+            }
+          ],
+          "span": {
+            "endCol": 47,
+            "endLine": 70,
+            "endOffset": 1473,
+            "startCol": 1,
+            "startLine": 70,
+            "startOffset": 1427
+          },
+          "text": "Then the basket contains 5 users and 0 assets."
+        }
+      ],
+      "precededByDelimiter": false,
+      "scopeStack": [
+        "A basket imports users and assets",
+        "A table row may omit its outer pipes"
+      ],
+      "span": {
+        "endCol": 47,
+        "endLine": 70,
+        "endOffset": 1473,
+        "startCol": 1,
+        "startLine": 70,
+        "startOffset": 1427
+      },
+      "tags": []
     }
   ],
   "headings": [
@@ -999,6 +1276,19 @@
         "startOffset": 1008
       },
       "text": "A list after a table continues the example"
+    },
+    {
+      "kind": "heading",
+      "level": 2,
+      "span": {
+        "endCol": 40,
+        "endLine": 58,
+        "endOffset": 1269,
+        "startCol": 1,
+        "startLine": 58,
+        "startOffset": 1230
+      },
+      "text": "A table row may omit its outer pipes"
     }
   ],
   "orphanAttachments": [],

@@ -205,3 +205,76 @@ these:
   const c = table.rows[0]!.cellSpans[0]!
   expect(source.slice(c.startOffset, c.endOffset)).toBe('7')
 })
+
+// GFM makes the outer pipes optional; a row without them is still a row (#250).
+test('table rows may omit the leading and trailing pipe', () => {
+  const source = [
+    '| year | days |',
+    '|------|------|',
+    '| 2023 | 365  |',
+    '| 2024 | 366',
+    '2025 | 365 |',
+    '1900 | 999',
+    '  | 2000 | 366  |',
+  ].join('\n')
+  const blocks = scan(source)
+  expect(blocks).toHaveLength(1)
+  const table = blocks[0] as Table
+  expect(table.rows.map((r) => r.cells)).toEqual([
+    ['2023', '365'],
+    ['2024', '366'],
+    ['2025', '365'],
+    ['1900', '999'],
+    ['2000', '366'],
+  ])
+  const slices = table.rows.map((r) =>
+    r.cellSpans.map((s) => source.slice(s.startOffset, s.endOffset)),
+  )
+  expect(slices).toEqual(table.rows.map((r) => r.cells))
+})
+
+test('only one pipe is removed from each end of a row', () => {
+  const table = scan('| a | b | c |\n|---|---|---|\n|| x ||')[0] as Table
+  expect(table.rows[0]?.cells).toEqual(['', 'x', ''])
+})
+
+test.each([
+  'year | days\n--- | ---\n2023 | 365',
+  '| year | days\n|---|---\n| 2023 | 365',
+  'year | days |\n---|---|\n2023 | 365 |',
+  '  | year | days |\n  |---|---|\n  | 2023 | 365 |',
+])('header and delimiter rows may omit their outer pipes: %j', (source) => {
+  const blocks = scan(source)
+  expect(blocks.map((b) => b.kind)).toEqual(['table'])
+  const table = blocks[0] as Table
+  expect(table.header.cells).toEqual(['year', 'days'])
+  expect(table.rows.map((r) => r.cells)).toEqual([['2023', '365']])
+})
+
+test.each(['some text\n---', 'a | b\n---', 'a | b | c\n--- | ---', '- a | b\n--- | ---'])(
+  'text above dashes that are no matching delimiter row is not a table: %j',
+  (source) => {
+    expect(scan(source).map((b) => b.kind)).not.toContain('table')
+  },
+)
+
+test('a table without outer pipes ends the paragraph above it', () => {
+  const blocks = scan('these years:\nyear | days\n--- | ---\n2023 | 365')
+  expect(blocks.map((b) => b.kind)).toEqual(['paragraph', 'table'])
+})
+
+// ADR 0012: a paragraph hugging a table is a table row, per GFM.
+test('a line directly under a table is a row', () => {
+  const blocks = scan('| n |\n|---|\n| 7 |\nThen it works.\n\nAfter.')
+  expect(blocks.map((b) => b.kind)).toEqual(['table', 'paragraph'])
+  expect((blocks[0] as Table).rows[1]?.cells).toEqual(['Then it works.'])
+})
+
+test.each(['# h', '- item', '1. item', '> quote', '```', '---', '<!-- @tag -->'])(
+  'another block ends the table without a blank line: %j',
+  (next) => {
+    const blocks = scan(`| n |\n|---|\n| 7 |\n${next}`)
+    expect(blocks).toHaveLength(2)
+    expect((blocks[0] as Table).rows).toHaveLength(1)
+  },
+)
