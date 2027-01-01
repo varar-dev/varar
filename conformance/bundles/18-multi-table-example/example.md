@@ -54,3 +54,17 @@ Given the following assets have been imported:
 
 - Then the basket contains 0 users and 1 asset.
 - And the basket contains 0 users and 1 asset.
+
+## A table row may omit its outer pipes
+
+Given the following users have been imported:
+
+| email | name |
+| ----- | ---- |
+| a@b.c | Ada  |
+| b@b.c | Bob
+c@b.c | Cyd |
+d@b.c | Dan
+| e@b.c | Eve  |
+
+Then the basket contains 5 users and 0 assets.

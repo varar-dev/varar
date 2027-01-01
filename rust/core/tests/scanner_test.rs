@@ -229,6 +229,89 @@ fn a_line_that_looks_like_a_row_but_has_no_following_delimiter_is_a_paragraph() 
     assert!(matches!(&blocks[0], Block::Paragraph(_)));
 }
 
+fn row_cells(table: &varar_core::ast::Table) -> Vec<Vec<String>> {
+    table.rows.iter().map(|r| r.cells.clone()).collect()
+}
+
+/// GFM makes the outer pipes optional; a row without them is still a row (#250).
+#[test]
+fn table_rows_may_omit_the_leading_and_trailing_pipe() {
+    let blocks = scan(
+        "| year | days |\n|------|------|\n| 2023 | 365  |\n| 2024 | 366\n\
+         2025 | 365 |\n1900 | 999\n  | 2000 | 366  |",
+    );
+    assert_eq!(vec!["table"], kinds(&blocks));
+    assert_eq!(
+        vec![
+            vec!["2023", "365"],
+            vec!["2024", "366"],
+            vec!["2025", "365"],
+            vec!["1900", "999"],
+            vec!["2000", "366"],
+        ],
+        row_cells(first_table(&blocks))
+    );
+}
+
+#[test]
+fn header_and_delimiter_rows_may_omit_their_outer_pipes() {
+    for source in [
+        "year | days\n--- | ---\n2023 | 365",
+        "| year | days\n|---|---\n| 2023 | 365",
+        "year | days |\n---|---|\n2023 | 365 |",
+        "  | year | days |\n  |---|---|\n  | 2023 | 365 |",
+    ] {
+        let blocks = scan(source);
+        assert_eq!(vec!["table"], kinds(&blocks), "{source}");
+        let table = first_table(&blocks);
+        assert_eq!(vec!["year", "days"], table.header.cells, "{source}");
+        assert_eq!(vec![vec!["2023", "365"]], row_cells(table), "{source}");
+    }
+}
+
+#[test]
+fn text_above_dashes_that_are_no_matching_delimiter_row_is_not_a_table() {
+    for source in [
+        "some text\n---",
+        "a | b\n---",
+        "a | b | c\n--- | ---",
+        "- a | b\n--- | ---",
+    ] {
+        assert!(!kinds(&scan(source)).contains(&"table"), "{source}");
+    }
+}
+
+#[test]
+fn a_table_without_outer_pipes_ends_the_paragraph_above_it() {
+    let blocks = scan("these years:\nyear | days\n--- | ---\n2023 | 365");
+    assert_eq!(vec!["paragraph", "table"], kinds(&blocks));
+}
+
+/// ADR 0012: a paragraph hugging a table is a table row, per GFM.
+#[test]
+fn a_line_directly_under_a_table_is_a_row() {
+    let blocks = scan("| n |\n|---|\n| 7 |\nThen it works.\n\nAfter.");
+    assert_eq!(vec!["table", "paragraph"], kinds(&blocks));
+    assert_eq!(vec![vec!["7"], vec!["Then it works."]], row_cells(first_table(&blocks)));
+}
+
+#[test]
+fn another_block_ends_the_table_without_a_blank_line() {
+    for next in [
+        "# h",
+        "- item",
+        "1. item",
+        "> quote",
+        "```",
+        "---",
+        "<!-- @tag -->",
+    ] {
+        let blocks = scan(&format!("| n |\n|---|\n| 7 |\n{next}"));
+        assert_eq!(2, blocks.len(), "{next}");
+        assert_eq!(1, first_table(&blocks).rows.len(), "{next}");
+    }
+}
+
 #[test]
 fn table_rows_expose_a_source_span_per_cell_that_slices_back_to_the_trimmed_cell_text() {
     let source = "# T\n\nthese rows:\n\n| a | bb  |\n| - | --- |\n| 1 | 222 |";

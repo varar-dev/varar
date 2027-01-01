@@ -343,6 +343,15 @@ Attachment is positional and adjacency-based:
 - A table or fence that has no step-bearing block above it is just Markdown
   content — not an error, not an example.
 
+A table ends where GitHub Flavored Markdown ends it: at a blank line, or where
+another block such as a heading, a list or a code block starts. Every line before
+that is a row:
+
+- The **outer pipes are optional**. `| 2024 | 366`, `2024 | 366 |` and
+  `2024 | 366` are the same row.
+- A sentence **directly under a table** is a row too, not a step. Put a blank line
+  between them.
+
 An image in a paragraph of its own attaches the same way, and the step's
 sensor returns the image to compare it with. See [Images](/reference/images/).
 

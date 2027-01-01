@@ -1,18 +1,14 @@
 import { type LineIndex, type Span, spanAt } from './span.ts'
 
 // Split a `| a | b |` table row into trimmed cells and the source span of
-// each cell's trimmed text. Works for Markdown rows (no leading space) and
-// indented Gherkin rows alike. `lineStart` is the row's start offset in the source `lineStarts` indexes.
+// each cell's trimmed text. The outer pipes and any indentation are optional,
+// per GFM. `lineStart` is the row's start offset in the source `lineStarts` indexes.
 export function parseRowCells(
   text: string,
   lineStart: number,
   lineStarts: LineIndex,
 ): { cells: ReadonlyArray<string>; cellSpans: ReadonlyArray<Span> } {
-  const first = text.indexOf('|')
-  const last = text.lastIndexOf('|')
-  if (first < 0 || last <= first) return { cells: [], cellSpans: [] }
-  const inner = text.slice(first + 1, last)
-  const innerStart = first + 1
+  const { inner, innerStart } = innerRow(text)
   const cells: string[] = []
   const cellSpans: Span[] = []
   let cursor = 0
@@ -25,4 +21,17 @@ export function parseRowCells(
     cursor += seg.length + 1 // +1 for the `|` delimiter
   }
   return { cells, cellSpans }
+}
+
+// The number of cells `parseRowCells` finds in `text`.
+export function columnCount(text: string): number {
+  return innerRow(text).inner.split('|').length
+}
+
+// The row without its indentation and without the one outer pipe each end may have.
+function innerRow(text: string): { readonly inner: string; readonly innerStart: number } {
+  const indent = text.length - text.trimStart().length
+  const innerStart = text.startsWith('|', indent) ? indent + 1 : indent
+  const rest = text.slice(innerStart).trimEnd()
+  return { inner: rest.endsWith('|') ? rest.slice(0, -1) : rest, innerStart }
 }

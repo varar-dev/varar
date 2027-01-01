@@ -40,19 +40,35 @@ class TableCellsTest {
     }
 
     @Test
-    void noPipeReturnsEmpty() {
+    void aRowWithoutPipesIsOneCell() {
         String source = "hello world";
         RowCells result = TableCells.parseRowCells(source, 0, source);
-        assertEquals(List.of(), result.cells());
-        assertEquals(List.of(), result.cellSpans());
+        assertEquals(List.of("hello world"), result.cells());
+        assertEquals("hello world", slice(source, result.cellSpans().get(0)));
     }
 
     @Test
-    void singlePipeReturnsEmpty() {
+    void aRowWithoutTheTrailingPipeKeepsItsLastCell() {
         String source = "| only one";
         RowCells result = TableCells.parseRowCells(source, 0, source);
-        assertEquals(List.of(), result.cells());
-        assertEquals(List.of(), result.cellSpans());
+        assertEquals(List.of("only one"), result.cells());
+        assertEquals("only one", slice(source, result.cellSpans().get(0)));
+    }
+
+    @Test
+    void anIndentedRowWithoutTheLeadingPipeKeepsItsFirstCell() {
+        String source = "  a | bb |  ";
+        RowCells result = TableCells.parseRowCells(source, 0, source);
+        assertEquals(List.of("a", "bb"), result.cells());
+        assertEquals("a", slice(source, result.cellSpans().get(0)));
+        assertEquals("bb", slice(source, result.cellSpans().get(1)));
+    }
+
+    @Test
+    void onlyOnePipeIsRemovedFromEachEnd() {
+        String source = "|| a ||";
+        RowCells result = TableCells.parseRowCells(source, 0, source);
+        assertEquals(List.of("", "a", ""), result.cells());
     }
 
     @Test

@@ -37,4 +37,4 @@ export 'src/span.dart';
 export 'src/step_index.dart';
 export 'src/step_role.dart';
 export 'src/structurer.dart';
-export 'src/table_cells.dart';
+export 'src/table_cells.dart' hide columnCount;

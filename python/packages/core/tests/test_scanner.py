@@ -172,6 +172,67 @@ def test_row_without_following_delimiter_is_a_paragraph() -> None:
     assert blocks[0].kind == "paragraph"
 
 
+def test_table_rows_may_omit_the_leading_and_trailing_pipe() -> None:
+    """GFM makes the outer pipes optional; a row without them is still a row (#250)."""
+    source = (
+        "| year | days |\n|------|------|\n| 2023 | 365  |\n| 2024 | 366\n"
+        "2025 | 365 |\n1900 | 999\n  | 2000 | 366  |"
+    )
+    blocks = scan(source)
+    assert [b.kind for b in blocks] == ["table"]
+    assert [r.cells for r in blocks[0].rows] == [  # type: ignore[union-attr]
+        ("2023", "365"),
+        ("2024", "366"),
+        ("2025", "365"),
+        ("1900", "999"),
+        ("2000", "366"),
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "year | days\n--- | ---\n2023 | 365",
+        "| year | days\n|---|---\n| 2023 | 365",
+        "year | days |\n---|---|\n2023 | 365 |",
+        "  | year | days |\n  |---|---|\n  | 2023 | 365 |",
+    ],
+)
+def test_header_and_delimiter_rows_may_omit_their_outer_pipes(source: str) -> None:
+    blocks = scan(source)
+    assert [b.kind for b in blocks] == ["table"]
+    assert blocks[0].header.cells == ("year", "days")  # type: ignore[union-attr]
+    assert [r.cells for r in blocks[0].rows] == [("2023", "365")]  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    "source", ["some text\n---", "a | b\n---", "a | b | c\n--- | ---", "- a | b\n--- | ---"]
+)
+def test_text_above_dashes_that_are_no_matching_delimiter_row_is_not_a_table(source: str) -> None:
+    assert "table" not in [b.kind for b in scan(source)]
+
+
+def test_table_without_outer_pipes_ends_the_paragraph_above_it() -> None:
+    blocks = scan("these years:\nyear | days\n--- | ---\n2023 | 365")
+    assert [b.kind for b in blocks] == ["paragraph", "table"]
+
+
+def test_line_directly_under_a_table_is_a_row() -> None:
+    """ADR 0012: a paragraph hugging a table is a table row, per GFM."""
+    blocks = scan("| n |\n|---|\n| 7 |\nThen it works.\n\nAfter.")
+    assert [b.kind for b in blocks] == ["table", "paragraph"]
+    assert blocks[0].rows[1].cells == ("Then it works.",)  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize(
+    "following", ["# h", "- item", "1. item", "> quote", "```", "---", "<!-- @tag -->"]
+)
+def test_another_block_ends_the_table_without_a_blank_line(following: str) -> None:
+    blocks = scan(f"| n |\n|---|\n| 7 |\n{following}")
+    assert len(blocks) == 2
+    assert len(blocks[0].rows) == 1  # type: ignore[union-attr]
+
+
 # ── Thematic break tests ─────────────────────────────────────────────────────
 
 @pytest.mark.parametrize("mark", ["---", "***", "___", "----", "* * *"])

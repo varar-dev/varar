@@ -17,6 +17,7 @@ def parse_row_cells(
     source: str | SourceIndex,
 ) -> tuple[tuple[str, ...], tuple[Span, ...]]:
     """Split a ``| a | b |`` table row into trimmed cells and per-cell spans.
+    The outer pipes and any indentation are optional, per GFM.
 
     Parameters
     ----------
@@ -38,22 +39,9 @@ def parse_row_cells(
         trimmed cell text within *source*.
     """
     idx = source if isinstance(source, SourceIndex) else index(source)
-    first_cp = line_text.find("|")
-    last_cp = line_text.rfind("|")
-    if first_cp < 0 or last_cp <= first_cp:
-        return ((), ())
-
-    # Convert code-point positions of the pipe characters to UTF-16 offsets
-    # within line_text (matters when astral chars appear before the pipe).
-    first_u16 = to_utf16_offset(line_text, first_cp)
-    # inner_start is the UTF-16 offset within line_text of the char after the
-    # opening '|'.  '|' is ASCII so it always takes exactly 1 UTF-16 unit.
-    inner_start_u16 = first_u16 + 1
-
-    # Extract the text between the first and last pipe using code-point slices
-    # (Python slicing operates on code points, which is what we want for the
-    # string values; we track UTF-16 widths separately for offset arithmetic).
-    inner = line_text[first_cp + 1 : last_cp]
+    inner, inner_start_cp = _inner_row(line_text)
+    # Code points to UTF-16 (matters only when an astral char precedes the row).
+    inner_start_u16 = to_utf16_offset(line_text, inner_start_cp)
 
     cells: list[str] = []
     cell_spans: list[Span] = []
@@ -72,3 +60,17 @@ def parse_row_cells(
         cursor += utf16_len(seg) + 1  # +1 for the '|' delimiter itself
 
     return (tuple(cells), tuple(cell_spans))
+
+
+def column_count(line_text: str) -> int:
+    """The number of cells :func:`parse_row_cells` finds in *line_text*."""
+    return len(_inner_row(line_text)[0].split("|"))
+
+
+def _inner_row(line_text: str) -> tuple[str, int]:
+    """The row without its indentation and without the one outer pipe each end
+    may have, and the code-point offset it starts at."""
+    start = len(line_text) - len(line_text.lstrip())
+    if line_text.startswith("|", start):
+        start += 1
+    return line_text[start:].rstrip().removesuffix("|"), start

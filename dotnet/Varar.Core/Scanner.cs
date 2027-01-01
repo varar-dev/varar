@@ -30,8 +30,11 @@ public static partial class Scanner
     [GeneratedRegex(@"^\|(.+)\|\s*$")]
     private static partial Regex RowRe();
 
-    [GeneratedRegex(@"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$")]
+    [GeneratedRegex(@"^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")]
     private static partial Regex DelimRe();
+
+    [GeneratedRegex(@"^ {0,3}\S")]
+    private static partial Regex HeaderRowRe();
 
     [GeneratedRegex(@"^ {0,3}<!--")]
     private static partial Regex CommentRe();
@@ -292,42 +295,12 @@ public static partial class Scanner
                 break;
             }
 
-            if (HeadingStartRe().IsMatch(candidate.Text))
+            if (StartsAnotherBlock(candidate.Text))
             {
                 break;
             }
 
-            if (UlRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (OlRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (BqRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (FenceRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (RowRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (ThematicRe().IsMatch(candidate.Text))
-            {
-                break;
-            }
-
-            if (CommentRe().IsMatch(candidate.Text))
+            if (RowRe().IsMatch(candidate.Text) || StartsTable(lines, endIdx + 1))
             {
                 break;
             }
@@ -344,6 +317,16 @@ public static partial class Scanner
             [new SegmentOffset(0, startOffset)]);
         return (paragraph, endIdx + 1);
     }
+
+    /// <summary>True when the text opens a block that ends a paragraph or a table without a blank line.</summary>
+    private static bool StartsAnotherBlock(string text) =>
+        HeadingStartRe().IsMatch(text)
+        || UlRe().IsMatch(text)
+        || OlRe().IsMatch(text)
+        || BqRe().IsMatch(text)
+        || FenceRe().IsMatch(text)
+        || ThematicRe().IsMatch(text)
+        || CommentRe().IsMatch(text);
 
     // ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line starting with
     // `<!--` (up to three spaces in), may interrupt a paragraph, and ends on the line holding `-->`
@@ -423,20 +406,47 @@ public static partial class Scanner
         return new BlockMatch(fence, i + 1);
     }
 
+    /// <summary>
+    /// True when the line at <paramref name="idx"/> is a table header: a delimiter row follows it.
+    /// GFM makes the outer pipes of both optional. Without them the delimiter row still needs a pipe
+    /// and as many columns as the header, so that text above a <c>---</c> is not taken for a table.
+    /// </summary>
+    private static bool StartsTable(IReadOnlyList<RawLine> lines, int idx)
+    {
+        if (idx + 1 >= lines.Count)
+        {
+            return false;
+        }
+
+        string header = lines[idx].Text;
+        string delimiter = lines[idx + 1].Text;
+        if (!DelimRe().IsMatch(delimiter) || !delimiter.Contains('|'))
+        {
+            return false;
+        }
+
+        if (!HeaderRowRe().IsMatch(header) || StartsAnotherBlock(header) || StartsAnotherBlock(delimiter))
+        {
+            return false;
+        }
+
+        return (RowRe().IsMatch(header) && RowRe().IsMatch(delimiter))
+            || TableCells.ColumnCount(header) == TableCells.ColumnCount(delimiter);
+    }
+
+    /// <summary>
+    /// Reads a table. Its body runs to a blank line or the start of another block, per GFM: any other
+    /// line is a row, whatever pipes it has (#250).
+    /// </summary>
     private static BlockMatch? TryTable(LineIndex index, IReadOnlyList<RawLine> lines, int startIdx)
     {
-        if (startIdx + 1 >= lines.Count)
+        if (!StartsTable(lines, startIdx))
         {
             return null;
         }
 
         var headerLine = lines[startIdx];
         var delimLine = lines[startIdx + 1];
-        if (!RowRe().IsMatch(headerLine.Text) || !DelimRe().IsMatch(delimLine.Text))
-        {
-            return null;
-        }
-
         var (headerCells, headerSpans) = TableCells.ParseRowCells(headerLine.Text, headerLine.StartOffset, index);
         var header = new Row(headerCells, headerSpans, Span.At(index, headerLine.StartOffset, headerLine.EndOffset));
 
@@ -445,7 +455,7 @@ public static partial class Scanner
         while (i < lines.Count)
         {
             var ln = lines[i];
-            if (!RowRe().IsMatch(ln.Text))
+            if (string.IsNullOrWhiteSpace(ln.Text) || StartsAnotherBlock(ln.Text))
             {
                 break;
             }

@@ -41,7 +41,8 @@ public final class Scanner {
     private static final Pattern BQ_RE = Pattern.compile("^>\\s?(.*)$");
     private static final Pattern FENCE_RE = Pattern.compile("^(`{3,})\\s*(\\S*)\\s*$");
     private static final Pattern ROW_RE = Pattern.compile("^\\|(.+)\\|\\s*$");
-    private static final Pattern DELIM_RE = Pattern.compile("^\\|\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|\\s*$");
+    private static final Pattern DELIM_RE = Pattern.compile("^ {0,3}\\|?\\s*:?-+:?\\s*(\\|\\s*:?-+:?\\s*)*\\|?\\s*$");
+    private static final Pattern HEADER_ROW_RE = Pattern.compile("^ {0,3}\\S");
     private static final Pattern HEADING_RE = Pattern.compile("^(#{1,6})\\s+(.*?)(?:\\s+#+)?\\s*$");
     private static final Pattern HEADING_PREFIX_RE = Pattern.compile("^#{1,6}\\s+");
     // ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line starting with
@@ -248,14 +249,9 @@ public final class Scanner {
             int candidateIdx = endIdx + 1;
             RawLine candidate = lines.get(candidateIdx);
             if (candidate.text().trim().isEmpty()) break;
-            if (HEADING_PREFIX_RE.matcher(candidate.text()).find()) break;
-            if (UL_RE.matcher(candidate.text()).find()) break;
-            if (OL_RE.matcher(candidate.text()).find()) break;
-            if (BQ_RE.matcher(candidate.text()).find()) break;
-            if (FENCE_RE.matcher(candidate.text()).find()) break;
+            if (startsAnotherBlock(candidate.text())) break;
             if (ROW_RE.matcher(candidate.text()).find()) break;
-            if (THEMATIC_RE.matcher(candidate.text()).find()) break;
-            if (COMMENT_RE.matcher(candidate.text()).find()) break;
+            if (startsTable(lines, candidateIdx)) break;
             endIdx++;
         }
         RawLine last = lines.get(endIdx);
@@ -266,6 +262,17 @@ public final class Scanner {
                 Span.spanAt(lineStarts, startOffset, endOffset),
                 List.of(new SegmentOffset(0, startOffset)));
         return new ParagraphResult(paragraph, endIdx + 1);
+    }
+
+    /** True when {@code text} opens a block that ends a paragraph or a table without a blank line. */
+    private static boolean startsAnotherBlock(String text) {
+        return HEADING_PREFIX_RE.matcher(text).find()
+                || UL_RE.matcher(text).find()
+                || OL_RE.matcher(text).find()
+                || BQ_RE.matcher(text).find()
+                || FENCE_RE.matcher(text).find()
+                || THEMATIC_RE.matcher(text).find()
+                || COMMENT_RE.matcher(text).find();
     }
 
     private record CommentResult(Ast.Comment comment, int next) {}
@@ -347,12 +354,30 @@ public final class Scanner {
 
     private record TableResult(Ast.Table table, int next) {}
 
+    /**
+     * True when the line at {@code idx} is a table header: a delimiter row follows it. GFM makes the
+     * outer pipes of both optional. Without them the delimiter row still needs a pipe and as many
+     * columns as the header, so that text above a {@code ---} is not taken for a table.
+     */
+    private static boolean startsTable(List<RawLine> lines, int idx) {
+        if (idx + 1 >= lines.size()) return false;
+        String header = lines.get(idx).text();
+        String delimiter = lines.get(idx + 1).text();
+        if (!DELIM_RE.matcher(delimiter).find() || delimiter.indexOf('|') < 0) return false;
+        if (!HEADER_ROW_RE.matcher(header).find()) return false;
+        if (startsAnotherBlock(header) || startsAnotherBlock(delimiter)) return false;
+        if (ROW_RE.matcher(header).find() && ROW_RE.matcher(delimiter).find()) return true;
+        return TableCells.columnCount(header) == TableCells.columnCount(delimiter);
+    }
+
+    /**
+     * A table's body runs to a blank line or the start of another block, per GFM: any other line is a
+     * row, whatever pipes it has (#250).
+     */
     private static TableResult tryTable(Span.LineIndex lineStarts, List<RawLine> lines, int startIdx) {
-        if (startIdx + 1 >= lines.size()) return null;
+        if (!startsTable(lines, startIdx)) return null;
         RawLine headerLine = lines.get(startIdx);
         RawLine delimLine = lines.get(startIdx + 1);
-        if (!ROW_RE.matcher(headerLine.text()).find()) return null;
-        if (!DELIM_RE.matcher(delimLine.text()).find()) return null;
 
         RowCells headerParsed = TableCells.parseRowCells(headerLine.text(), headerLine.startOffset(), lineStarts);
         Row header = new Row(
@@ -364,7 +389,7 @@ public final class Scanner {
         int i = startIdx + 2;
         while (i < lines.size()) {
             RawLine ln = lines.get(i);
-            if (!ROW_RE.matcher(ln.text()).find()) break;
+            if (ln.text().trim().isEmpty() || startsAnotherBlock(ln.text())) break;
             RowCells parsed = TableCells.parseRowCells(ln.text(), ln.startOffset(), lineStarts);
             rows.add(new Row(
                     parsed.cells(), parsed.cellSpans(), Span.spanAt(lineStarts, ln.startOffset(), ln.endOffset())));

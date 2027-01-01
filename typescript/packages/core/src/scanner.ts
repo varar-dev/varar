@@ -1,6 +1,6 @@
 import type { Block, SegmentOffset } from './ast.ts'
 import { type LineIndex, lineIndex, type Span, spanAt } from './span.ts'
-import { parseRowCells } from './table-cells.ts'
+import { columnCount, parseRowCells } from './table-cells.ts'
 
 // A scanned source line with the offsets needed to materialize spans on the
 // blocks built from it.
@@ -96,6 +96,7 @@ const THEMATIC_RE = /^\s*([-*_])(\s*\1){2,}\s*$/
 const UL_RE = /^(\s*)([-*+])\s+(.*)$/
 const OL_RE = /^(\s*)(\d+)([.)])\s+(.*)$/
 const BQ_RE = /^>\s?(.*)$/
+const HEADING_PREFIX_RE = /^#{1,6}\s+/
 
 function tryThematic(lineStarts: LineIndex, line: RawLine): Block | undefined {
   if (!THEMATIC_RE.test(line.text)) return undefined
@@ -211,14 +212,9 @@ function consumeParagraph(
     const candidate = lines[candidateIdx]
     if (!candidate) break
     if (candidate.text.trim().length === 0) break
-    if (/^#{1,6}\s+/.test(candidate.text)) break
-    if (UL_RE.test(candidate.text)) break
-    if (OL_RE.test(candidate.text)) break
-    if (BQ_RE.test(candidate.text)) break
-    if (FENCE_RE.test(candidate.text)) break
+    if (startsAnotherBlock(candidate.text)) break
     if (ROW_RE.test(candidate.text)) break
-    if (THEMATIC_RE.test(candidate.text)) break
-    if (COMMENT_RE.test(candidate.text)) break
+    if (startsTable(candidate, lines[candidateIdx + 1])) break
     endIdx++
   }
   const last = lines[endIdx]
@@ -234,6 +230,19 @@ function consumeParagraph(
     },
     next: endIdx + 1,
   }
+}
+
+// True when `text` opens a block that ends a paragraph or a table without a blank line.
+function startsAnotherBlock(text: string): boolean {
+  return (
+    HEADING_PREFIX_RE.test(text) ||
+    UL_RE.test(text) ||
+    OL_RE.test(text) ||
+    BQ_RE.test(text) ||
+    FENCE_RE.test(text) ||
+    THEMATIC_RE.test(text) ||
+    COMMENT_RE.test(text)
+  )
 }
 
 // ADR 0023: a paragraph that is nothing but one image. The destination has no
@@ -359,8 +368,24 @@ function tryFence(
 }
 
 const ROW_RE = /^\|(.+)\|\s*$/
-const DELIM_RE = /^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$/
+const DELIM_RE = /^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/
+const HEADER_ROW_RE = /^ {0,3}\S/
 
+// True when `header` is a table header: a delimiter row follows it. GFM makes
+// the outer pipes of both optional. Without them the delimiter row still needs
+// a pipe and as many columns as the header, so that text above a `---` is not
+// taken for a table.
+function startsTable(header: RawLine | undefined, delimiter: RawLine | undefined): boolean {
+  if (!header || !delimiter) return false
+  if (!DELIM_RE.test(delimiter.text) || !delimiter.text.includes('|')) return false
+  if (!HEADER_ROW_RE.test(header.text)) return false
+  if (startsAnotherBlock(header.text) || startsAnotherBlock(delimiter.text)) return false
+  if (ROW_RE.test(header.text) && ROW_RE.test(delimiter.text)) return true
+  return columnCount(header.text) === columnCount(delimiter.text)
+}
+
+// A table's body runs to a blank line or the start of another block, per GFM:
+// any other line is a row, whatever pipes it has (#250).
 function tryTable(
   lineStarts: LineIndex,
   lines: ReadonlyArray<RawLine>,
@@ -368,9 +393,7 @@ function tryTable(
 ): { table: Block; next: number } | undefined {
   const headerLine = lines[startIdx]
   const delimLine = lines[startIdx + 1]
-  if (!headerLine || !delimLine) return undefined
-  if (!ROW_RE.test(headerLine.text)) return undefined
-  if (!DELIM_RE.test(delimLine.text)) return undefined
+  if (!headerLine || !delimLine || !startsTable(headerLine, delimLine)) return undefined
   const headerParsed = parseRowCells(headerLine.text, headerLine.startOffset, lineStarts)
   const header = {
     cells: headerParsed.cells,
@@ -386,7 +409,7 @@ function tryTable(
   while (i < lines.length) {
     const ln = lines[i]
     if (!ln) break
-    if (!ROW_RE.test(ln.text)) break
+    if (ln.text.trim().length === 0 || startsAnotherBlock(ln.text)) break
     const parsed = parseRowCells(ln.text, ln.startOffset, lineStarts)
     rows.push({
       cells: parsed.cells,

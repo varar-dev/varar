@@ -30,7 +30,7 @@ from varar_core.ast import (
     ThematicBreak,
 )
 from varar_core.span import SourceIndex, index, slice_at, span_at, to_utf16_offset, utf16_len
-from varar_core.table_cells import parse_row_cells
+from varar_core.table_cells import column_count, parse_row_cells
 
 
 # ── Public types ──────────────────────────────────────────────────────────────
@@ -50,7 +50,9 @@ OL_RE = re.compile(r"^(\s*)(\d+)([.)])\s+(.*)$")
 BQ_RE = re.compile(r"^>\s?(.*)$")
 FENCE_RE = re.compile(r"^(`{3,})\s*(\S*)\s*$")
 ROW_RE = re.compile(r"^\|(.+)\|\s*$")
-DELIM_RE = re.compile(r"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$")
+DELIM_RE = re.compile(r"^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$")
+HEADER_ROW_RE = re.compile(r"^ {0,3}\S")
+HEADING_PREFIX_RE = re.compile(r"^#{1,6}\s+")
 # ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
 # starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
 # ends on the line holding `-->` (the end of the source when none does).
@@ -275,21 +277,11 @@ def consume_paragraph(
         candidate = lines[candidate_idx]
         if candidate.text.strip() == "":
             break
-        if re.match(r"^#{1,6}\s+", candidate.text):
-            break
-        if UL_RE.match(candidate.text):
-            break
-        if OL_RE.match(candidate.text):
-            break
-        if BQ_RE.match(candidate.text):
-            break
-        if FENCE_RE.match(candidate.text):
+        if _starts_another_block(candidate.text):
             break
         if ROW_RE.match(candidate.text):
             break
-        if THEMATIC_RE.match(candidate.text):
-            break
-        if COMMENT_RE.match(candidate.text):
+        if _starts_table(lines, candidate_idx):
             break
         end_idx += 1
 
@@ -308,6 +300,23 @@ def consume_paragraph(
             segment_map=(SegmentOffset(text_offset=0, source_offset=start_offset),),
         ),
         end_idx + 1,
+    )
+
+
+def _starts_another_block(text: str) -> bool:
+    """True when *text* opens a block that ends a paragraph or a table without a
+    blank line."""
+    return any(
+        pattern.match(text)
+        for pattern in (
+            HEADING_PREFIX_RE,
+            UL_RE,
+            OL_RE,
+            BQ_RE,
+            FENCE_RE,
+            THEMATIC_RE,
+            COMMENT_RE,
+        )
     )
 
 
@@ -402,20 +411,39 @@ def try_fence(
     )
 
 
+def _starts_table(lines: tuple[RawLine, ...], idx: int) -> bool:
+    """True when the line at *idx* is a table header: a delimiter row follows it.
+
+    GFM makes the outer pipes of both optional. Without them the delimiter row
+    still needs a pipe and as many columns as the header, so that text above a
+    ``---`` is not taken for a table.
+    """
+    if idx + 1 >= len(lines):
+        return False
+    header = lines[idx].text
+    delimiter = lines[idx + 1].text
+    if not DELIM_RE.match(delimiter) or "|" not in delimiter:
+        return False
+    if not HEADER_ROW_RE.match(header):
+        return False
+    if _starts_another_block(header) or _starts_another_block(delimiter):
+        return False
+    if ROW_RE.match(header) and ROW_RE.match(delimiter):
+        return True
+    return column_count(header) == column_count(delimiter)
+
+
+# A table's body runs to a blank line or the start of another block, per GFM:
+# any other line is a row, whatever pipes it has (#250).
 def try_table(
     idx: SourceIndex,
     lines: tuple[RawLine, ...],
     start_idx: int,
 ) -> tuple[Block, int] | None:
-    if start_idx + 1 >= len(lines):
+    if not _starts_table(lines, start_idx):
         return None
     header_line = lines[start_idx]
     delim_line = lines[start_idx + 1]
-
-    if not ROW_RE.match(header_line.text):
-        return None
-    if not DELIM_RE.match(delim_line.text):
-        return None
 
     header_cells, header_cell_spans = parse_row_cells(
         header_line.text, header_line.start_offset, idx
@@ -430,7 +458,7 @@ def try_table(
     i = start_idx + 2
     while i < len(lines):
         ln = lines[i]
-        if not ROW_RE.match(ln.text):
+        if ln.text.strip() == "" or _starts_another_block(ln.text):
             break
         cells, cell_spans = parse_row_cells(ln.text, ln.start_offset, idx)
         rows.append(
