@@ -1,0 +1,15 @@
+{
+  "name": "varar-example-map",
+  "displayName": "Varar × Example Mapping",
+  "version": "0.10.1",
+  "description": "Turns a finished Example Mapping board into Varar oaths: each rule a heading, each example a paragraph, shown as a diff and written only after you say yes.",
+  "author": {
+    "name": "Varar",
+    "url": "https://varar.dev"
+  },
+  "homepage": "https://varar.dev",
+  "repository": "https://github.com/varar-dev/varar",
+  "license": "MIT",
+  "keywords": ["bdd", "example-mapping", "testing", "markdown", "executable-specifications"],
+  "dependencies": ["varar"]
+}
