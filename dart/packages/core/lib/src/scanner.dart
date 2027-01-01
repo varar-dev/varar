@@ -124,7 +124,8 @@ final _headingRe = RegExp(r'^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$');
 final _headingStartRe = RegExp(r'^#{1,6}\s+');
 final _fenceRe = RegExp(r'^(`{3,})\s*(\S*)\s*$');
 final _rowRe = RegExp(r'^\|(.+)\|\s*$');
-final _delimRe = RegExp(r'^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$');
+final _delimRe = RegExp(r'^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$');
+final _headerRowRe = RegExp(r'^ {0,3}\S');
 
 Block? _tryThematic(LineIndex lineStarts, _RawLine line) {
   if (!_thematicRe.hasMatch(line.text)) return null;
@@ -230,14 +231,9 @@ Block? _tryListItem(LineIndex lineStarts, _RawLine line) {
   while (endIdx + 1 < lines.length) {
     final candidate = lines[endIdx + 1].text;
     if (candidate.trim().isEmpty) break;
-    if (_headingStartRe.hasMatch(candidate)) break;
-    if (_ulRe.hasMatch(candidate)) break;
-    if (_olRe.hasMatch(candidate)) break;
-    if (_bqRe.hasMatch(candidate)) break;
-    if (_fenceRe.hasMatch(candidate)) break;
+    if (_startsAnotherBlock(candidate)) break;
     if (_rowRe.hasMatch(candidate)) break;
-    if (_thematicRe.hasMatch(candidate)) break;
-    if (_commentRe.hasMatch(candidate)) break;
+    if (_startsTable(lines, endIdx + 1)) break;
     endIdx++;
   }
   final startOffset = first.startOffset;
@@ -251,6 +247,17 @@ Block? _tryListItem(LineIndex lineStarts, _RawLine line) {
     endIdx + 1,
   );
 }
+
+// True when `text` opens a block that ends a paragraph or a table without a
+// blank line.
+bool _startsAnotherBlock(String text) =>
+    _headingStartRe.hasMatch(text) ||
+    _ulRe.hasMatch(text) ||
+    _olRe.hasMatch(text) ||
+    _bqRe.hasMatch(text) ||
+    _fenceRe.hasMatch(text) ||
+    _thematicRe.hasMatch(text) ||
+    _commentRe.hasMatch(text);
 
 // ADR 0020: an HTML comment block, as CommonMark has it — it opens on a line
 // starting with `<!--` (up to three spaces in), may interrupt a paragraph, and
@@ -321,12 +328,27 @@ final _commentRe = RegExp(r'^ {0,3}<!--');
   );
 }
 
+// True when the line at `idx` is a table header: a delimiter row follows it. GFM
+// makes the outer pipes of both optional. Without them the delimiter row still
+// needs a pipe and as many columns as the header, so that text above a `---` is
+// not taken for a table.
+bool _startsTable(List<_RawLine> lines, int idx) {
+  if (idx + 1 >= lines.length) return false;
+  final header = lines[idx].text;
+  final delimiter = lines[idx + 1].text;
+  if (!_delimRe.hasMatch(delimiter) || !delimiter.contains('|')) return false;
+  if (!_headerRowRe.hasMatch(header)) return false;
+  if (_startsAnotherBlock(header) || _startsAnotherBlock(delimiter)) return false;
+  if (_rowRe.hasMatch(header) && _rowRe.hasMatch(delimiter)) return true;
+  return columnCount(header) == columnCount(delimiter);
+}
+
+// A table's body runs to a blank line or the start of another block, per GFM:
+// any other line is a row, whatever pipes it has (#250).
 (Block, int)? _tryTable(LineIndex lineStarts, List<_RawLine> lines, int startIdx) {
-  if (startIdx + 1 >= lines.length) return null;
+  if (!_startsTable(lines, startIdx)) return null;
   final headerLine = lines[startIdx];
   final delimLine = lines[startIdx + 1];
-  if (!_rowRe.hasMatch(headerLine.text)) return null;
-  if (!_delimRe.hasMatch(delimLine.text)) return null;
   Row rowOf(_RawLine ln) {
     final parsed = parseRowCells(ln.text, ln.startOffset, lineStarts);
     return Row(
@@ -341,7 +363,7 @@ final _commentRe = RegExp(r'^ {0,3}<!--');
   var i = startIdx + 2;
   while (i < lines.length) {
     final ln = lines[i];
-    if (!_rowRe.hasMatch(ln.text)) break;
+    if (ln.text.trim().isEmpty || _startsAnotherBlock(ln.text)) break;
     rows.add(rowOf(ln));
     i++;
   }
