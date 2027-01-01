@@ -12,7 +12,7 @@ use crate::ast::{
 };
 use crate::offsets::{java_trim, utf16_index, utf16_len};
 use crate::span::SourceIndex;
-use crate::table_cells::parse_row_cells_at;
+use crate::table_cells::{column_count, parse_row_cells_at};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -38,7 +38,8 @@ static BQ_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^>\s?(.*)$").unwra
 static FENCE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(`{3,})\s*(\S*)\s*$").unwrap());
 static ROW_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\|(.+)\|\s*$").unwrap());
 static DELIM_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\|\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|\s*$").unwrap());
+    LazyLock::new(|| Regex::new(r"^ {0,3}\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$").unwrap());
+static HEADER_ROW_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^ {0,3}\S").unwrap());
 static HEADING_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$").unwrap());
 static HEADING_PREFIX_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^#{1,6}\s+").unwrap());
@@ -274,14 +275,9 @@ fn consume_paragraph(
         let candidate = &lines[end_idx + 1];
         let t = &candidate.text;
         if java_trim(t).is_empty()
-            || HEADING_PREFIX_RE.is_match(t)
-            || UL_RE.is_match(t)
-            || OL_RE.is_match(t)
-            || BQ_RE.is_match(t)
-            || FENCE_RE.is_match(t)
+            || starts_another_block(t)
             || ROW_RE.is_match(t)
-            || THEMATIC_RE.is_match(t)
-            || COMMENT_RE.is_match(t)
+            || starts_table(lines, end_idx + 1)
         {
             break;
         }
@@ -294,6 +290,18 @@ fn consume_paragraph(
         segment_map: vec![SegmentOffset::new(0, first.start_offset)],
     };
     (paragraph, end_idx + 1)
+}
+
+/// True when `text` opens a block that ends a paragraph or a table without a
+/// blank line.
+fn starts_another_block(text: &str) -> bool {
+    HEADING_PREFIX_RE.is_match(text)
+        || UL_RE.is_match(text)
+        || OL_RE.is_match(text)
+        || BQ_RE.is_match(text)
+        || FENCE_RE.is_match(text)
+        || THEMATIC_RE.is_match(text)
+        || COMMENT_RE.is_match(text)
 }
 
 fn try_comment(
@@ -393,15 +401,38 @@ fn try_fence(
     Some((fence, i + 1))
 }
 
+/// True when the line at `idx` is a table header: a delimiter row follows it. GFM
+/// makes the outer pipes of both optional. Without them the delimiter row still
+/// needs a pipe and as many columns as the header, so that text above a `---` is
+/// not taken for a table.
+fn starts_table(lines: &[RawLine], idx: usize) -> bool {
+    let (Some(header), Some(delimiter)) = (lines.get(idx), lines.get(idx + 1)) else {
+        return false;
+    };
+    let (header, delimiter) = (&header.text, &delimiter.text);
+    if !DELIM_RE.is_match(delimiter) || !delimiter.contains('|') {
+        return false;
+    }
+    if !HEADER_ROW_RE.is_match(header) {
+        return false;
+    }
+    if starts_another_block(header) || starts_another_block(delimiter) {
+        return false;
+    }
+    if ROW_RE.is_match(header) && ROW_RE.is_match(delimiter) {
+        return true;
+    }
+    column_count(header) == column_count(delimiter)
+}
+
+/// Reads a table. Its body runs to a blank line or the start of another block, per
+/// GFM: any other line is a row, whatever pipes it has (#250).
 fn try_table(index: &SourceIndex, lines: &[RawLine], start_idx: usize) -> Option<(Table, usize)> {
-    if start_idx + 1 >= lines.len() {
+    if !starts_table(lines, start_idx) {
         return None;
     }
     let header_line = &lines[start_idx];
     let delim_line = &lines[start_idx + 1];
-    if !ROW_RE.is_match(&header_line.text) || !DELIM_RE.is_match(&delim_line.text) {
-        return None;
-    }
 
     let header_parsed = parse_row_cells_at(&header_line.text, header_line.start_offset, index);
     let header = Row {
@@ -414,7 +445,7 @@ fn try_table(index: &SourceIndex, lines: &[RawLine], start_idx: usize) -> Option
     let mut i = start_idx + 2;
     while i < lines.len() {
         let ln = &lines[i];
-        if !ROW_RE.is_match(&ln.text) {
+        if java_trim(&ln.text).is_empty() || starts_another_block(&ln.text) {
             break;
         }
         let parsed = parse_row_cells_at(&ln.text, ln.start_offset, index);

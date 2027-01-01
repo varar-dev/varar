@@ -1,7 +1,7 @@
 //! Parses a Markdown/Gherkin table row (`| a | b |`) into trimmed cells + each
 //! cell's source span — port of `table-cells.ts` / `TableCells.java`.
 
-use crate::offsets::{java_strip, java_strip_leading, utf16_index, utf16_len};
+use crate::offsets::{java_strip, java_strip_leading, java_strip_trailing, utf16_index, utf16_len};
 use crate::span::{SourceIndex, Span};
 
 /// Parallel, same-length trimmed cells and their source spans.
@@ -13,6 +13,7 @@ pub struct RowCells {
 
 /// Splits `line_text` (a `| a | b |` row) into trimmed cells and each cell's
 /// source span. `line_start_offset` is the row's UTF-16 start offset in `source`.
+/// The outer pipes and any indentation are optional, per GFM.
 pub fn parse_row_cells(line_text: &str, line_start_offset: usize, source: &str) -> RowCells {
     parse_row_cells_at(line_text, line_start_offset, &SourceIndex::new(source))
 }
@@ -24,21 +25,8 @@ pub fn parse_row_cells_at(
     line_start_offset: usize,
     index: &SourceIndex,
 ) -> RowCells {
-    let (Some(first), Some(last)) = (line_text.find('|'), line_text.rfind('|')) else {
-        return RowCells {
-            cells: Vec::new(),
-            cell_spans: Vec::new(),
-        };
-    };
-    if last <= first {
-        return RowCells {
-            cells: Vec::new(),
-            cell_spans: Vec::new(),
-        };
-    }
-    // `|` is ASCII, so `first`/`last` byte indices order identically to UTF-16.
-    let inner = &line_text[first + 1..last];
-    let inner_start = utf16_index(line_text, first + 1);
+    let (inner, inner_start_byte) = inner_row(line_text);
+    let inner_start = utf16_index(line_text, inner_start_byte);
 
     let mut cells = Vec::new();
     let mut cell_spans = Vec::new();
@@ -52,4 +40,19 @@ pub fn parse_row_cells_at(
         cursor += utf16_len(seg) + 1; // +1 for the '|' delimiter
     }
     RowCells { cells, cell_spans }
+}
+
+/// The number of cells [`parse_row_cells`] finds in `line_text`.
+pub(crate) fn column_count(line_text: &str) -> usize {
+    inner_row(line_text).0.split('|').count()
+}
+
+/// The row without its indentation and without the one outer pipe each end may
+/// have, and the byte offset it starts at.
+fn inner_row(line_text: &str) -> (&str, usize) {
+    let unindented = java_strip_leading(line_text);
+    let rest = unindented.strip_prefix('|').unwrap_or(unindented);
+    let start = line_text.len() - rest.len();
+    let inner = java_strip_trailing(rest);
+    (inner.strip_suffix('|').unwrap_or(inner), start)
 }

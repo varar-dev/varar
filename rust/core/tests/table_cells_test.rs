@@ -36,19 +36,35 @@ fn extra_padding_is_trimmed() {
 }
 
 #[test]
-fn no_pipe_returns_empty() {
+fn a_row_without_pipes_is_one_cell() {
     let source = "hello world";
     let result = parse_row_cells(source, 0, source);
-    assert!(result.cells.is_empty());
-    assert!(result.cell_spans.is_empty());
+    assert_eq!(vec!["hello world"], result.cells);
+    assert_eq!("hello world", slice(source, result.cell_spans[0]));
 }
 
 #[test]
-fn single_pipe_returns_empty() {
+fn a_row_without_the_trailing_pipe_keeps_its_last_cell() {
     let source = "| only one";
     let result = parse_row_cells(source, 0, source);
-    assert!(result.cells.is_empty());
-    assert!(result.cell_spans.is_empty());
+    assert_eq!(vec!["only one"], result.cells);
+    assert_eq!("only one", slice(source, result.cell_spans[0]));
+}
+
+#[test]
+fn an_indented_row_without_the_leading_pipe_keeps_its_first_cell() {
+    let source = "  🎉 | bb |  ";
+    let result = parse_row_cells(source, 0, source);
+    assert_eq!(vec!["🎉", "bb"], result.cells);
+    assert_eq!("🎉", slice(source, result.cell_spans[0]));
+    assert_eq!("bb", slice(source, result.cell_spans[1]));
+}
+
+#[test]
+fn only_one_pipe_is_removed_from_each_end() {
+    let source = "|| a ||";
+    let result = parse_row_cells(source, 0, source);
+    assert_eq!(vec!["", "a", ""], result.cells);
 }
 
 #[test]

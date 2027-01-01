@@ -51,6 +51,11 @@ pub fn java_strip_leading(s: &str) -> &str {
     s.trim_start_matches(is_java_whitespace)
 }
 
+/// Java `String.stripTrailing()`.
+pub fn java_strip_trailing(s: &str) -> &str {
+    s.trim_end_matches(is_java_whitespace)
+}
+
 /// Java `Character.isWhitespace`: Unicode whitespace excluding the no-break
 /// spaces U+00A0/U+2007/U+202F, plus the separator range U+001C–U+001F.
 fn is_java_whitespace(c: char) -> bool {
