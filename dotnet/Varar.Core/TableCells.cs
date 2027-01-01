@@ -7,6 +7,7 @@ public static class TableCells
     /// <summary>
     /// Splits a <c>| a | b |</c> row into trimmed cells and each trimmed cell's source span.
     /// Port of <c>table-cells.ts</c>. <paramref name="lineStart"/> is the row's start offset.
+    /// The outer pipes and any indentation are optional, per GFM.
     /// </summary>
     public static (ImmutableArray<string> Cells, ImmutableArray<Span> CellSpans) ParseRowCells(
         string text,
@@ -19,15 +20,7 @@ public static class TableCells
         int lineStart,
         LineIndex lines)
     {
-        int first = text.IndexOf('|');
-        int last = text.LastIndexOf('|');
-        if (first < 0 || last <= first)
-        {
-            return (ImmutableArray<string>.Empty, ImmutableArray<Span>.Empty);
-        }
-
-        string inner = text[(first + 1)..last];
-        int innerStart = first + 1;
+        var (inner, innerStart) = InnerRow(text);
         var cells = ImmutableArray.CreateBuilder<string>();
         var cellSpans = ImmutableArray.CreateBuilder<Span>();
         int cursor = 0;
@@ -42,5 +35,24 @@ public static class TableCells
         }
 
         return (cells.ToImmutable(), cellSpans.ToImmutable());
+    }
+
+    /// <summary>The number of cells <c>ParseRowCells</c> finds in the row.</summary>
+    internal static int ColumnCount(string text) => InnerRow(text).Inner.Split('|').Length;
+
+    /// <summary>
+    /// The row without its indentation and without the one outer pipe each end may have, and the
+    /// offset it starts at.
+    /// </summary>
+    private static (string Inner, int Start) InnerRow(string text)
+    {
+        int start = text.Length - text.TrimStart().Length;
+        if (start < text.Length && text[start] == '|')
+        {
+            start++;
+        }
+
+        string inner = text[start..].TrimEnd();
+        return (inner.EndsWith('|') ? inner[..^1] : inner, start);
     }
 }
